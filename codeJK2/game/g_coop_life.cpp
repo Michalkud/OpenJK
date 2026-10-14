@@ -157,8 +157,16 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 		}
 		return qtrue;
 	}
-	vec3_t spot;
-	if ( !G_CoopFindSpotNear( ent, partner->currentOrigin, spot ) ) {
+	// look with the standing box the revive gives us, not the corpse's (player_die lowers maxs)
+	vec3_t spot, deadMins, deadMaxs;
+	VectorCopy( ent->mins, deadMins );
+	VectorCopy( ent->maxs, deadMaxs );
+	VectorCopy( playerMins, ent->mins );
+	VectorCopy( playerMaxs, ent->maxs );
+	const qboolean found = G_CoopFindSpotNear( ent, partner->currentOrigin, spot );
+	VectorCopy( deadMins, ent->mins );
+	VectorCopy( deadMaxs, ent->maxs );
+	if ( !found ) {
 		if ( g_coopLastCountdown != 0 ) {
 			g_coopLastCountdown = 0;
 			G_CoopCenterPrint( "Ceka se, az bude partner na bezpecnem miste" );
