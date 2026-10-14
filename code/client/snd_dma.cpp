@@ -4916,6 +4916,11 @@ static void S_CheckDynamicMusicState(void)
 			eNewState = eBGRNDTRACK_EXPLORE;
 		}
 
+		if ( eMusic_StateActual == eBGRNDTRACK_DEATH && eNewState != eBGRNDTRACK_DEATH )
+		{// coop: a player lives again (no reload as in SP), and the death track can't be left - start the level's music over
+			Com_DPrintf( "S_CheckDynamicMusicState: leaving the death music, restarting the track\n" );
+			S_StartBackgroundTrack( gsIntroMusic, gsLoopMusic, qfalse );
+		}
 		S_SetDynamicMusicState( eNewState );
 	}
 
