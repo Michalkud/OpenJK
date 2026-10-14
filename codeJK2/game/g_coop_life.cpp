@@ -277,8 +277,8 @@ static void G_CoopCmd_Near( void ) {
 
 static void G_CoopNearFrame( gentity_t *self ) {
 	const gentity_t *kyle = &g_entities[1];
-	if ( !kyle->inuse || !kyle->client || self->health <= 0 ) {
-		return;		// the host's world is not synced yet
+	if ( !gi.Coop_WorldSynced || !gi.Coop_WorldSynced() || !kyle->inuse || !kyle->client || self->health <= 0 ) {
+		return;		// the host's world is not synced yet (Kyle's puppet comes before the rest of the first snapshot)
 	}
 	if ( in_camera ) {
 		g_coopNearPending = qfalse;		// the cutscene's end places us (design 21)
