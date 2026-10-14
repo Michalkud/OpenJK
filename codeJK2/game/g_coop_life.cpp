@@ -59,9 +59,10 @@ void G_CoopLifeInit( void ) {
 
 // ---------------------------------------------------------------- respawn next to the partner (design 10)
 
-// G_Damage: our player was just revived, damage waits a moment (not what DAMAGE_NO_PROTECTION does: pits, kill)
-qboolean G_CoopRespawnShield( const gentity_t *targ, int dflags ) {
-	return (qboolean)( targ->s.number == 0 && level.time < g_coopShieldUntil && !( dflags & DAMAGE_NO_PROTECTION ) );
+// G_Damage: our player was just revived, damage waits a moment (not what DAMAGE_NO_PROTECTION does: pits, kill;
+// not a crush either: a mover would stay blocked by us)
+qboolean G_CoopRespawnShield( const gentity_t *targ, int dflags, int mod ) {
+	return (qboolean)( targ->s.number == 0 && level.time < g_coopShieldUntil && !( dflags & DAMAGE_NO_PROTECTION ) && mod != MOD_CRUSH );
 }
 
 // the partner lives, so our death only waits for a respawn: no SP mission failed screen, scripts go on
