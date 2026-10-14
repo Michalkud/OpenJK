@@ -59,7 +59,24 @@ static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, const vec3_t 
 	VectorCopy( spot, down );
 	down[2] -= 128;
 	gi.trace( &tr, spot, ent->mins, ent->maxs, down, ent->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
-	return (qboolean)( !tr.startsolid && tr.fraction < 1.0f );		// ground below, not a pit
+	if ( tr.startsolid || tr.fraction >= 1.0f ) {
+		return qfalse;		// no ground below, a pit
+	}
+	if ( gi.pointcontents( spot, ent->s.number ) & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) {
+		return qfalse;
+	}
+	// not inside a hazard that is on (an off trigger_hurt is unlinked or inactive)
+	vec3_t mins, maxs;
+	VectorAdd( spot, ent->mins, mins );
+	VectorAdd( spot, ent->maxs, maxs );
+	gentity_t *touch[MAX_GENTITIES];
+	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
+	for ( int i = 0; i < num; i++ ) {
+		if ( touch[i]->classname && !Q_stricmp( touch[i]->classname, "trigger_hurt" ) && !( touch[i]->svFlags & SVF_INACTIVE ) ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
 }
 
 // a free spot near org, qfalse when there is none

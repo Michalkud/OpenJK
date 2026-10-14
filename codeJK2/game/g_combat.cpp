@@ -4823,6 +4823,10 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 	if (!targ->takedamage) {
 		return;
 	}
+	if ( G_CoopRespawnShield( targ, dflags ) )
+	{//coop: a just revived player may stand up in a fire lane next to the partner
+		return;
+	}
 
 	if ( targ->health <= 0 && !targ->client )
 	{	// allow corpses to be disintegrated

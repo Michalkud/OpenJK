@@ -18,6 +18,7 @@ extern bool		in_camera;
 #define COOP_BOTH_DEAD_MS		3000
 #define COOP_P2STATE_MS			5000
 #define COOP_NEAR_RETRY_MS		5000
+#define COOP_RESPAWN_SHIELD_MS	3000	// a revived player stands up next to the partner, maybe in a fire lane
 
 static cvar_t	*coop_respawnDelay;
 static int		g_coopDeathTime;		// level.time our player died, 0 alive
@@ -31,11 +32,13 @@ static int		g_coopThrowLevel;
 static qboolean	g_coopNearPending;		// guest: the host asked us to come next to Kyle
 static int		g_coopNearUntil;		// level.time the tries give up, 0 not started
 static qboolean	g_coopNeedPending;		// host: p2need waits for player 2's character (a loaded save gives Kyle his weapons late)
+static int		g_coopShieldUntil;		// level.time our revived player takes damage again
 static qboolean	g_coopCameWithState;	// guest: playersave was set at InitGame (the host's level change), before the map-start autosave fills it
 
 void G_CoopLifeInit( void ) {
 	coop_respawnDelay = gi.cvar( "coop_respawnDelay", "10", CVAR_ARCHIVE );
 	g_coopDeathTime = 0;
+	g_coopShieldUntil = 0;
 	g_coopBothDeadTime = 0;
 	g_coopLastCountdown = -1;
 	g_coopNextP2State = 0;
@@ -55,6 +58,11 @@ void G_CoopLifeInit( void ) {
 }
 
 // ---------------------------------------------------------------- respawn next to the partner (design 10)
+
+// G_Damage: our player was just revived, damage waits a moment (not what DAMAGE_NO_PROTECTION does: pits, kill)
+qboolean G_CoopRespawnShield( const gentity_t *targ, int dflags ) {
+	return (qboolean)( targ->s.number == 0 && level.time < g_coopShieldUntil && !( dflags & DAMAGE_NO_PROTECTION ) );
+}
 
 // the partner lives, so our death only waits for a respawn: no SP mission failed screen, scripts go on
 qboolean G_CoopPartnerAlive( void ) {
@@ -108,6 +116,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 		level.dmState = DM_AUTO;	// host: SP never leaves the death music, a death always reloads (G_DynamicMusicUpdate)
 	}
 	G_CoopTeleportNear( ent, near );
+	g_coopShieldUntil = level.time + COOP_RESPAWN_SHIELD_MS;
 	G_CoopCenterPrint( "" );
 	gi.Printf( "COOP: respawned next to the partner\n" );
 }
