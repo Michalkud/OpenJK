@@ -753,9 +753,10 @@ void G_CoopTriggerFrame( void ) {
 	}
 	g_coopTrigResendTime = level.time + COOP_TRIG_RESEND_MS;
 	const int count = globals.num_entities - MAX_CLIENTS;
+	const int start = g_coopTrigResendNext - MAX_CLIENTS;	// fixed for the pass: each trigger goes out at most once
 	int sent = 0;
 	for ( int n = 0; n < count && sent < COOP_TRIG_RESEND_MAX; n++ ) {
-		const int i = MAX_CLIENTS + ( g_coopTrigResendNext - MAX_CLIENTS + n ) % count;
+		const int i = MAX_CLIENTS + ( start + n ) % count;
 		if ( g_coopTrigChanged[i] && g_coopTrigSent[i] != -1 ) {
 			G_CoopSend( "trig %d %d", i, g_coopTrigSent[i] );
 			g_coopTrigResendNext = i + 1;
