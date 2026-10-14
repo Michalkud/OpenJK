@@ -126,6 +126,7 @@ void		G_CoopClaimFrame( void );
 qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_UseFunc (host): qtrue = handled
 qboolean	G_CoopClaimKeep( gentity_t *ent );
 qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );	// ForceTelepathy: qtrue = the owner applies it
+void		G_CoopTriggerInit( void );								// G_CoopInitGame: no trigger states from the previous map
 void		G_CoopTriggerFrame( void );								// G_RunFrame (host): physical triggers on/off to the guest
 void		G_CoopCenterPrint( const char *text );					// local only: coop messages (Czech, no diacritics: the fonts lack them)
 void		G_CoopNpcInfo_f( void );								// console: coop_npcinfo
