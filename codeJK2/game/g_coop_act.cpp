@@ -685,6 +685,24 @@ void G_CoopTriggerInit( void ) {
 	memset( g_coopTrigSent, -1, sizeof( g_coopTrigSent ) );
 }
 
+static signed char G_CoopTriggerSpawnState( const gentity_t *ent ) {	// InitTrigger, SP_trigger_hurt START_OFF
+	return ( ( ent->spawnflags & 128 ) || ( !Q_stricmp( ent->classname, "trigger_hurt" ) && ( ent->spawnflags & 1 ) ) ) ? 0 : 1;
+}
+
+// InitGame, after G_SpawnEntitiesFromString: a loaded save replaces the entities later, a trigger the
+// save no longer has (REMOVEd before the save) is known all the same and the frame sends it off
+void G_CoopTriggerRecordSpawn( void ) {
+	if ( g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( ent->inuse && G_CoopIsPhysicalTrigger( ent ) ) {
+			g_coopTrigSpawn[i] = G_CoopTriggerSpawnState( ent );
+		}
+	}
+}
+
 void G_CoopTriggerFrame( void ) {
 	static qboolean hadPartner;
 	if ( g_coopMode != COOP_MODE_HOST ) {
@@ -700,8 +718,8 @@ void G_CoopTriggerFrame( void ) {
 		signed char active = 0;		// removed, or its slot reused by something else
 		if ( ent->inuse && G_CoopIsPhysicalTrigger( ent ) ) {
 			const qboolean hurt = (qboolean)!Q_stricmp( ent->classname, "trigger_hurt" );
-			if ( g_coopTrigSpawn[i] == -1 ) {	// InitTrigger, SP_trigger_hurt START_OFF
-				g_coopTrigSpawn[i] = ( ( ent->spawnflags & 128 ) || ( hurt && ( ent->spawnflags & 1 ) ) ) ? 0 : 1;
+			if ( g_coopTrigSpawn[i] == -1 ) {	// spawned after the map
+				g_coopTrigSpawn[i] = G_CoopTriggerSpawnState( ent );
 			}
 			active = ( !( ent->svFlags & SVF_INACTIVE ) && ( ent->linked || !hurt ) ) ? 1 : 0;
 		} else if ( g_coopTrigSpawn[i] == -1 ) {
