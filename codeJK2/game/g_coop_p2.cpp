@@ -50,6 +50,9 @@ void G_CoopP2Init( void ) {
 
 static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, const vec3_t spot ) {
 	trace_t tr;
+	if ( ent->s.number == 0 && G_CoopNearDanger( spot ) ) {
+		return qfalse;		// the world hurt us here lately (a fire lane, an explosion)
+	}
 	// from is inside the partner (entity 1): its body must not block the way out; ours is unlinked
 	gi.trace( &tr, from, ent->mins, ent->maxs, spot, 1, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
 	if ( tr.startsolid || tr.allsolid || tr.fraction < 1.0f ) {
