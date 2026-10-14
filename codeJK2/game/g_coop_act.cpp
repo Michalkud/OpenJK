@@ -679,7 +679,8 @@ static void G_CoopCmd_Secret( void ) {		// secrets are shared
 
 static signed char g_coopTrigSpawn[MAX_GENTITIES];	// -1 no physical trigger here, else on/off as the map spawns it
 static signed char g_coopTrigSent[MAX_GENTITIES];	// -1 nothing sent: the guest's copy is as spawned, 0 off, 1 on
-static int			g_coopTrigResendTime;			// level.time of the next re-send of the triggers not as spawned
+static qboolean		g_coopTrigChanged[MAX_GENTITIES];	// a trig went out for it since the guest came: the re-send covers it
+static int			g_coopTrigResendTime;			// level.time of the next re-send of the changed triggers
 static int			g_coopTrigResendNext;			// where that re-send goes on
 
 #define COOP_TRIG_RESEND_MS		2000
@@ -688,6 +689,7 @@ static int			g_coopTrigResendNext;			// where that re-send goes on
 void G_CoopTriggerInit( void ) {
 	memset( g_coopTrigSpawn, -1, sizeof( g_coopTrigSpawn ) );
 	memset( g_coopTrigSent, -1, sizeof( g_coopTrigSent ) );
+	memset( g_coopTrigChanged, 0, sizeof( g_coopTrigChanged ) );
 	g_coopTrigResendTime = 0;
 	g_coopTrigResendNext = MAX_CLIENTS;
 }
@@ -718,6 +720,7 @@ void G_CoopTriggerFrame( void ) {
 	const qboolean partner = G_CoopPartnerInWorld();
 	if ( !partner || !hadPartner ) {
 		memset( g_coopTrigSent, -1, sizeof( g_coopTrigSent ) );	// a (new) guest gets every change since the spawn
+		memset( g_coopTrigChanged, 0, sizeof( g_coopTrigChanged ) );
 		g_coopTrigResendTime = level.time + COOP_TRIG_RESEND_MS;
 	}
 	hadPartner = partner;
@@ -740,10 +743,11 @@ void G_CoopTriggerFrame( void ) {
 		g_coopTrigSent[i] = active;
 		if ( active != guest ) {
 			G_CoopSend( "trig %d %d", i, active );
+			g_coopTrigChanged[i] = qtrue;
 		}
 	}
 	// G_CoopSend can't tell when a full reliable queue dropped a trig (a one-shot REMOVE would stay
-	// wrong for the level): now and then each trigger that is not as spawned goes out again
+	// wrong for the level): now and then each trigger we switched goes out again, also one back as spawned
 	if ( !partner || ( level.time < g_coopTrigResendTime && g_coopTrigResendTime - level.time <= COOP_TRIG_RESEND_MS ) ) {
 		return;		// (a loaded save may have moved level.time back)
 	}
@@ -752,7 +756,7 @@ void G_CoopTriggerFrame( void ) {
 	int sent = 0;
 	for ( int n = 0; n < count && sent < COOP_TRIG_RESEND_MAX; n++ ) {
 		const int i = MAX_CLIENTS + ( g_coopTrigResendNext - MAX_CLIENTS + n ) % count;
-		if ( g_coopTrigSpawn[i] != -1 && g_coopTrigSent[i] != -1 && g_coopTrigSent[i] != g_coopTrigSpawn[i] ) {
+		if ( g_coopTrigChanged[i] && g_coopTrigSent[i] != -1 ) {
 			G_CoopSend( "trig %d %d", i, g_coopTrigSent[i] );
 			g_coopTrigResendNext = i + 1;
 			sent++;
