@@ -115,7 +115,7 @@ void		G_CoopLifeFrame( void );								// G_RunFrame
 void		G_CoopLifeCommand( const char *name );
 qboolean	G_CoopRespawnThink( gentity_t *ent );					// ClientThink, dead: qtrue = coop handles it
 qboolean	G_CoopPartnerAlive( void );							// our death waits for a respawn, not a reload
-qboolean	G_CoopRespawnShield( const gentity_t *targ, int dflags );	// G_Damage: our just revived player is not hurt yet
+qboolean	G_CoopRespawnShield( const gentity_t *targ, int dflags, int mod );	// G_Damage: our just revived player is not hurt yet
 void		G_CoopSkipLevel_f( void );								// console: coop_skiplevel
 qboolean	G_CoopSaveEnt( const gentity_t *ent );					// WriteGEntities: ours, and the guest's NPCs
 qboolean	G_CoopNoFriendlyFire( const gentity_t *targ, const gentity_t *attacker );	// G_Damage: players never hurt each other
@@ -130,6 +130,7 @@ qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_Use
 qboolean	G_CoopClaimKeep( gentity_t *ent );
 qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );	// ForceTelepathy: qtrue = the owner applies it
 void		G_CoopTriggerInit( void );								// G_CoopInitGame: no trigger states from the previous map
+void		G_CoopTriggerRecordSpawn( void );						// InitGame, after G_SpawnEntitiesFromString (host): the map's triggers
 void		G_CoopTriggerFrame( void );								// G_RunFrame (host): physical triggers on/off to the guest
 void		G_CoopCenterPrint( const char *text );					// local only: coop messages (Czech, no diacritics: the fonts lack them)
 void		G_CoopNpcInfo_f( void );								// console: coop_npcinfo

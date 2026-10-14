@@ -58,21 +58,25 @@ static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, const vec3_t 
 	vec3_t down;
 	VectorCopy( spot, down );
 	down[2] -= 128;
-	gi.trace( &tr, spot, ent->mins, ent->maxs, down, ent->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+	// lava and slime stop the trace too: a shallow pool's floor is no ground
+	gi.trace( &tr, spot, ent->mins, ent->maxs, down, ent->s.number, MASK_PLAYERSOLID | CONTENTS_LAVA | CONTENTS_SLIME, G2_NOCOLLIDE, 0 );
 	if ( tr.startsolid || tr.fraction >= 1.0f ) {
 		return qfalse;		// no ground below, a pit
 	}
-	if ( gi.pointcontents( spot, ent->s.number ) & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) {
+	if ( ( tr.contents & ( CONTENTS_LAVA | CONTENTS_SLIME ) )
+		|| ( gi.pointcontents( tr.endpos, ent->s.number ) & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) ) {
 		return qfalse;
 	}
-	// not inside a hazard that is on (an off trigger_hurt is unlinked or inactive)
+	// where we land, not inside a hazard that hurts a player and is on (an off trigger_hurt is unlinked or inactive)
 	vec3_t mins, maxs;
-	VectorAdd( spot, ent->mins, mins );
-	VectorAdd( spot, ent->maxs, maxs );
+	VectorAdd( tr.endpos, ent->mins, mins );
+	VectorAdd( tr.endpos, ent->maxs, maxs );
 	gentity_t *touch[MAX_GENTITIES];
 	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
 	for ( int i = 0; i < num; i++ ) {
-		if ( touch[i]->classname && !Q_stricmp( touch[i]->classname, "trigger_hurt" ) && !( touch[i]->svFlags & SVF_INACTIVE ) ) {
+		const gentity_t *hurt = touch[i];
+		if ( hurt->classname && !Q_stricmp( hurt->classname, "trigger_hurt" ) && !( hurt->svFlags & SVF_INACTIVE )
+			&& hurt->damage > 0 && !( hurt->NPC_targetname && hurt->NPC_targetname[0] ) ) {	// hurt_touch
 			return qfalse;
 		}
 	}
@@ -108,7 +112,11 @@ qboolean G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out ) {
 // TeleportPlayer without G_KillBox: never telefrag the partner standing at org
 void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 	vec3_t spot;
-	if ( !ent->client || !G_CoopFindSpotNear( ent, org, spot ) ) {
+	if ( !ent->client ) {
+		return;
+	}
+	if ( !G_CoopFindSpotNear( ent, org, spot ) ) {
+		gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f), staying here\n", org[0], org[1], org[2] );
 		return;
 	}
 	gi.unlinkentity( ent );
