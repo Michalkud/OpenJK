@@ -16,10 +16,13 @@ static signed char	g_coopOwner[MAX_GENTITIES];
 static int			g_coopPortal[MAX_GENTITIES];
 static void			( *g_coopEngineAdjustAreaPortalState )( gentity_t *ent, qboolean open );
 
+static cvar_t *coop_testFull;	// testing: 1 = coop's own spawns see a full map (their no-free-entity paths)
+
 void G_CoopInitGame( void ) {
 	const cvar_t *role = gi.cvar( "coop_role", "0", CVAR_ROM );
 	g_coopMode = ( role->integer == COOP_MODE_HOST || role->integer == COOP_MODE_GUEST ) ? role->integer : COOP_MODE_SOLO;
 	g_coopSpawningReplica = qfalse;
+	coop_testFull = gi.cvar( "coop_testFull", "0", 0 );
 	memset( g_coopOwner, COOP_MODE_HOST, sizeof( g_coopOwner ) );
 	memset( g_coopPortal, 0, sizeof( g_coopPortal ) );
 	G_CoopNpcInit();
@@ -41,6 +44,9 @@ void G_CoopSpawnRange( int *first, int *lastExclusive, qboolean *topDown ) {
 
 // qtrue when G_Spawn has at least n free slots (it stops the game with G_Error when it has none)
 qboolean G_CoopFreeSlots( int n ) {
+	if ( coop_testFull && coop_testFull->integer ) {
+		return qfalse;
+	}
 	int first, last;
 	qboolean topDown;
 	G_CoopSpawnRange( &first, &last, &topDown );
