@@ -62,6 +62,10 @@ void multi_trigger_run( gentity_t *ent )
 {
 	ent->e_ThinkFunc = thinkF_NULL;
 
+	if ( g_coopMode == COOP_MODE_HOST && ( ent->spawnflags & 4 ) && ent->activator && ent->activator->s.number == 1 )
+	{//coop: the guest's press of a use-button trigger (switches, the kejim_post code wheels) arrived here
+		gi.Printf( "COOP: the partner's use sets off %s -> %s\n", ent->targetname ? ent->targetname : "-", ent->target ? ent->target : "-" );
+	}
 	G_ActivateBehavior( ent, BSET_USE );
 
 	if ( ent->soundSet && ent->soundSet[0] )
