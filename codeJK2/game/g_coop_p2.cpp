@@ -48,10 +48,46 @@ void G_CoopP2Init( void ) {
 
 // ---------------------------------------------------------------- placing player 2 next to Kyle
 
-static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, const vec3_t spot ) {
+static trace_t	g_coopSpotFloor;	// the ground trace of the last spot G_CoopSpotFree took (the placement's log)
+
+#define COOP_SPOT_RIM		32.0f	// from the middle: ground all round this far, a box on a rim slips off at the first step
+#define COOP_SPOT_LEDGE		36.0f	// lower than our floor by more than this (two steps) around us: a drop edge
+#define COOP_SPOT_BELOW		40.0f	// our floor lower than the partner's by more than this: a ledge or a beam under it
+#define COOP_SPOT_HURT_NEAR	64.0f	// a trigger_hurt this far under our floor is right there (a pit's lip)
+
+// ground under the middle of the spot and all round it: no drop edge within COOP_SPOT_RIM
+static qboolean G_CoopSpotOffRim( const gentity_t *ent, const vec3_t org ) {
+	const float floorZ = org[2] + ent->mins[2];
+	for ( int a = -1; a < 8; a++ ) {
+		vec3_t start, end;
+		VectorCopy( org, start );
+		if ( a >= 0 ) {
+			const float yaw = DEG2RAD( a * 45.0f );
+			start[0] += cosf( yaw ) * COOP_SPOT_RIM;
+			start[1] += sinf( yaw ) * COOP_SPOT_RIM;
+		}
+		VectorSet( end, start[0], start[1], floorZ - COOP_SPOT_LEDGE );
+		trace_t tr;
+		// bodies are no ground; lava and slime are no ground
+		gi.trace( &tr, start, vec3_origin, vec3_origin, end, ent->s.number,
+			( MASK_PLAYERSOLID & ~CONTENTS_BODY ) | CONTENTS_LAVA | CONTENTS_SLIME, G2_NOCOLLIDE, 0 );
+		if ( tr.startsolid || tr.allsolid ) {
+			if ( a < 0 ) {
+				return qfalse;
+			}
+			continue;		// a wall there, not a drop
+		}
+		if ( tr.fraction >= 1.0f || ( tr.contents & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
+}
+
+static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, const vec3_t spot, float lowest ) {
 	trace_t tr;
-	if ( ent->s.number == 0 && G_CoopNearDanger( spot ) ) {
-		return qfalse;		// the world hurt us here lately (a fire lane, an explosion)
+	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) ) ) {
+		return qfalse;		// the world hurt us here lately (a fire lane, an explosion, a pit's edge), or a revive here died at once
 	}
 	// from is inside the body standing at it (inside): that body must not block the way out; ours is unlinked
 	gi.trace( &tr, from, ent->mins, ent->maxs, spot, inside, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
@@ -70,10 +106,28 @@ static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, c
 		|| ( gi.pointcontents( tr.endpos, ent->s.number ) & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) ) {
 		return qfalse;
 	}
-	// where we land, not inside a hazard that hurts a player and is on (an off trigger_hurt is unlinked or inactive)
+	if ( tr.plane.normal[2] < MIN_WALK_NORMAL ) {
+		return qfalse;		// too steep to stand on: we would slide
+	}
+	if ( tr.entityNum < ENTITYNUM_WORLD && ( g_entities[tr.entityNum].client || g_entities[tr.entityNum].s.eType == ET_PLAYER ) ) {
+		return qfalse;		// on someone's head
+	}
+	if ( tr.endpos[2] < lowest ) {
+		return qfalse;		// far below the partner's floor: a beam or a ledge under the edge it stands at
+	}
+	if ( !G_CoopSpotOffRim( ent, tr.endpos ) ) {
+		return qfalse;		// at a drop edge: the box catches the rim, the first step falls
+	}
+	// where we land, not inside or right above a hazard that hurts a player and is on (an off trigger_hurt is
+	// unlinked or inactive)
 	vec3_t mins, maxs;
 	VectorAdd( tr.endpos, ent->mins, mins );
 	VectorAdd( tr.endpos, ent->maxs, maxs );
+	mins[0] -= COOP_SPOT_RIM - ent->maxs[0];
+	mins[1] -= COOP_SPOT_RIM - ent->maxs[1];
+	maxs[0] += COOP_SPOT_RIM - ent->maxs[0];
+	maxs[1] += COOP_SPOT_RIM - ent->maxs[1];
+	mins[2] -= COOP_SPOT_HURT_NEAR;
 	gentity_t *touch[MAX_GENTITIES];
 	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
 	for ( int i = 0; i < num; i++ ) {
@@ -83,12 +137,14 @@ static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, c
 			return qfalse;
 		}
 	}
+	g_coopSpotFloor = tr;
 	return qtrue;
 }
 
 // a free spot near org, qfalse when there is none
 qboolean G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out ) {
-	static const float dists[] = { 64, 96, 128 };
+	// the stricter spots (no rim, no ledge) need more to choose from: every other ring turned half a step
+	static const float dists[] = { 64, 96, 128, 160 };
 	vec3_t from;
 	VectorCopy( org, from );
 	from[2] += 8;
@@ -104,12 +160,18 @@ qboolean G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out ) {
 			break;
 		}
 	}
+	// the partner's floor (in the air: where it will land); ours may be a step or two lower, no more
+	trace_t tr;
+	vec3_t down;
+	VectorSet( down, org[0], org[1], org[2] - 512 );
+	gi.trace( &tr, org, ent->mins, ent->maxs, down, inside, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+	const float lowest = ( tr.startsolid || tr.allsolid || tr.fraction >= 1.0f ? org[2] : tr.endpos[2] ) - COOP_SPOT_BELOW;
 	qboolean found = qfalse;
 	for ( size_t d = 0; d < ARRAY_LEN( dists ) && !found; d++ ) {
 		for ( int a = 0; a < 8; a++ ) {
-			const float yaw = DEG2RAD( a * 45.0f );
+			const float yaw = DEG2RAD( a * 45.0f + ( d & 1 ? 22.5f : 0.0f ) );
 			vec3_t spot = { from[0] + cosf( yaw ) * dists[d], from[1] + sinf( yaw ) * dists[d], from[2] };
-			if ( G_CoopSpotFree( ent, from, inside, spot ) ) {
+			if ( G_CoopSpotFree( ent, from, inside, spot, lowest ) ) {
 				VectorCopy( spot, out );
 				found = qtrue;
 				break;
@@ -142,6 +204,17 @@ void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 	PlayerStateToEntityState( &ent->client->ps, &ent->s );
 	gi.linkentity( ent );
 	gi.Printf( "COOP: moved next to the partner (%.0f %.0f %.0f)\n", spot[0], spot[1], spot[2] );
+	if ( !G_CoopOntoPartner() || ent->s.number != 0 ) {
+		// what we stand on there: the box's floor, and what is under our middle (a rim: far below, or nothing)
+		trace_t mid;
+		vec3_t down;
+		VectorSet( down, spot[0], spot[1], spot[2] - 2048 );
+		gi.trace( &mid, spot, vec3_origin, vec3_origin, down, ent->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+		gi.Printf( "COOP: the spot's floor: box at %.0f %.0f %.0f normal %.2f %.2f %.2f entity %d; under the middle %.0f below\n",
+			g_coopSpotFloor.endpos[0], g_coopSpotFloor.endpos[1], g_coopSpotFloor.endpos[2], g_coopSpotFloor.plane.normal[0],
+			g_coopSpotFloor.plane.normal[1], g_coopSpotFloor.plane.normal[2], g_coopSpotFloor.entityNum,
+			mid.fraction < 1.0f ? spot[2] - mid.endpos[2] : 2048.0f );
+	}
 }
 
 // ---------------------------------------------------------------- character
