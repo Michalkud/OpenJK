@@ -454,6 +454,56 @@ static void Links_DoorsOut( qboolean out ) {
 	linkNumDoors = 0;
 }
 
+// A lift's top at one of its stops (0 pos1, 1 pos2): the centre, at a standing player's origin height
+void BotLinks_MoverTop( const gentity_t *ent, int stop, vec3_t top ) {
+	const float *pos = stop ? ent->pos2 : ent->pos1;
+	top[0] = ( ent->absmin[0] + ent->absmax[0] ) * 0.5f + pos[0] - ent->currentOrigin[0];
+	top[1] = ( ent->absmin[1] + ent->absmax[1] ) * 0.5f + pos[1] - ent->currentOrigin[1];
+	top[2] = ent->absmax[2] + pos[2] - ent->currentOrigin[2] + LINK_ORIGIN_UP;
+}
+
+// RIDE links: func_door and func_plat lifts (the two stops more than 48 apart in height and less than 16 across:
+// a door that slides up has no waypoint on its top), between the nearest waypoint at each stop's top, both ways
+static int Links_AddRides( int count, vec3_t *pos ) {
+	int made = 0;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( !ent->inuse || !ent->classname || ( ent->flags & FL_TEAMSLAVE )
+			|| ( Q_stricmp( ent->classname, "func_door" ) && Q_stricmp( ent->classname, "func_plat" ) ) ) {
+			continue;
+		}
+		const float across = (float)sqrt( ( ent->pos2[0] - ent->pos1[0] ) * ( ent->pos2[0] - ent->pos1[0] )
+			+ ( ent->pos2[1] - ent->pos1[1] ) * ( ent->pos2[1] - ent->pos1[1] ) );
+		if ( fabs( ent->pos2[2] - ent->pos1[2] ) <= 48 || across >= 16 ) {
+			continue;
+		}
+		int node[2] = { -1, -1 };
+		vec3_t top[2];
+		for ( int s = 0; s < 2; s++ ) {
+			BotLinks_MoverTop( ent, s, top[s] );
+			// within 96 of the top's area (a big lift has its waypoints off its centre), at that stop's height +-48
+			const float hx = ( ent->absmax[0] - ent->absmin[0] ) * 0.5f, hy = ( ent->absmax[1] - ent->absmin[1] ) * 0.5f;
+			float best = 96 * 96;
+			for ( int n = 0; n < count; n++ ) {
+				const float dx = (float)fabs( pos[n][0] - top[s][0] ) - hx, dy = (float)fabs( pos[n][1] - top[s][1] ) - hy;
+				const float d = ( dx > 0 ? dx * dx : 0 ) + ( dy > 0 ? dy * dy : 0 );
+				if ( d <= best && fabs( pos[n][2] - top[s][2] ) <= 48 ) {
+					best = d;
+					node[s] = n;
+				}
+			}
+		}
+		if ( node[0] < 0 || node[1] < 0 || node[0] == node[1] ) {
+			continue;
+		}
+		const float flat = (float)sqrt( DistanceHorizontalSquared( pos[node[0]], pos[node[1]] ) ) + fabs( top[1][2] - top[0][2] );
+		const float cost = CoopMove_Cost( COOP_LINK_RIDE, flat, top[1][2] - top[0][2], 0 );
+		made += BotLinks_Add( node[0], node[1], COOP_LINK_RIDE, 0, i, cost, top[0], 0 ) ? 1 : 0;
+		made += BotLinks_Add( node[1], node[0], COOP_LINK_RIDE, 0, i, cost, top[1], 0 ) ? 1 : 0;
+	}
+	return made;
+}
+
 void BotLinks_Build( gentity_t *self ) {
 	const int count = navigator.GetNumNodes();
 	if ( count == botLinksNodes && !Q_stricmp( botLinksMap, level.mapname ) ) {
@@ -531,9 +581,11 @@ void BotLinks_Build( gentity_t *self ) {
 		}
 	}
 	Links_DoorsOut( qfalse );
+	const int rides = Links_AddRides( count, pos );
+	made += rides;
 	const int ms = gi.Milliseconds() - start;
-	gi.Printf( "BOT: links: %d measured in %d ms; graph pieces %d, with links %d (no Force) (%d waypoint pairs, %d traces)\n",
-		made, ms, pieces, Links_Pieces( qtrue, 0 ), pairs, linkTraces );
+	gi.Printf( "BOT: links: %d measured in %d ms; graph pieces %d, with links %d (no Force) (%d waypoint pairs, %d traces, %d rides)\n",
+		made, ms, pieces, Links_Pieces( qtrue, 0 ), pairs, linkTraces, rides );
 }
 
 // A player standing off the graph (no clear walk to any waypoint: on a ledge, a deck the NPCs never walk):

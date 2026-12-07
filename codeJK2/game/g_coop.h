@@ -157,4 +157,5 @@ void		G_CoopBotTap_f( void );									// console: bot_tap <button> [msec]
 void		G_CoopBotStop_f( void );								// console: bot_stop
 void		G_CoopBotWeapon_f( void );								// console: bot_weapon <n>
 void		G_CoopBotLinks_f( void );								// console: bot_links <file>
+void		G_CoopBotRide_f( void );								// console: bot_ride <entity|targetname> <x> <y> <z>
 void		G_CoopBotDump_f( void );								// console: bot_dump <file>						// the entity of the last coop_dropitem, -1: none
