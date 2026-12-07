@@ -4180,7 +4180,10 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 	TIMER_Clear( self );
 
 	// Set pending objectives to failed
-	OBJ_SetPendingObjectives(self);
+	if ( !( self->s.number == 0 && G_CoopPartnerAlive() ) )
+	{//coop: our player waits for a respawn while the partner lives, the mission goes on
+		OBJ_SetPendingObjectives(self);
+	}
 
 	gi.linkentity (self);
 
