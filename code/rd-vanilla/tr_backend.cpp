@@ -1524,6 +1524,54 @@ void RB_ShowImages( void ) {
 
 /*
 =============
+RB_StreamFrame
+
+Coop bot dashboard: every r_streamMsec the finished back buffer is written as a JPEG to the
+file named by r_streamFile (written to <file>.tmp, then renamed, so a reader never sees half a frame).
+Off unless r_streamFile is set.
+=============
+*/
+byte *RB_ReadPixels( int x, int y, int width, int height, size_t *offset, int *padlen );
+static void RB_StreamFrame( void ) {
+	static cvar_t *r_streamFile, *r_streamMsec, *r_streamQuality;
+	static int nextTime;
+	if ( !r_streamFile ) {
+		r_streamFile = ri.Cvar_Get( "r_streamFile", "", 0 );
+		r_streamMsec = ri.Cvar_Get( "r_streamMsec", "200", 0 );
+		r_streamQuality = ri.Cvar_Get( "r_streamQuality", "60", 0 );
+	}
+	if ( !r_streamFile->string[0] ) {
+		return;
+	}
+	const int now = ri.Milliseconds();
+	if ( now < nextTime ) {
+		return;
+	}
+	nextTime = now + ( r_streamMsec->integer > 20 ? r_streamMsec->integer : 20 );
+
+	const int width = glConfig.vidWidth, height = glConfig.vidHeight;
+	size_t offset = 0;
+	int padlen = 0;
+	qglReadBuffer( GL_BACK );
+	byte *pixels = RB_ReadPixels( 0, 0, width, height, &offset, &padlen );
+	const size_t bufSize = (size_t)width * height * 3 + 4096;
+	byte *jpg = (byte *)R_Malloc( bufSize, TAG_TEMP_WORKSPACE, qfalse );
+	const size_t len = RE_SaveJPGToBuffer( jpg, bufSize, r_streamQuality->integer, width, height, pixels + offset, padlen, false );
+
+	char tmpName[MAX_OSPATH];
+	Com_sprintf( tmpName, sizeof( tmpName ), "%s.tmp", r_streamFile->string );
+	FILE *f = fopen( tmpName, "wb" );
+	if ( f ) {
+		fwrite( jpg, 1, len, f );
+		fclose( f );
+		rename( tmpName, r_streamFile->string );
+	}
+	R_Free( jpg );
+	R_Free( pixels );
+}
+
+/*
+=============
 RB_SwapBuffers
 
 =============
@@ -1567,6 +1615,8 @@ const void	*RB_SwapBuffers( const void *data ) {
 	}
 
     GLimp_LogComment( "***************** RB_SwapBuffers *****************\n\n\n" );
+
+	RB_StreamFrame();
 
 	ri.WIN_Present(&window);
 
