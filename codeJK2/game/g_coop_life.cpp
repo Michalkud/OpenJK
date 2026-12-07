@@ -157,6 +157,15 @@ void G_CoopNoteDeathObjectives( const gentity_t *ent ) {
 	}
 }
 
+// A dead player's gun: SP drops it (TossClientItems, count 0, never freed) because a death ends the game.
+// A coop player is revived with every weapon it had (G_CoopRevive), so the drop would only be a copy, and one
+// per death stays for good: deaths in a loop filled the map (kejim_post, G_Spawn: no free entities). The
+// saber and a primed thermal still go as in SP; a living player's drop (a script's "drop", a disarm) too.
+qboolean G_CoopKeepsDeathWeapon( const gentity_t *self ) {
+	return (qboolean)( g_coopMode != COOP_MODE_SOLO && self && self->s.number < MAX_CLIENTS && self->client
+		&& self->health <= 0 );
+}
+
 // ...and the revive puts those back to pending; the host tells the guest again
 static void G_CoopUndoDeathObjectives( gentity_t *ent ) {
 	int restored = 0;
