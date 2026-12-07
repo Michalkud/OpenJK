@@ -179,6 +179,10 @@ static void G_CoopCmd_Drop( void ) {		// guest
 		return;
 	}
 	gitem_t *item = &bg_itemlist[index];
+	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game: the drop is the host's only
+		gi.Printf( "COOP: %s (pair %d) not dropped here, no free entity\n", item->classname, id );
+		return;
+	}
 	vec3_t origin = { (float)atof( gi.argv( 5 ) ), (float)atof( gi.argv( 6 ) ), (float)atof( gi.argv( 7 ) ) };
 	vec3_t velocity = { (float)atof( gi.argv( 8 ) ), (float)atof( gi.argv( 9 ) ), (float)atof( gi.argv( 10 ) ) };
 	gentity_t *dropped = G_CoopDropCopy( item, atoi( gi.argv( 4 ) ), origin, velocity, id );
