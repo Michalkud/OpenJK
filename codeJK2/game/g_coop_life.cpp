@@ -29,6 +29,7 @@ extern bool		in_camera;
 #define COOP_DANGER_SPOTS		8
 #define COOP_DANGER_MS			45000	// a few respawn cycles (coop_respawnDelay 10 s and the death): two bad spots don't take turns
 #define COOP_DANGER_RADIUS		96.0f
+#define COOP_EDGE_RADIUS		48.0f	// a pit's edge we fell over: that bit of the edge, not the walkway next to it
 
 static cvar_t	*coop_respawnDelay;
 static int		g_coopDeathTime;		// level.time our player died, 0 alive
@@ -41,6 +42,7 @@ static qboolean	g_coopObjectivesSent;	// host: the guest in the world has our ob
 static byte		g_coopDeathFailed[MAX_MISSION_OBJ];	// pending objectives our player's death failed (a revive undoes it)
 static int		g_coopNoSpotSince;		// the respawn has been waiting for a free spot next to the partner since
 static qboolean	g_coopOnto;				// G_CoopRevive: onto the partner, not next to it
+static qboolean	g_coopRevivedOnto;		// our last revive was onto the partner (until the next one)
 
 #define COOP_NO_SPOT_MS		3000		// then onto the partner: a scripted ride or a tight corridor may never free a spot
 
@@ -65,15 +67,26 @@ typedef struct {
 static coopDanger_t	g_coopDanger[COOP_DANGER_SPOTS];	// where the world hurt our player lately
 static int			g_coopDangerNext;
 
-// A revive that died right away was put somewhere bad (a rim, a fire lane): no revive goes there again this level
+// A revive that the world killed right there, at once, was put somewhere bad (a rim, a fire lane): no revive goes
+// there for a while. A death after walking away from the spot says nothing about the spot.
 #define COOP_BAD_SPOTS			16
 #define COOP_BAD_SPOT_MS		10000	// a death this soon after a revive
-#define COOP_BAD_SPOT_RADIUS	48.0f	// the spots next to the partner are 49+ apart: this one, not its neighbours
-static vec3_t		g_coopBadSpot[COOP_BAD_SPOTS];
-static int			g_coopBadSpots;		// how many were ever noted (the ring keeps the last COOP_BAD_SPOTS)
+#define COOP_BAD_SPOT_RADIUS	48.0f	// in 2D: the spot itself, not all of the ring next to the partner (its neighbours are 44-98 away)
+#define COOP_BAD_SPOT_HEIGHT	48.0f	// and this close in height (a partner mid-jump looks from higher up)
+#define COOP_BAD_SPOT_LIFE		120000	// then the spot may be tried again: the world changes (a ramp, a fire that went out)
+#define COOP_WORLD_DEATH_MS		500		// the world hurt us this close to the death: the world killed us
+typedef struct {
+	vec3_t		org;
+	int			time;					// level.time it was barred
+	qboolean	used;
+} coopBadSpot_t;
+static coopBadSpot_t	g_coopBadSpot[COOP_BAD_SPOTS];
+static int			g_coopBadSpotNext;
 static vec3_t		g_coopReviveSpot;
 static int			g_coopReviveTime;	// level.time of our last revive next to the partner, 0 none
 static int			g_coopDiedAt;		// level.time our player's health went to 0, 0 alive
+static vec3_t		g_coopDiedOrg;		// where it died
+static int			g_coopWorldHitTime;	// level.time the world (not a character) last hurt our player
 static qboolean		g_coopWasAlive;
 
 // A pit kills at its bottom, but the danger is where we fell from: our last place on the ground
@@ -96,13 +109,16 @@ void G_CoopLifeInit( void ) {
 	memset( g_coopDeathFailed, 0, sizeof( g_coopDeathFailed ) );
 	g_coopNoSpotSince = 0;
 	g_coopOnto = qfalse;
+	g_coopRevivedOnto = qfalse;
 	g_coopThrowKnown = -1;
 	g_coopNearPending = qfalse;
 	memset( g_coopDanger, 0, sizeof( g_coopDanger ) );
 	g_coopDangerNext = 0;
-	g_coopBadSpots = 0;
+	memset( g_coopBadSpot, 0, sizeof( g_coopBadSpot ) );
+	g_coopBadSpotNext = 0;
 	g_coopReviveTime = 0;
 	g_coopDiedAt = 0;
+	g_coopWorldHitTime = 0;
 	g_coopWasAlive = qfalse;
 	g_coopLastGroundSet = qfalse;
 	g_coopFallTime = 0;
@@ -135,11 +151,15 @@ static qboolean G_CoopIsCharacter( const gentity_t *ent ) {
 }
 
 // qtrue when it is a new spot
+static float G_CoopDangerRadius( const coopDanger_t *d ) {
+	return d->edge ? COOP_EDGE_RADIUS : COOP_DANGER_RADIUS;
+}
+
 static qboolean G_CoopAddDanger( const vec3_t org, qboolean edge ) {
 	for ( int i = 0; i < COOP_DANGER_SPOTS; i++ ) {
 		coopDanger_t *d = &g_coopDanger[i];
 		if ( G_CoopDangerLive( d ) && d->edge == edge
-			&& DistanceSquared( d->org, org ) < COOP_DANGER_RADIUS * COOP_DANGER_RADIUS * 0.25f ) {
+			&& DistanceSquared( d->org, org ) < G_CoopDangerRadius( d ) * G_CoopDangerRadius( d ) * 0.25f ) {
 			d->time = level.time;		// the same spot again (a burst is many hits): older spots stay known
 			return qfalse;
 		}
@@ -158,11 +178,14 @@ void G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const 
 		|| G_CoopIsCharacter( attacker ) || G_CoopIsCharacter( inflictor ) ) {
 		return;
 	}
+	g_coopWorldHitTime = level.time;
 	if ( mod == MOD_FALLING ) {
 		// a hard landing is no place to avoid; a pit's falling trigger_hurt is, at the edge we fell over: the first
 		// hit names it, the rest of the fall (the shield lets us land alive at the bottom) does not move it
 		if ( inflictor && inflictor->classname && !Q_stricmp( inflictor->classname, "trigger_hurt" ) ) {
-			if ( !g_coopFallTime && g_coopLastGroundSet && G_CoopAddDanger( g_coopLastGround, qtrue ) ) {
+			// not after a revive onto the partner: that edge is the partner's own place, which keeps the spots
+			// next to it barred for good if every fall from there renews it
+			if ( !g_coopFallTime && g_coopLastGroundSet && !g_coopRevivedOnto && G_CoopAddDanger( g_coopLastGround, qtrue ) ) {
 				gi.Printf( "COOP: fell into a pit from (%.0f %.0f %.0f), placing us keeps away from there\n",
 					g_coopLastGround[0], g_coopLastGround[1], g_coopLastGround[2] );
 			}
@@ -181,6 +204,7 @@ static void G_CoopTrackGround( const gentity_t *self ) {
 	const qboolean alive = (qboolean)( self->health > 0 );
 	if ( g_coopWasAlive && !alive ) {
 		g_coopDiedAt = level.time;
+		VectorCopy( self->currentOrigin, g_coopDiedOrg );
 	}
 	g_coopWasAlive = alive;
 	if ( !alive || self->client->ps.groundEntityNum == ENTITYNUM_NONE ) {
@@ -194,38 +218,57 @@ static void G_CoopTrackGround( const gentity_t *self ) {
 	g_coopLastGroundSet = qtrue;
 }
 
-// placing our player: a revive there died right away this level
+static qboolean G_CoopSpotsMatch( const vec3_t a, const vec3_t b ) {
+	const float dx = a[0] - b[0], dy = a[1] - b[1];
+	return (qboolean)( dx * dx + dy * dy < COOP_BAD_SPOT_RADIUS * COOP_BAD_SPOT_RADIUS && fabsf( a[2] - b[2] ) < COOP_BAD_SPOT_HEIGHT );
+}
+
+// placing our player: a revive there was killed by the world right there, lately
 qboolean G_CoopBadSpot( const vec3_t spot ) {
-	const int n = g_coopBadSpots < COOP_BAD_SPOTS ? g_coopBadSpots : COOP_BAD_SPOTS;
-	for ( int i = 0; i < n; i++ ) {
-		if ( DistanceSquared( g_coopBadSpot[i], spot ) < COOP_BAD_SPOT_RADIUS * COOP_BAD_SPOT_RADIUS ) {
+	for ( int i = 0; i < COOP_BAD_SPOTS; i++ ) {
+		const coopBadSpot_t *b = &g_coopBadSpot[i];
+		if ( b->used && b->time <= level.time && level.time - b->time < COOP_BAD_SPOT_LIFE && G_CoopSpotsMatch( b->org, spot ) ) {
 			return qtrue;
 		}
 	}
 	return qfalse;
 }
 
-// G_CoopRespawnThink, the first frame dead: a revive that died this soon marks its spot
+// G_CoopRespawnThink, the first frame dead: a revive the world killed soon and right there marks its spot
 static void G_CoopNoteReviveDeath( void ) {
-	const int lived = ( g_coopDiedAt ? g_coopDiedAt : level.time ) - g_coopReviveTime;
-	if ( !g_coopReviveTime || lived < 0 || lived >= COOP_BAD_SPOT_MS ) {
-		g_coopReviveTime = 0;
+	const int diedAt = g_coopDiedAt ? g_coopDiedAt : level.time;
+	const int lived = diedAt - g_coopReviveTime;
+	const qboolean judged = (qboolean)( g_coopReviveTime && lived >= 0 && lived < COOP_BAD_SPOT_MS );
+	g_coopReviveTime = 0;
+	if ( !judged ) {
 		return;
 	}
-	g_coopReviveTime = 0;
+	// the world killed us (a fall, a hurt, a fire), not a character, and where we stood last (a fall: the edge we
+	// went over) or where we died is the spot: a bot that walked away and fell elsewhere did not die of the spot
+	const qboolean world = (qboolean)( g_coopWorldHitTime && diedAt >= g_coopWorldHitTime && diedAt - g_coopWorldHitTime <= COOP_WORLD_DEATH_MS );
+	const qboolean here = (qboolean)( ( g_coopLastGroundSet && G_CoopSpotsMatch( g_coopLastGround, g_coopReviveSpot ) )
+		|| G_CoopSpotsMatch( g_coopDiedOrg, g_coopReviveSpot ) );
+	if ( !world || !here ) {
+		gi.Printf( "COOP: died %.1f s after the revive at (%.0f %.0f %.0f), %s: the spot stays allowed\n", lived / 1000.0f,
+			g_coopReviveSpot[0], g_coopReviveSpot[1], g_coopReviveSpot[2], !world ? "not by the world" : "away from it" );
+		return;
+	}
 	if ( G_CoopBadSpot( g_coopReviveSpot ) ) {
 		return;
 	}
-	VectorCopy( g_coopReviveSpot, g_coopBadSpot[g_coopBadSpots % COOP_BAD_SPOTS] );
-	g_coopBadSpots++;
-	gi.Printf( "COOP: died %.1f s after the revive at (%.0f %.0f %.0f), no revive goes there again this level\n",
-		lived / 1000.0f, g_coopReviveSpot[0], g_coopReviveSpot[1], g_coopReviveSpot[2] );
+	coopBadSpot_t *b = &g_coopBadSpot[g_coopBadSpotNext];
+	g_coopBadSpotNext = ( g_coopBadSpotNext + 1 ) % COOP_BAD_SPOTS;
+	VectorCopy( g_coopReviveSpot, b->org );
+	b->time = level.time;
+	b->used = qtrue;
+	gi.Printf( "COOP: the world killed us %.1f s after the revive at (%.0f %.0f %.0f), right there: no revive goes there for %d s\n",
+		lived / 1000.0f, g_coopReviveSpot[0], g_coopReviveSpot[1], g_coopReviveSpot[2], COOP_BAD_SPOT_LIFE / 1000 );
 }
 
 static qboolean G_CoopNearDangerOf( const vec3_t spot, qboolean edges ) {
 	for ( int i = 0; i < COOP_DANGER_SPOTS; i++ ) {
 		const coopDanger_t *d = &g_coopDanger[i];
-		if ( G_CoopDangerLive( d ) && ( edges || !d->edge ) && DistanceSquared( d->org, spot ) < COOP_DANGER_RADIUS * COOP_DANGER_RADIUS ) {
+		if ( G_CoopDangerLive( d ) && ( edges || !d->edge ) && DistanceSquared( d->org, spot ) < G_CoopDangerRadius( d ) * G_CoopDangerRadius( d ) ) {
 			return qtrue;
 		}
 	}
@@ -342,6 +385,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	G_CoopTeleportNear( ent, near );
 	g_coopShieldUntil = level.time + COOP_RESPAWN_SHIELD_MS;
 	g_coopReviveTime = g_coopOnto ? 0 : level.time;		// onto the partner is no spot of ours to judge
+	g_coopRevivedOnto = g_coopOnto;
 	VectorCopy( ent->currentOrigin, g_coopReviveSpot );
 	VectorCopy( ent->currentOrigin, g_coopLastGround );	// a fall from here starts here, not where the body lies
 	g_coopLastGroundSet = qtrue;
