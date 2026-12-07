@@ -144,8 +144,11 @@ static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, c
 	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
 	for ( int i = 0; i < num; i++ ) {
 		const gentity_t *hurt = touch[i];
+		// as hurt_touch: on, hurts players, not used up (a wait < 0 trigger clears its touch after the first hit);
+		// and its brush, not its bounding box (a pit's trigger under a whole room boxes in the walkways above it)
 		if ( hurt->classname && !Q_stricmp( hurt->classname, "trigger_hurt" ) && !( hurt->svFlags & SVF_INACTIVE )
-			&& hurt->damage > 0 && !( hurt->NPC_targetname && hurt->NPC_targetname[0] ) ) {	// hurt_touch
+			&& hurt->e_TouchFunc == touchF_hurt_touch && hurt->damage > 0 && !( hurt->NPC_targetname && hurt->NPC_targetname[0] )
+			&& gi.EntityContact( mins, maxs, hurt ) ) {
 			return qfalse;
 		}
 	}
