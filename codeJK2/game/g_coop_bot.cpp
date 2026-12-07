@@ -29,7 +29,9 @@ static cvar_t	*bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fi
 #define BOT_GOAL_MOVING		1
 #define BOT_GOAL_ARRIVED	2
 #define BOT_GOAL_STUCK		3
-static const char *botGoalNames[] = { "none", "moving", "arrived", "stuck" };
+#define BOT_GOAL_NOPATH		4		// the waypoints do not connect us to the goal: no point in pushing at a wall
+#define BOT_MAX_PATH		256
+static const char *botGoalNames[] = { "none", "moving", "arrived", "stuck", "unreachable" };
 
 static struct {
 	// goal
@@ -41,7 +43,18 @@ static struct {
 	vec3_t		progressFrom;		// where we were at progressTime (stuck detection)
 	int			progressTime;
 	int			hops;				// waypoints passed on the way
-	char		how[16];			// "direct" / "nav" / "blind": how the current step is steered
+	char		how[16];			// "direct" / "nav": how the current step is steered
+	int			path[BOT_MAX_PATH];	// waypoints from here to the goal, in order
+	int			pathLen, pathAt;
+	int			nextLookahead;
+	int			nextPlan;			// no replanning before this time
+	int			stallSince;			// when we last made real progress (unstick ladder)
+	int			stallStep;
+	int			strafeUntil, strafeDir;
+	int			faceMoveUntil;		// look where we walk even with an enemy in sight (pressing use on a door)
+	int			blockNum;			// what is in our way, ENTITYNUM_NONE
+	int			nextProbe;
+	int			fightSince, fightEnemy;	// how long we have stood fighting this one
 	// look
 	qboolean	lookSet;
 	vec3_t		look;
@@ -51,6 +64,7 @@ static struct {
 	int			jumpUntil;
 	int			crouchUntil;
 	int			weapon;				// 0: leave it
+	qboolean	weaponForced;		// bot_weapon chose it, the bot does not pick
 	// fight
 	int			enemy;				// entity we shoot at, ENTITYNUM_NONE
 	int			shots;
@@ -83,6 +97,8 @@ void G_CoopBotInit( void ) {
 	memset( &bot, 0, sizeof( bot ) );
 	bot.enemy = ENTITYNUM_NONE;
 	bot.goalNode = NODE_NONE;
+	bot.blockNum = ENTITYNUM_NONE;
+	bot.fightEnemy = ENTITYNUM_NONE;
 }
 
 static qboolean Bot_On( void ) {
@@ -90,6 +106,9 @@ static qboolean Bot_On( void ) {
 }
 
 // ---------------------------------------------------------------- navigation
+// The map's waypoint graph (the one NPCs use) is searched for a whole route once, when the goal is set
+// or after we were pushed off it. The bot then walks it node by node and never asks "which hop next",
+// so it cannot flip between two nodes. No route: the goal is reported unreachable at once.
 
 static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t to ) {
 	trace_t tr;
@@ -99,7 +118,22 @@ static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t 
 	VectorCopy( from, a );
 	VectorCopy( to, b );
 	gi.trace( &tr, a, mins, playerMaxs, b, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
-	return (qboolean)( tr.fraction >= 0.98f && !tr.startsolid );
+	if ( tr.fraction < 0.98f || tr.startsolid ) {
+		return qfalse;
+	}
+	// and there is floor along the way: no walking off a ledge because the air is clear
+	for ( int k = 1; k <= 3; k++ ) {
+		vec3_t mid, down;
+		VectorSubtract( b, a, mid );
+		VectorMA( a, k / 4.0f, mid, mid );
+		VectorCopy( mid, down );
+		down[2] -= 96;
+		gi.trace( &tr, mid, NULL, NULL, down, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+		if ( tr.fraction >= 1.0f ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
 }
 
 static int Bot_NearestNode( gentity_t *self, const vec3_t point, qboolean needClear ) {
@@ -109,12 +143,13 @@ static int Bot_NearestNode( gentity_t *self, const vec3_t point, qboolean needCl
 	for ( int i = 0; i < count; i++ ) {
 		vec3_t pos;
 		navigator.GetNodePosition( i, pos );
-		const float d = DistanceSquared( pos, point );
+		float d = DistanceSquared( pos, point );
+		d += 9.0f * ( pos[2] - point[2] ) * ( pos[2] - point[2] );	// a node on another floor is not near
 		if ( d < bestAnyDist ) {
 			bestAnyDist = d;
 			bestAny = i;
 		}
-		if ( d < bestDist && d < 1024.0f * 1024.0f && Bot_ClearWalk( self, point, pos ) ) {
+		if ( d < bestDist && d < 900.0f * 900.0f && Bot_ClearWalk( self, point, pos ) ) {
 			bestDist = d;
 			best = i;
 		}
@@ -122,58 +157,172 @@ static int Bot_NearestNode( gentity_t *self, const vec3_t point, qboolean needCl
 	return ( best != NODE_NONE || needClear ) ? best : bestAny;
 }
 
+// shortest route over the waypoint graph (Dijkstra, the graphs have a few hundred nodes). qfalse: none
+static qboolean Bot_PlanPath( int from, int to ) {
+	static float cost[1024];
+	static short prev[1024];
+	static byte done[1024];
+	const int count = navigator.GetNumNodes();
+	bot.pathLen = bot.pathAt = 0;
+	if ( from < 0 || to < 0 || from >= count || to >= count || count > 1024 ) {
+		return qfalse;
+	}
+	for ( int i = 0; i < count; i++ ) {
+		cost[i] = 1e12f;
+		prev[i] = -1;
+		done[i] = 0;
+	}
+	cost[from] = 0;
+	for ( ;; ) {
+		int cur = -1;
+		for ( int i = 0; i < count; i++ ) {
+			if ( !done[i] && cost[i] < 1e11f && ( cur < 0 || cost[i] < cost[cur] ) ) {
+				cur = i;
+			}
+		}
+		if ( cur < 0 || cur == to ) {
+			break;
+		}
+		done[cur] = 1;
+		vec3_t a;
+		navigator.GetNodePosition( cur, a );
+		const int edges = navigator.GetNodeNumEdges( cur );
+		for ( int e = 0; e < edges; e++ ) {
+			const int other = navigator.GetNodeEdge( cur, e );
+			if ( other < 0 || other >= count || done[other] ) {
+				continue;
+			}
+			vec3_t b;
+			navigator.GetNodePosition( other, b );
+			const float c = cost[cur] + Distance( a, b );
+			if ( c < cost[other] ) {
+				cost[other] = c;
+				prev[other] = (short)cur;
+			}
+		}
+	}
+	if ( cost[to] >= 1e11f ) {
+		return qfalse;
+	}
+	int length = 0;
+	for ( int n = to; n >= 0; n = prev[n] ) {
+		length++;
+	}
+	if ( length > BOT_MAX_PATH ) {
+		return qfalse;
+	}
+	bot.pathLen = length;
+	for ( int n = to, k = length - 1; n >= 0; n = prev[n], k-- ) {
+		bot.path[k] = n;
+	}
+	return qtrue;
+}
+
+// a route from where we stand to the goal; sets the goal's status
+static void Bot_Plan( gentity_t *self ) {
+	bot.pathLen = bot.pathAt = 0;
+	bot.nextPlan = level.time + 1500;
+	if ( Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
+		Q_strncpyz( bot.how, "direct", sizeof( bot.how ) );
+		return;
+	}
+	int start = Bot_NearestNode( self, self->currentOrigin, qtrue );
+	if ( start == NODE_NONE ) {
+		start = ( self->waypoint != WAYPOINT_NONE && self->waypoint >= 0 ) ? self->waypoint : Bot_NearestNode( self, self->currentOrigin, qfalse );
+	}
+	bot.goalNode = Bot_NearestNode( self, bot.goal, qfalse );
+	if ( start == NODE_NONE || bot.goalNode == NODE_NONE || !Bot_PlanPath( start, bot.goalNode ) ) {
+		bot.goalStatus = BOT_GOAL_NOPATH;
+		Bot_Event( "no route over the waypoints from %.0f %.0f %.0f to %.0f %.0f %.0f (nodes %d -> %d)",
+			self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], bot.goal[0], bot.goal[1], bot.goal[2],
+			start, bot.goalNode );
+		return;
+	}
+	Q_strncpyz( bot.how, "nav", sizeof( bot.how ) );
+}
+
 static void Bot_SetGoal( const vec3_t point, float radius ) {
 	gentity_t *self = &g_entities[0];
 	VectorCopy( point, bot.goal );
 	bot.goalRadius = radius > 8 ? radius : 48;
 	bot.goalStatus = BOT_GOAL_MOVING;
-	bot.goalNode = Bot_NearestNode( self, point, qfalse );
-	bot.goalSetTime = bot.progressTime = level.time;
+	bot.goalSetTime = bot.progressTime = bot.stallSince = level.time;
+	bot.stallStep = 0;
 	VectorCopy( self->currentOrigin, bot.progressFrom );
 	bot.hops = 0;
-	Q_strncpyz( bot.how, "direct", sizeof( bot.how ) );
+	bot.blockNum = ENTITYNUM_NONE;
+	Bot_Plan( self );
 }
 
-// where to steer right now; qfalse: arrived
+// where to steer right now
 static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 	VectorCopy( bot.goal, out );
-	if ( Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
-		Q_strncpyz( bot.how, "direct", sizeof( bot.how ) );
-		return;
+	while ( bot.pathAt < bot.pathLen ) {
+		vec3_t pos;
+		navigator.GetNodePosition( bot.path[bot.pathAt], pos );
+		if ( DistanceHorizontalSquared( self->currentOrigin, pos ) < 40 * 40 && fabs( self->currentOrigin[2] - pos[2] ) < 72 ) {
+			bot.pathAt++;		// reached this node
+			bot.hops++;
+			continue;
+		}
+		VectorCopy( pos, out );
+		break;
 	}
-	int start = self->waypoint != WAYPOINT_NONE ? self->waypoint : self->lastWaypoint;
-	if ( start == WAYPOINT_NONE || start < 0 ) {
-		start = Bot_NearestNode( self, self->currentOrigin, qtrue );
-	}
-	if ( start == NODE_NONE || start < 0 || bot.goalNode == NODE_NONE ) {
-		Q_strncpyz( bot.how, "blind", sizeof( bot.how ) );
-		return;
-	}
-	vec3_t startPos;
-	navigator.GetNodePosition( start, startPos );
-	int next = start;
-	if ( start != bot.goalNode ) {
-		next = navigator.GetBestNode( start, bot.goalNode );
-		if ( next == NODE_NONE || next < 0 ) {
-			Q_strncpyz( bot.how, "blind", sizeof( bot.how ) );		// the graph does not connect them
-			return;
+	if ( bot.pathAt < bot.pathLen && level.time >= bot.nextLookahead ) {
+		// cut corners: whatever later node (or the goal itself) we can already walk to
+		bot.nextLookahead = level.time + 250;
+		if ( Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
+			bot.pathAt = bot.pathLen;
+			VectorCopy( bot.goal, out );
+		} else {
+			const int last = bot.pathAt + 3 < bot.pathLen - 1 ? bot.pathAt + 3 : bot.pathLen - 1;
+			for ( int k = last; k > bot.pathAt; k-- ) {
+				vec3_t pos;
+				navigator.GetNodePosition( bot.path[k], pos );
+				if ( Bot_ClearWalk( self, self->currentOrigin, pos ) ) {
+					bot.hops += k - bot.pathAt;
+					bot.pathAt = k;
+					VectorCopy( pos, out );
+					break;
+				}
+			}
 		}
 	}
-	vec3_t nextPos;
-	navigator.GetNodePosition( next, nextPos );
-	Q_strncpyz( bot.how, "nav", sizeof( bot.how ) );
-	static int lastStart = NODE_NONE;
-	if ( start != lastStart ) {
-		lastStart = start;
-		bot.hops++;
+}
+
+// what stands in the way two steps ahead; presses use on doors and switches-in-the-way
+static void Bot_ProbeAhead( gentity_t *self, const vec3_t moveDir ) {
+	vec3_t start, end, mins, maxs;
+	trace_t tr;
+	VectorCopy( self->currentOrigin, start );
+	VectorMA( start, 56, moveDir, end );
+	VectorSet( mins, -12, -12, -4 );
+	VectorSet( maxs, 12, 12, 24 );
+	gi.trace( &tr, start, mins, maxs, end, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+	bot.blockNum = ENTITYNUM_NONE;
+	if ( tr.fraction >= 1.0f || tr.entityNum >= ENTITYNUM_WORLD ) {
+		return;
 	}
-	const float toStartSq = DistanceHorizontalSquared( self->currentOrigin, startPos );
-	if ( next != start && ( toStartSq < 40 * 40 || Bot_ClearWalk( self, self->currentOrigin, nextPos ) ) ) {
-		VectorCopy( nextPos, out );
-	} else if ( next == start && toStartSq < 40 * 40 ) {
-		Q_strncpyz( bot.how, "blind", sizeof( bot.how ) );			// at the last node, the goal is not walkable from it
-	} else {
-		VectorCopy( startPos, out );
+	gentity_t *hit = &g_entities[tr.entityNum];
+	bot.blockNum = tr.entityNum;
+	if ( hit->client ) {
+		// the partner or an NPC: step around it
+		if ( level.time > bot.strafeUntil ) {
+			bot.strafeDir = ( ( level.time / 1000 + self->s.number ) & 1 ) ? 1 : -1;
+			bot.strafeUntil = level.time + 500;
+		}
+		return;
+	}
+	if ( hit->classname && ( !Q_stricmp( hit->classname, "func_door" ) || !Q_stricmp( hit->classname, "func_usable" )
+		|| !Q_stricmp( hit->classname, "func_button" ) || !Q_stricmp( hit->classname, "func_breakable" ) ) ) {
+		bot.faceMoveUntil = level.time + 500;
+		if ( !Q_stricmp( hit->classname, "func_breakable" ) ) {
+			bot.tapButtons[2] = BUTTON_ATTACK;		// shoot what breaks
+			bot.tapUntil[2] = level.time + 400;
+		} else if ( ( level.time / 600 ) & 1 ) {
+			bot.tapButtons[3] = BUTTON_USE;
+			bot.tapUntil[3] = level.time + 200;
+		}
 	}
 }
 
@@ -240,6 +389,18 @@ static void Bot_AnglesTo( const vec3_t from, const vec3_t to, vec3_t angles ) {
 	angles[ROLL] = 0;
 }
 
+// the best gun we hold that has ammo; 0: keep what is in hand
+static int Bot_BestWeapon( const gclient_t *client ) {
+	static const int order[] = { WP_REPEATER, WP_BOWCASTER, WP_BLASTER, WP_FLECHETTE, WP_BRYAR_PISTOL };
+	for ( size_t i = 0; i < sizeof( order ) / sizeof( order[0] ); i++ ) {
+		const int w = order[i];
+		if ( ( client->ps.stats[STAT_WEAPONS] & ( 1 << w ) ) && client->ps.ammo[weaponData[w].ammoIndex] > 5 ) {
+			return w;
+		}
+	}
+	return ( client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ? WP_SABER : 0;
+}
+
 static void Bot_Think( void ) {
 	gentity_t *self = &g_entities[0];
 	gclient_t *client = self->client;
@@ -255,11 +416,27 @@ static void Bot_Think( void ) {
 		if ( bot_skipcin->integer && ( level.time / 400 ) % 2 ) {
 			buttons |= BUTTON_USE;
 		}
+		bot.stallSince = bot.progressTime = level.time;
 	} else if ( self->health <= 0 ) {
 		if ( ( level.time / 400 ) % 2 ) {
 			buttons |= BUTTON_ATTACK;		// respawn / continue
 		}
+		bot.stallSince = bot.progressTime = level.time;
 	} else {
+		// who to fight
+		float enemyDist = 0;
+		bot.enemy = bot_fight->integer ? Bot_PickEnemy( self, &enemyDist ) : ENTITYNUM_NONE;
+		if ( bot.enemy != bot.fightEnemy ) {
+			bot.fightEnemy = bot.enemy;
+			bot.fightSince = level.time;
+		}
+		const int gun = Bot_BestWeapon( client );
+		const qboolean saber = (qboolean)( gun == WP_SABER || client->ps.weapon == WP_SABER );
+		// Stand and fight for a while (walking spoils the aim), then press on while shooting: an enemy we
+		// cannot kill from here must not hold the bot forever. With the saber we close in instead.
+		const qboolean holdGround = (qboolean)( bot.enemy != ENTITYNUM_NONE && !saber && enemyDist < 900
+			&& level.time - bot.fightSince < 7000 );
+
 		// moving
 		vec3_t moveDir = { 0, 0, 0 };
 		qboolean moving = qfalse;
@@ -270,6 +447,9 @@ static void Bot_Think( void ) {
 				bot.goalStatus = BOT_GOAL_ARRIVED;
 				Bot_Event( "arrived at %.0f %.0f %.0f after %d ms (%d hops)", bot.goal[0], bot.goal[1], bot.goal[2],
 					level.time - bot.goalSetTime, bot.hops );
+			} else if ( holdGround ) {
+				bot.stallSince = bot.progressTime = level.time;		// fighting is not being stuck
+				VectorCopy( self->currentOrigin, bot.progressFrom );
 			} else {
 				vec3_t steer;
 				Bot_SteerPoint( self, steer );
@@ -277,32 +457,51 @@ static void Bot_Think( void ) {
 				moveDir[2] = 0;
 				VectorNormalize( moveDir );
 				moving = qtrue;
-				// stuck: under 48 units of travel in 4 seconds
-				if ( level.time - bot.progressTime > 4000 ) {
-					if ( Distance( self->currentOrigin, bot.progressFrom ) < 48 ) {
-						bot.goalStatus = BOT_GOAL_STUCK;
-						moving = qfalse;
-						Bot_Event( "stuck at %.0f %.0f %.0f on the way to %.0f %.0f %.0f (%s, %.0f left)",
-							self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
-							bot.goal[0], bot.goal[1], bot.goal[2], bot.how, flat );
+				if ( level.time >= bot.nextProbe ) {
+					bot.nextProbe = level.time + 200;
+					Bot_ProbeAhead( self, moveDir );
+				}
+				// progress: 40 units in the last second, else the unstick ladder climbs a rung
+				if ( level.time - bot.progressTime > 1000 ) {
+					if ( Distance( self->currentOrigin, bot.progressFrom ) >= 40 ) {
+						bot.stallSince = level.time;
+						bot.stallStep = 0;
+					} else {
+						const int stalled = level.time - bot.stallSince;
+						bot.stallStep++;
+						if ( stalled > 9000 ) {
+							bot.goalStatus = BOT_GOAL_STUCK;
+							moving = qfalse;
+							const gentity_t *block = bot.blockNum != ENTITYNUM_NONE ? &g_entities[bot.blockNum] : NULL;
+							Bot_Event( "stuck at %.0f %.0f %.0f on the way to %.0f %.0f %.0f (%s, %.0f left, in the way: %s %s)",
+								self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
+								bot.goal[0], bot.goal[1], bot.goal[2], bot.how, flat,
+								block && block->classname ? block->classname : "nothing seen",
+								block && block->targetname ? block->targetname : "" );
+						} else if ( bot.stallStep % 4 == 1 ) {
+							bot.strafeDir = ( bot.stallStep & 4 ) ? -1 : 1;		// slide along what holds us
+							bot.strafeUntil = level.time + 600;
+						} else if ( bot.stallStep % 4 == 2 ) {
+							bot.faceMoveUntil = level.time + 500;				// a door or a switch in the way
+							bot.tapButtons[3] = BUTTON_USE;
+							bot.tapUntil[3] = level.time + 200;
+						} else if ( bot.stallStep % 4 == 3 ) {
+							bot.jumpUntil = level.time + 250;					// something low
+						} else if ( level.time >= bot.nextPlan ) {
+							Bot_Plan( self );									// we were pushed off the route
+							if ( bot.goalStatus != BOT_GOAL_MOVING ) {
+								moving = qfalse;
+							}
+						}
 					}
 					bot.progressTime = level.time;
 					VectorCopy( self->currentOrigin, bot.progressFrom );
-				} else if ( level.time - bot.progressTime > 1200 && Distance( self->currentOrigin, bot.progressFrom ) < 12
-					&& level.time > bot.jumpUntil + 600 ) {
-					bot.jumpUntil = level.time + 200;		// something low is in the way, or a door wants a push of use
-					bot.tapButtons[3] = BUTTON_USE;
-					bot.tapUntil[3] = level.time + 150;
 				}
 			}
 		}
 
 		// looking: an enemy, else the look point, else where we walk
-		bot.enemy = ENTITYNUM_NONE;
-		if ( bot_fight->integer ) {
-			bot.enemy = Bot_PickEnemy( self, NULL );
-		}
-		if ( bot.enemy != ENTITYNUM_NONE ) {
+		if ( bot.enemy != ENTITYNUM_NONE && level.time >= bot.faceMoveUntil ) {
 			gentity_t *enemy = &g_entities[bot.enemy];
 			vec3_t chest;
 			VectorCopy( enemy->currentOrigin, chest );
@@ -310,12 +509,31 @@ static void Bot_Think( void ) {
 			Bot_AnglesTo( eye, chest, angles );
 			const float yawOff = (float)fabs( AngleNormalize180( angles[YAW] - client->ps.viewangles[YAW] ) );
 			const float pitchOff = (float)fabs( AngleNormalize180( angles[PITCH] - client->ps.viewangles[PITCH] ) );
-			if ( yawOff < 6 && pitchOff < 6 ) {
-				buttons |= BUTTON_ATTACK;
-				bot.shots++;
+			if ( yawOff < 5 && pitchOff < 5 && ( !saber || enemyDist < 90 ) ) {
+				// only when the shot would land on it, not on the partner or an ally standing between
+				vec3_t fwd, end;
+				trace_t tr;
+				AngleVectors( client->ps.viewangles, fwd, NULL, NULL );
+				VectorMA( eye, enemyDist + 64, fwd, end );
+				gi.trace( &tr, eye, NULL, NULL, end, self->s.number, MASK_SHOT, G2_NOCOLLIDE, 0 );
+				if ( tr.entityNum == bot.enemy || tr.fraction >= 1.0f || !g_entities[tr.entityNum].client ) {
+					buttons |= BUTTON_ATTACK;
+					bot.shots++;
+				}
 			}
 			aimed = qtrue;
-		} else if ( bot.lookSet ) {
+			if ( holdGround ) {
+				// do not stand still to be shot: sidestep, changing side every second
+				right = ( ( level.time / 1000 + self->s.number ) & 1 ) ? 100 : -100;
+			} else if ( saber && !moving && enemyDist > 60 ) {
+				vec3_t to;
+				VectorSubtract( enemy->currentOrigin, self->currentOrigin, to );
+				to[2] = 0;
+				VectorNormalize( to );
+				VectorCopy( to, moveDir );
+				moving = qtrue;
+			}
+		} else if ( bot.lookSet && level.time >= bot.faceMoveUntil ) {
 			Bot_AnglesTo( eye, bot.look, angles );
 			aimed = qtrue;
 		}
@@ -330,6 +548,16 @@ static void Bot_Think( void ) {
 			const float rel = DEG2RAD( AngleNormalize180( moveAngles[YAW] - angles[YAW] ) );
 			forward = (int)( 127 * cos( rel ) );
 			right = (int)( -127 * sin( rel ) );
+			if ( level.time < bot.strafeUntil ) {
+				// around an obstacle: sideways to the walk, still a little forward
+				const float side = rel - bot.strafeDir * ( M_PI / 2 );
+				forward = (int)( 127 * cos( side ) * 0.8f + forward * 0.3f );
+				right = (int)( -127 * sin( side ) * 0.8f + right * 0.3f );
+				if ( forward > 127 ) forward = 127;
+				if ( forward < -127 ) forward = -127;
+				if ( right > 127 ) right = 127;
+				if ( right < -127 ) right = -127;
+			}
 		}
 		if ( level.time < bot.jumpUntil ) {
 			up = 127;
@@ -340,6 +568,9 @@ static void Bot_Think( void ) {
 			if ( level.time < bot.tapUntil[i] ) {
 				buttons |= bot.tapButtons[i];
 			}
+		}
+		if ( !bot.weaponForced ) {
+			bot.weapon = gun;
 		}
 	}
 
@@ -411,6 +642,16 @@ static void Bot_WriteState( void ) {
 		botGoalNames[bot.goalStatus], bot.goal[0], bot.goal[1], bot.goal[2],
 		bot.goalStatus ? Distance( self->currentOrigin, bot.goal ) : 0.0f, bot.how, bot.hops,
 		bot.goalStatus ? level.time - bot.goalSetTime : 0 );
+	fprintf( f, ",\"blockedBy\":" );
+	if ( bot.blockNum != ENTITYNUM_NONE && g_entities[bot.blockNum].inuse ) {
+		fprintf( f, "{\"num\":%d,\"classname\":", bot.blockNum );
+		Bot_JsonString( f, g_entities[bot.blockNum].classname );
+		fprintf( f, ",\"targetname\":" );
+		Bot_JsonString( f, g_entities[bot.blockNum].targetname );
+		fprintf( f, "}" );
+	} else {
+		fprintf( f, "null" );
+	}
 	fprintf( f, ",\"enemy\":%d,\"shots\":%d,\"lastEvent\":", bot.enemy == ENTITYNUM_NONE ? -1 : bot.enemy, bot.shots );
 	Bot_JsonString( f, bot.lastEvent );
 
@@ -579,6 +820,7 @@ void G_CoopBotStop_f( void ) {
 // bot_weapon <n> (0: leave it)
 void G_CoopBotWeapon_f( void ) {
 	bot.weapon = atoi( gi.argv( 1 ) );
+	bot.weaponForced = (qboolean)( bot.weapon > 0 );
 }
 
 // bot_dump <file>: every entity of this machine as JSON lines (route authoring, comparing the two machines)
@@ -625,7 +867,12 @@ void G_CoopBotDump_f( void ) {
 	for ( int i = 0; i < nodes; i++ ) {
 		vec3_t pos;
 		navigator.GetNodePosition( i, pos );
-		fprintf( f, "{\"node\":%d,\"origin\":[%.0f,%.0f,%.0f]}\n", i, pos[0], pos[1], pos[2] );
+		fprintf( f, "{\"node\":%d,\"origin\":[%.0f,%.0f,%.0f],\"edges\":[", i, pos[0], pos[1], pos[2] );
+		const int edges = navigator.GetNodeNumEdges( i );
+		for ( int e = 0; e < edges; e++ ) {
+			fprintf( f, "%s%d", e ? "," : "", navigator.GetNodeEdge( i, e ) );
+		}
+		fprintf( f, "]}\n" );
 	}
 	fclose( f );
 	gi.Printf( "BOT: dumped %d entities and %d waypoints to %s\n", count, nodes, gi.argv( 1 ) );
