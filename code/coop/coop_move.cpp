@@ -1,4 +1,5 @@
 #include "coop_move.h"
+#include <math.h>
 
 static const float jumpStrength[COOP_MOVE_MAX_FORCE + 1] = { 225, 420, 590, 840 };	// wp_saber.cpp forceJumpStrength
 static const float jumpHeight[COOP_MOVE_MAX_FORCE + 1] = { 32, 96, 192, 384 };		// wp_saber.cpp forceJumpHeight
@@ -83,8 +84,70 @@ int CoopMove_ApproachSpeed( float dist, float radius ) {
 	if ( dist >= full || radius >= full ) {
 		return 127;
 	}
-	const float speed = 40 + ( 127 - 40 ) * ( dist - radius ) / ( full - radius );
-	return speed < 40 ? 40 : speed > 127 ? 127 : (int)speed;
+	// at the radius: the speed that slides on about the radius (the inverse of CoopMove_SlideDistance)
+	const float r = radius < 1 ? 1 : radius;
+	const float edge = r <= 100.0f * 100.0f / 1200.0f ? (float)sqrt( 1200.0f * r ) : 100 + 6 * ( r - 100.0f * 100.0f / 1200.0f );
+	float low = 127.0f * edge / COOP_MOVE_RUN_SPEED;
+	low = low < 40 ? 40 : low > 127 ? 127 : low;
+	if ( dist <= radius ) {
+		return (int)low;
+	}
+	const float speed = low + ( 127 - low ) * ( dist - radius ) / ( full - radius );
+	return speed < low ? (int)low : speed > 127 ? 127 : (int)speed;
+}
+
+float CoopMove_SlideDistance( float speed ) {
+	// PM_Friction: the speed drops by max( speed, 100 ) * 6 per second
+	if ( speed <= 0 ) {
+		return 0;
+	}
+	if ( speed <= 100 ) {
+		return speed * speed / 1200.0f;
+	}
+	return ( speed - 100 ) / 6.0f + 100.0f * 100.0f / 1200.0f;
+}
+
+int CoopMove_PitAhead( const int *has, const float *z, int n, float spacing, float within ) {
+	float before = 0;
+	int haveBefore = 0;
+	for ( int i = 0; i < n; i++ ) {
+		if ( has[i] ) {
+			before = z[i];
+			haveBefore = 1;
+			continue;
+		}
+		if ( i * spacing > within ) {
+			return 0;					// the first stretch with no floor begins further on: not yet
+		}
+		int j = i;
+		while ( j < n && !has[j] ) {
+			j++;
+		}
+		if ( j >= n || ( j - i ) * spacing > COOP_MOVE_RUN_GAP || ( haveBefore && z[j] < before - COOP_MOVE_STEP ) ) {
+			return 1;
+		}
+		before = z[j];					// a gap a run clears: on past it
+		haveBefore = 1;
+		i = j;
+	}
+	return 0;
+}
+
+int CoopMove_AutoUseOk( int isDoor, int hasTarget, int hasScript, int targetsOnlyDoors ) {
+	if ( isDoor ) {
+		return 1;
+	}
+	if ( hasScript ) {
+		return 0;
+	}
+	return !hasTarget || targetsOnlyDoors;
+}
+
+coopHopVerdict_t CoopMove_HopVerdict( int crossed, int onGround, int died, int enemyMet ) {
+	if ( crossed ) {
+		return onGround ? COOP_HOP_CROSSED : COOP_HOP_WAIT;
+	}
+	return died || enemyMet ? COOP_HOP_UNCOUNTED : COOP_HOP_FAILED;
 }
 
 coopProbeKind_t CoopMove_ProbeKind( int kneeHit, int waistHit, int headHit, int floorAhead ) {

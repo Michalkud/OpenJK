@@ -45,8 +45,31 @@ int   CoopMove_WalkLearnable( int elapsedMs, float maxFrameMove, int died );
 // how near counts as arrived: a route's radius, at least 8; <= 0 means the default 48
 float CoopMove_ArriveRadius( float requested );
 // forward speed (usercmd scale, 127 full) when closing in on the last point: full from 96 units out, slower inside,
-// never below 40
+// down to the speed whose slide (no move pressed once arrived) carries the player from the radius to the point itself
 int   CoopMove_ApproachSpeed( float dist, float radius );
+// units a player moving at speed (units/s) slides on the ground with no move pressed (bg_pmove.cpp PM_Friction:
+// pm_friction 6, pm_stopspeed 100)
+float CoopMove_SlideDistance( float speed );
+
+// A pit on a walk's way: floor samples every `spacing` units along the way ahead (has[i]: floor under a player's
+// footprint within a hurting fall, z[i] its height; sample 0 is under the player). 1: a stretch with no floor begins
+// within `within` units and a running player does not clear it (wider than COOP_MOVE_RUN_GAP, no floor seen after it,
+// or the floor after it more than a step below the floor before it).
+#define COOP_MOVE_RUN_GAP		48.0f		// footprint-sampled: a gap of about 72 (a run at 250 falls < a step)
+int   CoopMove_PitAhead( const int *has, const float *z, int n, float spacing, float within );
+
+// may the bot press use by itself (not a route's use step) where this would be pressed: a door, or a thing that
+// opens doors only or nothing; never a thing with a use script or one that fires anything else (code wheels, panels)
+int   CoopMove_AutoUseOk( int isDoor, int hasTarget, int hasScript, int targetsOnlyDoors );
+
+typedef enum {
+	COOP_HOP_FAILED,		// counts against the link
+	COOP_HOP_CROSSED,		// counts for it
+	COOP_HOP_UNCOUNTED,		// over, but says nothing about the link (the bot died, or met an enemy on the way)
+	COOP_HOP_WAIT			// at the far end in the air: over once it lands
+} coopHopVerdict_t;
+// how a link hop's end counts: crossed only on the ground; a death or an enemy met on the way is not the link's fault
+coopHopVerdict_t CoopMove_HopVerdict( int crossed, int onGround, int died, int enemyMet );
 
 typedef enum {
 	COOP_PROBE_NONE,
