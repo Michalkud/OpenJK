@@ -3,6 +3,7 @@
 #include "g_functions.h"
 #include "b_local.h"
 #include "g_coop.h"
+#include "objectives.h"
 
 // Death and respawn, player 2's carried state, skipping levels (design 10, 13, 22-24).
 
@@ -30,6 +31,7 @@ static int		g_coopLastCountdown;
 static int		g_coopNextP2State;
 static qboolean	g_coopNeedSent;
 static qboolean	g_coopArrived;
+static qboolean	g_coopObjectivesSent;	// host: the guest in the world has our objective table
 static int		g_coopThrowKnown = -1;	// saber throw while alive (the bit, -1 unknown): dropping the saber at death grants it
 static int		g_coopThrowLevel;
 static qboolean	g_coopNearPending;		// guest: the host asked us to come next to Kyle
@@ -56,6 +58,7 @@ void G_CoopLifeInit( void ) {
 	g_coopNeedSent = qfalse;
 	g_coopNeedPending = qfalse;
 	g_coopArrived = qfalse;
+	g_coopObjectivesSent = qfalse;
 	g_coopThrowKnown = -1;
 	g_coopNearPending = qfalse;
 	memset( g_coopDanger, 0, sizeof( g_coopDanger ) );
@@ -357,6 +360,39 @@ static void G_CoopNearFrame( gentity_t *self ) {
 	}
 }
 
+// Objectives are shared (Q3_Interface.cpp "kset"), but a kset only reaches a partner that is in the world.
+// What the level's first scripts set before the guest came in, and what the guest still holds from the
+// previous map, is put right here: the host sends its whole table once the guest has arrived.
+static void G_CoopSendObjectives( void ) {
+	char text[MAX_MISSION_OBJ + 1];
+	const gclient_t *client = &level.clients[0];
+	for ( int i = 0; i < MAX_MISSION_OBJ; i++ ) {
+		const objectives_t *obj = &client->sess.mission_objectives[i];
+		text[i] = (char)( 'a' + ( obj->display ? 4 : 0 ) + ( obj->status & 3 ) );
+	}
+	text[MAX_MISSION_OBJ] = 0;
+	G_CoopSend( "objs %s", text );
+}
+
+static void G_CoopCmd_Objectives( void ) {		// guest
+	const char *text = gi.argv( 2 );
+	if ( g_coopMode != COOP_MODE_GUEST || (int)strlen( text ) != MAX_MISSION_OBJ ) {
+		return;
+	}
+	gclient_t *client = &level.clients[0];
+	int shown = 0;
+	for ( int i = 0; i < MAX_MISSION_OBJ; i++ ) {
+		const int v = text[i] - 'a';
+		if ( v < 0 || v > 7 ) {
+			continue;
+		}
+		client->sess.mission_objectives[i].display = ( v & 4 ) ? OBJECTIVE_SHOW : OBJECTIVE_HIDE;
+		client->sess.mission_objectives[i].status = v & 3;
+		shown += ( v & 4 ) ? 1 : 0;
+	}
+	gi.Printf( "COOP: objectives from the host (%d shown)\n", shown );
+}
+
 void G_CoopLifeFrame( void ) {
 	gentity_t *self = &g_entities[0];
 	if ( self->client && self->health > 0 ) {
@@ -364,11 +400,16 @@ void G_CoopLifeFrame( void ) {
 		g_coopThrowLevel = self->client->ps.forcePowerLevel[FP_SABERTHROW];
 	}
 	if ( !G_CoopPartnerInWorld() ) {
+		g_coopObjectivesSent = qfalse;
 		g_coopArrived = qfalse;
 		g_coopNeedSent = qfalse;
 		g_coopNearPending = qfalse;
 		g_coopNeedPending = qfalse;
 		return;
+	}
+	if ( g_coopMode == COOP_MODE_HOST && !g_coopObjectivesSent ) {
+		g_coopObjectivesSent = qtrue;
+		G_CoopSendObjectives();
 	}
 	if ( !self->inuse || !self->client ) {
 		return;
@@ -479,6 +520,8 @@ void G_CoopLifeCommand( const char *name ) {
 		G_CoopCmd_P2Restore();
 	} else if ( !Q_stricmp( name, "near" ) ) {
 		G_CoopCmd_Near();
+	} else if ( !Q_stricmp( name, "objs" ) ) {
+		G_CoopCmd_Objectives();
 	} else if ( !Q_stricmp( name, "skiplevel" ) ) {
 		G_CoopCmd_SkipLevel();
 	}

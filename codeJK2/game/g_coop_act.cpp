@@ -476,6 +476,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "p2restore",	G_CoopCmd_Life },
 	{ "near",	G_CoopCmd_Life },
 	{ "skiplevel",	G_CoopCmd_Life },
+	{ "objs",	G_CoopCmd_Life },
 	{ "p2char",	G_CoopCmd_P2 },
 	{ "p2force",	G_CoopCmd_P2 },
 	{ "kset",	G_CoopCmd_P2 },
