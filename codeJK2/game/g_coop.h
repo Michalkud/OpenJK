@@ -144,6 +144,8 @@ void		G_CoopDropItem_f( void );								// console: coop_dropitem <classname> <x>
 void		G_CoopGoto_f( void );									// console: coop_goto <entity, -1: last dropped item> (testing)
 int			G_CoopLastDroppedItem( void );
 // the test bot's body (g_coop_bot.cpp): drives our own player when bot_enable is 1
+void		G_CoopBotNoteShot( const gentity_t *ent );										// FireWeapon: shots the bot fires
+void		G_CoopBotNoteHit( const gentity_t *targ, const gentity_t *attacker, const vec3_t point );	// G_Damage: where the bot's hits land
 void		G_CoopBotInit( void );									// InitGame
 void		G_CoopBotFrame( void );									// G_RunFrame
 qboolean	G_Coop_BotUserCmd( usercmd_t *cmd, float *viewangles );	// game export: the client's usercmd for this frame

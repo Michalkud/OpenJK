@@ -4812,6 +4812,7 @@ dflags		these flags are used to control how T_Damage works
 
 void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, vec3_t point, int damage, int dflags, int mod, int hitLoc )
 {
+	G_CoopBotNoteHit( targ, attacker, point );	// test bots: aim statistics only
 	gclient_t	*client;
 	int			take;
 	int			asave = 0;
