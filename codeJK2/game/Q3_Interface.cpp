@@ -7757,7 +7757,11 @@ extern void LockDoors(gentity_t *const ent);
 		break;
 	}
 
-	ent->taskManager->Completed( taskID );
+	if ( taskID >= 0 )
+	{//coop: a set mirrored from the host's script (Q3_CoopMirrorSet) is no task here, and a player
+	 //that died and respawned in coop has no task manager (player_die freed it, G_CoopRevive is no ClientSpawn)
+		ent->taskManager->Completed( taskID );
+	}
 }
 
 
