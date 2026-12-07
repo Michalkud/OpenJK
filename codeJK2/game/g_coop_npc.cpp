@@ -20,6 +20,7 @@
 
 extern qboolean	PM_SaberInAttack( int move );
 extern int		WP_SetSaberModel( gclient_t *client, class_t npcClass );
+extern void		G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *weaponModel );
 
 #define COOP_NPC_PART_BYTES		480			// hex encoded in one reliable command (<= COOP_MAX_WIRE_CMD_LEN)
 #define COOP_NPC_DECIDE_MS		200
@@ -95,7 +96,8 @@ static gentity_t *G_CoopEntFromNum( intptr_t n ) {
 static gentity_t *G_CoopOwnSaber( gentity_t *ent ) {
 	const int n = ent->client ? ent->client->ps.saberEntityNum : 0;
 	gentity_t *saber = ( n > 0 && n < ENTITYNUM_WORLD ) ? &g_entities[n] : NULL;
-	return ( saber && saber->inuse && saber->owner == ent && G_CoopOwnsEnt( saber ) ) ? saber : NULL;
+	// s.weapon: the NPC's tempGoal has it as owner too
+	return ( saber && saber->inuse && saber->owner == ent && saber->s.weapon == WP_SABER && G_CoopOwnsEnt( saber ) ) ? saber : NULL;
 }
 
 // receiver: a saber of our own in the hand, made as WP_SaberInitBladeData makes it
@@ -125,6 +127,20 @@ static void G_CoopNpcTakeSaber( gentity_t *ent ) {
 	cl->ps.saberInFlight = qfalse;		// a thrown saber stayed with the giver
 	cl->ps.saberEntityDist = 0;
 	cl->ps.saberEntityState = SES_LEAVING;
+	if ( ent->weaponModel < 0 && cl->ps.weapon == WP_SABER ) {
+		// a throw (WP_SaberLaunch) took the hilt off the hand and only the catch puts it back
+		G_CreateG2AttachedWeaponModel( ent, cl->ps.saberModel );
+	}
+}
+
+// a loaded save: a guest-run NPC was saved with the guest's slot as its saber (G_CoopSaveEnt)
+void G_CoopNpcLoadedSabers( void ) {
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		gentity_t *ent = &g_entities[i];
+		if ( ent->inuse && ent->NPC && ent->client && G_CoopOwnsEnt( ent ) ) {
+			G_CoopNpcTakeSaber( ent );
+		}
+	}
 }
 
 // giver: the NPC is the partner's now; our blade would stay behind as an invisible blocker, and once the
@@ -431,7 +447,9 @@ void G_CoopNpcFrame( void ) {
 		in.currentOwner = G_CoopOwner( ent );
 		in.lastTransferTime = g_coopMigTime[i];
 		in.now = level.time;
-		in.inAttack = ent->client->ps.weapon == WP_SABER && PM_SaberInAttack( ent->client->ps.saberMove );
+		// a thrown or dropped saber stays with the machine that runs it: not handed over in flight
+		in.inAttack = ( ent->client->ps.weapon == WP_SABER && PM_SaberInAttack( ent->client->ps.saberMove ) )
+			|| ent->client->ps.saberInFlight;
 		in.dead = ent->health <= 0;
 		const int want = CoopOwner_Decide( &in );
 		if ( want == in.currentOwner ) {
