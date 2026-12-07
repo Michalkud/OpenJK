@@ -462,7 +462,10 @@ void NPC_Pain( gentity_t *self, gentity_t *inflictor, gentity_t *other, vec3_t p
 					self->NPC->scriptFlags &= ~(SCF_DONT_FIRE|SCF_CROUCHED|SCF_WALKING|SCF_NO_COMBAT_TALK|SCF_FORCED_MARCH);
 					self->NPC->scriptFlags |= (SCF_CHASE_ENEMIES|SCF_NO_MIND_TRICK);
 					//NOTE: we also stop ICARUS altogether
-					stop_icarus = qtrue;
+					if ( !G_CoopPartnerAlive() )
+					{//coop: not while the partner plays on, its level's scripts must go on (as the dead screen, g_active.cpp)
+						stop_icarus = qtrue;
+					}
 					if ( !killPlayerTimer )
 					{
 						killPlayerTimer = level.time + 10000;
