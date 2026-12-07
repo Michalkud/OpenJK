@@ -4217,8 +4217,8 @@ qboolean WP_SaberLaunch( gentity_t *self, gentity_t *saber, qboolean thrown )
 
 qboolean WP_SaberLose( gentity_t *self, vec3_t throwDir )
 {
-	if ( !self || !self->client || self->client->ps.saberEntityNum <= 0 )
-	{//WTF?!!  We lost it already?
+	if ( !self || !self->client || self->client->ps.saberEntityNum <= 0 || self->client->ps.saberEntityNum >= ENTITYNUM_WORLD )
+	{//WTF?!!  We lost it already? (coop: ENTITYNUM_NONE, no blade entity yet)
 		return qfalse;
 	}
 	gentity_t *dropped = &g_entities[self->client->ps.saberEntityNum];
