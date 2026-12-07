@@ -152,10 +152,10 @@ static gentity_t *G_CoopNpcOwnGoal( gentity_t *ent ) {
 		&& !Q_stricmp( goal->classname, "NPC_goal" ) ) ? goal : NULL;
 }
 
-// a replica NPC is freed here (G_Coop_FreeEntity, a mismatch): its goal entity goes too. SP frees the goal in
-// the death code (and Q3_Remove), but an NPC this machine ran and handed back keeps the goal it made
-// (G_CoopNpcUnpack) while it is a replica, and a replica never dies here: the owner's death frees only the
-// owner's goal. One goal stayed for good per NPC this machine ever ran.
+// a replica NPC dies or is freed here (G_Coop_ApplyEntity, G_Coop_FreeEntity, a mismatch): its goal entity goes.
+// SP frees the goal in the death code (and Q3_Remove), but an NPC this machine ran and handed back keeps the
+// goal it made (G_CoopNpcUnpack) while it is a replica, and a replica never runs the death code here: the
+// owner's death frees only the owner's goal. One goal stayed for good per NPC this machine ever ran.
 void G_CoopNpcFreed( gentity_t *ent ) {
 	if ( g_coopMode == COOP_MODE_SOLO || !ent->NPC ) {
 		return;
@@ -212,11 +212,13 @@ void G_CoopNpcRepair( void ) {
 		if ( !ent->inuse || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) || ent->health <= 0 ) {
 			continue;
 		}
-		if ( !G_CoopNpcOwnGoal( ent ) ) {
+		if ( !G_CoopNpcOwnGoal( ent ) && G_CoopFreeSlots( 1 ) ) {
 			ent->NPC->tempGoal = G_CoopNpcNewGoal( ent );
 			gi.Printf( "COOP: npc %d (%s) has a new goal entity %d\n", ent->s.number, ent->NPC_type, ent->NPC->tempGoal->s.number );
 		}
-		G_CoopNpcTakeSaber( ent );
+		if ( G_CoopFreeSlots( 1 ) ) {
+			G_CoopNpcTakeSaber( ent );
+		}
 	}
 	g_coopRepairCount = 0;
 }

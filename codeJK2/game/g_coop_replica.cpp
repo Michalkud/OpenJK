@@ -395,6 +395,9 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		// shots and blows hit a living partner NPC here (G_MissileImpacted & co. test takedamage); the hit goes
 		// to its owner, whose G_Damage decides (invincible, undying...)
 		ent->takedamage = (qboolean)( ent->health > 0 );
+		if ( ent->health <= 0 ) {
+			G_CoopNpcFreed( ent );	// dead: our goal entity goes, as SP's death code frees the owner's
+		}
 	}
 	ent->max_health = ex->maxHealth;
 	ent->flags = ex->flags;

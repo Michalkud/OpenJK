@@ -11,6 +11,7 @@ extern qboolean	g_coopSpawningReplica;	// G_SpawnAtNum is building a replica of 
 
 void		G_CoopInitGame( void );									// InitGame, before any entity spawns
 void		G_CoopSpawnRange( int *first, int *lastExclusive, qboolean *topDown );	// G_Spawn: where and in which direction
+qboolean	G_CoopFreeSlots( int n );								// G_Spawn has n free slots (none: G_Error)
 void		G_CoopHookImports( void );								// GetGameAPI, after gi = *import
 
 // ownership (design 2, 3, 6): the owner simulates an entity, the other machine only replays it

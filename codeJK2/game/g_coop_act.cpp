@@ -193,6 +193,10 @@ void G_CoopDropMove( gentity_t *old ) {
 	if ( !id || !old->item ) {
 		return;
 	}
+	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game: the copy is lost for our player only
+		gi.Printf( "COOP: %s (pair %d) at %d lost, no free entity\n", old->item->classname, id - 1, old->s.number );
+		return;
+	}
 	vec3_t origin, still = { 0, 0, 0 };
 	VectorCopy( old->currentOrigin, origin );
 	gentity_t *copy = G_CoopDropCopy( old->item, old->count, origin, still, id - 1 );
