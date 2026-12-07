@@ -8,6 +8,8 @@
 #include "g_roff.h"
 #include <stddef.h>
 
+extern cvar_t	*g_skippingcin;
+
 // Cutscenes (design 14, 21): the host's scripts drive the camera; every camera call also goes to the
 // guest, whose cgame plays it in step (its clock follows the host's). Both players are locked like the
 // SP player (in_camera); the host pulls every NPC home for the cutscene. Skipping needs both players'
@@ -250,7 +252,7 @@ static void G_CoopCamSetFields( void ) {
 			case CCF_ITIME:	*(int *)p = cg.time + atoi( s ); break;
 			case CCF_ENT: {
 				const int num = atoi( s );
-				*(int *)p = num >= 0 && num < ENTITYNUM_WORLD ? G_CoopWireNum( num ) : num;
+				*(int *)p = num;		// the host sent it translated (the sender translates, as every cam command)
 				break;
 			}
 			case CCF_STR:	Q_strncpyz( (char *)p, s, MAX_QPATH ); break;
@@ -339,8 +341,9 @@ static void G_CoopCmd_Cam( void ) {
 		const vec3_t spot = { G_CoopArgF( 3 ), G_CoopArgF( 4 ), G_CoopArgF( 5 ) };
 		const qboolean role = (qboolean)( atoi( gi.argv( 6 ) ) != 0 );
 		gentity_t *self = &g_entities[0];
-		if ( self->client && ( role || Distance( self->currentOrigin, spot ) > COOP_FAR_FROM_KYLE ) ) {
-			G_CoopTeleportNear( self, spot );	// design 21: where the role ended, or back next to Kyle
+		const float away = self->client ? Distance( self->currentOrigin, spot ) : 0;
+		if ( self->client && ( role || away > COOP_FAR_FROM_KYLE || away < 48 ) ) {
+			G_CoopTeleportNear( self, spot );	// design 21: where the role ended, back next to Kyle, or off his spot
 		}
 	} else if ( !Q_stricmp( op, "zoom" ) ) {
 		CGCam_Zoom( G_CoopArgF( 3 ), G_CoopArgF( 4 ) );
@@ -409,7 +412,7 @@ qboolean G_CoopCinematicSkipPressed( void ) {
 }
 
 static void G_CoopCmd_SkipRequest( void ) {
-	if ( g_coopMode != COOP_MODE_HOST || !in_camera ) {
+	if ( g_coopMode != COOP_MODE_HOST || !in_camera || g_skippingcin->integer ) {	// already skipping: nothing to ask
 		return;
 	}
 	g_coopSkipGuest = level.time;
