@@ -9,6 +9,7 @@
 // are already in the receiver's numbering (G_CoopWireNum).
 
 extern void		ForceThrowClient( gentity_t *self, gentity_t *target, qboolean pull );	// wp_saber.cpp
+extern void		ForceThrowObject( gentity_t *self, gentity_t *obj, qboolean pull );	// wp_saber.cpp
 extern int		G_ItemPickupInto( gentity_t *item, gentity_t *other );					// g_items.cpp
 extern void		G_TouchTriggers( gentity_t *ent );
 
@@ -307,10 +308,16 @@ qboolean G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull )
 static void G_CoopCmd_Throw( void ) {
 	gentity_t *self = G_CoopLocalEnt( gi.argv( 2 ), qfalse );
 	gentity_t *target = G_CoopLocalEnt( gi.argv( 3 ), qfalse );
-	if ( !self || !self->client || !target || !target->client || !G_CoopOwnsEnt( target ) ) {
+	if ( !self || !self->client || !target || !G_CoopOwnsEnt( target ) ) {
 		return;
 	}
-	ForceThrowClient( self, target, (qboolean)( atoi( gi.argv( 4 ) ) != 0 ) );
+	const qboolean pull = (qboolean)( atoi( gi.argv( 4 ) ) != 0 );
+	if ( target->client ) {
+		ForceThrowClient( self, target, pull );
+	} else if ( target->s.eType == ET_MISSILE || target->s.eType == ET_ITEM || target->e_ThinkFunc == thinkF_G_RunObject
+		|| ( target->classname && !Q_stricmp( target->classname, "limb" ) ) ) {
+		ForceThrowObject( self, target, pull );	// the partner's machine chose it (a key: only its player's pull)
+	}
 }
 
 // ---------------------------------------------------------------- alerts (M7: the AI hears and sees both players)
