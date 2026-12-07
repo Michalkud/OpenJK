@@ -29,6 +29,10 @@ typedef struct coopEntExtra_s {
 	int		saberInFlight;			// clients: the thrown saber's place (design 16: sent every frame)
 	float	saberOrigin[3], saberAngles[3];
 	int		itemTaken;				// weapon items: bit ( 1 << coopOwner_t ) per player who took it (design 19: per player)
+	// a mover's loopSound and an EV_BMODEL_SOUND's eventParm are sound handles of the sender's sound system
+	// (cg_ents.cpp CG_EntityEffects, cg_event.cpp), numbered in its own registration order: their names
+	char	loopSound[MAX_QPATH];
+	char	eventSound[MAX_QPATH];
 } coopEntExtra_t;
 
 static_assert( std::is_trivially_copyable<coopEntExtra_t>::value, "coopEntExtra_t is replicated raw" );
