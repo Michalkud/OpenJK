@@ -847,7 +847,7 @@ static void Bot_WriteState( void ) {
 	for ( int i = 0; i < NUM_FORCE_POWERS; i++ ) {
 		fprintf( f, "%s%d", i ? "," : "", client->ps.forcePowerLevel[i] );
 	}
-	fprintf( f, "]" );
+	fprintf( f, "],\"saberStyle\":%d", client->ps.saberAnimLevel );
 	fprintf( f, ",\"goal\":{\"status\":\"%s\",\"point\":[%.0f,%.0f,%.0f],\"dist\":%.0f,\"how\":\"%s\",\"hops\":%d,\"age\":%d}",
 		botGoalNames[bot.goalStatus], bot.goal[0], bot.goal[1], bot.goal[2],
 		bot.goalStatus ? Distance( self->currentOrigin, bot.goal ) : 0.0f, bot.how, bot.hops,
