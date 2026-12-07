@@ -55,27 +55,39 @@ static trace_t	g_coopSpotFloor;	// the ground trace of the last spot G_CoopSpotF
 #define COOP_SPOT_BELOW		40.0f	// our floor lower than the partner's by more than this: a ledge or a beam under it
 #define COOP_SPOT_HURT_NEAR	64.0f	// a trigger_hurt this far under our floor is right there (a pit's lip)
 
-// ground under the middle of the spot and all round it: no drop edge within COOP_SPOT_RIM
-static qboolean G_CoopSpotOffRim( const gentity_t *ent, const vec3_t org ) {
+// ground under the middle of the spot and all round it: no drop edge within COOP_SPOT_RIM. A wall or a railing
+// between the middle and a sample keeps us from that side, and on a slope (normal: our floor's) each sample's drop
+// is measured from where the slope would put its floor; stairs (16 up per 16 along) stay within COOP_SPOT_LEDGE.
+static qboolean G_CoopSpotOffRim( const gentity_t *ent, const vec3_t org, const vec3_t normal ) {
+	const int mask = ( MASK_PLAYERSOLID & ~CONTENTS_BODY ) | CONTENTS_LAVA | CONTENTS_SLIME;	// bodies, lava, slime: no ground
 	const float floorZ = org[2] + ent->mins[2];
+	const float above = org[2] - floorZ;
 	for ( int a = -1; a < 8; a++ ) {
 		vec3_t start, end;
+		float floorHere = floorZ;
 		VectorCopy( org, start );
 		if ( a >= 0 ) {
 			const float yaw = DEG2RAD( a * 45.0f );
-			start[0] += cosf( yaw ) * COOP_SPOT_RIM;
-			start[1] += sinf( yaw ) * COOP_SPOT_RIM;
+			const float dx = cosf( yaw ) * COOP_SPOT_RIM, dy = sinf( yaw ) * COOP_SPOT_RIM;
+			trace_t side;
+			vec3_t to = { org[0] + dx, org[1] + dy, org[2] };
+			gi.trace( &side, org, vec3_origin, vec3_origin, to, ent->s.number, mask, G2_NOCOLLIDE, 0 );
+			if ( side.startsolid || side.fraction < 1.0f ) {
+				continue;		// a wall or a railing on that side: nobody walks off there
+			}
+			if ( normal[2] > 0.0f ) {
+				floorHere -= ( normal[0] * dx + normal[1] * dy ) / normal[2];	// on our slope's plane
+			}
+			VectorSet( start, to[0], to[1], floorHere + above );
 		}
-		VectorSet( end, start[0], start[1], floorZ - COOP_SPOT_LEDGE );
+		VectorSet( end, start[0], start[1], floorHere - COOP_SPOT_LEDGE );
 		trace_t tr;
-		// bodies are no ground; lava and slime are no ground
-		gi.trace( &tr, start, vec3_origin, vec3_origin, end, ent->s.number,
-			( MASK_PLAYERSOLID & ~CONTENTS_BODY ) | CONTENTS_LAVA | CONTENTS_SLIME, G2_NOCOLLIDE, 0 );
+		gi.trace( &tr, start, vec3_origin, vec3_origin, end, ent->s.number, mask, G2_NOCOLLIDE, 0 );
 		if ( tr.startsolid || tr.allsolid ) {
 			if ( a < 0 ) {
 				return qfalse;
 			}
-			continue;		// a wall there, not a drop
+			continue;		// the slope or a step rises there: not a drop
 		}
 		if ( tr.fraction >= 1.0f || ( tr.contents & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) ) {
 			return qfalse;
@@ -115,7 +127,7 @@ static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, c
 	if ( tr.endpos[2] < lowest ) {
 		return qfalse;		// far below the partner's floor: a beam or a ledge under the edge it stands at
 	}
-	if ( !G_CoopSpotOffRim( ent, tr.endpos ) ) {
+	if ( !G_CoopSpotOffRim( ent, tr.endpos, tr.plane.normal ) ) {
 		return qfalse;		// at a drop edge: the box catches the rim, the first step falls
 	}
 	// where we land, not inside or right above a hazard that hurts a player and is on (an off trigger_hurt is
