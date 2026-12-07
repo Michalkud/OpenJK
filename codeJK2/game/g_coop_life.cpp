@@ -768,8 +768,9 @@ static void G_CoopNearFrame( gentity_t *self ) {
 		G_CoopTeleportNear( self, kyle->currentOrigin );
 	} else if ( level.time >= g_coopNearUntil ) {
 		g_coopNearPending = qfalse;
-		gi.Printf( "COOP: no free spot next to the partner (%.0f %.0f %.0f, %.0f away), staying here\n",
+		gi.Printf( "COOP: no free spot next to the partner (%.0f %.0f %.0f, %.0f away), onto it\n",
 			kyle->currentOrigin[0], kyle->currentOrigin[1], kyle->currentOrigin[2], dist );
+		G_CoopTeleportNear( self, kyle->currentOrigin );	// finds none either: onto the partner's ground
 	}
 }
 
