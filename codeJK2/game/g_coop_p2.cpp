@@ -187,14 +187,20 @@ qboolean G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out ) {
 // TeleportPlayer without G_KillBox: never telefrag the partner standing at org
 void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 	vec3_t spot;
+	qboolean free = qfalse;
 	if ( !ent->client ) {
 		return;
 	}
 	if ( ent->s.number == 0 && G_CoopOntoPartner() ) {
 		G_CoopPartnerGround( org, spot );	// a respawn that found no free spot: onto the partner's ground, bodies inside each other do not block
-	} else if ( !G_CoopFindSpotNear( ent, org, spot ) ) {
-		gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f), staying here\n", org[0], org[1], org[2] );
-		return;
+	} else if ( G_CoopFindSpotNear( ent, org, spot ) ) {
+		free = qtrue;
+	} else {
+		// a script's teleport, a cutscene's end, the join: staying behind could leave us behind a door; onto the
+		// partner's ground instead (onto org itself when it is no partner's place), as the respawn does
+		G_CoopPartnerGround( org, spot );
+		gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f), onto it (%.0f %.0f %.0f)\n", org[0], org[1], org[2],
+			spot[0], spot[1], spot[2] );
 	}
 	gi.unlinkentity( ent );
 	VectorCopy( spot, ent->client->ps.origin );
@@ -204,7 +210,7 @@ void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 	PlayerStateToEntityState( &ent->client->ps, &ent->s );
 	gi.linkentity( ent );
 	gi.Printf( "COOP: moved next to the partner (%.0f %.0f %.0f)\n", spot[0], spot[1], spot[2] );
-	if ( !G_CoopOntoPartner() || ent->s.number != 0 ) {
+	if ( free ) {
 		// what we stand on there: the box's floor, and what is under our middle (a rim: far below, or nothing)
 		trace_t mid;
 		vec3_t down;
