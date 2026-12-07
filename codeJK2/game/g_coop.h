@@ -11,6 +11,7 @@ extern qboolean	g_coopSpawningReplica;	// G_SpawnAtNum is building a replica of 
 
 void		G_CoopInitGame( void );									// InitGame, before any entity spawns
 void		G_CoopSpawnRange( int *first, int *lastExclusive, qboolean *topDown );	// G_Spawn: where and in which direction
+qboolean	G_CoopFreeSlots( int n );								// G_Spawn has n free slots (none: G_Error)
 void		G_CoopHookImports( void );								// GetGameAPI, after gi = *import
 
 // ownership (design 2, 3, 6): the owner simulates an entity, the other machine only replays it
@@ -19,6 +20,7 @@ int			G_CoopPartnerMode( void );								// the other machine's mode
 qboolean	G_CoopOwnsEnt( const gentity_t *ent );					// solo: always qtrue
 void		G_CoopSetOwner( gentity_t *ent, int owner );
 void		G_CoopEntityInit( gentity_t *ent );						// G_InitGentity: owner by who allocates, portal count 0
+void		G_CoopNpcSlotInit( int n );								// ...and no NPC kill or repair left from the slot's last entity
 
 // what the guest may do to host entities (M5 turns the blocked cases into messages to the host)
 qboolean	G_CoopIsPhysicalTrigger( const gentity_t *ent );		// design 17: each machine runs these for its own player
@@ -61,6 +63,9 @@ void		G_CoopSendPickup( const gentity_t *item );				// the partner gets this ite
 qboolean	G_CoopDropPaired( int num );							// a dropped weapon each machine runs a copy of
 void		G_CoopWeaponDropped( gentity_t *dropped );				// host, TossClientItems: the guest drops its copy
 void		G_CoopDropTaken( const gentity_t *item );				// Touch_Item: our player took a paired drop
+void		G_CoopDropMove( gentity_t *old );						// guest: a host entity takes the slot of our paired drop
+void		G_CoopNpcLocalLost( const gentity_t *lost );			// guest: a host entity takes the slot of one of our own
+void		G_CoopNpcRepair( void );								// ...and once it is in: our NPCs get a goal (and saber) again
 qboolean	G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull );	// qtrue: the target's owner pushes it
 void		G_CoopForwardAlert( int type, const gentity_t *owner, const vec3_t pos, float radius, int alertLevel, float extra );	// AddSound/SightEvent
 void		G_CoopRunPuppet( gentity_t *ent );						// G_RunFrame, entity 1
@@ -76,6 +81,12 @@ void		G_CoopGiveNpc( gentity_t *ent );
 qboolean	G_CoopPullAllToHost( qboolean pull );					// host: qtrue when every NPC is home
 qboolean	G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc: a guest NPC dies on the host
 qboolean	G_CoopNpcKeep( gentity_t *ent );						// host: a guest NPC that would be freed comes home
+qboolean	G_CoopNpcDeathToOwner( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc (host): a guest NPC comes home first
+void		G_CoopNpcPendingDeath( gentity_t *ent );				// host: that death, once the NPC is back
+qboolean	G_CoopMayFreeSaber( const gentity_t *owner, int saberNum );	// Q3_RemoveEnt: the blade in that slot is owner's
+void		G_CoopNpcFreed( gentity_t *ent );						// before freeing a replica NPC: its goal entity goes with it
+void		G_CoopNpcBeforeSave( void );							// Coop_BeforeSave (host): kills waiting for their NPC happen now
+qboolean	G_CoopNpcHeld( const gentity_t *ent );					// G_CoopRunsLocally: our NPC has no goal entity yet
 void		G_CoopNpcLoadedSabers( void );							// ReadLevel: NPCs saved while the guest ran them
 void		G_CoopNpcCommand( const char *name );
 void		G_CoopNpcs_f( void );									// console: coop_npcs

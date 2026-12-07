@@ -16,10 +16,13 @@ static signed char	g_coopOwner[MAX_GENTITIES];
 static int			g_coopPortal[MAX_GENTITIES];
 static void			( *g_coopEngineAdjustAreaPortalState )( gentity_t *ent, qboolean open );
 
+static cvar_t *coop_testFull;	// testing, guest only: 1 = coop's own spawns see a full map (their no-free-entity paths)
+
 void G_CoopInitGame( void ) {
 	const cvar_t *role = gi.cvar( "coop_role", "0", CVAR_ROM );
 	g_coopMode = ( role->integer == COOP_MODE_HOST || role->integer == COOP_MODE_GUEST ) ? role->integer : COOP_MODE_SOLO;
 	g_coopSpawningReplica = qfalse;
+	coop_testFull = gi.cvar( "coop_testFull", "0", 0 );
 	memset( g_coopOwner, COOP_MODE_HOST, sizeof( g_coopOwner ) );
 	memset( g_coopPortal, 0, sizeof( g_coopPortal ) );
 	G_CoopNpcInit();
@@ -37,6 +40,22 @@ void G_CoopInitGame( void ) {
 void G_CoopSpawnRange( int *first, int *lastExclusive, qboolean *topDown ) {
 	Coop_DynamicRange( g_coopMode, spawning ? 1 : 0, first, lastExclusive );
 	*topDown = (qboolean)Coop_SpawnTopDown( g_coopMode, spawning ? 1 : 0 );
+}
+
+// qtrue when G_Spawn has at least n free slots (it stops the game with G_Error when it has none)
+qboolean G_CoopFreeSlots( int n ) {
+	if ( coop_testFull && coop_testFull->integer && g_coopMode == COOP_MODE_GUEST ) {	// guest only: a test switch
+		return qfalse;
+	}
+	int first, last;
+	qboolean topDown;
+	G_CoopSpawnRange( &first, &last, &topDown );
+	for ( int i = first; i < last && n > 0; i++ ) {
+		if ( i >= globals.num_entities || !g_entities[i].inuse ) {
+			n--;
+		}
+	}
+	return (qboolean)( n <= 0 );
 }
 
 int G_CoopPartnerMode( void ) {
@@ -66,6 +85,7 @@ void G_CoopEntityInit( gentity_t *ent ) {
 	const int n = G_CoopIndex( ent );
 	g_coopPortal[n] = 0;
 	G_CoopItemReset( n );
+	G_CoopNpcSlotInit( n );
 	if ( n < MAX_CLIENTS ) {
 		return;	// set in G_CoopInitGame
 	}
@@ -86,7 +106,8 @@ qboolean G_CoopIsPhysicalTrigger( const gentity_t *ent ) {
 }
 
 qboolean G_CoopRunsLocally( const gentity_t *ent ) {
-	return (qboolean)( ( G_CoopOwnsEnt( ent ) && !G_CoopNpcGiving( ent ) ) || ( g_coopMode == COOP_MODE_GUEST && G_CoopIsPhysicalTrigger( ent ) ) );
+	return (qboolean)( ( G_CoopOwnsEnt( ent ) && !G_CoopNpcGiving( ent ) && !G_CoopNpcHeld( ent ) )
+		|| ( g_coopMode == COOP_MODE_GUEST && G_CoopIsPhysicalTrigger( ent ) ) );
 }
 
 qboolean G_CoopBlockUse( const gentity_t *self ) {

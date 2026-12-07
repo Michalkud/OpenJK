@@ -159,6 +159,13 @@ static void G_CoopPuppetSaber( gentity_t *ent, const coopEntExtra_t *ex ) {
 		}
 		return;
 	}
+	if ( !saber && !G_CoopFreeSlots( 1 ) ) {
+		static int logged;		// G_Spawn would stop the game: no thrown blade drawn here this time
+		if ( logged++ < 5 ) {
+			gi.Printf( "COOP: the partner's thrown saber not shown, no free entity\n" );
+		}
+		return;
+	}
 	if ( !saber ) {
 		saber = G_Spawn();
 		saber->classname = "lightsaber";
@@ -322,6 +329,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	if ( entNum >= MAX_CLIENTS && ent->inuse && G_CoopOwnsEnt( ent ) && ent->client ) {
 		return;		// an NPC we run (migrated, design 9): the partner's frames from before the transfer are stale
 	}
+	qboolean tookOver = qfalse;
 	if ( entNum >= MAX_CLIENTS && ent->inuse && G_CoopOwnsEnt( ent ) ) {
 		// the guest allocates its own entities top-down (code/coop/coop_entnum.h); when the map is nearly
 		// full both can reach the same slot. The host's entity wins, the guest's local one goes.
@@ -329,7 +337,10 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 			return;
 		}
 		gi.Printf( "COOP: entity %d taken over by the host (%s -> %s)\n", entNum, ent->classname, ex->classname );
+		G_CoopNpcLocalLost( ent );	// an NPC's goal entity or saber: the NPC lets go of it
+		G_CoopDropMove( ent );		// our copy of a paired dropped weapon: to another slot
 		G_FreeEntity( ent );
+		tookOver = qtrue;
 	}
 	if ( entNum < MAX_CLIENTS && ent->inuse && ex->npcType[0] && Q_stricmp( ent->NPC_type ? ent->NPC_type : "", ex->npcType ) ) {
 		gi.Printf( "COOP: partner changed to %s\n", ex->npcType );		// M8: Jan <-> Luke
@@ -338,6 +349,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	G_CoopRunLoadThink( ent, qtrue );	// the host freed it and reused the slot before its think was due here
 	if ( ent->inuse && G_CoopReplicaMismatch( ent, ex ) ) {
 		gi.Printf( "COOP: entity %d mismatch (%s -> %s)\n", entNum, ent->classname, ex->classname );
+		G_CoopNpcFreed( ent );
 		G_FreeEntity( ent );
 	}
 	qboolean fresh = qfalse;
@@ -419,6 +431,9 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		// shots and blows hit a living partner NPC here (G_MissileImpacted & co. test takedamage); the hit goes
 		// to its owner, whose G_Damage decides (invincible, undying...)
 		ent->takedamage = (qboolean)( ent->health > 0 );
+		if ( ent->health <= 0 ) {
+			G_CoopNpcFreed( ent );	// dead: our goal entity goes, as SP's death code frees the owner's
+		}
 	}
 	ent->max_health = ex->maxHealth;
 	ent->flags = ex->flags;
@@ -460,6 +475,9 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	if ( entNum == 1 ) {
 		G_CoopPuppetSaber( ent, ex );
 	}
+	if ( tookOver ) {
+		G_CoopNpcRepair();	// the host's entity holds the slot now: new goals go elsewhere
+	}
 }
 
 void G_Coop_FreeEntity( int entNum ) {
@@ -474,6 +492,7 @@ void G_Coop_FreeEntity( int entNum ) {
 		} else if ( G_CoopNpcKeep( ent ) || G_CoopClaimKeep( ent ) ) {
 			return;
 		}
+		G_CoopNpcFreed( ent );	// the goal entity we made while we ran this NPC
 		G_FreeEntity( ent );
 	}
 }

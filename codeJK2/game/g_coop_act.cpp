@@ -158,26 +158,55 @@ void G_CoopWeaponDropped( gentity_t *dropped ) {		// host: TossClientItems
 		dropped->s.pos.trDelta[0], dropped->s.pos.trDelta[1], dropped->s.pos.trDelta[2] );
 }
 
-static void G_CoopCmd_Drop( void ) {		// guest
+// guest: our copy of the host's dropped weapon (pair id), still where the host's fell or lies
+static gentity_t *G_CoopDropCopy( gitem_t *item, int count, vec3_t origin, vec3_t velocity, int id ) {
 	extern gentity_t *LaunchItem( gitem_t *item, vec3_t origin, vec3_t velocity, char *target );
-	const int id = atoi( gi.argv( 2 ) ), index = atoi( gi.argv( 3 ) );
-	if ( id < 0 || id >= MAX_GENTITIES || index <= 0 || index >= bg_numItems ) {
-		return;
-	}
-	gitem_t *item = &bg_itemlist[index];
-	vec3_t origin = { (float)atof( gi.argv( 5 ) ), (float)atof( gi.argv( 6 ) ), (float)atof( gi.argv( 7 ) ) };
-	vec3_t velocity = { (float)atof( gi.argv( 8 ) ), (float)atof( gi.argv( 9 ) ), (float)atof( gi.argv( 10 ) ) };
 	gentity_t *dropped = LaunchItem( item, origin, velocity, NULL );
 	dropped->e_ThinkFunc = thinkF_NULL;	// as TossClientItems: NPC weapons stay
 	dropped->nextthink = -1;
-	dropped->count = atoi( gi.argv( 4 ) );
+	dropped->count = count;
 	if ( item->giType == IT_WEAPON && item->giTag != WP_THERMAL && item->giTag != WP_TRIP_MINE && item->giTag != WP_DET_PACK ) {
 		gi.G2API_InitGhoul2Model( dropped->ghoul2, item->world_model, G_ModelIndex( item->world_model ), NULL_HANDLE, NULL_HANDLE, 0, 0 );
 		dropped->s.radius = 10;
 	}
 	g_coopDropId[dropped->s.number] = id + 1;
 	g_coopLastDropped = dropped->s.number;
+	return dropped;
+}
+
+static void G_CoopCmd_Drop( void ) {		// guest
+	const int id = atoi( gi.argv( 2 ) ), index = atoi( gi.argv( 3 ) );
+	if ( id < 0 || id >= MAX_GENTITIES || index <= 0 || index >= bg_numItems ) {
+		return;
+	}
+	gitem_t *item = &bg_itemlist[index];
+	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game: the drop is the host's only
+		gi.Printf( "COOP: %s (pair %d) not dropped here, no free entity\n", item->classname, id );
+		return;
+	}
+	vec3_t origin = { (float)atof( gi.argv( 5 ) ), (float)atof( gi.argv( 6 ) ), (float)atof( gi.argv( 7 ) ) };
+	vec3_t velocity = { (float)atof( gi.argv( 8 ) ), (float)atof( gi.argv( 9 ) ), (float)atof( gi.argv( 10 ) ) };
+	gentity_t *dropped = G_CoopDropCopy( item, atoi( gi.argv( 4 ) ), origin, velocity, id );
 	gi.Printf( "COOP: %s dropped here as %d (pair %d)\n", item->classname, dropped->s.number, id );
+}
+
+// guest, G_Coop_ApplyEntity: a host entity takes the slot of our copy of a paired drop (the map is nearly full).
+// The host sends no snapshots of it (each machine runs its own copy): freed, it would be gone for our player
+// only, and the host's "dropgone" would find no copy. It moves to another slot, lying where it lay.
+void G_CoopDropMove( gentity_t *old ) {
+	const int id = g_coopDropId[old->s.number];
+	if ( !id || !old->item ) {
+		return;
+	}
+	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game: the copy is lost for our player only
+		gi.Printf( "COOP: %s (pair %d) at %d lost, no free entity\n", old->item->classname, id - 1, old->s.number );
+		return;
+	}
+	vec3_t origin, still = { 0, 0, 0 };
+	VectorCopy( old->currentOrigin, origin );
+	gentity_t *copy = G_CoopDropCopy( old->item, old->count, origin, still, id - 1 );
+	g_coopDropId[old->s.number] = 0;
+	gi.Printf( "COOP: %s (pair %d) moved from %d to %d\n", old->item->classname, id - 1, old->s.number, copy->s.number );
 }
 
 void G_CoopDropTaken( const gentity_t *item ) {		// Touch_Item: our player took our copy
@@ -507,6 +536,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "npctaken",	G_CoopCmd_Npc },
 	{ "npcreq",	G_CoopCmd_Npc },
 	{ "npcdie",	G_CoopCmd_Npc },
+	{ "npcclaim",	G_CoopCmd_Npc },
 };
 
 void G_Coop_GameCommand( void ) {
