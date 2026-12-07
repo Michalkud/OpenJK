@@ -336,11 +336,17 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		gi.SetBrushModel( ent, va( "*%d", es->modelindex ) );
 	}
 	if ( !fresh && es->eType == ET_MOVER ) {
+		// a host mover at rest somewhere else than ours (its move ended before we joined, a script placed it):
+		// G_CoopRunReplicaMover only replays moves, so put ours there, as G_SetOrigin does on the host
 		if ( G_CoopKeepLocalMove( &localPos, &es->pos ) ) {
 			ent->s.pos = localPos;
+		} else if ( es->pos.trType == TR_STATIONARY ) {
+			VectorCopy( es->pos.trBase, ent->currentOrigin );
 		}
 		if ( G_CoopKeepLocalMove( &localApos, &es->apos ) ) {
 			ent->s.apos = localApos;
+		} else if ( es->apos.trType == TR_STATIONARY ) {
+			VectorCopy( es->apos.trBase, ent->currentAngles );
 		}
 	}
 	if ( ent->client && ps ) {
