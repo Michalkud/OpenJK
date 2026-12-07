@@ -96,7 +96,10 @@ static qboolean		g_coopWasAlive;
 static vec3_t		g_coopPartnerGround;	// where the partner last stood on the ground
 static qboolean		g_coopPartnerGroundSet;
 static qboolean		g_coopPartnerOnGround;	// it stands on the ground this frame
-static int			g_coopReviveTeleport;	// our EF_TELEPORT_BIT right after the revive: a change is a teleport since
+static int			g_coopTeleportBit;		// our EF_TELEPORT_BIT last frame: a change with a jump in place is a teleport
+static vec3_t		g_coopLastOrigin;		// where we were last frame
+#define COOP_TELEPORT_MOVE		48.0f		// a frame's move this far sideways (or twice that up or down) with the bit's
+											// change is a teleport; the bit also flips on a duck in the air, in place
 #define COOP_PARTNER_GROUND_NEAR	256.0f	// further from it than this: the partner was moved, not jumping
 
 // A pit kills at its bottom, but the danger is where we fell from: our last place on the ground
@@ -224,10 +227,17 @@ static void G_CoopTrackGround( const gentity_t *self ) {
 		VectorCopy( self->currentOrigin, g_coopDiedOrg );
 	}
 	g_coopWasAlive = alive;
-	if ( alive && g_coopReviveTime && ( self->client->ps.eFlags & EF_TELEPORT_BIT ) != g_coopReviveTeleport ) {
-		g_coopReviveTime = 0;		// teleported since the revive (setviewpos, a script): its spot is not what kills us now
-		gi.Printf( "COOP: moved away by a teleport after the revive, its spot is not judged\n" );
+	const int bit = self->client->ps.eFlags & EF_TELEPORT_BIT;
+	if ( bit != g_coopTeleportBit ) {
+		g_coopTeleportBit = bit;
+		const qboolean jumped = (qboolean)( DistanceHorizontalSquared( self->currentOrigin, g_coopLastOrigin ) > COOP_TELEPORT_MOVE * COOP_TELEPORT_MOVE
+			|| fabsf( self->currentOrigin[2] - g_coopLastOrigin[2] ) > 2 * COOP_TELEPORT_MOVE );
+		if ( alive && jumped && g_coopReviveTime ) {
+			g_coopReviveTime = 0;		// teleported since the revive (setviewpos, a script): its spot is not what kills us now
+			gi.Printf( "COOP: moved away by a teleport after the revive, its spot is not judged\n" );
+		}
 	}
+	VectorCopy( self->currentOrigin, g_coopLastOrigin );
 	if ( !alive || self->client->ps.groundEntityNum == ENTITYNUM_NONE ) {
 		return;
 	}
@@ -472,7 +482,8 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	g_coopReviveTime = level.time;		// onto the partner too: a revive there that dies at once must not repeat
 	g_coopLastReviveAt = level.time;
 	g_coopRevivedOnto = g_coopOnto;
-	g_coopReviveTeleport = cl->ps.eFlags & EF_TELEPORT_BIT;
+	g_coopTeleportBit = cl->ps.eFlags & EF_TELEPORT_BIT;	// the revive's own teleport is not one since
+	VectorCopy( ent->currentOrigin, g_coopLastOrigin );
 	VectorCopy( ent->currentOrigin, g_coopReviveSpot );
 	VectorCopy( ent->currentOrigin, g_coopLastGround );	// a fall from here starts here, not where the body lies
 	g_coopLastGroundSet = qtrue;
