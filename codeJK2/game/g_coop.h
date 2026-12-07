@@ -61,6 +61,9 @@ void		G_CoopSendPickup( const gentity_t *item );				// the partner gets this ite
 qboolean	G_CoopDropPaired( int num );							// a dropped weapon each machine runs a copy of
 void		G_CoopWeaponDropped( gentity_t *dropped );				// host, TossClientItems: the guest drops its copy
 void		G_CoopDropTaken( const gentity_t *item );				// Touch_Item: our player took a paired drop
+void		G_CoopDropMove( gentity_t *old );						// guest: a host entity takes the slot of our paired drop
+void		G_CoopNpcLocalLost( const gentity_t *lost );			// guest: a host entity takes the slot of one of our own
+void		G_CoopNpcRepair( void );								// ...and once it is in: our NPCs get a goal (and saber) again
 qboolean	G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull );	// qtrue: the target's owner pushes it
 void		G_CoopForwardAlert( int type, const gentity_t *owner, const vec3_t pos, float radius, int alertLevel, float extra );	// AddSound/SightEvent
 void		G_CoopRunPuppet( gentity_t *ent );						// G_RunFrame, entity 1

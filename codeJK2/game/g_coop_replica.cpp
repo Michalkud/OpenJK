@@ -300,6 +300,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	if ( entNum >= MAX_CLIENTS && ent->inuse && G_CoopOwnsEnt( ent ) && ent->client ) {
 		return;		// an NPC we run (migrated, design 9): the partner's frames from before the transfer are stale
 	}
+	qboolean tookOver = qfalse;
 	if ( entNum >= MAX_CLIENTS && ent->inuse && G_CoopOwnsEnt( ent ) ) {
 		// the guest allocates its own entities top-down (code/coop/coop_entnum.h); when the map is nearly
 		// full both can reach the same slot. The host's entity wins, the guest's local one goes.
@@ -307,7 +308,10 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 			return;
 		}
 		gi.Printf( "COOP: entity %d taken over by the host (%s -> %s)\n", entNum, ent->classname, ex->classname );
+		G_CoopNpcLocalLost( ent );	// an NPC's goal entity or saber: the NPC lets go of it
+		G_CoopDropMove( ent );		// our copy of a paired dropped weapon: to another slot
 		G_FreeEntity( ent );
+		tookOver = qtrue;
 	}
 	if ( entNum < MAX_CLIENTS && ent->inuse && ex->npcType[0] && Q_stricmp( ent->NPC_type ? ent->NPC_type : "", ex->npcType ) ) {
 		gi.Printf( "COOP: partner changed to %s\n", ex->npcType );		// M8: Jan <-> Luke
@@ -431,6 +435,9 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	}
 	if ( entNum == 1 ) {
 		G_CoopPuppetSaber( ent, ex );
+	}
+	if ( tookOver ) {
+		G_CoopNpcRepair();	// the host's entity holds the slot now: new goals go elsewhere
 	}
 }
 
