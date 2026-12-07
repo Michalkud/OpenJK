@@ -67,6 +67,8 @@ static struct {
 	int			blockNum;			// what is in our way, ENTITYNUM_NONE
 	const char	*blockKind;			// "door", "wall", "ledge", "low ceiling", "gap", "client", "other"
 	coopProbeKind_t	probeKind;		// what of the level's own the look-ahead saw (blockNum ENTITYNUM_WORLD)
+	qboolean	pitAhead;			// no floor within a hurting fall 40 ahead: the bot does not walk on
+	int			pitToldAt;
 	int			blockDoor;			// the door (team master) that closes every route to the goal, ENTITYNUM_NONE
 	int			blockDoorVerdict;
 	int			blockDoorTold;		// the door we last reported, so it is said once
@@ -1561,6 +1563,30 @@ static void Bot_Think( void ) {
 				if ( level.time >= bot.nextProbe ) {
 					bot.nextProbe = level.time + 200;
 					Bot_ProbeAhead( self, moveDir );
+					// a pit ahead (no floor within a hurting fall, HURT_DROP + 64): a walk never goes over it, only a
+					// planned drop or jump does (kejim_post's core pit: the last stretch from a waypoint to the goal ran
+					// straight over it, the host died, respawned into the hurt and died until the entities ran out)
+					vec3_t ahead, below;
+					VectorMA( self->currentOrigin, 40, moveDir, ahead );
+					VectorCopy( ahead, below );
+					below[2] -= COOP_MOVE_HURT_DROP + 64;
+					const vec3_t pmins = { -4, -4, 0 }, pmaxs = { 4, 4, 1 };
+					trace_t ptr;
+					gi.trace( &ptr, ahead, pmins, pmaxs, below, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+					bot.pitAhead = (qboolean)( ptr.fraction >= 1.0f && !ptr.startsolid
+						&& self->client->ps.groundEntityNum != ENTITYNUM_NONE );
+				}
+				{
+					const botLink_t *hop = bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ? Bot_PathLink( bot.hopAt ) : NULL;
+					const qboolean leap = (qboolean)( hop && ( hop->kind == COOP_LINK_DROP || hop->kind == COOP_LINK_JUMP ) );
+					if ( bot.pitAhead && !leap && !botRide.active ) {
+						moving = qfalse;					// stand at the edge; the stall ladder and the stuck event follow
+						if ( level.time - bot.pitToldAt > 5000 ) {
+							bot.pitToldAt = level.time;
+							Bot_Event( "a pit ahead at %.0f %.0f %.0f: not walking on (%s)", self->currentOrigin[0],
+								self->currentOrigin[1], self->currentOrigin[2], bot.how );
+						}
+					}
 				}
 				// progress: 40 units in the last second, else the unstick ladder climbs a rung
 				if ( level.time - bot.progressTime > 1000 ) {
