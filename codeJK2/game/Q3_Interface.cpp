@@ -1503,7 +1503,8 @@ void Blocked_Mover( gentity_t *ent, gentity_t *other ) {
 	// if your not a client, or your a dead client remove yourself...
 	else if ( other->s.number && (!other->client || (other->client && other->health <= 0 && other->contents == CONTENTS_CORPSE && !other->message)) )
 	{
-		if ( !other->taskManager || !other->taskManager->IsRunning() )
+		if ( (!other->taskManager || !other->taskManager->IsRunning())
+			&& G_CoopOwnsEnt( other ) )	// coop: only the owner frees an entity (G_MoverPush already skips the partner's)
 		{
 			// if an item or weapon can we do a little explosion..?
 			G_FreeEntity( other );
