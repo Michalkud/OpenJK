@@ -106,7 +106,8 @@ qboolean G_CoopIsPhysicalTrigger( const gentity_t *ent ) {
 }
 
 qboolean G_CoopRunsLocally( const gentity_t *ent ) {
-	return (qboolean)( ( G_CoopOwnsEnt( ent ) && !G_CoopNpcGiving( ent ) ) || ( g_coopMode == COOP_MODE_GUEST && G_CoopIsPhysicalTrigger( ent ) ) );
+	return (qboolean)( ( G_CoopOwnsEnt( ent ) && !G_CoopNpcGiving( ent ) && !G_CoopNpcHeld( ent ) )
+		|| ( g_coopMode == COOP_MODE_GUEST && G_CoopIsPhysicalTrigger( ent ) ) );
 }
 
 qboolean G_CoopBlockUse( const gentity_t *self ) {
