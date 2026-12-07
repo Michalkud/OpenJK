@@ -10,6 +10,9 @@
 
 extern vec3_t	playerMins, playerMaxs;
 extern qboolean	stop_icarus;
+extern int		killPlayerTimer;
+extern void		PM_SetLegsAnimTimer( gentity_t *ent, int *legsAnimTimer, int time );
+extern void		PM_SetTorsoAnimTimer( gentity_t *ent, int *torsoAnimTimer, int time );
 extern void		Player_RestoreFromPrevLevel( gentity_t *ent );
 extern void		respawn( gentity_t *ent );
 extern void		G_SetG2PlayerModel( gentity_t * const ent, const char *modelName, const char *customSkin, const char *surfOff, const char *surfOn );
@@ -189,11 +192,15 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	ent->contents = CONTENTS_BODY;
 	ent->e_DieFunc = dieF_player_die;
 	if ( !ent->sequencer ) {
-		// player_die keeps our scripts in coop, but a save an older build made while we were dead has none:
+		// player_die keeps our scripts in coop, but a save an older build made after a revive has none:
 		// new ones and the name "kyle" back, as ClientSpawn gives them, or the level's affect( "kyle" ) finds no one
 		ICARUS_InitEnt( ent );
 	}
-	stop_icarus = qfalse;	// every stop is a death's "mission over" (dead screen, guilt death, health 0): undone
+	// a stop is the SP "mission over": the dead screen, the guilt death or health 0 by a script, all a death's,
+	// and the allies turning on us (NPC_reactions) while no partner lived; the revive undoes each, the last one
+	// though the allies stay hostile
+	stop_icarus = qfalse;
+	killPlayerTimer = 0;	// the allies' turn would kill us again, and a pending one blocks saves and map changes
 	cl->ps.friction = 6;	// as ClientSpawn: a fall or blast death set 0 or 1, we would slide
 	ent->flags &= ~FL_NO_KNOCKBACK;	// Q3_Kill
 	VectorCopy( playerMins, ent->mins );
@@ -219,7 +226,8 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 		G_CreateG2AttachedWeaponModel( ent, weaponData[cl->ps.weapon].weaponMdl );
 	}
 	G_CoopP2Restrict( ent );
-	cl->ps.legsAnimTimer = cl->ps.torsoAnimTimer = 0;
+	PM_SetLegsAnimTimer( ent, &cl->ps.legsAnimTimer, 0 );	// the setters complete a script's wait on the anim
+	PM_SetTorsoAnimTimer( ent, &cl->ps.torsoAnimTimer, 0 );
 	NPC_SetAnim( ent, SETANIM_BOTH, BOTH_STAND2, SETANIM_FLAG_OVERRIDE );
 	if ( level.dmState == DM_DEATH ) {
 		level.dmState = DM_AUTO;	// host: SP never leaves the death music, a death always reloads (G_DynamicMusicUpdate)
