@@ -33,6 +33,15 @@ static qboolean	g_coopNeedSent;
 static qboolean	g_coopArrived;
 static qboolean	g_coopObjectivesSent;	// host: the guest in the world has our objective table
 static byte		g_coopDeathFailed[MAX_MISSION_OBJ];	// pending objectives our player's death failed (a revive undoes it)
+static int		g_coopNoSpotSince;		// the respawn has been waiting for a free spot next to the partner since
+static qboolean	g_coopOnto;				// G_CoopRevive: onto the partner, not next to it
+
+#define COOP_NO_SPOT_MS		3000		// then onto the partner: a scripted ride or a tight corridor may never free a spot
+
+qboolean G_CoopOntoPartner( void ) {
+	return g_coopOnto;
+}
+
 static int		g_coopThrowKnown = -1;	// saber throw while alive (the bit, -1 unknown): dropping the saber at death grants it
 static int		g_coopThrowLevel;
 static qboolean	g_coopNearPending;		// guest: the host asked us to come next to Kyle
@@ -61,6 +70,8 @@ void G_CoopLifeInit( void ) {
 	g_coopArrived = qfalse;
 	g_coopObjectivesSent = qfalse;
 	memset( g_coopDeathFailed, 0, sizeof( g_coopDeathFailed ) );
+	g_coopNoSpotSince = 0;
+	g_coopOnto = qfalse;
 	g_coopThrowKnown = -1;
 	g_coopNearPending = qfalse;
 	memset( g_coopDanger, 0, sizeof( g_coopDanger ) );
@@ -254,14 +265,25 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 	VectorCopy( deadMins, ent->mins );
 	VectorCopy( deadMaxs, ent->maxs );
 	if ( !found ) {
-		if ( g_coopLastCountdown != 0 ) {
-			g_coopLastCountdown = 0;
-			G_CoopCenterPrint( "Ceka se, az bude partner na bezpecnem miste" );
+		if ( !g_coopNoSpotSince ) {
+			g_coopNoSpotSince = level.time;
 		}
-		return qtrue;
+		if ( level.time - g_coopNoSpotSince < COOP_NO_SPOT_MS || G_CoopNearDanger( partner->currentOrigin ) ) {
+			if ( g_coopLastCountdown != 0 ) {
+				g_coopLastCountdown = 0;
+				G_CoopCenterPrint( "Ceka se, az bude partner na bezpecnem miste" );
+				gi.Printf( "COOP: respawn waits: no free spot next to the partner (%.0f %.0f %.0f)\n",
+					partner->currentOrigin[0], partner->currentOrigin[1], partner->currentOrigin[2] );
+			}
+			return qtrue;
+		}
+		gi.Printf( "COOP: still no free spot next to the partner, respawning onto it\n" );
+		g_coopOnto = qtrue;
 	}
+	g_coopNoSpotSince = 0;
 	g_coopDeathTime = 0;
 	G_CoopRevive( ent, partner->currentOrigin );
+	g_coopOnto = qfalse;
 	return qtrue;
 }
 

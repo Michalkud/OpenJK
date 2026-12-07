@@ -128,7 +128,9 @@ void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 	if ( !ent->client ) {
 		return;
 	}
-	if ( !G_CoopFindSpotNear( ent, org, spot ) ) {
+	if ( ent->s.number == 0 && G_CoopOntoPartner() ) {
+		VectorCopy( org, spot );		// a respawn that found no free spot: onto the partner, bodies inside each other do not block
+	} else if ( !G_CoopFindSpotNear( ent, org, spot ) ) {
 		gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f), staying here\n", org[0], org[1], org[2] );
 		return;
 	}
