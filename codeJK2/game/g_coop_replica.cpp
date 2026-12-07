@@ -23,6 +23,10 @@ int G_Coop_EntityOwner( int entNum ) {
 	return G_CoopDropPaired( entNum ) ? COOP_OWNER_LOCAL : G_CoopOwner( &g_entities[entNum] );
 }
 
+static int G_CoopEvent( const entityState_t *es ) {
+	return es->eType > ET_EVENTS ? es->eType - ET_EVENTS : ( es->event & ~EV_EVENT_BITS );
+}
+
 void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	memset( out, 0, sizeof( *out ) );
 	out->ownerNum = ENTITYNUM_NONE;
@@ -75,6 +79,12 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 		out->saberInFlight = 1;
 		VectorCopy( saber->currentOrigin, out->saberOrigin );
 		VectorCopy( saber->currentAngles, out->saberAngles );
+	}
+	if ( ent->s.eType == ET_MOVER && ent->s.loopSound > 0 ) {
+		Q_strncpyz( out->loopSound, gi.Coop_SoundName( ent->s.loopSound ), sizeof( out->loopSound ) );
+	}
+	if ( G_CoopEvent( &ent->s ) == EV_BMODEL_SOUND && ent->s.eventParm > 0 ) {
+		Q_strncpyz( out->eventSound, gi.Coop_SoundName( ent->s.eventParm ), sizeof( out->eventSound ) );
 	}
 }
 
@@ -323,9 +333,17 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	ent->s.number = entNum;
 	// the sender swaps 0 <-> 1 in every entity number field, also where 0 is no entity: an effect attached
 	// to nothing would follow the partner's player, a speaker without "random" would play all the time
-	const int event = es->eType > ET_EVENTS ? es->eType - ET_EVENTS : ( es->event & ~EV_EVENT_BITS );
+	const int event = G_CoopEvent( es );
 	if ( event == EV_PLAY_EFFECT && ent->s.otherEntityNum == 1 ) {
 		ent->s.otherEntityNum = 0;
+	}
+	// the sender's sound handles mean other sounds here (a door's loop played a monster's streamed MP3,
+	// which S_AddLoopSounds refuses with ERR_DROP): our handle of the same name
+	if ( es->eType == ET_MOVER && es->loopSound > 0 ) {
+		ent->s.loopSound = cgi_S_RegisterSound( ex->loopSound );
+	}
+	if ( event == EV_BMODEL_SOUND && es->eventParm > 0 ) {
+		ent->s.eventParm = cgi_S_RegisterSound( ex->eventSound );
 	}
 	if ( es->eType == ET_SPEAKER && ( es->clientNum == 0 || es->clientNum == 1 ) ) {
 		ent->s.clientNum = 1 - es->clientNum;	// random * 10, no entity
