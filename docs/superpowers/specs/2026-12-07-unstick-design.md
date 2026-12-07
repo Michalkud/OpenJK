@@ -20,7 +20,8 @@ headless and play from map data, so there is no screen to look at, and those mod
 
 - Sonnet may change the bot's code in its own branch. It must show the stuck spot passed on foot, then Fable reviews
   automatically. The change is merged and goes live only if Fable says merge. ("Code + auto review")
-- Sonnet budget: at most $10 per job and 20 jobs a day.
+- Sonnet is not limited by money or a daily count. It runs here, through the `claude` command logged in to the user's
+  account, and uses the user's tokens (not an API key).
 - The local model: start with SemIf's Qwen3.5-4B (already loaded, no extra memory), measure it, and switch to a bigger
   model (Qwen3.6-27B, about 17 GB) only if the 4B is weak.
 - Order: the local model first, then Sonnet.
@@ -46,7 +47,7 @@ headless and play from map data, so there is no screen to look at, and those mod
 - A "fix" that passes by teleporting, adding a shortcut step, widening the arrival radius, or loosening a route's
   checks. The fix must make the bot walk there.
 - A bad automatic merge spoiling the unattended runs with nobody noticing.
-- Money spent again and again on the same spot.
+- Jobs spent again and again on the same spot.
 - The local model slowing every run down: it is asked only when a bot is stuck, never every tick.
 
 ## How it works
@@ -109,11 +110,11 @@ The supervisor writes the case to `bot-state/unstick/cases/<id>.json`:
 
 The autopilot runs Sonnet jobs, one at a time, alongside the fleet:
 
-1. **Budget check.** At most 20 jobs a day, counted in `bot-state/unstick/jobs.json`. At most 2 jobs per spot, ever;
-   after that the spot is marked "needs a person". If Claude is unavailable (no tokens or no network), the job waits
-   an hour and the case stays open.
+1. **No spending limit.** Jobs run one at a time, as long as there are cases. At most 2 jobs per spot, ever, so one
+   spot cannot loop; after that the spot is marked "needs a person". If Claude is unavailable (tokens used up, or no
+   network), the job waits an hour and the case stays open.
 2. **Work.** A fresh worktree from `bot`, branch `unstick/<id>`. The job is
-   `claude -p --model sonnet --max-budget-usd 10`, given a brief containing:
+   `claude -p --model sonnet` (the user's login, no API key), given a brief containing:
    - the case file;
    - the rules in `fix-rules.md` (headless only, kill by pid, ports from a range kept for jobs);
    - the scope: bot logic and its data only:
@@ -153,7 +154,7 @@ A "Stuck spots" panel:
 - each spot, with its map and place;
 - how often it was hit;
 - its status: solved by a remembered move, by the model, by Sonnet, open, or needs a person;
-- Sonnet jobs with their state and cost;
+- Sonnet jobs with their state;
 - today's job count;
 - the local model's unstuck rate against the control.
 
@@ -162,7 +163,7 @@ A "Stuck spots" panel:
 - Plan 2 (movement) must be merged first: this design uses its probe words, crouch, drop, jump and ride, and link
   memory.
 - SemIf rule from the user: only real decisions go to the model. Anything a script can do (remembered moves, checks,
-  budgets, merges) is done by script.
+  job bookkeeping, merges) is done by script.
 - Tests are headless only; never open game windows; never kill processes by name.
 - Commits end with the project's Co-Authored-By line. Nothing is ever pushed.
 
