@@ -821,18 +821,31 @@ void G_CoopNpcBeforeSave( void ) {
 	if ( g_coopMode != COOP_MODE_HOST ) {
 		return;		// solo and guest: no kills are kept
 	}
-	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
-		gentity_t *ent = &g_entities[i];
-		if ( !g_coopDeath[i].pending || !ent->inuse || !ent->NPC || !ent->client ) {
-			continue;
-		}
-		if ( !G_CoopOwnsEnt( ent ) || G_CoopNpcGiving( ent ) ) {
-			gi.Printf( "COOP: npc %d (%s) taken from the guest for a save, it dies now\n", i, ent->NPC_type );
-			if ( G_CoopPartnerInWorld() ) {
-				G_CoopSend( "npcclaim %d", G_CoopWireNum( i ) );
+	// a death's targets and scripts can kill another guest NPC, which keeps a kill again: until none is left
+	for ( int pass = 0; pass < 8; pass++ ) {
+		qboolean any = qfalse;
+		for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+			gentity_t *ent = &g_entities[i];
+			if ( !g_coopDeath[i].pending ) {
+				continue;
 			}
+			if ( !ent->inuse || !ent->NPC || !ent->client ) {
+				g_coopDeath[i].pending = qfalse;
+				continue;
+			}
+			any = qtrue;
+			if ( !G_CoopOwnsEnt( ent ) || G_CoopNpcGiving( ent ) ) {
+				gi.Printf( "COOP: npc %d (%s) taken from the guest for a save, it dies now\n", i, ent->NPC_type );
+				if ( G_CoopPartnerInWorld() ) {
+					G_CoopSend( "npcclaim %d", G_CoopWireNum( i ) );
+				}
+			}
+			G_CoopNpcKeep( ent );	// ours, its own blade (player_die frees the one ps.saberEntityNum names), dies
+			g_coopDeath[i].pending = qfalse;
 		}
-		G_CoopNpcKeep( ent );	// ours, its own blade (player_die frees the one ps.saberEntityNum names), dies
+		if ( !any ) {
+			return;
+		}
 	}
 }
 
