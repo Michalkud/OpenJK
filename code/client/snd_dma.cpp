@@ -1059,6 +1059,15 @@ sfxHandle_t	S_RegisterSound( const char *name)
 	return sfx - s_knownSfx;
 }
 
+// coop: handles count in this machine's registration order, so a handle goes to the partner as its name
+const char *S_SoundName( sfxHandle_t sfxHandle )
+{
+	if ( !s_soundStarted || sfxHandle <= 0 || sfxHandle >= s_numSfx ) {
+		return "";
+	}
+	return s_knownSfx[sfxHandle].sSoundName;
+}
+
 void S_memoryLoad(sfx_t	*sfx)
 {
 	// load the sound file...
