@@ -628,6 +628,7 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 
 	G_InitCvars();
 	G_CoopInitGame();
+	G_CoopTestLoadout( mapname );	// coop_testLoadout: a fresh start gets what the campaign carries here
 	G_CoopBotInit();
 
 	G_InitMemory();
