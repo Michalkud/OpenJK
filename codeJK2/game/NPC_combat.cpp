@@ -2840,6 +2840,15 @@ gentity_t *NPC_SearchForWeapons( void )
 		{
 			continue;
 		}
+		if ( !found->item )
+		{//coop: a replica of the partner's item has none (G_CoopSpawnReplica), and Touch_Item would not let us take it
+			static int logged;
+			if ( logged++ < 5 )
+			{
+				gi.Printf( "COOP: %s %d has no item, NPC %d skips it in its weapon search\n", found->classname, i, NPC->s.number );
+			}
+			continue;
+		}
 		if ( found->item->giType != IT_WEAPON )
 		{
 			continue;
