@@ -504,6 +504,12 @@ static void G_CoopCmd_NpcGive( void ) {
 		return;
 	}
 	g_coopRxNum = -1;
+	if ( !G_CoopNpcOwnGoal( ent ) && !G_CoopFreeSlots( 2 ) ) {
+		// no room for its goal entity (and blade): the AI needs one, the giver keeps it
+		gi.Printf( "COOP: npc %d not taken, no free entity for its goal\n", num );
+		G_CoopSend( "npctaken %d 0", G_CoopWireNum( num ) );
+		return;
+	}
 	G_CoopNpcUnpack( ent, (const coopNpcState_t *)g_coopRxState );
 	TIMER_Import( ent, gi.argv( 4 ) );
 	G_CoopSetOwner( ent, g_coopMode );

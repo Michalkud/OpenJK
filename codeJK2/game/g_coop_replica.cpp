@@ -159,6 +159,13 @@ static void G_CoopPuppetSaber( gentity_t *ent, const coopEntExtra_t *ex ) {
 		}
 		return;
 	}
+	if ( !saber && !G_CoopFreeSlots( 1 ) ) {
+		static int logged;		// G_Spawn would stop the game: no thrown blade drawn here this time
+		if ( logged++ < 5 ) {
+			gi.Printf( "COOP: the partner's thrown saber not shown, no free entity\n" );
+		}
+		return;
+	}
 	if ( !saber ) {
 		saber = G_Spawn();
 		saber->classname = "lightsaber";
