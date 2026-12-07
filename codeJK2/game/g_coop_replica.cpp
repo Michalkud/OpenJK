@@ -315,6 +315,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	}
 	if ( ent->inuse && G_CoopReplicaMismatch( ent, ex ) ) {
 		gi.Printf( "COOP: entity %d mismatch (%s -> %s)\n", entNum, ent->classname, ex->classname );
+		G_CoopNpcFreed( ent );
 		G_FreeEntity( ent );
 	}
 	qboolean fresh = qfalse;
@@ -445,6 +446,7 @@ void G_Coop_FreeEntity( int entNum ) {
 		} else if ( G_CoopNpcKeep( ent ) || G_CoopClaimKeep( ent ) ) {
 			return;
 		}
+		G_CoopNpcFreed( ent );	// the goal entity we made while we ran this NPC
 		G_FreeEntity( ent );
 	}
 }

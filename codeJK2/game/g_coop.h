@@ -76,6 +76,7 @@ void		G_CoopGiveNpc( gentity_t *ent );
 qboolean	G_CoopPullAllToHost( qboolean pull );					// host: qtrue when every NPC is home
 qboolean	G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc: a guest NPC dies on the host
 qboolean	G_CoopNpcKeep( gentity_t *ent );						// host: a guest NPC that would be freed comes home
+void		G_CoopNpcFreed( gentity_t *ent );						// before freeing a replica NPC: its goal entity goes with it
 void		G_CoopNpcLoadedSabers( void );							// ReadLevel: NPCs saved while the guest ran them
 void		G_CoopNpcCommand( const char *name );
 void		G_CoopNpcs_f( void );									// console: coop_npcs
