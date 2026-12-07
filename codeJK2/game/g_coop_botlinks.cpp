@@ -185,7 +185,6 @@ int BotLinks_Pieces( qboolean withLinks, int forceLevel ) {
 
 static int		linkPass;
 static int		linkTraces;
-static qboolean	linkDebug;		// BotLinks_Probe: print what the measuring sees
 
 // the floor under a point: 1 found (*floor), 0 none down to bottom, -1 the start is inside something.
 // width: the half width of the box that looks (12 under a waypoint, 4 along the way: a thin wall is not floor)
@@ -301,15 +300,6 @@ static qboolean Links_Measure( const vec3_t a, const vec3_t b, linkMeasure_t *m 
 		}
 		last = i;
 	}
-	if ( linkDebug ) {
-		char text[1024];
-		int len = 0;
-		for ( int i = 0; i <= n && len < (int)sizeof( text ) - 16; i++ ) {
-			len += Com_sprintf( text + len, sizeof( text ) - len, has[i] ? " %.0f" : " -", f[i] );
-		}
-		gi.Printf( "BOT: probe: floors %.0f -> %.0f, %d samples of %.1f, %d edges (t %d, l %d, gap %.0f):%s\n", fa, fb, n, step,
-			events, t, l, gap, text );
-	}
 	if ( events > 1 ) {
 		return qfalse;			// two edges on one line: a link between waypoints nearer to them would say it
 	}
@@ -347,7 +337,7 @@ static qboolean Links_Measure( const vec3_t a, const vec3_t b, linkMeasure_t *m 
 	VectorSet( path[points], b[0], b[1], fb + LINK_ORIGIN_UP ); points++;
 	m->probe.standClear = Links_ClearPath( path, points, DEFAULT_MAXS_2 ) ? 1 : 0;
 	m->probe.crouchClear = m->probe.standClear ? 1 : Links_ClearPath( path, points, CROUCH_MAXS_2 ) ? 1 : 0;
-	if ( !events && !m->probe.crouchClear ) {
+	if ( !events && !m->probe.crouchClear && flat > 1 ) {		// (flat 0: no line to step beside)
 		// The straight line grazes a door frame or a pillar: try a dogleg through a point beside one of the two
 		// waypoints (the way passes a doorway off the line between them). The bot walks to that point first.
 		vec3_t side = { -( b[1] - a[1] ) / flat, ( b[0] - a[0] ) / flat, 0 };
@@ -377,17 +367,7 @@ static qboolean Links_Measure( const vec3_t a, const vec3_t b, linkMeasure_t *m 
 				VectorCopy( via, m->takeoffA );
 				VectorCopy( via, m->takeoffB );
 				m->probe.flat = Distance( dog[0], dog[1] ) + Distance( dog[1], dog[2] );
-				if ( linkDebug ) {
-					gi.Printf( "BOT: probe: through %.0f %.0f %.0f beside %s: stand %d\n", via[0], via[1], via[2], end ? "b" : "a", stand );
-				}
 			}
-		}
-	}
-	if ( linkDebug ) {
-		for ( int k = 1; k < points; k++ ) {
-			gi.Printf( "BOT: probe: leg %d %.0f %.0f %.0f -> %.0f %.0f %.0f: stand %d crouch %d\n", k, path[k - 1][0], path[k - 1][1],
-				path[k - 1][2], path[k][0], path[k][1], path[k][2], Links_Clear( path[k - 1], path[k], DEFAULT_MAXS_2 ),
-				Links_Clear( path[k - 1], path[k], CROUCH_MAXS_2 ) );
 		}
 	}
 	return qtrue;
@@ -729,12 +709,10 @@ void BotLinks_Probe( gentity_t *self, int a, int b ) {
 	}
 	navigator.GetNodePosition( b, pb );
 	linkPass = self ? self->s.number : ENTITYNUM_NONE;
-	linkDebug = qtrue;
 	linkMeasure_t m;
 	Links_DoorsOut( qtrue );
 	const qboolean ok = Links_Measure( pa, pb, &m );
 	Links_DoorsOut( qfalse );
-	linkDebug = qfalse;
 	if ( !ok ) {
 		gi.Printf( "BOT: probe %d -> %d: nothing usable\n", a, b );
 		return;
