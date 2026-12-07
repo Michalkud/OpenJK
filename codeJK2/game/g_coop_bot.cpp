@@ -5,6 +5,7 @@
 #include "g_coop.h"
 #include "objectives.h"
 #include "../../code/coop/coop_door.h"
+#include "g_coop_botlinks.h"
 
 // The coop test bot's body. It drives this machine's own player (entity 0) in place of a human, on the
 // host and on the guest alike: walk to a point, look, fight what it sees, tap buttons, skip cutscenes.
@@ -489,6 +490,7 @@ static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 
 // a route from where we stand to the goal; sets the goal's status
 static void Bot_Plan( gentity_t *self ) {
+	BotLinks_Build( self );				// once per level: the extra links between the graph's pieces
 	bot.pathLen = bot.pathAt = 0;
 	bot.nextPlan = level.time + 1500;
 	if ( Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
@@ -1167,6 +1169,9 @@ static void Bot_WriteState( void ) {
 		}
 	}
 	fprintf( f, "}" );
+	BotLinks_Build( self );
+	fprintf( f, ",\"links\":{\"count\":%d,\"pieces\":[%d,%d]}", BotLinks_Num(), BotLinks_Pieces( qfalse, 0 ),
+		BotLinks_Pieces( qtrue, client->ps.forcePowerLevel[FP_LEVITATION] ) );
 	fprintf( f, ",\"linksLoaded\":%d,\"badLinks\":[", botLinksLoaded ? 1 : 0 );
 	for ( int i = 0, n = 0; i < botNumBadLinks; i++ ) {
 		if ( botBadLinks[i].count ) {
@@ -1291,6 +1296,26 @@ void G_CoopBotStop_f( void ) {
 void G_CoopBotWeapon_f( void ) {
 	bot.weapon = atoi( gi.argv( 1 ) );
 	bot.weaponForced = (qboolean)( bot.weapon > 0 );
+}
+
+// bot_links <file>: the extra links between the waypoint graph's pieces as JSON lines
+void G_CoopBotLinks_f( void ) {
+	if ( gi.argc() < 2 ) {
+		gi.Printf( "usage: bot_links <file>\n" );
+		return;
+	}
+	BotLinks_Build( &g_entities[0] );
+	FILE *f = fopen( gi.argv( 1 ), "wb" );
+	if ( !f ) {
+		gi.Printf( "bot_links: cannot write %s\n", gi.argv( 1 ) );
+		return;
+	}
+	BotLinks_Write( f );
+	fclose( f );
+	if ( gi.argc() > 3 ) {
+		BotLinks_Probe( &g_entities[0], atoi( gi.argv( 2 ) ), atoi( gi.argv( 3 ) ) );		// bot_links <file> <a> <b>
+	}
+	gi.Printf( "BOT: wrote %d links to %s\n", BotLinks_Num(), gi.argv( 1 ) );
 }
 
 // bot_dump <file>: every entity of this machine as JSON lines (route authoring, comparing the two machines)
