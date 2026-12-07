@@ -2,6 +2,7 @@
 #include "g_local.h"
 #include "g_functions.h"
 #include "b_local.h"
+#include "g_icarus.h"
 #include "g_coop.h"
 #include "objectives.h"
 
@@ -186,6 +187,11 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	ent->takedamage = qtrue;
 	ent->contents = CONTENTS_BODY;
 	ent->e_DieFunc = dieF_player_die;
+	if ( !ent->sequencer ) {
+		// player_die freed our scripts (ICARUS_FreeEnt): new ones and the name "kyle" back, as ClientSpawn
+		// gives them, or the level's affect( "kyle" ) blocks find no one
+		ICARUS_InitEnt( ent );
+	}
 	VectorCopy( playerMins, ent->mins );
 	VectorCopy( playerMaxs, ent->maxs );
 	if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) {
