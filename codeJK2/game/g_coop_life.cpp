@@ -83,7 +83,7 @@ typedef struct {
 	int			time;					// level.time it was barred
 	qboolean	used;
 	qboolean	onto;					// barred by a revive onto the partner (only these hold the next revive back)
-	qboolean	diedThere;				// the world killed us on the spot (a hurt, a fire), not after a step off it
+	qboolean	diedThere;				// the world killed us at the spot's height (a hurt, a fire), not below it after a fall
 } coopBadSpot_t;
 static coopBadSpot_t	g_coopBadSpot[COOP_BAD_SPOTS];
 static int			g_coopBadSpotNext;
@@ -285,13 +285,13 @@ qboolean G_CoopBadSpot( const vec3_t spot ) {
 }
 
 // G_CoopRespawnThink, no free spot: wait before a revive onto the partner? Only when a revive onto it was killed by
-// the world right there in the last COOP_ONTO_HOLD_MS, and, if that death was a step off it, the partner does not stand
+// the world right there in the last COOP_ONTO_HOLD_MS, and, if that death was a fall from it, the partner does not stand
 // there now: a revive onto a partner standing alive on that ground lands on its floor, a fall from it is our own walk
 static qboolean G_CoopOntoHold( const gentity_t *partner, const vec3_t onto ) {
 	const qboolean partnerThere = (qboolean)( g_coopPartnerOnGround && G_CoopSpotsMatch( partner->currentOrigin, onto ) );
 	for ( int i = 0; i < COOP_BAD_SPOTS; i++ ) {
 		const coopBadSpot_t *b = &g_coopBadSpot[i];
-		// a step off the partner's floor was our own; dying on it (a hurt the partner stands in, god mode) is not
+		// a fall off the partner's floor was our own walk; dying on it (a hurt the partner stands in, god mode) is not
 		if ( b->used && b->onto && ( b->diedThere || !partnerThere ) && b->time <= level.time
 			&& level.time - b->time < COOP_ONTO_HOLD_MS && G_CoopSpotsMatch( b->org, onto ) ) {
 			return qtrue;
@@ -319,18 +319,30 @@ static void G_CoopNoteReviveDeath( void ) {
 			g_coopReviveSpot[0], g_coopReviveSpot[1], g_coopReviveSpot[2], !world ? "not by the world" : "away from it" );
 		return;
 	}
-	if ( G_CoopBadSpot( g_coopReviveSpot ) ) {
-		return;
+	// height only: a bot walks on inside a hurt for the 3 s of the shield; a fall dies far below
+	const qboolean diedThere = (qboolean)( fabsf( g_coopDiedOrg[2] - g_coopReviveSpot[2] ) < COOP_BAD_SPOT_HEIGHT );
+	coopBadSpot_t *b = NULL;
+	for ( int i = 0; i < COOP_BAD_SPOTS && !b; i++ ) {
+		coopBadSpot_t *o = &g_coopBadSpot[i];
+		if ( o->used && o->time <= level.time && level.time - o->time < COOP_BAD_SPOT_LIFE && G_CoopSpotsMatch( o->org, g_coopReviveSpot ) ) {
+			b = o;
+		}
 	}
-	coopBadSpot_t *b = &g_coopBadSpot[g_coopBadSpotNext];
-	g_coopBadSpotNext = ( g_coopBadSpotNext + 1 ) % COOP_BAD_SPOTS;
-	VectorCopy( g_coopReviveSpot, b->org );
+	if ( b && !g_coopRevivedOnto ) {
+		return;		// barred already (only an onto-revive goes there): one bar is enough
+	}
+	if ( !b ) {		// a bar the onto fallback renews: the next onto-revive there holds back again, not dies every 8 s
+		b = &g_coopBadSpot[g_coopBadSpotNext];
+		g_coopBadSpotNext = ( g_coopBadSpotNext + 1 ) % COOP_BAD_SPOTS;
+		VectorCopy( g_coopReviveSpot, b->org );
+	}
 	b->time = level.time;
 	b->used = qtrue;
 	b->onto = g_coopRevivedOnto;
-	b->diedThere = G_CoopSpotsMatch( g_coopDiedOrg, g_coopReviveSpot );
-	gi.Printf( "COOP: the world killed us %.1f s after the revive at (%.0f %.0f %.0f), right there: no revive goes there for %d s\n",
-		lived / 1000.0f, g_coopReviveSpot[0], g_coopReviveSpot[1], g_coopReviveSpot[2], COOP_BAD_SPOT_LIFE / 1000 );
+	b->diedThere = diedThere;
+	gi.Printf( "COOP: the world killed us %.1f s after the revive%s at (%.0f %.0f %.0f), right there (died at %.0f %.0f %.0f): no revive goes there for %d s\n",
+		lived / 1000.0f, b->onto ? " onto the partner" : "", g_coopReviveSpot[0], g_coopReviveSpot[1], g_coopReviveSpot[2],
+		g_coopDiedOrg[0], g_coopDiedOrg[1], g_coopDiedOrg[2], COOP_BAD_SPOT_LIFE / 1000 );
 }
 
 static qboolean G_CoopNearDangerOf( const vec3_t spot, qboolean edges ) {
