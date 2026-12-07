@@ -39,6 +39,19 @@ void G_CoopSpawnRange( int *first, int *lastExclusive, qboolean *topDown ) {
 	*topDown = (qboolean)Coop_SpawnTopDown( g_coopMode, spawning ? 1 : 0 );
 }
 
+// qtrue when G_Spawn has at least n free slots (it stops the game with G_Error when it has none)
+qboolean G_CoopFreeSlots( int n ) {
+	int first, last;
+	qboolean topDown;
+	G_CoopSpawnRange( &first, &last, &topDown );
+	for ( int i = first; i < last && n > 0; i++ ) {
+		if ( i >= globals.num_entities || !g_entities[i].inuse ) {
+			n--;
+		}
+	}
+	return (qboolean)( n <= 0 );
+}
+
 int G_CoopPartnerMode( void ) {
 	return g_coopMode == COOP_MODE_HOST ? COOP_MODE_GUEST : COOP_MODE_HOST;
 }
