@@ -251,6 +251,9 @@ void G_CoopNpcLocalLost( const gentity_t *lost ) {
 				hit = qtrue;
 			}
 		}
+		if ( n->tempGoal && n->tempGoal->enemy == lost ) {
+			n->tempGoal->enemy = NULL;	// NPC_SetMoveGoal's target entity (read by NPC_combat, AI_Stormtrooper)
+		}
 		if ( ent->client->ps.saberEntityNum == lostNum && lost->owner == ent ) {
 			// its blade: WP_SaberUpdate and G_MissileImpact would use the host's entity in the slot
 			ent->client->ps.saberEntityNum = ENTITYNUM_NONE;
