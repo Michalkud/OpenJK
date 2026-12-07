@@ -448,14 +448,97 @@ static botLink_t *Bot_PathLink( int k ) {
 	return bot.pathLink[k] >= 0 ? BotLinks_At( bot.pathLink[k] ) : NULL;
 }
 
-// the door standing on an extra link's way (by its takeoff), -1: none
+// the door standing on an extra link's way (by its takeoff), -1: none. A ride's own lift (a func_door) is no door.
 static int Bot_DoorOnExtraLink( const vec3_t a, const botLink_t *l, const vec3_t b ) {
-	const int first = Bot_DoorOnLink( a, l->takeoff );
+	int first = Bot_DoorOnLink( a, l->takeoff );
+	int second = Bot_DoorOnLink( l->takeoff, b );
+	if ( l->kind == COOP_LINK_RIDE ) {
+		first = first >= 0 && botDoors[first].num == l->mover ? -1 : first;
+		second = second >= 0 && botDoors[second].num == l->mover ? -1 : second;
+	}
 	if ( first >= 0 && !CoopDoor_Passable( botDoors[first].verdict ) ) {
 		return first;
 	}
-	const int second = Bot_DoorOnLink( l->takeoff, b );
 	return second >= 0 ? second : first;
+}
+
+// ---------------------------------------------------------------- riding lifts
+// A RIDE link hop, or bot_ride: wait at our stop until the lift rests there, get on its top, stand still while it
+// moves, and once it has moved 32 and stood 500 ms, walk off. On the guest the lift is the host's replica: only its
+// position is read (its moverState is not sent).
+static struct {
+	qboolean	active;
+	qboolean	hop;			// a RIDE link (else bot_ride)
+	int			mover;
+	int			phase;			// 0 waiting for it, 1 getting on, 2 riding, 3 getting off
+	int			phaseSince;
+	int			boardStop;		// a link: 0 pos1, 1 pos2; bot_ride -1: any stop it rests at by our feet
+	float		boardZ;			// the lift's z when we got on
+	vec3_t		wait;			// where to stand before it comes
+	vec3_t		off;			// where to walk once it stops
+	vec3_t		lastOrigin;
+	int			stillSince;		// the lift has not moved since
+	int			nextUse;
+	qboolean	still;			// this frame: stand still (waiting at the stop, riding)
+	qboolean	usePress;		// the lift goes on use, or on a trigger: press use by it
+	int			speed;			// this frame: at most this move (0..127), 0 full
+	qboolean	hasPanel;		// a use-button trigger by where we wait or on the lift (a call panel): face it to press
+	qboolean	panelOnLift;	// it rides with the lift: stand by it on the top and press there
+	vec3_t		panel;
+} botRide;
+static const char *botRideWords[] = { "waiting", "getting on", "riding", "getting off" };
+
+static void Bot_RideStart( int mover, const vec3_t wait, const vec3_t off, int boardStop, qboolean hop ) {
+	memset( &botRide, 0, sizeof( botRide ) );
+	botRide.active = qtrue;
+	botRide.hop = hop;
+	botRide.mover = mover;
+	botRide.boardStop = boardStop;
+	botRide.phaseSince = level.time;
+	VectorCopy( wait, botRide.wait );
+	VectorCopy( off, botRide.off );
+	const gentity_t *m = &g_entities[mover];
+	VectorCopy( m->currentOrigin, botRide.lastOrigin );
+	botRide.stillSince = level.time;
+	// PLAYER_USE, or a trigger that fires it (its own touch trigger when it has no name, else a trigger_* aiming at it)
+	botRide.usePress = (qboolean)( ( m->spawnflags & COOP_MOVER_PLAYER_USE ) || !m->targetname );
+	for ( int i = MAX_CLIENTS; i < globals.num_entities && !botRide.usePress && m->targetname; i++ ) {
+		const gentity_t *t = &g_entities[i];
+		if ( t->inuse && t->classname && t->target && !Q_stricmpn( t->classname, "trigger_", 8 ) && !Q_stricmp( t->target, m->targetname ) ) {
+			botRide.usePress = qtrue;
+		}
+	}
+	// a call panel (a trigger_multiple that wants the use button) by where we wait or on the lift's top: a script
+	// may run the lift from it (we cannot follow scripts); stand in it, face it and press
+	vec3_t top;
+	VectorSet( top, ( m->absmin[0] + m->absmax[0] ) * 0.5f, ( m->absmin[1] + m->absmax[1] ) * 0.5f, m->absmax[2] + 24 );
+	if ( boardStop >= 0 ) {
+		BotLinks_MoverTop( m, boardStop, top );
+	}
+	float best = 160 * 160;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *t = &g_entities[i];
+		if ( !t->inuse || !t->classname || Q_stricmp( t->classname, "trigger_multiple" ) || !( t->spawnflags & 4 )
+			|| ( t->svFlags & SVF_INACTIVE ) ) {
+			continue;
+		}
+		vec3_t c;
+		VectorAdd( t->absmin, t->absmax, c );
+		VectorScale( c, 0.5f, c );
+		for ( int k = 0; k < 2; k++ ) {
+			const float *near = k ? top : wait;
+			const float d = DistanceHorizontalSquared( c, near );
+			if ( d < best && fabs( c[2] - near[2] ) < 96 ) {
+				best = d;
+				VectorCopy( c, botRide.panel );
+				botRide.hasPanel = botRide.usePress = qtrue;
+			}
+		}
+	}
+	// (the lift's top area at the boarding stop, 24 wider: a panel over it rides along)
+	const float hx = ( m->absmax[0] - m->absmin[0] ) * 0.5f, hy = ( m->absmax[1] - m->absmin[1] ) * 0.5f;
+	botRide.panelOnLift = (qboolean)( botRide.hasPanel && fabs( botRide.panel[0] - top[0] ) < hx + 24
+		&& fabs( botRide.panel[1] - top[1] ) < hy + 24 && fabs( botRide.panel[2] - top[2] ) < 64 );
 }
 
 // where the planner may start when the bot stands off the graph (Bot_Plan fills them)
@@ -580,6 +663,9 @@ static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 		}
 	}
 	bot.hopAt = -1;
+	if ( botRide.hop ) {
+		botRide.active = qfalse;		// a new route: the ride it was on is over
+	}
 	return qtrue;
 }
 
@@ -663,6 +749,7 @@ static void Bot_Plan( gentity_t *self ) {
 
 static void Bot_SetGoal( const vec3_t point, float radius ) {
 	gentity_t *self = &g_entities[0];
+	botRide.active = qfalse;			// a new goal ends any ride
 	VectorCopy( point, bot.goal );
 	bot.goalRadius = radius > 8 ? radius : 48;
 	bot.goalStatus = BOT_GOAL_MOVING;
@@ -727,6 +814,187 @@ static void Bot_HopDone( int k, qboolean ok, const char *why ) {
 	bot.hopAt = -1;
 }
 
+static qboolean Bot_OnMover( const gentity_t *self, int mover ) {
+	const int ground = self->client->ps.groundEntityNum;
+	if ( ground == mover ) {
+		return qtrue;
+	}
+	return (qboolean)( ground >= 0 && ground < ENTITYNUM_WORLD && g_entities[ground].teammaster == &g_entities[mover] );
+}
+
+static void Bot_RideFailed( gentity_t *self, const char *why ) {
+	if ( botRide.hop && bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ) {
+		botRide.active = qfalse;
+		Bot_HopDone( bot.hopAt, qfalse, why );
+		Bot_Plan( self );
+		return;
+	}
+	botRide.active = qfalse;
+	bot.goalStatus = BOT_GOAL_STUCK;
+	Bot_Event( "the ride on %d failed (%s)", botRide.mover, why );
+}
+
+// where to go on a ride; qfalse: stand still. Ends the ride when it fails or (bot_ride) when we are off.
+static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
+	gentity_t *m = &g_entities[botRide.mover];
+	if ( !m->inuse ) {
+		Bot_RideFailed( self, "the lift is gone" );
+		return qfalse;
+	}
+	if ( Distance( m->currentOrigin, botRide.lastOrigin ) > 0.5f ) {
+		botRide.stillSince = level.time;
+		VectorCopy( m->currentOrigin, botRide.lastOrigin );
+	}
+	const qboolean resting = (qboolean)( level.time - botRide.stillSince >= 500 );
+	vec3_t top;
+	VectorSet( top, ( m->absmin[0] + m->absmax[0] ) * 0.5f, ( m->absmin[1] + m->absmax[1] ) * 0.5f, m->absmax[2] + 24 );
+	// One rider at a time. Two players in the middle are pushed as one stuck body and the lift reverses on them;
+	// side by side on a small lift, the guest's box met the shaft's top frame and its replica push left it behind.
+	// We wait while the partner is aboard (over the lift's top), and the guest also while the host is close to it.
+	qboolean yield = qfalse;
+	{
+		const gentity_t *partner = G_PlayerNum( 1 );
+		if ( partner && partner->health > 0 && fabs( partner->currentOrigin[2] - top[2] ) < 64 ) {
+			const float reach = g_coopMode == COOP_MODE_GUEST ? 64.0f : 0.0f;
+			yield = (qboolean)( partner->currentOrigin[0] > m->absmin[0] - reach && partner->currentOrigin[0] < m->absmax[0] + reach
+				&& partner->currentOrigin[1] > m->absmin[1] - reach && partner->currentOrigin[1] < m->absmax[1] + reach );
+		}
+	}
+	if ( botRide.panelOnLift ) {
+		// stand by the panel, inside the top (16 in from its edges), where its trigger reaches us
+		const float hx = ( m->absmax[0] - m->absmin[0] ) * 0.5f - 16, hy = ( m->absmax[1] - m->absmin[1] ) * 0.5f - 16;
+		const float px = botRide.panel[0] - ( m->absmin[0] + m->absmax[0] ) * 0.5f, py = botRide.panel[1] - ( m->absmin[1] + m->absmax[1] ) * 0.5f;
+		top[0] += px > hx ? hx : px < -hx ? -hx : px;
+		top[1] += py > hy ? hy : py < -hy ? -hy : py;
+	}
+	const int in = level.time - botRide.phaseSince;
+	botRide.still = qfalse;
+	botRide.speed = 0;
+	if ( botRide.phase < 3 ) {
+		bot.stallSince = bot.progressTime = level.time;		// waiting and riding is not being stuck
+		VectorCopy( self->currentOrigin, bot.progressFrom );
+		bot.strafeUntil = 0;
+	}
+	if ( botRide.usePress && botRide.phase != 3 && level.time >= botRide.nextUse
+		&& ( DistanceSquared( self->currentOrigin, top ) < 160 * 160
+			|| ( botRide.hasPanel && DistanceHorizontalSquared( self->currentOrigin, botRide.panel ) < 64 * 64 ) ) ) {
+		botRide.nextUse = level.time + 1500;			// a lift that goes on use
+		bot.tapButtons[3] = BUTTON_USE;
+		bot.tapUntil[3] = level.time + 200;
+	}
+	switch ( botRide.phase ) {
+	case 0: {
+		const qboolean atStop = botRide.boardStop >= 0
+			? (qboolean)( Distance( m->currentOrigin, botRide.boardStop ? m->pos2 : m->pos1 ) < 2 )
+			: (qboolean)( fabs( m->absmax[2] - ( self->currentOrigin[2] + self->mins[2] ) ) < 40 );
+		if ( atStop && resting && !yield ) {
+			botRide.phase = 1;
+			botRide.phaseSince = level.time;
+		} else if ( in > ( yield ? 40000 : 20000 ) ) {
+			Bot_RideFailed( self, yield ? "the partner held the lift for 40 s" : "the lift did not come in 20 s" );
+			return qfalse;
+		}
+		// not here yet: into the call panel's trigger to press it, else by where we board
+		const float *stand = botRide.hasPanel && !botRide.panelOnLift && !atStop ? botRide.panel : botRide.wait;
+		if ( DistanceHorizontalSquared( self->currentOrigin, stand ) > ( stand == botRide.panel ? 20 * 20 : 32 * 32 ) ) {
+			VectorCopy( stand, out );
+			out[2] = self->currentOrigin[2];
+			return qtrue;
+		}
+		return qfalse;
+	}
+	case 1:
+		if ( yield && !Bot_OnMover( self, botRide.mover ) ) {
+			botRide.phase = 0;						// the partner got on first: its turn
+			botRide.phaseSince = level.time;
+			return qfalse;
+		}
+		if ( Bot_OnMover( self, botRide.mover ) && DistanceHorizontalSquared( self->currentOrigin, top ) < 16 * 16 ) {
+			botRide.phase = 2;
+			botRide.phaseSince = level.time;
+			botRide.boardZ = m->currentOrigin[2];
+			return qfalse;
+		}
+		if ( !resting && !Bot_OnMover( self, botRide.mover ) && in > 300 ) {
+			botRide.phase = 0;						// it left without us: wait for it again
+			botRide.phaseSince = level.time;
+		} else if ( in > 10000 ) {
+			Bot_RideFailed( self, "could not get on the lift" );
+			return qfalse;
+		}
+		VectorCopy( top, out );
+		if ( Bot_OnMover( self, botRide.mover ) ) {
+			botRide.speed = CoopMove_ApproachSpeed( (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, top ) ), 8 );
+		}
+		return qtrue;
+	case 2:
+		if ( fabs( m->currentOrigin[2] - botRide.boardZ ) >= 32 && resting ) {
+			botRide.phase = 3;
+			botRide.phaseSince = level.time;
+			if ( !botRide.hop ) {
+				Bot_Event( "rode the lift %d %+.0f, off to %.0f %.0f %.0f", botRide.mover, m->currentOrigin[2] - botRide.boardZ,
+					botRide.off[0], botRide.off[1], botRide.off[2] );
+			}
+		} else if ( fabs( m->currentOrigin[2] - botRide.boardZ ) < 32 && !Bot_OnMover( self, botRide.mover ) && in > 1000 ) {
+			botRide.phase = 1;						// slid off before it went
+			botRide.phaseSince = level.time;
+		} else if ( in > ( botRide.hasPanel ? 45000 : 25000 ) ) {
+			// (a panel's script may hold the lift a while: bespin_undercity's lift1 answered 30 s after its last trip)
+			Bot_RideFailed( self, "the lift did not move" );
+			return qfalse;
+		}
+		if ( DistanceHorizontalSquared( self->currentOrigin, top ) > 14 * 14 && Bot_OnMover( self, botRide.mover ) ) {
+			VectorCopy( top, out );				// keep to the middle
+			botRide.speed = 60;
+			return qtrue;
+		}
+		return qfalse;
+	default: {
+		vec3_t to;
+		VectorCopy( botRide.off, to );
+		const gentity_t *partner = G_PlayerNum( 1 );
+		const qboolean partnerThere = (qboolean)( partner && partner->health > 0 && !Bot_OnMover( partner, botRide.mover )
+			&& DistanceHorizontalSquared( partner->currentOrigin, botRide.off ) < 40 * 40 );
+		if ( partnerThere ) {
+			// the partner stands where we get off: beside it (our side first, then the other, then on past it),
+			// or the lift takes us back down with it
+			vec3_t dir = { botRide.off[0] - top[0], botRide.off[1] - top[1], 0 };
+			VectorNormalize( dir );
+			const float s = g_coopMode == COOP_MODE_GUEST ? 1.0f : -1.0f;
+			const vec3_t tries[3] = {
+				{ botRide.off[0] - dir[1] * 36 * s, botRide.off[1] + dir[0] * 36 * s, botRide.off[2] },
+				{ botRide.off[0] + dir[1] * 36 * s, botRide.off[1] - dir[0] * 36 * s, botRide.off[2] },
+				{ botRide.off[0] + dir[0] * 36, botRide.off[1] + dir[1] * 36, botRide.off[2] } };
+			for ( int t = 0; t < 3; t++ ) {
+				if ( Bot_ClearWalk( self, self->currentOrigin, tries[t] ) ) {
+					VectorCopy( tries[t], to );
+					break;
+				}
+			}
+		}
+		if ( !botRide.hop ) {
+			// bot_ride: straight off to `off` (the waypoints may all be below); there, or beside the partner standing on it
+			const float dist = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, botRide.off ) );
+			const qboolean taken = (qboolean)( partnerThere && dist < 72 );
+			if ( fabs( self->currentOrigin[2] - botRide.off[2] ) < 48 && !Bot_OnMover( self, botRide.mover )
+				&& ( dist <= 24 || taken ) ) {
+				botRide.active = qfalse;
+				bot.goalStatus = BOT_GOAL_ARRIVED;
+				Bot_Event( "arrived at %.0f %.0f %.0f after %d ms (off the lift%s)", botRide.off[0], botRide.off[1], botRide.off[2],
+					level.time - bot.goalSetTime, taken && dist > 24 ? ", beside the partner" : "" );
+				return qfalse;
+			}
+		}
+		if ( in > 8000 ) {
+			Bot_RideFailed( self, "not off the lift after 8 s" );
+			return qfalse;
+		}
+		VectorCopy( to, out );
+		return qtrue;
+	}
+	}
+}
+
 // is there an extra link among path[from..to]? Corner cutting never skips one.
 static qboolean Bot_LinkAhead( int from, int to ) {
 	for ( int k = from; k <= to && k < bot.pathLen; k++ ) {
@@ -740,11 +1008,20 @@ static qboolean Bot_LinkAhead( int from, int to ) {
 // where to steer right now
 static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 	VectorCopy( bot.blockDoor != ENTITYNUM_NONE ? bot.blockStop : bot.goal, out );
+	if ( botRide.active && !botRide.hop ) {
+		if ( !Bot_RideSteer( self, out ) ) {
+			botRide.still = qtrue;
+		}
+		return;
+	}
 	while ( bot.pathAt < bot.pathLen ) {
 		vec3_t pos;
 		navigator.GetNodePosition( bot.path[bot.pathAt], pos );
 		if ( Bot_Reached( self, bot.pathAt, pos ) ) {
 			if ( Bot_PathLink( bot.pathAt ) ) {
+				if ( botRide.hop ) {
+					botRide.active = qfalse;
+				}
 				Bot_HopDone( bot.pathAt, qtrue, NULL );
 			} else if ( bot.pathAt > 0 ) {
 				Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], -1 );	// it can be walked after all
@@ -761,8 +1038,27 @@ static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 				bot.hopStart = level.time;
 				bot.hopStartZ = self->currentOrigin[2];
 				bot.hopPhase = 0;
+				if ( l->kind == COOP_LINK_RIDE && l->mover > 0 && l->mover < ENTITYNUM_WORLD ) {
+					vec3_t from, top0, top1;
+					if ( bot.pathAt > 0 ) {
+						navigator.GetNodePosition( bot.path[bot.pathAt - 1], from );
+					} else {
+						VectorCopy( self->currentOrigin, from );
+					}
+					BotLinks_MoverTop( &g_entities[l->mover], 0, top0 );
+					BotLinks_MoverTop( &g_entities[l->mover], 1, top1 );
+					Bot_RideStart( l->mover, from, pos, fabs( top1[2] - from[2] ) < fabs( top0[2] - from[2] ) ? 1 : 0, qtrue );
+				}
 			}
-			if ( bot.hopPhase == 0 ) {
+			if ( l->kind == COOP_LINK_RIDE ) {
+				if ( !botRide.active ) {
+					break;					// the ride failed: planned again
+				}
+				if ( !Bot_RideSteer( self, out ) ) {
+					botRide.still = qtrue;
+				}
+				bot.hopPhase = 1;
+			} else if ( bot.hopPhase == 0 ) {
 				// first to the takeoff: the edge to jump from, or the point beside the line a crouch or walk goes through
 				vec3_t from;
 				if ( bot.pathLink[bot.pathAt] == BOT_LINK_START || bot.pathAt == 0 ) {
@@ -824,6 +1120,10 @@ static void Bot_PerformHop( gentity_t *self ) {
 			}
 		}
 		return;
+	}
+	if ( hop->kind == COOP_LINK_RIDE ) {
+		bot.strafeUntil = 0;
+		return;									// a ride keeps its own clocks
 	}
 	if ( level.time - bot.hopStart > BOT_HOP_MS ) {
 		Bot_HopDone( bot.hopAt, qfalse, "not there after 5 s" );
@@ -1111,7 +1411,21 @@ static void Bot_Think( void ) {
 		if ( bot.goalStatus == BOT_GOAL_MOVING ) {
 			const float flat = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, bot.goal ) );
 			const float dz = (float)fabs( self->currentOrigin[2] - bot.goal[2] );
-			if ( flat <= bot.goalRadius && dz < 96 ) {
+			const qboolean riding = (qboolean)( botRide.active && !botRide.hop );
+			if ( flat <= bot.goalRadius && dz < 96 && !riding ) {
+				if ( bot_debugPlan && bot_debugPlan->integer ) {
+					Bot_Event( "arriving: path %d/%d, hop at %d, link here %d, ride %d phase %d, ground %d, how %s", bot.pathAt, bot.pathLen,
+						bot.hopAt, bot.pathAt < bot.pathLen ? bot.pathLink[bot.pathAt] : -9, botRide.active, botRide.phase,
+						self->client->ps.groundEntityNum, bot.how );
+				}
+				if ( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen && Bot_PathLink( bot.hopAt ) ) {
+					// the goal is by the hop's far waypoint: the hop is done too (stepping off a lift's top the bot
+					// may be in the air for a frame: no ground check here)
+					if ( botRide.hop ) {
+						botRide.active = qfalse;
+					}
+					Bot_HopDone( bot.hopAt, qtrue, NULL );
+				}
 				bot.goalStatus = BOT_GOAL_ARRIVED;
 				Bot_Event( "arrived at %.0f %.0f %.0f after %d ms (%d hops)", bot.goal[0], bot.goal[1], bot.goal[2],
 					level.time - bot.goalSetTime, bot.hops );
@@ -1126,6 +1440,11 @@ static void Bot_Think( void ) {
 				VectorNormalize( moveDir );
 				moving = qtrue;
 				Bot_PerformHop( self );
+				if ( botRide.active && botRide.still ) {
+					moving = qfalse;					// on the lift, or waiting for it
+					bot.stallSince = bot.progressTime = level.time;
+					VectorCopy( self->currentOrigin, bot.progressFrom );
+				}
 				if ( level.time >= bot.nextProbe ) {
 					bot.nextProbe = level.time + 200;
 					Bot_ProbeAhead( self, moveDir );
@@ -1266,6 +1585,10 @@ static void Bot_Think( void ) {
 		} else if ( bot.lookSet && level.time >= bot.faceMoveUntil ) {
 			Bot_AnglesTo( eye, bot.look, angles );
 			aimed = qtrue;
+		} else if ( botRide.active && botRide.hasPanel && !moving
+			&& ( botRide.panelOnLift ? botRide.phase == 2 : botRide.phase == 0 ) ) {
+			Bot_AnglesTo( eye, botRide.panel, angles );		// waiting for a lift, or on it: face its panel
+			aimed = qtrue;
 		}
 		if ( moving ) {
 			vec3_t moveAngles;
@@ -1276,8 +1599,9 @@ static void Bot_Think( void ) {
 			}
 			// the move in the view's frame
 			const float rel = DEG2RAD( AngleNormalize180( moveAngles[YAW] - angles[YAW] ) );
-			forward = (int)( 127 * cos( rel ) );
-			right = (int)( -127 * sin( rel ) );
+			const float speed = botRide.active && botRide.speed > 0 ? (float)botRide.speed : 127.0f;	// a lift's top: slowly
+			forward = (int)( speed * cos( rel ) );
+			right = (int)( -speed * sin( rel ) );
 			if ( level.time < bot.strafeUntil ) {
 				vec3_t sideDir, to;
 				VectorSet( sideDir, moveDir[1] * bot.strafeDir, -moveDir[0] * bot.strafeDir, 0 );
@@ -1494,6 +1818,9 @@ static void Bot_WriteState( void ) {
 			fprintf( f, ",\"hop\":{\"kind\":\"%s\",\"from\":%d,\"to\":%d}", CoopMove_LinkWords( (coopLinkKind_t)hop->kind ),
 				bot.pathLink[bot.hopAt] == BOT_LINK_START || bot.hopAt == 0 ? -1 : bot.path[bot.hopAt - 1], bot.path[bot.hopAt] );
 		}
+		if ( botRide.active ) {
+			fprintf( f, ",\"ride\":{\"mover\":%d,\"phase\":\"%s\"}", botRide.mover, botRideWords[botRide.phase & 3] );
+		}
 	}
 	BotLinks_Build( self );
 	fprintf( f, ",\"links\":{\"count\":%d,\"pieces\":[%d,%d]}", BotLinks_Num(), BotLinks_Pieces( qfalse, 0 ),
@@ -1561,6 +1888,48 @@ void G_CoopBotGoto_f( void ) {
 	vec3_t point = { (float)atof( gi.argv( 1 ) ), (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ) };
 	Bot_SetGoal( point, gi.argc() > 4 ? (float)atof( gi.argv( 4 ) ) : 48 );
 	Bot_Event( "goto %.0f %.0f %.0f radius %.0f (goal node %d)", point[0], point[1], point[2], bot.goalRadius, bot.goalNode );
+}
+
+// bot_ride <entity number or targetname> <x> <y> <z>: wait for the lift by where it stands, ride it, and once it has
+// moved 32 and stopped, walk off to x y z. Any mover (a script-moved func_static too).
+void G_CoopBotRide_f( void ) {
+	if ( gi.argc() < 5 ) {
+		gi.Printf( "usage: bot_ride <entity|targetname> <x> <y> <z>\n" );
+		return;
+	}
+	const char *name = gi.argv( 1 );
+	int mover = -1;
+	if ( name[0] >= '0' && name[0] <= '9' ) {
+		mover = atoi( name );
+	} else {
+		for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+			const gentity_t *e = &g_entities[i];
+			if ( e->inuse && e->targetname && !Q_stricmp( e->targetname, name ) && e->s.solid && !( e->flags & FL_TEAMSLAVE ) ) {
+				mover = i;
+				break;
+			}
+		}
+	}
+	if ( mover < MAX_CLIENTS || mover >= ENTITYNUM_WORLD || !g_entities[mover].inuse ) {
+		Bot_Event( "the ride on %s failed (no such mover)", name );
+		bot.goalStatus = BOT_GOAL_STUCK;
+		return;
+	}
+	gentity_t *self = &g_entities[0];
+	const vec3_t off = { (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ), (float)atof( gi.argv( 4 ) ) };
+	VectorCopy( off, bot.goal );
+	bot.goalRadius = 24;
+	bot.goalStatus = BOT_GOAL_MOVING;
+	bot.goalSetTime = bot.progressTime = bot.stallSince = level.time;
+	bot.stallStep = 0;
+	bot.pathLen = bot.pathAt = 0;
+	bot.hopAt = -1;
+	bot.blockNum = ENTITYNUM_NONE;
+	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
+	Q_strncpyz( bot.how, "ride", sizeof( bot.how ) );
+	Bot_RideStart( mover, self->currentOrigin, off, -1, qfalse );
+	Bot_Event( "ride %d (%s) to %.0f %.0f %.0f", mover, g_entities[mover].classname ? g_entities[mover].classname : "?",
+		off[0], off[1], off[2] );
 }
 
 // bot_badlink <from> <to> <count>: what an earlier run learnt about a link; bot_badlink none: nothing learnt
