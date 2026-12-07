@@ -32,6 +32,7 @@ static int		g_coopNextP2State;
 static qboolean	g_coopNeedSent;
 static qboolean	g_coopArrived;
 static qboolean	g_coopObjectivesSent;	// host: the guest in the world has our objective table
+static byte		g_coopDeathFailed[MAX_MISSION_OBJ];	// pending objectives our player's death failed (a revive undoes it)
 static int		g_coopThrowKnown = -1;	// saber throw while alive (the bit, -1 unknown): dropping the saber at death grants it
 static int		g_coopThrowLevel;
 static qboolean	g_coopNearPending;		// guest: the host asked us to come next to Kyle
@@ -59,6 +60,7 @@ void G_CoopLifeInit( void ) {
 	g_coopNeedPending = qfalse;
 	g_coopArrived = qfalse;
 	g_coopObjectivesSent = qfalse;
+	memset( g_coopDeathFailed, 0, sizeof( g_coopDeathFailed ) );
 	g_coopThrowKnown = -1;
 	g_coopNearPending = qfalse;
 	memset( g_coopDanger, 0, sizeof( g_coopDanger ) );
@@ -126,8 +128,38 @@ qboolean G_CoopPartnerAlive( void ) {
 	return (qboolean)( G_CoopPartnerInWorld() && partner && partner->health > 0 );
 }
 
+// Whether the partner lives is decided again every frame after our death (G_CoopRespawnThink): a player that
+// died alone, the SP way, is still revived when the partner comes in. So a death notes what it failed...
+void G_CoopNoteDeathObjectives( const gentity_t *ent ) {
+	if ( g_coopMode == COOP_MODE_SOLO || ent->s.number != 0 || !ent->client ) {
+		return;
+	}
+	for ( int i = 0; i < MAX_MISSION_OBJ; i++ ) {
+		const objectives_t *obj = &ent->client->sess.mission_objectives[i];
+		g_coopDeathFailed[i] = (byte)( obj->status == OBJECTIVE_STAT_PENDING && obj->display );
+	}
+}
+
+// ...and the revive puts those back to pending; the host tells the guest again
+static void G_CoopUndoDeathObjectives( gentity_t *ent ) {
+	int restored = 0;
+	for ( int i = 0; i < MAX_MISSION_OBJ; i++ ) {
+		objectives_t *obj = &ent->client->sess.mission_objectives[i];
+		if ( g_coopDeathFailed[i] && obj->status == OBJECTIVE_STAT_FAILED ) {
+			obj->status = OBJECTIVE_STAT_PENDING;
+			restored++;
+		}
+		g_coopDeathFailed[i] = 0;
+	}
+	if ( restored ) {
+		gi.Printf( "COOP: %d objectives our death had failed are open again\n", restored );
+		g_coopObjectivesSent = qfalse;
+	}
+}
+
 static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	gclient_t *cl = ent->client;
+	G_CoopUndoDeathObjectives( ent );
 	if ( cl->dismembered || ( ent->flags & FL_DISINTEGRATED ) ) {
 		gi.G2API_CleanGhoul2Models( ent->ghoul2 );
 		ent->playerModel = -1;
@@ -381,14 +413,24 @@ static void G_CoopCmd_Objectives( void ) {		// guest
 	}
 	gclient_t *client = &level.clients[0];
 	int shown = 0;
+	qboolean changed = qfalse;
 	for ( int i = 0; i < MAX_MISSION_OBJ; i++ ) {
 		const int v = text[i] - 'a';
 		if ( v < 0 || v > 7 ) {
 			continue;
 		}
-		client->sess.mission_objectives[i].display = ( v & 4 ) ? OBJECTIVE_SHOW : OBJECTIVE_HIDE;
-		client->sess.mission_objectives[i].status = v & 3;
+		objectives_t *obj = &client->sess.mission_objectives[i];
+		const int display = ( v & 4 ) ? OBJECTIVE_SHOW : OBJECTIVE_HIDE;
+		if ( display && ( obj->display != display || obj->status != ( v & 3 ) ) ) {
+			changed = qtrue;
+		}
+		obj->display = display;
+		obj->status = v & 3;
 		shown += ( v & 4 ) ? 1 : 0;
+	}
+	if ( changed ) {
+		missionInfo_Updated = qtrue;			// the datapad flashes, as for a kset
+		gi.cvar_set( "cg_updatedDataPadObjective", "1" );
 	}
 	gi.Printf( "COOP: objectives from the host (%d shown)\n", shown );
 }

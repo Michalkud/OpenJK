@@ -4182,6 +4182,7 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 	// Set pending objectives to failed
 	if ( !( self->s.number == 0 && G_CoopPartnerAlive() ) )
 	{//coop: our player waits for a respawn while the partner lives, the mission goes on
+		G_CoopNoteDeathObjectives( self );	// before: a revive puts back what this death failed
 		OBJ_SetPendingObjectives(self);
 	}
 
