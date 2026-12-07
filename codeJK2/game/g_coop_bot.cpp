@@ -1319,6 +1319,8 @@ void G_CoopBotDump_f( void ) {
 		Bot_JsonString( f, ent->classname );
 		fprintf( f, ",\"targetname\":" );
 		Bot_JsonString( f, ent->targetname );
+		fprintf( f, ",\"scriptName\":" );	// scripted movers (flying cars, ships) have only this name
+		Bot_JsonString( f, ent->script_targetname );
 		fprintf( f, ",\"target\":" );
 		Bot_JsonString( f, ent->target );
 		fprintf( f, ",\"target2\":" );
@@ -1333,6 +1335,11 @@ void G_CoopBotDump_f( void ) {
 		fprintf( f, ",\"origin\":[%.0f,%.0f,%.0f],\"center\":[%.0f,%.0f,%.0f],\"size\":[%.0f,%.0f,%.0f]",
 			ent->currentOrigin[0], ent->currentOrigin[1], ent->currentOrigin[2], center[0], center[1], center[2],
 			ent->absmax[0] - ent->absmin[0], ent->absmax[1] - ent->absmin[1], ent->absmax[2] - ent->absmin[2] );
+		// the move it is on: a moving entity is compared at the same time on both machines (time, pos)
+		const trajectory_t *tr = &ent->s.pos;
+		fprintf( f, ",\"time\":%d,\"pos\":{\"type\":%d,\"time\":%d,\"duration\":%d,\"base\":[%.1f,%.1f,%.1f],\"delta\":[%.1f,%.1f,%.1f]}",
+			level.time, tr->trType, tr->trTime, tr->trDuration, tr->trBase[0], tr->trBase[1], tr->trBase[2],
+			tr->trDelta[0], tr->trDelta[1], tr->trDelta[2] );
 		fprintf( f, ",\"eType\":%d,\"health\":%d,\"spawnflags\":%d,\"svFlags\":%d,\"contents\":%d,\"isClient\":%d,\"team\":%d}\n",
 			ent->s.eType, ent->health, ent->spawnflags, ent->svFlags, ent->contents, ent->client ? 1 : 0,
 			ent->client ? ent->client->playerTeam : -1 );
