@@ -140,4 +140,14 @@ void		G_CoopDropPuppet_f( void );								// console: coop_droppuppet (testing)
 void		G_CoopNpcMove_f( void );								// console: coop_npcmove <npc> <x> <y> <z> (testing)
 void		G_CoopDropItem_f( void );								// console: coop_dropitem <classname> <x> <y> <z> (testing)
 void		G_CoopGoto_f( void );									// console: coop_goto <entity, -1: last dropped item> (testing)
-int			G_CoopLastDroppedItem( void );						// the entity of the last coop_dropitem, -1: none
+int			G_CoopLastDroppedItem( void );
+// the test bot's body (g_coop_bot.cpp): drives our own player when bot_enable is 1
+void		G_CoopBotInit( void );									// InitGame
+void		G_CoopBotFrame( void );									// G_RunFrame
+qboolean	G_Coop_BotUserCmd( usercmd_t *cmd, float *viewangles );	// game export: the client's usercmd for this frame
+void		G_CoopBotGoto_f( void );								// console: bot_goto <x> <y> <z> [radius]
+void		G_CoopBotLook_f( void );								// console: bot_look <x> <y> <z> | off
+void		G_CoopBotTap_f( void );									// console: bot_tap <button> [msec]
+void		G_CoopBotStop_f( void );								// console: bot_stop
+void		G_CoopBotWeapon_f( void );								// console: bot_weapon <n>
+void		G_CoopBotDump_f( void );								// console: bot_dump <file>						// the entity of the last coop_dropitem, -1: none

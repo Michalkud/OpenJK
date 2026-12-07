@@ -26,7 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // g_public.h -- game module information visible to server
 
 #ifdef JK2_MODE
-#define	GAME_API_VERSION	13		// 11: coop exports at the end of game_export_t, 12: coop game commands, 13: coop world synced
+#define	GAME_API_VERSION	14		// 11: coop exports at the end of game_export_t, 12: coop game commands, 13: coop world synced, 14: test bot usercmd
 #else
 #define	GAME_API_VERSION	10
 #endif
@@ -458,6 +458,7 @@ typedef struct {
 	void		(*Coop_ApplyEntity)( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *extra );	// ps NULL: no client
 	void		(*Coop_FreeEntity)( int entNum );
 	void		(*Coop_GameCommand)( void );					// a Coop_SendGameCommand from the partner, tokenized (argc/argv)
+	qboolean	(*Bot_UserCmd)( usercmd_t *cmd, float *viewangles );	// the test bot fills our player's usercmd (bot_enable), qfalse: it did not
 #endif
 } game_export_t;
 

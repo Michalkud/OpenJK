@@ -628,6 +628,7 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 
 	G_InitCvars();
 	G_CoopInitGame();
+	G_CoopBotInit();
 
 	G_InitMemory();
 
@@ -813,6 +814,7 @@ extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI( game_import_t *import ) {
 	globals.Coop_ApplyEntity = G_Coop_ApplyEntity;
 	globals.Coop_FreeEntity = G_Coop_FreeEntity;
 	globals.Coop_GameCommand = G_Coop_GameCommand;
+	globals.Bot_UserCmd = G_Coop_BotUserCmd;
 //	globals.PrintEntClassname = PrintEntClassname;
 
 //	globals.ValidateAnimRange = PM_ValidateAnimRange;
@@ -1283,6 +1285,7 @@ void G_RunFrame( int levelTime ) {
 	G_CoopStandInRunFrame();
 	G_CoopClaimFrame();
 	G_CoopTriggerFrame();
+	G_CoopBotFrame();
 	//ResetTeamCounters();
 
 	AI_UpdateGroups();
