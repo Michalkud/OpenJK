@@ -88,3 +88,11 @@ COOP_TEST( door_words_never_null ) {
 	}
 	CHECK( CoopDoor_Words( (coopDoorVerdict_t)99 ) != 0 );
 }
+COOP_TEST( door_walk_in_trigger_opens ) {
+	CHECK( CoopDoor_WalkInTrigger( 0, 0, 0 ) );			// encloses the door
+	CHECK( CoopDoor_WalkInTrigger( 4, 0, 40 ) );			// USE_BUTTON, close by
+	CHECK( !CoopDoor_WalkInTrigger( 0, 0, 200 ) );		// far from the door: a trigger elsewhere
+	CHECK( !CoopDoor_WalkInTrigger( 16, 0, 0 ) );			// NPCONLY
+	CHECK( !CoopDoor_WalkInTrigger( 8, 0, 0 ) );			// FIRE_BUTTON
+	CHECK( !CoopDoor_WalkInTrigger( 0, 1, 0 ) );			// inactive
+}

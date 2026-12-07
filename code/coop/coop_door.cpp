@@ -57,3 +57,10 @@ const char *CoopDoor_Words( coopDoorVerdict_t v ) {
 	}
 	return "unknown";
 }
+
+int CoopDoor_WalkInTrigger( int triggerSpawnflags, int triggerInactive, float gap ) {
+	if ( triggerInactive || ( triggerSpawnflags & ( 8 | 16 ) ) ) {
+		return 0;			// fires only on attack, only for NPCs, or switched off
+	}
+	return gap <= COOP_DOOR_TRIGGER_REACH;
+}

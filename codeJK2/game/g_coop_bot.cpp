@@ -82,7 +82,7 @@ static struct {
 	// files
 	int			nextStateTime, nextCmdTime;
 	int			seq;
-	char		lastEvent[128];
+	char		lastEvent[256];		// a stuck event naming a door runs to ~160 characters
 } bot;
 
 // Links of the waypoint graph this bot got stuck on: each count makes the link dearer for the planner, a
@@ -211,10 +211,30 @@ static struct {
 } botDoors[BOT_MAX_DOORS];
 static int		botNumDoors;
 
-static qboolean Bot_HasDoorTrigger( const gentity_t *master ) {
+// the gap between two boxes (0: they touch or overlap)
+static float Bot_BoxGap( const vec3_t aMins, const vec3_t aMaxs, const vec3_t bMins, const vec3_t bMaxs ) {
+	float sq = 0;
+	for ( int k = 0; k < 3; k++ ) {
+		const float d = aMins[k] > bMaxs[k] ? aMins[k] - bMaxs[k] : bMins[k] > aMaxs[k] ? bMins[k] - aMaxs[k] : 0;
+		sq += d * d;
+	}
+	return (float)sqrt( sq );
+}
+
+static qboolean Bot_HasDoorTrigger( const gentity_t *master, const vec3_t mins, const vec3_t maxs ) {
 	for ( int i = 0; i < globals.num_entities; i++ ) {
 		const gentity_t *t = &g_entities[i];
-		if ( t->inuse && t->owner == master && t->classname && !Q_stricmp( t->classname, "trigger_door" ) ) {
+		if ( !t->inuse || !t->classname ) {
+			continue;
+		}
+		if ( t->owner == master && !Q_stricmp( t->classname, "trigger_door" ) ) {
+			return qtrue;
+		}
+		// a walk-in trigger next to the door that fires it (G_FindDoorTrigger accepts any trigger targeting it)
+		if ( master->targetname && ( t->contents & CONTENTS_TRIGGER )
+			&& ( !Q_stricmp( t->classname, "trigger_multiple" ) || !Q_stricmp( t->classname, "trigger_once" ) )
+			&& ( ( t->target && !Q_stricmp( t->target, master->targetname ) ) || ( t->target2 && !Q_stricmp( t->target2, master->targetname ) ) )
+			&& CoopDoor_WalkInTrigger( t->spawnflags, ( t->svFlags & SVF_INACTIVE ) ? 1 : 0, Bot_BoxGap( t->absmin, t->absmax, mins, maxs ) ) ) {
 			return qtrue;
 		}
 	}
@@ -241,7 +261,7 @@ static void Bot_ScanDoors( gentity_t *self ) {
 		in.svFlags = ent->svFlags;
 		in.moverState = Distance( ent->currentOrigin, ent->pos1 ) < 1 ? 0 : Distance( ent->currentOrigin, ent->pos2 ) < 1 ? 1 : 2;
 		in.startOpen = ent->spawnflags & 1;
-		in.hasTouchTrigger = Bot_HasDoorTrigger( ent );
+		in.hasTouchTrigger = Bot_HasDoorTrigger( ent, botDoors[botNumDoors].mins, botDoors[botNumDoors].maxs );
 		in.health = ent->takedamage ? ent->health : 0;
 		in.hasGoodieKey = self->client->ps.inventory[INV_GOODIE_KEY] > 0;
 		in.canForcePush = 0;		// the bot uses no Force yet (plan 4): a Force door is one it cannot open
@@ -276,18 +296,24 @@ static qboolean Bot_SegmentHitsBox( const vec3_t a, const vec3_t b, const vec3_t
 	return qtrue;
 }
 
-// the door (index into botDoors) standing on the link a->b, -1: none. Only a hair of margin: a node next to a
-// door is not behind it.
+// the door (index into botDoors) standing on the link a->b, -1: none; with several (an airlock) one we cannot
+// open comes first. Only a hair of margin: a node next to a door is not behind it.
 static int Bot_DoorOnLink( const vec3_t a, const vec3_t b ) {
+	int found = -1;
 	for ( int d = 0; d < botNumDoors; d++ ) {
 		vec3_t mins, maxs;
 		VectorSet( mins, botDoors[d].mins[0] - 2, botDoors[d].mins[1] - 2, botDoors[d].mins[2] - 2 );
 		VectorSet( maxs, botDoors[d].maxs[0] + 2, botDoors[d].maxs[1] + 2, botDoors[d].maxs[2] + 2 );
 		if ( Bot_SegmentHitsBox( a, b, mins, maxs ) ) {
-			return d;
+			if ( !CoopDoor_Passable( botDoors[d].verdict ) ) {
+				return d;
+			}
+			if ( found < 0 ) {
+				found = d;
+			}
 		}
 	}
-	return -1;
+	return found;
 }
 
 static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t to ) {
