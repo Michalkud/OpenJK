@@ -331,6 +331,12 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	const trajectory_t localPos = ent->s.pos, localApos = ent->s.apos;
 	ent->s = *es;
 	ent->s.number = entNum;
+	if ( es->eType == ET_ITEM && !ent->item && es->modelindex > 0 && es->modelindex < bg_numItems ) {
+		// an item the partner spawned while playing (a drop, a breakable's goodies) is a bare replica here:
+		// modelindex is its item number (LaunchItem, G_SpawnItem). The item's rules (a security key is not
+		// pushed or crushed, NPCs see it is a weapon) need it; Touch_Item still refuses items we do not own.
+		ent->item = &bg_itemlist[es->modelindex];
+	}
 	// the sender swaps 0 <-> 1 in every entity number field, also where 0 is no entity: an effect attached
 	// to nothing would follow the partner's player, a speaker without "random" would play all the time
 	const int event = G_CoopEvent( es );

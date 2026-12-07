@@ -2840,8 +2840,12 @@ gentity_t *NPC_SearchForWeapons( void )
 		{
 			continue;
 		}
+		if ( g_coopMode != COOP_MODE_SOLO && !G_CoopOwnsEnt( found ) )
+		{//coop: the partner's item, Touch_Item would not let our NPC take it (it would run to it for ever)
+			continue;
+		}
 		if ( !found->item )
-		{//coop: a replica of the partner's item has none (G_CoopSpawnReplica), and Touch_Item would not let us take it
+		{//coop: an item without its item (G_Coop_ApplyEntity gives the partner's replicas theirs): skip it, never read NULL
 			static int logged;
 			if ( logged++ < 5 )
 			{
