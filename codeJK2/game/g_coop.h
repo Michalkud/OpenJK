@@ -136,6 +136,7 @@ void		G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const
 qboolean	G_CoopNearDanger( const vec3_t spot );					// placing our player: the world hurt it near spot lately
 void		G_CoopPartnerGround( const vec3_t org, vec3_t out );		// where to put our player onto the partner: its last ground near org
 qboolean	G_CoopBadSpot( const vec3_t spot );						// placing our player: the world killed a revive right there lately
+qboolean	G_CoopDiedFalling( void );								// our dead player fell into a pit (the test bot counts the fall)
 void		G_CoopTestLoadout( const char *mapname );				// InitGame: coop_testLoadout 1, a fresh map start gets what the campaign carries into it
 void		G_CoopSkipLevel_f( void );								// console: coop_skiplevel
 qboolean	G_CoopSaveEnt( const gentity_t *ent );					// WriteGEntities: ours, and the guest's NPCs

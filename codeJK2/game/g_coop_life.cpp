@@ -244,6 +244,11 @@ static qboolean G_CoopSpotsMatch( const vec3_t a, const vec3_t b ) {
 	return (qboolean)( dx * dx + dy * dy < COOP_BAD_SPOT_RADIUS * COOP_BAD_SPOT_RADIUS && fabsf( a[2] - b[2] ) < COOP_BAD_SPOT_HEIGHT );
 }
 
+// the bot, once dead: this death came from a pit's falling trigger
+qboolean G_CoopDiedFalling( void ) {
+	return (qboolean)( g_entities[0].health <= 0 && g_coopFallTime != 0 );
+}
+
 // G_CoopLifeFrame: where the partner last stood on the ground (a revive onto it goes there, not into the air)
 static void G_CoopTrackPartnerGround( void ) {
 	g_coopPartnerOnGround = qfalse;
