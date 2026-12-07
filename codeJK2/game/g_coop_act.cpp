@@ -9,6 +9,7 @@
 // are already in the receiver's numbering (G_CoopWireNum).
 
 extern void		ForceThrowClient( gentity_t *self, gentity_t *target, qboolean pull );	// wp_saber.cpp
+extern void		ForceThrowObject( gentity_t *self, gentity_t *obj, qboolean pull );	// wp_saber.cpp
 extern int		G_ItemPickupInto( gentity_t *item, gentity_t *other );					// g_items.cpp
 extern void		G_TouchTriggers( gentity_t *ent );
 
@@ -252,7 +253,7 @@ static void G_CoopCmd_Pickup( void ) {
 	gi.Printf( "COOP: picked up %s (the partner decided)\n", tmp.item->classname );
 	G_ItemPickupInto( &tmp, player );
 	G_CoopP2Restrict( player );
-	const gentity_t *item = G_CoopLocalEnt( gi.argv( 7 ), qfalse );	// a replica of a dropped item has no ->item
+	const gentity_t *item = G_CoopLocalEnt( gi.argv( 7 ), qfalse );	// our replica of the partner's item
 	if ( item && item->s.number >= MAX_CLIENTS && tmp.item->giType == IT_WEAPON ) {
 		g_coopItemTaken[item->s.number] |= 1 << g_coopMode;	// the weapon stays for the partner only
 		g_coopLastDropped = item->s.number;
@@ -307,10 +308,31 @@ qboolean G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull )
 static void G_CoopCmd_Throw( void ) {
 	gentity_t *self = G_CoopLocalEnt( gi.argv( 2 ), qfalse );
 	gentity_t *target = G_CoopLocalEnt( gi.argv( 3 ), qfalse );
-	if ( !self || !self->client || !target || !target->client || !G_CoopOwnsEnt( target ) ) {
+	if ( !self || !self->client || !target || !G_CoopOwnsEnt( target ) ) {
 		return;
 	}
-	ForceThrowClient( self, target, (qboolean)( atoi( gi.argv( 4 ) ) != 0 ) );
+	const qboolean pull = (qboolean)( atoi( gi.argv( 4 ) ) != 0 );
+	if ( !target->client ) {
+		// the slot may have been freed and reused since the partner chose it: take only what a toss can move
+		if ( target->s.eFlags & ( EF_MISSILE_STICK | EF_NODRAW ) ) {
+			return;
+		}
+		if ( target->s.eType == ET_MISSILE && target->s.weapon != WP_THERMAL ) {
+			return;
+		}
+		if ( !pull && ( target->flags & FL_FORCE_PULLABLE_ONLY ) ) {
+			return;
+		}
+		if ( target->item && target->item->giTag == INV_SECURITY_KEY && ( !pull || !G_IsPlayer( self ) ) ) {
+			return;	// a key moves only by a player's pull, as on the pusher's side
+		}
+	}
+	if ( target->client ) {
+		ForceThrowClient( self, target, pull );
+	} else if ( target->s.eType == ET_MISSILE || target->s.eType == ET_ITEM || target->e_ThinkFunc == thinkF_G_RunObject
+		|| ( target->classname && !Q_stricmp( target->classname, "limb" ) ) ) {
+		ForceThrowObject( self, target, pull );	// the partner's machine chose it (a key: only its player's pull)
+	}
 }
 
 // ---------------------------------------------------------------- alerts (M7: the AI hears and sees both players)
