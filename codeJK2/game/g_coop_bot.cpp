@@ -4,6 +4,7 @@
 #include "g_navigator.h"
 #include "g_coop.h"
 #include "objectives.h"
+#include "../../code/coop/coop_door.h"
 
 // The coop test bot's body. It drives this machine's own player (entity 0) in place of a human, on the
 // host and on the guest alike: walk to a point, look, fight what it sees, tap buttons, skip cutscenes.
@@ -30,8 +31,9 @@ static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFi
 #define BOT_GOAL_ARRIVED	2
 #define BOT_GOAL_STUCK		3
 #define BOT_GOAL_NOPATH		4		// the waypoints do not connect us to the goal: no point in pushing at a wall
+#define BOT_GOAL_BLOCKED	5		// a door we cannot open closes every route: we wait in front of it
 #define BOT_MAX_PATH		256
-static const char *botGoalNames[] = { "none", "moving", "arrived", "stuck", "unreachable" };
+static const char *botGoalNames[] = { "none", "moving", "arrived", "stuck", "unreachable", "blocked" };
 
 static struct {
 	// goal
@@ -53,6 +55,11 @@ static struct {
 	int			strafeUntil, strafeDir;
 	int			faceMoveUntil;		// look where we walk even with an enemy in sight (pressing use on a door)
 	int			blockNum;			// what is in our way, ENTITYNUM_NONE
+	const char	*blockKind;			// "door", "wall", "client", "other"
+	int			blockDoor;			// the door (team master) that closes every route to the goal, ENTITYNUM_NONE
+	int			blockDoorVerdict;
+	int			blockDoorTold;		// the door we last reported, so it is said once
+	vec3_t		blockStop;			// the last waypoint before that door: where we wait
 	int			nextProbe;
 	int			fightSince, fightEnemy;	// how long we have stood fighting this one
 	// look
@@ -173,6 +180,7 @@ void G_CoopBotInit( void ) {
 	bot_skipcin = gi.cvar( "bot_skipcin", "1", 0 );
 	memset( &bot, 0, sizeof( bot ) );
 	bot.enemy = ENTITYNUM_NONE;
+	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
 	bot.goalNode = NODE_NONE;
 	bot.blockNum = ENTITYNUM_NONE;
 	bot.fightEnemy = ENTITYNUM_NONE;
@@ -189,6 +197,98 @@ static qboolean Bot_On( void ) {
 // The map's waypoint graph (the one NPCs use) is searched for a whole route once, when the goal is set
 // or after we were pushed off it. The bot then walks it node by node and never asks "which hop next",
 // so it cannot flip between two nodes. No route: the goal is reported unreachable at once.
+
+// ---------------------------------------------------------------- doors
+// Every door (team master, both halves in one box) with what this player can do about it now. Rebuilt on every
+// plan and state write, never kept: a door a script or the partner opens must reopen its links at once.
+#define BOT_MAX_DOORS		128
+#define BOT_DOOR_MOVING_COST	200.0f
+static struct {
+	int			num;
+	vec3_t		mins, maxs;
+	int			moverState;		// from where it stands: 0 at pos1, 1 at pos2, 2 between (the guest's moverState is not sent)
+	coopDoorVerdict_t verdict;
+} botDoors[BOT_MAX_DOORS];
+static int		botNumDoors;
+
+static qboolean Bot_HasDoorTrigger( const gentity_t *master ) {
+	for ( int i = 0; i < globals.num_entities; i++ ) {
+		const gentity_t *t = &g_entities[i];
+		if ( t->inuse && t->owner == master && t->classname && !Q_stricmp( t->classname, "trigger_door" ) ) {
+			return qtrue;
+		}
+	}
+	// the rule SP_func_door spawns the trigger by (a replica may not have spawned its own)
+	return (qboolean)( ( master->spawnflags & COOP_MOVER_LOCKED ) || !( master->targetname || master->health
+		|| ( master->spawnflags & ( COOP_MOVER_PLAYER_USE | COOP_MOVER_FORCE_ACTIVATE ) ) ) );
+}
+
+static void Bot_ScanDoors( gentity_t *self ) {
+	botNumDoors = 0;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities && botNumDoors < BOT_MAX_DOORS; i++ ) {
+		gentity_t *ent = &g_entities[i];
+		if ( !ent->inuse || ( ent->flags & FL_TEAMSLAVE ) || !ent->classname || Q_stricmp( ent->classname, "func_door" ) ) {
+			continue;
+		}
+		VectorCopy( ent->absmin, botDoors[botNumDoors].mins );
+		VectorCopy( ent->absmax, botDoors[botNumDoors].maxs );
+		for ( gentity_t *part = ent->teamchain; part; part = part->teamchain ) {
+			AddPointToBounds( part->absmin, botDoors[botNumDoors].mins, botDoors[botNumDoors].maxs );
+			AddPointToBounds( part->absmax, botDoors[botNumDoors].mins, botDoors[botNumDoors].maxs );
+		}
+		coopDoorInput_t in = {};
+		in.spawnflags = ent->spawnflags;
+		in.svFlags = ent->svFlags;
+		in.moverState = Distance( ent->currentOrigin, ent->pos1 ) < 1 ? 0 : Distance( ent->currentOrigin, ent->pos2 ) < 1 ? 1 : 2;
+		in.startOpen = ent->spawnflags & 1;
+		in.hasTouchTrigger = Bot_HasDoorTrigger( ent );
+		in.health = ent->takedamage ? ent->health : 0;
+		in.hasGoodieKey = self->client->ps.inventory[INV_GOODIE_KEY] > 0;
+		in.canForcePush = 0;		// the bot uses no Force yet (plan 4): a Force door is one it cannot open
+		botDoors[botNumDoors].num = i;
+		botDoors[botNumDoors].moverState = in.moverState;
+		botDoors[botNumDoors].verdict = CoopDoor_Verdict( &in );
+		botNumDoors++;
+	}
+}
+
+// the segment a->b passes through the box (slab test)
+static qboolean Bot_SegmentHitsBox( const vec3_t a, const vec3_t b, const vec3_t mins, const vec3_t maxs ) {
+	float t0 = 0, t1 = 1;
+	for ( int k = 0; k < 3; k++ ) {
+		const float d = b[k] - a[k];
+		if ( fabs( d ) < 0.001f ) {
+			if ( a[k] < mins[k] || a[k] > maxs[k] ) {
+				return qfalse;
+			}
+			continue;
+		}
+		float lo = ( mins[k] - a[k] ) / d, hi = ( maxs[k] - a[k] ) / d;
+		if ( lo > hi ) {
+			const float t = lo; lo = hi; hi = t;
+		}
+		t0 = lo > t0 ? lo : t0;
+		t1 = hi < t1 ? hi : t1;
+		if ( t0 > t1 ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
+}
+
+// the door (index into botDoors) standing on the link a->b, -1: none. Only a hair of margin: a node next to a
+// door is not behind it.
+static int Bot_DoorOnLink( const vec3_t a, const vec3_t b ) {
+	for ( int d = 0; d < botNumDoors; d++ ) {
+		vec3_t mins, maxs;
+		VectorSet( mins, botDoors[d].mins[0] - 2, botDoors[d].mins[1] - 2, botDoors[d].mins[2] - 2 );
+		VectorSet( maxs, botDoors[d].maxs[0] + 2, botDoors[d].maxs[1] + 2, botDoors[d].maxs[2] + 2 );
+		if ( Bot_SegmentHitsBox( a, b, mins, maxs ) ) {
+			return d;
+		}
+	}
+	return -1;
+}
 
 static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t to ) {
 	trace_t tr;
@@ -290,7 +390,7 @@ static float Bot_LinkCost( int from, int to, const vec3_t a, const vec3_t b, con
 }
 
 // cheapest route over the waypoint graph (Dijkstra, the graphs have a few hundred nodes). qfalse: none
-static qboolean Bot_PlanPath( int from, int to ) {
+static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 	static float cost[1024];
 	static short prev[1024];
 	static byte done[1024];
@@ -328,7 +428,16 @@ static qboolean Bot_PlanPath( int from, int to ) {
 			}
 			vec3_t b;
 			navigator.GetNodePosition( other, b );
-			const float c = cost[cur] + Bot_LinkCost( cur, other, a, b, danger );
+			float c = cost[cur] + Bot_LinkCost( cur, other, a, b, danger );
+			if ( !ignoreDoors ) {
+				const int door = Bot_DoorOnLink( a, b );
+				if ( door >= 0 && !CoopDoor_Passable( botDoors[door].verdict ) ) {
+					continue;			// a door this player cannot open now
+				}
+				if ( door >= 0 && botDoors[door].verdict == COOP_DOOR_MOVING ) {
+					c += BOT_DOOR_MOVING_COST;	// on its way: worth a short wait, not a detour
+				}
+			}
 			if ( c < cost[other] ) {
 				cost[other] = c;
 				prev[other] = (short)cur;
@@ -358,6 +467,13 @@ static void Bot_Plan( gentity_t *self ) {
 	bot.nextPlan = level.time + 1500;
 	if ( Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
 		Q_strncpyz( bot.how, "direct", sizeof( bot.how ) );
+		if ( bot.blockDoor != ENTITYNUM_NONE ) {
+			bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
+			if ( bot.goalStatus == BOT_GOAL_BLOCKED ) {
+				bot.goalStatus = BOT_GOAL_MOVING;
+				Bot_Event( "the way is open again" );
+			}
+		}
 		return;
 	}
 	int start = Bot_NearestNode( self, self->currentOrigin, qtrue );
@@ -365,7 +481,44 @@ static void Bot_Plan( gentity_t *self ) {
 		start = ( self->waypoint != WAYPOINT_NONE && self->waypoint >= 0 ) ? self->waypoint : Bot_NearestNode( self, self->currentOrigin, qfalse );
 	}
 	bot.goalNode = Bot_NearestNode( self, bot.goal, qfalse );
-	if ( start == NODE_NONE || bot.goalNode == NODE_NONE || !Bot_PlanPath( start, bot.goalNode ) ) {
+	Bot_ScanDoors( self );
+	bot.blockDoor = ENTITYNUM_NONE;
+	if ( start != NODE_NONE && bot.goalNode != NODE_NONE && !Bot_PlanPath( start, bot.goalNode, qfalse )
+		&& Bot_PlanPath( start, bot.goalNode, qtrue ) ) {
+		// only doors close the way: walk up to the first one we cannot open and wait there, saying which
+		for ( int k = 1; k < bot.pathLen; k++ ) {
+			vec3_t a, b;
+			navigator.GetNodePosition( bot.path[k - 1], a );
+			navigator.GetNodePosition( bot.path[k], b );
+			const int door = Bot_DoorOnLink( a, b );
+			if ( door >= 0 && !CoopDoor_Passable( botDoors[door].verdict ) ) {
+				bot.blockDoor = botDoors[door].num;
+				bot.blockDoorVerdict = botDoors[door].verdict;
+				VectorCopy( a, bot.blockStop );
+				bot.pathLen = k;
+				break;
+			}
+		}
+		if ( bot.blockDoor != ENTITYNUM_NONE ) {
+			if ( bot.blockDoorTold != bot.blockDoor ) {
+				bot.blockDoorTold = bot.blockDoor;
+				const gentity_t *door = &g_entities[bot.blockDoor];
+				Bot_Event( "blocked by door %d %s (%s)", bot.blockDoor, door->targetname ? door->targetname : "",
+					CoopDoor_Words( (coopDoorVerdict_t)bot.blockDoorVerdict ) );
+			}
+			if ( bot.goalStatus == BOT_GOAL_BLOCKED ) {
+				bot.goalStatus = BOT_GOAL_MOVING;	// walk back to the door if we were pushed off
+			}
+			Q_strncpyz( bot.how, "nav", sizeof( bot.how ) );
+			return;
+		}
+	}
+	if ( bot.goalStatus == BOT_GOAL_BLOCKED && bot.pathLen ) {
+		bot.goalStatus = BOT_GOAL_MOVING;			// the door opened: on we go
+		bot.blockDoorTold = ENTITYNUM_NONE;
+		Bot_Event( "the way is open again" );
+	}
+	if ( start == NODE_NONE || bot.goalNode == NODE_NONE || !bot.pathLen ) {
 		bot.goalStatus = BOT_GOAL_NOPATH;
 		Bot_Event( "no route over the waypoints from %.0f %.0f %.0f to %.0f %.0f %.0f (nodes %d -> %d)",
 			self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], bot.goal[0], bot.goal[1], bot.goal[2],
@@ -385,12 +538,13 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 	VectorCopy( self->currentOrigin, bot.progressFrom );
 	bot.hops = 0;
 	bot.blockNum = ENTITYNUM_NONE;
+	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
 	Bot_Plan( self );
 }
 
 // where to steer right now
 static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
-	VectorCopy( bot.goal, out );
+	VectorCopy( bot.blockDoor != ENTITYNUM_NONE ? bot.blockStop : bot.goal, out );
 	while ( bot.pathAt < bot.pathLen ) {
 		vec3_t pos;
 		navigator.GetNodePosition( bot.path[bot.pathAt], pos );
@@ -408,7 +562,7 @@ static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 	if ( bot.pathAt < bot.pathLen && level.time >= bot.nextLookahead ) {
 		// cut corners: whatever later node (or the goal itself) we can already walk to
 		bot.nextLookahead = level.time + 250;
-		if ( Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
+		if ( bot.blockDoor == ENTITYNUM_NONE && Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
 			bot.pathAt = bot.pathLen;
 			VectorCopy( bot.goal, out );
 		} else {
@@ -437,11 +591,29 @@ static void Bot_ProbeAhead( gentity_t *self, const vec3_t moveDir ) {
 	VectorSet( maxs, 12, 12, 24 );
 	gi.trace( &tr, start, mins, maxs, end, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
 	bot.blockNum = ENTITYNUM_NONE;
-	if ( tr.fraction >= 1.0f || tr.entityNum >= ENTITYNUM_WORLD ) {
+	bot.blockKind = NULL;
+	if ( tr.fraction >= 1.0f || tr.startsolid || tr.entityNum > ENTITYNUM_WORLD ) {
+		return;
+	}
+	if ( tr.entityNum == ENTITYNUM_WORLD ) {
+		if ( tr.plane.normal[2] > 0.7f ) {
+			return;			// a slope we can walk up
+		}
+		bot.blockNum = ENTITYNUM_WORLD;
+		bot.blockKind = "wall";
+		// slide along it, on the side that keeps closer to where we steer
+		vec3_t along, right, up = { 0, 0, 1 };
+		VectorMA( moveDir, -DotProduct( moveDir, tr.plane.normal ), tr.plane.normal, along );
+		CrossProduct( moveDir, up, right );
+		if ( level.time > bot.strafeUntil && VectorLength( along ) > 0.1f ) {
+			bot.strafeDir = DotProduct( along, right ) >= 0 ? 1 : -1;
+			bot.strafeUntil = level.time + 400;
+		}
 		return;
 	}
 	gentity_t *hit = &g_entities[tr.entityNum];
 	bot.blockNum = tr.entityNum;
+	bot.blockKind = hit->client ? "client" : ( hit->classname && !Q_stricmp( hit->classname, "func_door" ) ) ? "door" : "other";
 	if ( hit->client ) {
 		// the partner or an NPC: step around it
 		if ( level.time > bot.strafeUntil ) {
@@ -453,7 +625,7 @@ static void Bot_ProbeAhead( gentity_t *self, const vec3_t moveDir ) {
 	if ( hit->classname && ( !Q_stricmp( hit->classname, "func_door" ) || !Q_stricmp( hit->classname, "func_usable" )
 		|| !Q_stricmp( hit->classname, "func_button" ) || !Q_stricmp( hit->classname, "func_breakable" ) ) ) {
 		bot.faceMoveUntil = level.time + 500;
-		if ( !Q_stricmp( hit->classname, "func_breakable" ) ) {
+		if ( !Q_stricmp( hit->classname, "func_breakable" ) || ( !Q_stricmp( hit->classname, "func_door" ) && hit->takedamage && hit->health > 0 ) ) {
 			bot.tapButtons[2] = BUTTON_ATTACK;		// shoot what breaks
 			bot.tapUntil[2] = level.time + 400;
 		} else if ( ( level.time / 600 ) & 1 ) {
@@ -602,6 +774,14 @@ static void Bot_Think( void ) {
 		// moving
 		vec3_t moveDir = { 0, 0, 0 };
 		qboolean moving = qfalse;
+		if ( bot.goalStatus == BOT_GOAL_BLOCKED && level.time >= bot.nextPlan ) {
+			Bot_Plan( self );			// has the door opened?
+		}
+		if ( bot.goalStatus == BOT_GOAL_MOVING && bot.blockDoor != ENTITYNUM_NONE && bot.pathAt >= bot.pathLen
+			&& DistanceHorizontalSquared( self->currentOrigin, bot.blockStop ) < 48 * 48 ) {
+			bot.goalStatus = BOT_GOAL_BLOCKED;		// at the door that closes the way: wait, do not push
+			bot.stallSince = bot.progressTime = level.time;
+		}
 		if ( bot.goalStatus == BOT_GOAL_MOVING ) {
 			const float flat = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, bot.goal ) );
 			const float dz = (float)fabs( self->currentOrigin[2] - bot.goal[2] );
@@ -637,12 +817,22 @@ static void Bot_Think( void ) {
 							}
 							bot.goalStatus = BOT_GOAL_STUCK;
 							moving = qfalse;
-							const gentity_t *block = bot.blockNum != ENTITYNUM_NONE ? &g_entities[bot.blockNum] : NULL;
-							Bot_Event( "stuck at %.0f %.0f %.0f on the way to %.0f %.0f %.0f (%s, %.0f left, in the way: %s %s)",
+							const gentity_t *block = bot.blockNum != ENTITYNUM_NONE && bot.blockNum != ENTITYNUM_WORLD ? &g_entities[bot.blockNum] : NULL;
+							char why[96] = "";
+							if ( block && block->classname && !Q_stricmp( block->classname, "func_door" ) ) {
+								Bot_ScanDoors( self );
+								const gentity_t *master = block->teammaster && ( block->flags & FL_TEAMSLAVE ) ? block->teammaster : block;
+								for ( int d = 0; d < botNumDoors; d++ ) {
+									if ( botDoors[d].num == master->s.number ) {
+										Com_sprintf( why, sizeof( why ), " (door %d: %s)", master->s.number, CoopDoor_Words( botDoors[d].verdict ) );
+									}
+								}
+							}
+							Bot_Event( "stuck at %.0f %.0f %.0f on the way to %.0f %.0f %.0f (%s, %.0f left, in the way: %s %s%s)",
 								self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
 								bot.goal[0], bot.goal[1], bot.goal[2], bot.how, flat,
-								block && block->classname ? block->classname : "nothing seen",
-								block && block->targetname ? block->targetname : "" );
+								bot.blockNum == ENTITYNUM_WORLD ? "a wall" : block && block->classname ? block->classname : "nothing seen",
+								block && block->targetname ? block->targetname : "", why );
 						} else if ( bot.stallStep % 4 == 1 ) {
 							bot.strafeDir = ( bot.stallStep & 4 ) ? -1 : 1;		// slide along what holds us
 							bot.strafeUntil = level.time + 600;
@@ -844,15 +1034,41 @@ static void Bot_WriteState( void ) {
 		bot.goalStatus ? Distance( self->currentOrigin, bot.goal ) : 0.0f, bot.how, bot.hops,
 		bot.goalStatus ? level.time - bot.goalSetTime : 0 );
 	fprintf( f, ",\"blockedBy\":" );
-	if ( bot.blockNum != ENTITYNUM_NONE && g_entities[bot.blockNum].inuse ) {
+	if ( bot.blockNum == ENTITYNUM_WORLD ) {
+		fprintf( f, "{\"num\":%d,\"classname\":\"worldspawn\",\"targetname\":\"\",\"kind\":\"wall\"}", ENTITYNUM_WORLD );
+	} else if ( bot.blockNum != ENTITYNUM_NONE && g_entities[bot.blockNum].inuse ) {
 		fprintf( f, "{\"num\":%d,\"classname\":", bot.blockNum );
 		Bot_JsonString( f, g_entities[bot.blockNum].classname );
 		fprintf( f, ",\"targetname\":" );
 		Bot_JsonString( f, g_entities[bot.blockNum].targetname );
+		fprintf( f, ",\"kind\":" );
+		Bot_JsonString( f, bot.blockKind ? bot.blockKind : "other" );
 		fprintf( f, "}" );
 	} else {
 		fprintf( f, "null" );
 	}
+	fprintf( f, ",\"blockDoor\":" );
+	if ( bot.blockDoor != ENTITYNUM_NONE ) {
+		fprintf( f, "{\"num\":%d,\"verdict\":%d,\"words\":", bot.blockDoor, bot.blockDoorVerdict );
+		Bot_JsonString( f, CoopDoor_Words( (coopDoorVerdict_t)bot.blockDoorVerdict ) );
+		fprintf( f, ",\"targetname\":" );
+		Bot_JsonString( f, g_entities[bot.blockDoor].targetname );
+		fprintf( f, "}" );
+	} else {
+		fprintf( f, "null" );
+	}
+	Bot_ScanDoors( self );
+	fprintf( f, ",\"doors\":[" );
+	for ( int d = 0; d < botNumDoors; d++ ) {
+		fprintf( f, "%s[%d,%d,%d,%d]", d ? "," : "", botDoors[d].num, botDoors[d].verdict, botDoors[d].moverState,
+			( g_entities[botDoors[d].num].spawnflags & COOP_MOVER_LOCKED ) ? 1 : 0 );
+	}
+	fprintf( f, "],\"doorWords\":[" );
+	for ( int v = COOP_DOOR_OPEN; v <= COOP_DOOR_FIRED_ONLY; v++ ) {
+		fprintf( f, "%s", v ? "," : "" );
+		Bot_JsonString( f, CoopDoor_Words( (coopDoorVerdict_t)v ) );
+	}
+	fprintf( f, "]" );
 	fprintf( f, ",\"enemy\":%d,\"shots\":%d,\"lastEvent\":", bot.enemy == ENTITYNUM_NONE ? -1 : bot.enemy, bot.shots );
 	Bot_JsonString( f, bot.lastEvent );
 
@@ -1083,6 +1299,9 @@ void G_CoopBotDump_f( void ) {
 		Bot_JsonString( f, ent->message );
 		fprintf( f, ",\"npcType\":" );
 		Bot_JsonString( f, ent->NPC_type );
+		fprintf( f, ",\"model\":" );
+		Bot_JsonString( f, ent->model );
+		fprintf( f, ",\"moverState\":%d", ent->moverState );
 		fprintf( f, ",\"origin\":[%.0f,%.0f,%.0f],\"center\":[%.0f,%.0f,%.0f],\"size\":[%.0f,%.0f,%.0f]",
 			ent->currentOrigin[0], ent->currentOrigin[1], ent->currentOrigin[2], center[0], center[1], center[2],
 			ent->absmax[0] - ent->absmin[0], ent->absmax[1] - ent->absmin[1], ent->absmax[2] - ent->absmin[2] );
