@@ -4168,8 +4168,8 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 		G_UseTargets2( self, self, self->target4 );
 	}
 
-	if ( !deathScript && !(self->svFlags&SVF_KILLED_SELF) )
-	{
+	if ( !deathScript && !(self->svFlags&SVF_KILLED_SELF) && !( self->s.number == 0 && g_coopMode != COOP_MODE_SOLO ) )
+	{//coop: not our player, it respawns (G_CoopRevive) and the level's affect( "kyle" ) and waits on it go on meanwhile
 		//Should no longer run scripts
 		//WARNING!!! DO NOT DO THIS WHILE RUNNING A SCRIPT, ICARUS WILL CRASH!!!
 		//FIXME: shouldn't ICARUS handle this internally?

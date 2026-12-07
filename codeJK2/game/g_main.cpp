@@ -1215,7 +1215,10 @@ void G_CheckEndLevelTimers( gentity_t *ent )
 			//debounce respawn time
 			ent->client->respawnTime = level.time + 2000;
 			//stop all scripts
-			stop_icarus = qtrue;
+			if ( !G_CoopPartnerAlive() )
+			{//coop: not while the partner plays on (as the dead screen, g_active.cpp)
+				stop_icarus = qtrue;
+			}
 			//make the team killable
 			G_MakeTeamVulnerable();
 		}

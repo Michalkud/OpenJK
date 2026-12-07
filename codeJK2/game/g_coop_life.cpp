@@ -9,6 +9,7 @@
 // Death and respawn, player 2's carried state, skipping levels (design 10, 13, 22-24).
 
 extern vec3_t	playerMins, playerMaxs;
+extern qboolean	stop_icarus;
 extern void		Player_RestoreFromPrevLevel( gentity_t *ent );
 extern void		respawn( gentity_t *ent );
 extern void		G_SetG2PlayerModel( gentity_t * const ent, const char *modelName, const char *customSkin, const char *surfOff, const char *surfOn );
@@ -188,10 +189,13 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	ent->contents = CONTENTS_BODY;
 	ent->e_DieFunc = dieF_player_die;
 	if ( !ent->sequencer ) {
-		// player_die freed our scripts (ICARUS_FreeEnt): new ones and the name "kyle" back, as ClientSpawn
-		// gives them, or the level's affect( "kyle" ) blocks find no one
+		// player_die keeps our scripts in coop, but a save an older build made while we were dead has none:
+		// new ones and the name "kyle" back, as ClientSpawn gives them, or the level's affect( "kyle" ) finds no one
 		ICARUS_InitEnt( ent );
 	}
+	stop_icarus = qfalse;	// every stop is a death's "mission over" (dead screen, guilt death, health 0): undone
+	cl->ps.friction = 6;	// as ClientSpawn: a fall or blast death set 0 or 1, we would slide
+	ent->flags &= ~FL_NO_KNOCKBACK;	// Q3_Kill
 	VectorCopy( playerMins, ent->mins );
 	VectorCopy( playerMaxs, ent->maxs );
 	if ( cl->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) {

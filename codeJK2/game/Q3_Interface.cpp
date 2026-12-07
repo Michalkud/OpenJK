@@ -6599,6 +6599,12 @@ static qboolean Q3_CoopForceSet( int toSet )
 
 static void Q3_Set( int taskID, int entID, const char *type_name, const char *data );
 
+// coop: our player waits for its respawn (a script on "kyle", or the host's kset)
+static qboolean Q3_CoopDeadPlayer( int entID )
+{
+	return (qboolean)( g_coopMode != COOP_MODE_SOLO && entID == 0 && g_entities[0].health <= 0 );
+}
+
 // coop: a set the host's scripts did on Kyle, applied to our player (g_coop_act.cpp "kset")
 void Q3_CoopMirrorSet( const char *type_name, const char *data )
 {
@@ -6798,11 +6804,19 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		break;
 
 	case SET_HEALTH:
+		if ( Q3_CoopDeadPlayer( entID ) )
+		{//coop: health would half-revive the corpse past G_CoopRespawnThink; the revive gives health and armor
+			break;
+		}
 		int_data = atoi((char *) data);
 		Q3_SetHealth( entID, int_data );
 		break;
 
 	case SET_ARMOR:
+		if ( Q3_CoopDeadPlayer( entID ) )
+		{
+			break;
+		}
 		int_data = atoi((char *) data);
 		Q3_SetArmor( entID, int_data );
 		break;
@@ -7758,8 +7772,7 @@ extern void LockDoors(gentity_t *const ent);
 	}
 
 	if ( taskID >= 0 )
-	{//coop: a set mirrored from the host's script (Q3_CoopMirrorSet) is no task here, and a player
-	 //waiting for its coop respawn has no task manager (player_die freed it until G_CoopRevive)
+	{//coop: a set mirrored from the host's script (Q3_CoopMirrorSet) is no task here
 		ent->taskManager->Completed( taskID );
 	}
 }
