@@ -129,6 +129,18 @@ Works backwards from the exit, over the facts, to actions a bot can do:
    player for both. Which player does a step is chosen by distance, alternating when equal, so both sides' code
    gets exercised.
 
+## What SemIf (the local model) decides, and what it does not
+
+The user's rule: "Do only necessary decision making through Semif the stuff that work better with scripts do with
+scripts". Facts, chains, movement, door states, retries and shortcuts are code. Until now SemIf was asked one
+thing (retry or shortcut after a failed walk) and agreed with the coded rule 127 times out of 128; that call is gone.
+SemIf is asked only where the facts cannot decide and a wrong guess costs a run, each time with a coded default:
+
+- ordering the exploration candidates when no chain is known (which untried switch or area first), from their
+  names and the level's objective text;
+- choosing between alternative chains of equal cost when the objective text hints at one (e.g. "find the codes");
+- reading a level's objective text to tell which goal a script waits for, when the script names a variable only.
+
 ## Learning
 
 Per level, `bot-state/levels/<map>.json`: for each action tried, the state before, what changed after (doors,
