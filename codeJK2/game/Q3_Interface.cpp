@@ -7867,7 +7867,8 @@ static void Q3_RemoveEnt( gentity_t *victim )
 		}
 		if ( victim->client->ps.saberEntityNum != ENTITYNUM_NONE && victim->client->ps.saberEntityNum > 0 )
 		{
-			if ( g_entities[victim->client->ps.saberEntityNum].inuse )
+			if ( g_entities[victim->client->ps.saberEntityNum].inuse
+				&& G_CoopMayFreeSaber( victim, victim->client->ps.saberEntityNum ) )	// coop: a replica's number is the partner's slot
 			{
 				G_FreeEntity( &g_entities[victim->client->ps.saberEntityNum] );
 			}

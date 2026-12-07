@@ -20,6 +20,7 @@ int			G_CoopPartnerMode( void );								// the other machine's mode
 qboolean	G_CoopOwnsEnt( const gentity_t *ent );					// solo: always qtrue
 void		G_CoopSetOwner( gentity_t *ent, int owner );
 void		G_CoopEntityInit( gentity_t *ent );						// G_InitGentity: owner by who allocates, portal count 0
+void		G_CoopNpcSlotInit( int n );								// ...and no NPC kill or repair left from the slot's last entity
 
 // what the guest may do to host entities (M5 turns the blocked cases into messages to the host)
 qboolean	G_CoopIsPhysicalTrigger( const gentity_t *ent );		// design 17: each machine runs these for its own player
@@ -80,6 +81,9 @@ void		G_CoopGiveNpc( gentity_t *ent );
 qboolean	G_CoopPullAllToHost( qboolean pull );					// host: qtrue when every NPC is home
 qboolean	G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc: a guest NPC dies on the host
 qboolean	G_CoopNpcKeep( gentity_t *ent );						// host: a guest NPC that would be freed comes home
+qboolean	G_CoopNpcDeathToOwner( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc (host): a guest NPC comes home first
+void		G_CoopNpcPendingDeath( gentity_t *ent );				// host: that death, once the NPC is back
+qboolean	G_CoopMayFreeSaber( const gentity_t *owner, int saberNum );	// Q3_RemoveEnt: the blade in that slot is owner's
 void		G_CoopNpcFreed( gentity_t *ent );						// before freeing a replica NPC: its goal entity goes with it
 void		G_CoopNpcLoadedSabers( void );							// ReadLevel: NPCs saved while the guest ran them
 void		G_CoopNpcCommand( const char *name );
