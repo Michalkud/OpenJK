@@ -110,6 +110,7 @@ void		G_CoopCamGroup( const gentity_t *ent, const char *group );	// Q3_CameraGro
 void		G_CoopCamGroupSettings( void );							// Q3_CameraGroupZOfs / Tag
 qboolean	G_CoopCinematicSkipPressed( void );						// qtrue: skip now
 void		G_CoopCamCommand( const char *name );
+void		G_CoopCamFrame( void );								// G_CoopLifeFrame: a guest that comes into a running cutscene joins it
 void		G_CoopHookCamera( struct interface_export_s *pe );		// Interface_Init: camera calls also go to the guest
 // death, respawn, player 2's state, skipping levels (g_coop_life.cpp, M10, design 10, 13, 22-24)
 void		G_CoopLifeInit( void );
