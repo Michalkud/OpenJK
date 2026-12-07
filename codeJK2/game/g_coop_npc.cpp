@@ -167,6 +167,60 @@ void G_CoopNpcFreed( gentity_t *ent ) {
 	}
 }
 
+// guest, G_Coop_ApplyEntity: a host entity takes the slot of one of our own (the map is nearly full, coop_entnum.h).
+// An NPC_goal there is an NPC's tempGoal: NPC_SetMoveGoal would write the NPC's moves into the host's entity, and
+// G_CoopNpcUnpack would take it as the NPC's goal again. Every NPC lets go of the lost entity; the ones we run get
+// a new goal (and saber) from G_CoopNpcRepair once the host's entity is in the slot.
+#define COOP_NPC_REPAIR_MAX		64
+static int		g_coopRepair[COOP_NPC_REPAIR_MAX];
+static int		g_coopRepairCount;
+
+void G_CoopNpcLocalLost( const gentity_t *lost ) {
+	const int lostNum = (int)( lost - g_entities );
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		gentity_t *ent = &g_entities[i];
+		if ( !ent->inuse || !ent->NPC || !ent->client || ent == lost ) {
+			continue;
+		}
+		gNPC_t *n = ent->NPC;
+		gentity_t **ptrs[] = { &n->tempGoal, &n->goalEntity, &n->lastGoalEntity, &n->eventualGoal, &n->captureGoal,
+			&n->coverTarg, &n->defendEnt, &n->greetEnt, &n->watchTarget, &n->touchedByPlayer, &n->aimingBeam, &n->eventOwner };
+		qboolean hit = qfalse;
+		for ( size_t k = 0; k < ARRAY_LEN( ptrs ); k++ ) {
+			if ( *ptrs[k] == lost ) {
+				*ptrs[k] = NULL;
+				hit = qtrue;
+			}
+		}
+		if ( ent->client->ps.saberEntityNum == lostNum && lost->owner == ent ) {
+			hit = qtrue;	// its saber: G_CoopNpcTakeSaber makes a new one when the slot is the host's
+		}
+		if ( hit ) {
+			gi.Printf( "COOP: npc %d (%s) lets go of entity %d (%s)\n", i, ent->NPC_type, lostNum, lost->classname );
+			if ( g_coopRepairCount < COOP_NPC_REPAIR_MAX ) {
+				g_coopRepair[g_coopRepairCount++] = i;
+			}
+		}
+	}
+}
+
+// after G_CoopNpcLocalLost, the host's entity in the slot: a living NPC we run gets a goal and saber of its own
+// (one we do not run gets its goal from G_CoopNpcUnpack when it comes to us)
+void G_CoopNpcRepair( void ) {
+	for ( int k = 0; k < g_coopRepairCount; k++ ) {
+		gentity_t *ent = &g_entities[g_coopRepair[k]];
+		if ( !ent->inuse || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) || ent->health <= 0 ) {
+			continue;
+		}
+		if ( !G_CoopNpcOwnGoal( ent ) ) {
+			ent->NPC->tempGoal = G_CoopNpcNewGoal( ent );
+			gi.Printf( "COOP: npc %d (%s) has a new goal entity %d\n", ent->s.number, ent->NPC_type, ent->NPC->tempGoal->s.number );
+		}
+		G_CoopNpcTakeSaber( ent );
+	}
+	g_coopRepairCount = 0;
+}
+
 // a loaded save: a guest-run NPC was saved with the guest's slot as its saber (G_CoopSaveEnt)
 void G_CoopNpcLoadedSabers( void ) {
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
@@ -274,7 +328,7 @@ static void G_CoopNpcUnpack( gentity_t *ent, const coopNpcState_t *st ) {
 	cl->standheight = st->cl.standheight ? st->cl.standheight : DEFAULT_MAXS_2;
 	cl->crouchheight = st->cl.crouchheight ? st->cl.crouchheight : CROUCH_MAXS_2;
 
-	gentity_t *ownGoal = ent->NPC->tempGoal;	// a per-NPC helper entity on each machine, never replicated
+	gentity_t *ownGoal = G_CoopNpcOwnGoal( ent );	// a per-NPC helper entity on each machine, never replicated
 	memcpy( ent->NPC, &st->npc, sizeof( gNPC_t ) );
 	gNPC_t *n = ent->NPC;
 	gentity_t **ptrs[] = { &n->touchedByPlayer, &n->aimingBeam, &n->eventOwner, &n->coverTarg, &n->tempGoal, &n->goalEntity,
@@ -431,6 +485,7 @@ static void G_CoopReclaimAll( void ) {
 }
 
 void G_CoopNpcFrame( void ) {
+	G_CoopNpcRepair();	// a takeover whose snapshot apply returned early
 	if ( g_coopMode != COOP_MODE_HOST ) {
 		return;
 	}
