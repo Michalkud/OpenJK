@@ -4,6 +4,7 @@
 #include "b_local.h"
 #include "g_coop.h"
 #include "objectives.h"
+#include "wp_saber.h"
 
 // Death and respawn, player 2's carried state, skipping levels (design 10, 13, 22-24).
 
@@ -372,6 +373,142 @@ static void G_CoopCmd_P2Restore( void ) {	// guest
 		WP_SaberInitBladeData( ent );
 	}
 	gi.Printf( "COOP: state restored from the host\n" );
+}
+
+// ---------------------------------------------------------------- test loadout (coop_testLoadout, the test bots)
+// A "map" / "devmap" start carries nothing over, so a test that starts mid-campaign plays with the wrong weapons.
+// With coop_testLoadout 1 each machine gives its own player what the campaign carries into this level
+// (coop/testloadout.txt in the game's base folder, written by tools/bot/loadout.py). It fills the carried-state
+// cvars as a level change would: the spawn's KEEP_PREV restore applies them, then the spawn point's NOWEAPON flag,
+// the level's scripts and the map-start autosave work as after a real level change. The guest gets the guns and
+// ammo only (Jan: no saber, no Force); as Luke it gets the saber and Force from the host as before (p2restore, p2force).
+
+#define COOP_LOADOUT_FILE		"coop/testloadout.txt"
+#define COOP_LOADOUT_VERSION	1
+
+extern SavedGameJustLoaded_e	g_eSavedGameJustLoaded;
+extern qboolean					g_qbLoadTransition;
+
+typedef struct {
+	int		weapons;					// STAT_WEAPONS bits
+	int		held;						// the weapon in hand
+	int		ammo[AMMO_MAX];
+	int		force[NUM_FORCE_POWERS];	// levels
+	int		inv[INV_MAX];
+} coopLoadout_t;
+
+// "testloadout <version> <AMMO_MAX> <NUM_FORCE_POWERS> <INV_MAX>", then per map:
+// "<map> <weapons> <held> <ammo...> <force...> <inv...>" (// comments are skipped)
+static qboolean G_CoopReadLoadout( const char *mapname, coopLoadout_t *out ) {
+	char *buffer = NULL;
+	if ( gi.FS_ReadFile( COOP_LOADOUT_FILE, (void **)&buffer ) <= 0 || !buffer ) {
+		gi.Printf( "COOP: test loadout: no %s, nothing given\n", COOP_LOADOUT_FILE );
+		return qfalse;
+	}
+	const int perMap = 2 + AMMO_MAX + NUM_FORCE_POWERS + INV_MAX;
+	const int header[] = { COOP_LOADOUT_VERSION, AMMO_MAX, NUM_FORCE_POWERS, INV_MAX };
+	qboolean found = qfalse, bad = qfalse;
+	const char *p = buffer;
+	COM_BeginParseSession();
+	if ( Q_stricmp( COM_ParseExt( &p, qtrue ), "testloadout" ) ) {
+		bad = qtrue;
+	}
+	for ( size_t i = 0; i < ARRAY_LEN( header ) && !bad; i++ ) {
+		bad = (qboolean)( atoi( COM_ParseExt( &p, qtrue ) ) != header[i] );
+	}
+	while ( !bad && !found ) {
+		char map[MAX_QPATH];
+		Q_strncpyz( map, COM_ParseExt( &p, qtrue ), sizeof( map ) );
+		if ( !map[0] ) {
+			break;
+		}
+		int values[2 + AMMO_MAX + NUM_FORCE_POWERS + INV_MAX];
+		for ( int i = 0; i < perMap && !bad; i++ ) {
+			const char *token = COM_ParseExt( &p, qtrue );
+			bad = (qboolean)!token[0];
+			values[i] = atoi( token );
+		}
+		if ( bad || Q_stricmp( map, mapname ) ) {
+			continue;
+		}
+		found = qtrue;
+		const int *v = values;
+		out->weapons = *v++;
+		out->held = *v++;
+		for ( int i = 0; i < AMMO_MAX; i++ ) {
+			out->ammo[i] = *v++;
+		}
+		for ( int i = 0; i < NUM_FORCE_POWERS; i++ ) {
+			out->force[i] = *v++;
+		}
+		for ( int i = 0; i < INV_MAX; i++ ) {
+			out->inv[i] = *v++;
+		}
+	}
+	COM_EndParseSession();
+	gi.FS_FreeFile( buffer );
+	if ( bad ) {
+		gi.Printf( "COOP: test loadout: %s does not fit this build (version %d, %d ammo, %d force, %d inventory), nothing given\n",
+			COOP_LOADOUT_FILE, COOP_LOADOUT_VERSION, AMMO_MAX, NUM_FORCE_POWERS, INV_MAX );
+		return qfalse;
+	}
+	if ( !found ) {
+		gi.Printf( "COOP: test loadout: %s is not in %s, nothing given\n", mapname, COOP_LOADOUT_FILE );
+	}
+	return found;
+}
+
+// InitGame, after G_CoopInitGame (the guest's "came with state" latch) and before the items are registered
+// (ClearRegisteredItems caches the carried weapons) and before the player spawns
+void G_CoopTestLoadout( const char *mapname ) {
+	const cvar_t *enabled = gi.cvar( "coop_testLoadout", "0", 0 );		// testing only: never archived
+	if ( !enabled->integer ) {
+		return;
+	}
+	char carried[16];
+	gi.Cvar_VariableStringBuffer( "playersave", carried, sizeof( carried ) );
+	if ( g_eSavedGameJustLoaded != eNO || g_qbLoadTransition || carried[0] ) {
+		return;		// a loaded save or a real level change: the player has its own state
+	}
+	coopLoadout_t lo;
+	if ( !G_CoopReadLoadout( mapname, &lo ) ) {
+		return;
+	}
+	const qboolean guest = (qboolean)( g_coopMode == COOP_MODE_GUEST );
+	if ( guest ) {
+		lo.weapons &= ~( 1 << WP_SABER );
+		memset( lo.force, 0, sizeof( lo.force ) );
+		if ( lo.held == WP_SABER || !( lo.weapons & ( 1 << lo.held ) ) ) {
+			lo.held = ( lo.weapons & ( 1 << WP_BLASTER ) ) ? WP_BLASTER
+				: ( lo.weapons & ( 1 << WP_BRYAR_PISTOL ) ) ? WP_BRYAR_PISTOL : WP_NONE;
+		}
+	}
+	playerState_t ps;
+	memset( &ps, 0, sizeof( ps ) );
+	ps.stats[STAT_HEALTH] = 100;
+	ps.stats[STAT_WEAPONS] = lo.weapons | ( 1 << WP_NONE );
+	ps.weapon = lo.held;
+	ps.weaponstate = WEAPON_READY;
+	ps.batteryCharge = 2500;		// as ClientSpawn
+	ps.forcePower = FORCE_POWER_MAX;
+	for ( int i = 0; i < NUM_FORCE_POWERS; i++ ) {
+		ps.forcePowerLevel[i] = lo.force[i];
+		if ( lo.force[i] > 0 ) {
+			ps.forcePowersKnown |= ( 1 << i );
+		}
+	}
+	ps.saberAnimLevel = lo.force[FP_SABER_OFFENSE] >= FORCE_LEVEL_2 ? FORCE_LEVEL_2 : FORCE_LEVEL_1;
+	ps.saberLockEnemy = ENTITYNUM_NONE;
+	memcpy( ps.ammo, lo.ammo, sizeof( lo.ammo ) );
+	memcpy( ps.inventory, lo.inv, sizeof( lo.inv ) );
+	char save[256], ammo[256], inv[256], fplvl[256];
+	G_CoopFormatState( &ps, save, ammo, inv, fplvl, sizeof( save ) );
+	gi.cvar_set( "playersave", save );
+	gi.cvar_set( "playerammo", ammo );
+	gi.cvar_set( "playerinv", inv );
+	gi.cvar_set( "playerfplvl", fplvl );
+	gi.Printf( "COOP: test loadout for %s (%s): weapons 0x%x held %d ammo%s force%s inv%s\n",
+		mapname, guest ? "guest" : "host", ps.stats[STAT_WEAPONS], ps.weapon, ammo, fplvl, inv );
 }
 
 // guest: just came in, go stand next to Kyle - once the host's world is here (doors and NPCs in their place,

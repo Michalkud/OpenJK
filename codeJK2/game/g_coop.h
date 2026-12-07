@@ -121,6 +121,7 @@ void		G_CoopNoteDeathObjectives( const gentity_t *ent );		// player_die, before 
 qboolean	G_CoopRespawnShield( const gentity_t *targ, int dflags, int mod );	// G_Damage: our just revived player is not hurt yet
 void		G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const gentity_t *attacker, int mod );	// G_Damage: the world hurt our player here
 qboolean	G_CoopNearDanger( const vec3_t spot );					// placing our player: the world hurt it near spot lately
+void		G_CoopTestLoadout( const char *mapname );				// InitGame: coop_testLoadout 1, a fresh map start gets what the campaign carries into it
 void		G_CoopSkipLevel_f( void );								// console: coop_skiplevel
 qboolean	G_CoopSaveEnt( const gentity_t *ent );					// WriteGEntities: ours, and the guest's NPCs
 qboolean	G_CoopNoFriendlyFire( const gentity_t *targ, const gentity_t *attacker );	// G_Damage: players never hurt each other
