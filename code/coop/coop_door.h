@@ -37,3 +37,9 @@ coopDoorVerdict_t CoopDoor_Verdict( const coopDoorInput_t *in );
 int CoopDoor_Passable( coopDoorVerdict_t v );
 // plain words for logs and the dashboard; never NULL
 const char *CoopDoor_Words( coopDoorVerdict_t v );
+
+// A trigger_multiple / trigger_once that targets a door opens it for a player walking up when it fires on touch
+// (not NPCONLY 16, not FIRE_BUTTON 8; USE_BUTTON 4 is fine, the bot presses use at doors), is active, and lies
+// within `reach` of the door (gap: the distance between their boxes, 0 when they overlap).
+#define COOP_DOOR_TRIGGER_REACH		64.0f
+int CoopDoor_WalkInTrigger( int triggerSpawnflags, int triggerInactive, float gap );
