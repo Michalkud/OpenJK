@@ -814,11 +814,12 @@ void G_CoopNpcPendingDeath( gentity_t *ent ) {
 	GEntity_DieFunc( ent, inflictor, attacker, d->damage, d->mod, d->dflags, d->hitLoc );
 }
 
-// host, WriteLevel: a kill still waiting for its NPC happens now, so the save has the NPC dead (the load
-// would have it alive and the kill forgotten). The NPC is taken from the guest ("npcclaim") and dies here.
+// host, SG_WriteSavegame (Coop_BeforeSave), before the engine writes anything: a kill still waiting for its NPC
+// happens now, so the save has the NPC dead and what its death did (targets, portals, configstrings); the load
+// would have it alive and the kill forgotten. The NPC is taken from the guest ("npcclaim") and dies here.
 void G_CoopNpcBeforeSave( void ) {
 	if ( g_coopMode != COOP_MODE_HOST ) {
-		return;
+		return;		// solo and guest: no kills are kept
 	}
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		gentity_t *ent = &g_entities[i];

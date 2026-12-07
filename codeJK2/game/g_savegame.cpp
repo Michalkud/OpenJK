@@ -1019,8 +1019,6 @@ static void G_CoopReadP2State( void )
 
 void WriteLevel(qboolean qbAutosave)
 {
-	G_CoopNpcBeforeSave();	// coop: a host kill of an NPC the guest runs happens before anything is written
-
 	if (!qbAutosave) //-always save the client
 	{
 		// write out one client - us!
