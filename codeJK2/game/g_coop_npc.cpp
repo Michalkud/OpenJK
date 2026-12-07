@@ -61,6 +61,13 @@ static int		g_coopNextDecide;
 static qboolean	g_coopPullAll;
 static qboolean	g_coopHadPartner;
 
+// host: a death the host's own code gave an NPC the guest runs (a script's kill, npc kill), done on the
+// NPC's return (G_CoopNpcDeathToOwner)
+typedef struct {
+	qboolean	pending;
+	int			inflictor, attacker, damage, mod, dflags, hitLoc;	// local entity numbers, -1 none
+} coopNpcDeath_t;
+static coopNpcDeath_t	g_coopDeath[MAX_GENTITIES];
 static byte		g_coopRepair[MAX_GENTITIES];	// G_CoopNpcLocalLost noted it; cleared when G_CoopNpcRepair is done
 static qboolean	g_coopRepairAny;
 
@@ -78,6 +85,13 @@ void G_CoopNpcInit( void ) {
 	g_coopRxLen = 0;
 	memset( g_coopRepair, 0, sizeof( g_coopRepair ) );
 	g_coopRepairAny = qfalse;
+	memset( g_coopDeath, 0, sizeof( g_coopDeath ) );
+}
+
+// G_CoopEntityInit: a new entity in the slot inherits no kill or repair of the one before
+void G_CoopNpcSlotInit( int n ) {
+	g_coopDeath[n].pending = qfalse;
+	g_coopRepair[n] = 0;
 }
 
 qboolean G_CoopNpcGiving( const gentity_t *ent ) {
@@ -274,6 +288,12 @@ void G_CoopNpcRepair( void ) {
 			G_CoopGiveNpc( ent );
 		}
 	}
+}
+
+// Q3_RemoveEnt: in coop the slot ps.saberEntityNum names holds owner's blade only if it is owner's (a replica's
+// number is the partner's slot, here an unrelated entity)
+qboolean G_CoopMayFreeSaber( const gentity_t *owner, int saberNum ) {
+	return (qboolean)( g_coopMode == COOP_MODE_SOLO || g_entities[saberNum].owner == owner );
 }
 
 // a loaded save: a guest-run NPC was saved with the guest's slot as its saber (G_CoopSaveEnt)
@@ -481,6 +501,7 @@ static void G_CoopCmd_NpcGive( void ) {
 	g_coopMigTime[num] = level.time;
 	gi.Printf( "COOP: npc %d (%s) -> %s\n", num, ent->NPC_type, g_coopMode == COOP_MODE_HOST ? "host" : "guest" );
 	G_CoopSend( "npctaken %d 1", G_CoopWireNum( num ) );
+	G_CoopNpcPendingDeath( ent );
 }
 
 static void G_CoopCmd_NpcTaken( void ) {
@@ -494,6 +515,11 @@ static void G_CoopCmd_NpcTaken( void ) {
 	if ( atoi( gi.argv( 3 ) ) ) {
 		G_CoopNpcDropSaber( ent );
 		G_CoopSetOwner( ent, G_CoopPartnerMode() );		// from now on a replica here
+		if ( g_coopDeath[num].pending ) {
+			G_CoopSend( "npcreq %d", G_CoopWireNum( num ) );	// killed here while it was on its way
+		}
+	} else {
+		G_CoopNpcPendingDeath( ent );	// it stays ours
 	}
 }
 
@@ -530,11 +556,13 @@ static void G_CoopReclaimAll( void ) {
 		g_coopMig[i] = COOP_MIG_NONE;
 		if ( G_CoopOwner( ent ) == COOP_MODE_GUEST && ent->NPC ) {
 			G_CoopSetOwner( ent, COOP_MODE_HOST );
+			G_CoopNpcEnsureGoal( ent );
 			G_CoopNpcTakeSaber( ent );
 			ent->enemy = NULL;
 			ent->NPC->goalEntity = NULL;
 			ent->nextthink = level.time + FRAMETIME;
 			gi.Printf( "COOP: npc %d (%s) back on the host\n", i, ent->NPC_type );
+			G_CoopNpcPendingDeath( ent );
 		}
 	}
 }
@@ -553,6 +581,16 @@ void G_CoopNpcFrame( void ) {
 		return;
 	}
 	g_coopHadPartner = qtrue;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		// a kill waiting for its NPC (G_CoopNpcDeathToOwner): ask again, the guest may have been giving it or
+		// we may have refused it (G_CoopCmd_NpcGive, no free entity)
+		gentity_t *ent = &g_entities[i];
+		if ( g_coopDeath[i].pending && ent->inuse && !G_CoopOwnsEnt( ent ) && g_coopMig[i] == COOP_MIG_NONE
+			&& level.time - g_coopMigTime[i] >= 1000 ) {
+			G_CoopSend( "npcreq %d", G_CoopWireNum( i ) );
+			g_coopMigTime[i] = level.time;
+		}
+	}
 	static int lastEnemy[MAX_GENTITIES];
 	static cvar_t *coop_debug;
 	if ( !coop_debug ) {
@@ -644,10 +682,64 @@ qboolean G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t 
 	return qtrue;
 }
 
+// host, GEntity_DieFunc: our code kills an NPC the guest runs (Q3_Kill, NPC_Kill_f set health 0 and call the die
+// function on our replica). player_die here would fire its death targets, drop its weapon and free our goal
+// while the guest's NPC lives on, and its real death would fire the targets again. It comes home and dies
+// here then, once (G_CoopNpcPendingDeath).
+qboolean G_CoopNpcDeathToOwner( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc ) {
+	if ( g_coopMode != COOP_MODE_HOST || !self->NPC || !self->client || self->s.number < MAX_CLIENTS
+		|| ( G_CoopOwnsEnt( self ) && !G_CoopNpcGiving( self ) ) ) {
+		return qfalse;	// ours (a giving NPC's live state is on its way to the guest: G_CoopCmd_NpcTaken decides)
+	}
+	const int num = self->s.number;
+	coopNpcDeath_t *d = &g_coopDeath[num];
+	if ( self->health <= 0 ) {
+		// the caller set 0: the guest's next snapshot gives the replica its health again, but the NPC can come
+		// home before it, and G_CoopNpcPendingDeath kills it then
+		self->health = self->client->ps.stats[STAT_HEALTH] > 0 ? self->client->ps.stats[STAT_HEALTH] : 1;
+	}
+	if ( !d->pending ) {
+		d->pending = qtrue;
+		d->inflictor = inflictor ? inflictor->s.number : -1;
+		d->attacker = attacker ? attacker->s.number : -1;
+		d->damage = damage;
+		d->mod = mod;
+		d->dflags = dflags;
+		d->hitLoc = hitLoc;
+		if ( !G_CoopOwnsEnt( self ) ) {
+			G_CoopSend( "npcreq %d", G_CoopWireNum( num ) );	// G_CoopNpcFrame asks again until it is back
+			g_coopMigTime[num] = level.time;
+		}
+		gi.Printf( "COOP: npc %d (%s) killed here while the guest runs it, it dies when it is back\n", num, self->NPC_type );
+	}
+	return qtrue;
+}
+
+// host: the NPC is ours again; a death G_CoopNpcDeathToOwner kept for it happens now
+void G_CoopNpcPendingDeath( gentity_t *ent ) {
+	coopNpcDeath_t *d = &g_coopDeath[ent->s.number];
+	if ( !d->pending ) {
+		return;
+	}
+	d->pending = qfalse;
+	if ( !ent->inuse || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) || ent->client->ps.pm_type == PM_DEAD ) {
+		return;		// dead already (the guest's own death of it came first)
+	}
+	gentity_t *inflictor = d->inflictor >= 0 ? G_CoopEntFromNum( d->inflictor ) : NULL;
+	gentity_t *attacker = d->attacker >= 0 ? G_CoopEntFromNum( d->attacker ) : NULL;
+	gi.Printf( "COOP: npc %d (%s) back on the host, dies now\n", ent->s.number, ent->NPC_type );
+	ent->health = ent->client->ps.stats[STAT_HEALTH] = 0;
+	GEntity_DieFunc( ent, inflictor, attacker, d->damage, d->mod, d->dflags, d->hitLoc );
+}
+
 static void G_CoopCmd_NpcDie( void ) {	// host: comes after the "npcgive" of the same NPC
 	gentity_t *ent = G_CoopEntFromNum( atoi( gi.argv( 2 ) ) );
 	if ( g_coopMode != COOP_MODE_HOST || !ent || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) ) {
 		gi.Printf( "COOP: npc %d death from the guest lost\n", atoi( gi.argv( 2 ) ) );
+		return;
+	}
+	if ( ent->health <= 0 && ent->client->ps.pm_type == PM_DEAD ) {
+		gi.Printf( "COOP: npc %d (%s) died here already\n", ent->s.number, ent->NPC_type );	// G_CoopNpcPendingDeath
 		return;
 	}
 	gentity_t *inflictor = G_CoopEntFromNum( atoi( gi.argv( 3 ) ) );
@@ -665,11 +757,13 @@ qboolean G_CoopNpcKeep( gentity_t *ent ) {
 		return qfalse;
 	}
 	G_CoopSetOwner( ent, COOP_MODE_HOST );
+	G_CoopNpcEnsureGoal( ent );
 	G_CoopNpcTakeSaber( ent );
 	g_coopMig[ent->s.number] = COOP_MIG_NONE;
 	ent->enemy = NULL;
 	ent->NPC->goalEntity = NULL;
 	ent->nextthink = level.time + FRAMETIME;
+	G_CoopNpcPendingDeath( ent );
 	return qtrue;
 }
 
