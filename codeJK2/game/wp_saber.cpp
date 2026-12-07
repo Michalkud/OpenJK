@@ -5778,6 +5778,116 @@ void ForceThrowClient( gentity_t *self, gentity_t *target, qboolean pull )
 	}
 }
 
+// a general object (an item, a resting thermal, a G_RunObject object, a limb) tossed by a push or pull;
+// coop: also the partner's push of one of our objects (G_CoopCmd_Throw), the partner's machine chose it
+void ForceThrowObject( gentity_t *self, gentity_t *obj, qboolean pull )
+{
+	vec3_t	pushDir, kvel;
+	float	knockback = pull?0:200;
+	float	mass = 200;
+	if ( pull )
+	{
+		if ( obj->s.eType == ET_ITEM )
+		{//pull it to a little higher point
+			vec3_t	adjustedOrg;
+			VectorCopy( self->currentOrigin, adjustedOrg );
+			adjustedOrg[2] += self->maxs[2]/3;
+			VectorSubtract( adjustedOrg, obj->currentOrigin, pushDir );
+		}
+		else
+		{
+			VectorSubtract( self->currentOrigin, obj->currentOrigin, pushDir );
+		}
+		knockback += VectorNormalize( pushDir );
+		if ( knockback > 200 )
+		{
+			knockback = 200;
+		}
+		if ( obj->s.eType == ET_ITEM
+			&& obj->item
+			&& obj->item->giType == IT_HOLDABLE
+			&& obj->item->giTag == INV_SECURITY_KEY )
+		{//security keys are pulled with less enthusiasm
+			if ( knockback > 100 )
+			{
+				knockback = 100;
+			}
+		}
+		else if ( knockback > 200 )
+		{
+			knockback = 200;
+		}
+	}
+	else
+	{
+		//HMM, if I have an auto-enemy & he's in front of me, push it toward him?
+		VectorSubtract( obj->currentOrigin, self->currentOrigin, pushDir );
+		knockback -= VectorNormalize( pushDir );
+		if ( knockback < 100 )
+		{
+			knockback = 100;
+		}
+	}
+	//FIXME: if pull a FL_FORCE_PULLABLE_ONLY, clear the flag, assuming it's no longer in solid?  or check?
+	VectorCopy( obj->currentOrigin, obj->s.pos.trBase );
+	obj->s.pos.trTime = level.time;								// move a bit on the very first frame
+	if ( obj->s.pos.trType != TR_INTERPOLATE )
+	{//don't do this to rolling missiles
+		obj->s.pos.trType = TR_GRAVITY;
+	}
+
+	if ( obj->e_ThinkFunc == thinkF_G_RunObject && obj->physicsBounce )
+	{
+		mass = obj->physicsBounce;
+	}
+	if ( mass < 50 )
+	{//???
+		mass = 50;
+	}
+	if ( g_gravity->value > 0 )
+	{
+		VectorScale( pushDir, g_knockback->value * knockback / mass * 0.8, kvel );
+		kvel[2] = pushDir[2] * g_knockback->value * knockback / mass * 1.5;
+	}
+	else
+	{
+		VectorScale( pushDir, g_knockback->value * knockback / mass, kvel );
+	}
+	VectorAdd( obj->s.pos.trDelta, kvel, obj->s.pos.trDelta );
+	if ( g_gravity->value > 0 )
+	{
+		if ( obj->s.pos.trDelta[2] < knockback )
+		{
+			obj->s.pos.trDelta[2] = knockback;
+		}
+	}
+	//no trDuration?
+	if ( obj->e_ThinkFunc != thinkF_G_RunObject )
+	{//objects spin themselves?
+		//spin it
+		//FIXME: messing with roll ruins the rotational center???
+		obj->s.apos.trTime = level.time;
+		obj->s.apos.trType = TR_LINEAR;
+		VectorClear( obj->s.apos.trDelta );
+		obj->s.apos.trDelta[1] = Q_irand( -800, 800 );
+	}
+
+	if ( Q_stricmp( "limb", obj->classname ) == 0 )
+	{//make sure it runs it's physics
+		obj->e_ThinkFunc = thinkF_LimbThink;
+		obj->nextthink = level.time + FRAMETIME;
+	}
+	obj->forcePushTime = level.time + 600; // let the push effect last for 600 ms
+	if ( obj->item && obj->item->giTag == INV_SECURITY_KEY )
+	{
+		AddSightEvent( player, obj->currentOrigin, 128, AEL_DISCOVERED );//security keys are more important
+	}
+	else
+	{
+		AddSightEvent( player, obj->currentOrigin, 128, AEL_SUSPICIOUS );//hmm... or should this always be discovered?
+	}
+}
+
 void ForceThrow( gentity_t *self, qboolean pull )
 {//FIXME: pass in a target ent so we (an NPC) can push/pull just one targeted ent.
 	//shove things in front of you away
@@ -6374,110 +6484,11 @@ void ForceThrow( gentity_t *self, qboolean pull )
 				|| push_list[x]->s.eType == ET_ITEM
 				|| push_list[x]->e_ThinkFunc == thinkF_G_RunObject || Q_stricmp( "limb", push_list[x]->classname ) == 0 )
 			{//general object, toss it
-				vec3_t	pushDir, kvel;
-				float	knockback = pull?0:200;
-				float	mass = 200;
-				if ( pull )
-				{
-					if ( push_list[x]->s.eType == ET_ITEM )
-					{//pull it to a little higher point
-						vec3_t	adjustedOrg;
-						VectorCopy( self->currentOrigin, adjustedOrg );
-						adjustedOrg[2] += self->maxs[2]/3;
-						VectorSubtract( adjustedOrg, push_list[x]->currentOrigin, pushDir );
-					}
-					else
-					{
-						VectorSubtract( self->currentOrigin, push_list[x]->currentOrigin, pushDir );
-					}
-					knockback += VectorNormalize( pushDir );
-					if ( knockback > 200 )
-					{
-						knockback = 200;
-					}
-					if ( push_list[x]->s.eType == ET_ITEM
-						&& push_list[x]->item
-						&& push_list[x]->item->giType == IT_HOLDABLE
-						&& push_list[x]->item->giTag == INV_SECURITY_KEY )
-					{//security keys are pulled with less enthusiasm
-						if ( knockback > 100 )
-						{
-							knockback = 100;
-						}
-					}
-					else if ( knockback > 200 )
-					{
-						knockback = 200;
-					}
+				if ( G_CoopForwardThrow( self, push_list[x], pull ) )
+				{//coop: the owner of the object tosses it (here it would follow its arc through the floor)
+					continue;
 				}
-				else
-				{
-					//HMM, if I have an auto-enemy & he's in front of me, push it toward him?
-					VectorSubtract( push_list[x]->currentOrigin, self->currentOrigin, pushDir );
-					knockback -= VectorNormalize( pushDir );
-					if ( knockback < 100 )
-					{
-						knockback = 100;
-					}
-				}
-				//FIXME: if pull a FL_FORCE_PULLABLE_ONLY, clear the flag, assuming it's no longer in solid?  or check?
-				VectorCopy( push_list[x]->currentOrigin, push_list[x]->s.pos.trBase );
-				push_list[x]->s.pos.trTime = level.time;								// move a bit on the very first frame
-				if ( push_list[x]->s.pos.trType != TR_INTERPOLATE )
-				{//don't do this to rolling missiles
-					push_list[x]->s.pos.trType = TR_GRAVITY;
-				}
-
-				if ( push_list[x]->e_ThinkFunc == thinkF_G_RunObject && push_list[x]->physicsBounce )
-				{
-					mass = push_list[x]->physicsBounce;
-				}
-				if ( mass < 50 )
-				{//???
-					mass = 50;
-				}
-				if ( g_gravity->value > 0 )
-				{
-					VectorScale( pushDir, g_knockback->value * knockback / mass * 0.8, kvel );
-					kvel[2] = pushDir[2] * g_knockback->value * knockback / mass * 1.5;
-				}
-				else
-				{
-					VectorScale( pushDir, g_knockback->value * knockback / mass, kvel );
-				}
-				VectorAdd( push_list[x]->s.pos.trDelta, kvel, push_list[x]->s.pos.trDelta );
-				if ( g_gravity->value > 0 )
-				{
-					if ( push_list[x]->s.pos.trDelta[2] < knockback )
-					{
-						push_list[x]->s.pos.trDelta[2] = knockback;
-					}
-				}
-				//no trDuration?
-				if ( push_list[x]->e_ThinkFunc != thinkF_G_RunObject )
-				{//objects spin themselves?
-					//spin it
-					//FIXME: messing with roll ruins the rotational center???
-					push_list[x]->s.apos.trTime = level.time;
-					push_list[x]->s.apos.trType = TR_LINEAR;
-					VectorClear( push_list[x]->s.apos.trDelta );
-					push_list[x]->s.apos.trDelta[1] = Q_irand( -800, 800 );
-				}
-
-				if ( Q_stricmp( "limb", push_list[x]->classname ) == 0 )
-				{//make sure it runs it's physics
-					push_list[x]->e_ThinkFunc = thinkF_LimbThink;
-					push_list[x]->nextthink = level.time + FRAMETIME;
-				}
-				push_list[x]->forcePushTime = level.time + 600; // let the push effect last for 600 ms
-				if ( push_list[x]->item && push_list[x]->item->giTag == INV_SECURITY_KEY )
-				{
-					AddSightEvent( player, push_list[x]->currentOrigin, 128, AEL_DISCOVERED );//security keys are more important
-				}
-				else
-				{
-					AddSightEvent( player, push_list[x]->currentOrigin, 128, AEL_SUSPICIOUS );//hmm... or should this always be discovered?
-				}
+				ForceThrowObject( self, push_list[x], pull );
 			}
 			else if ( push_list[x]->s.weapon == WP_TURRET
 				&& !Q_stricmp( "PAS", push_list[x]->classname )
