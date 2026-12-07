@@ -578,8 +578,9 @@ static void G_CoopReclaimAll( void ) {
 			ent->NPC->goalEntity = NULL;
 			ent->nextthink = level.time + FRAMETIME;
 			gi.Printf( "COOP: npc %d (%s) back on the host\n", i, ent->NPC_type );
-			G_CoopNpcPendingDeath( ent );
 		}
+		// a kill kept for it, also one of an NPC we were giving when the link went (G_CoopNpcDeathToOwner)
+		G_CoopNpcPendingDeath( ent );
 	}
 }
 
