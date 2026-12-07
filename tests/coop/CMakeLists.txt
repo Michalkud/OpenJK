@@ -1,8 +1,8 @@
 # tests/coop/CMakeLists.txt
 set(CoopDir "${CMAKE_SOURCE_DIR}/code/coop")
 set(CoopTestFiles main.cpp test_sanity.cpp test_adr.cpp test_reliable.cpp test_netsim.cpp test_entnum.cpp test_owner.cpp test_delta.cpp
-	test_snap.cpp test_csrep.cpp test_door.cpp
-	${CoopDir}/coop_door.cpp ${CoopDir}/coop_adr.cpp ${CoopDir}/coop_reliable.cpp ${CoopDir}/coop_netsim.cpp ${CoopDir}/coop_entnum.cpp ${CoopDir}/coop_owner.cpp
+	test_snap.cpp test_csrep.cpp test_door.cpp test_move.cpp
+	${CoopDir}/coop_door.cpp ${CoopDir}/coop_move.cpp ${CoopDir}/coop_adr.cpp ${CoopDir}/coop_reliable.cpp ${CoopDir}/coop_netsim.cpp ${CoopDir}/coop_entnum.cpp ${CoopDir}/coop_owner.cpp
 	${CoopDir}/coop_delta.cpp ${CoopDir}/coop_snap.cpp ${CoopDir}/coop_csrep.cpp)
 add_executable(CoopTests ${CoopTestFiles})
 target_include_directories(CoopTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CoopDir})
