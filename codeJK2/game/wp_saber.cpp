@@ -5353,6 +5353,10 @@ void WP_DropWeapon( gentity_t *dropper, vec3_t velocity )
 	{
 		return;
 	}
+	if ( G_CoopKeepsDeathWeapon( dropper ) )
+	{//coop: a dead player keeps its gun for the revive (a pull on the corpse took it away for good)
+		return;
+	}
 	int	replaceWeap = WP_NONE;
 	int oldWeap = dropper->s.weapon;
 	gentity_t *weapon = TossClientItems( dropper );

@@ -119,6 +119,7 @@ void		G_CoopLifeCommand( const char *name );
 qboolean	G_CoopRespawnThink( gentity_t *ent );					// ClientThink, dead: qtrue = coop handles it
 qboolean	G_CoopPartnerAlive( void );							// our death waits for a respawn, not a reload
 void		G_CoopNoteDeathObjectives( const gentity_t *ent );		// player_die, before it fails the pending objectives
+qboolean	G_CoopKeepsDeathWeapon( const gentity_t *self );		// TossClientItems: a dead coop player drops no weapon item
 qboolean	G_CoopRespawnShield( const gentity_t *targ, int dflags, int mod );	// G_Damage: our just revived player is not hurt yet
 void		G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const gentity_t *attacker, int mod );	// G_Damage: the world hurt our player here
 qboolean	G_CoopNearDanger( const vec3_t spot );					// placing our player: the world hurt it near spot lately
