@@ -68,7 +68,7 @@ typedef struct {
 	int			inflictor, attacker, damage, mod, dflags, hitLoc;	// local entity numbers, -1 none
 } coopNpcDeath_t;
 static coopNpcDeath_t	g_coopDeath[MAX_GENTITIES];
-static byte		g_coopRepair[MAX_GENTITIES];	// G_CoopNpcLocalLost noted it; cleared when G_CoopNpcRepair is done
+static byte		g_coopRepair[MAX_GENTITIES];	// no goal entity or blade (G_CoopNpcNoteRepair); cleared when G_CoopNpcRepair is done
 static qboolean	g_coopRepairAny;
 
 // receiving
@@ -92,6 +92,20 @@ void G_CoopNpcInit( void ) {
 void G_CoopNpcSlotInit( int n ) {
 	g_coopDeath[n].pending = qfalse;
 	g_coopRepair[n] = 0;
+}
+
+// an NPC without its goal entity or blade: G_CoopNpcRepair makes them when an entity frees
+static void G_CoopNpcNoteRepair( const gentity_t *ent ) {
+	g_coopRepair[ent->s.number] = 1;
+	g_coopRepairAny = qtrue;
+}
+
+// an NPC we run that has no goal entity does not think: the AI uses tempGoal without a NULL check
+// (AI_Stormtrooper, NPC_behavior, NPC_combat). G_CoopRunsLocally; G_CoopNpcRepair lets it go.
+qboolean G_CoopNpcHeld( const gentity_t *ent ) {
+	const int n = (int)( ent - g_entities );
+	return (qboolean)( g_coopRepair[n] && ent->NPC && ent->client && ent->health > 0 && g_coopMode != COOP_MODE_SOLO
+		&& !( ent->NPC->tempGoal && ent->NPC->tempGoal->inuse && ent->NPC->tempGoal->owner == ent ) );
 }
 
 qboolean G_CoopNpcGiving( const gentity_t *ent ) {
@@ -123,8 +137,14 @@ static gentity_t *G_CoopOwnSaber( gentity_t *ent ) {
 static void G_CoopNpcMakeSaber( gentity_t *ent ) {
 	gclient_t *cl = ent->client;
 	if ( !G_CoopFreeSlots( 1 ) ) {
-		cl->ps.saberEntityNum = ENTITYNUM_NONE;	// WP_SaberUpdate skips it; G_CoopNpcRepair tries again
-		gi.Printf( "COOP: npc %d (%s) has no saber entity yet, no free entity\n", ent->s.number, ent->NPC_type );
+		// WP_SaberUpdate returns on ENTITYNUM_NONE (>= ENTITYNUM_WORLD); not in flight, so WP_SaberDamageTrace does not
+		// drop or return a blade in that slot either
+		cl->ps.saberEntityNum = ENTITYNUM_NONE;
+		cl->ps.saberInFlight = qfalse;
+		if ( !g_coopRepair[ent->s.number] ) {
+			gi.Printf( "COOP: npc %d (%s) has no saber entity yet, no free entity\n", ent->s.number, ent->NPC_type );
+		}
+		G_CoopNpcNoteRepair( ent );		// G_CoopNpcRepair tries again
 		return;
 	}
 	gentity_t *saber = G_Spawn();
@@ -183,7 +203,10 @@ static void G_CoopNpcTakeSaber( gentity_t *ent ) {
 // the per-NPC goal entity of this machine (NPC_SetMoveGoal moves it), made as NPC_Spawn_Go makes it
 static gentity_t *G_CoopNpcNewGoal( gentity_t *ent ) {
 	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game
-		gi.Printf( "COOP: npc %d (%s) has no goal entity yet, no free entity\n", ent->s.number, ent->NPC_type );
+		if ( !g_coopRepair[ent->s.number] ) {
+			gi.Printf( "COOP: npc %d (%s) has no goal entity yet, no free entity\n", ent->s.number, ent->NPC_type );
+		}
+		G_CoopNpcNoteRepair( ent );		// held (G_CoopNpcHeld) until G_CoopNpcRepair makes one
 		return NULL;
 	}
 	gentity_t *goal = G_Spawn();
@@ -264,12 +287,12 @@ void G_CoopNpcLocalLost( const gentity_t *lost ) {
 		if ( ent->client->ps.saberEntityNum == lostNum && lost->owner == ent ) {
 			// its blade: WP_SaberUpdate and G_MissileImpact would use the host's entity in the slot
 			ent->client->ps.saberEntityNum = ENTITYNUM_NONE;
+			ent->client->ps.saberInFlight = qfalse;
 			hit = qtrue;
 		}
 		if ( hit ) {
 			gi.Printf( "COOP: npc %d (%s) lets go of entity %d (%s)\n", i, ent->NPC_type, lostNum, lost->classname );
-			g_coopRepair[i] = 1;
-			g_coopRepairAny = qtrue;
+			G_CoopNpcNoteRepair( ent );
 		}
 	}
 }
@@ -582,7 +605,7 @@ static void G_CoopReclaimAll( void ) {
 		g_coopMig[i] = COOP_MIG_NONE;
 		if ( G_CoopOwner( ent ) == COOP_MODE_GUEST && ent->NPC ) {
 			G_CoopSetOwner( ent, COOP_MODE_HOST );
-			G_CoopNpcEnsureGoal( ent );
+			G_CoopNpcEnsureGoal( ent );		// none and no free entity: held, G_CoopNpcRepair (G_CoopNpcNewGoal)
 			G_CoopNpcTakeSaber( ent );
 			ent->enemy = NULL;
 			ent->NPC->goalEntity = NULL;
@@ -784,7 +807,7 @@ qboolean G_CoopNpcKeep( gentity_t *ent ) {
 		return qfalse;
 	}
 	G_CoopSetOwner( ent, COOP_MODE_HOST );
-	G_CoopNpcEnsureGoal( ent );
+	G_CoopNpcEnsureGoal( ent );		// none and no free entity: held, G_CoopNpcRepair (G_CoopNpcNewGoal)
 	G_CoopNpcTakeSaber( ent );
 	g_coopMig[ent->s.number] = COOP_MIG_NONE;
 	ent->enemy = NULL;

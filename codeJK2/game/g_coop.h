@@ -85,6 +85,7 @@ qboolean	G_CoopNpcDeathToOwner( gentity_t *self, gentity_t *inflictor, gentity_t
 void		G_CoopNpcPendingDeath( gentity_t *ent );				// host: that death, once the NPC is back
 qboolean	G_CoopMayFreeSaber( const gentity_t *owner, int saberNum );	// Q3_RemoveEnt: the blade in that slot is owner's
 void		G_CoopNpcFreed( gentity_t *ent );						// before freeing a replica NPC: its goal entity goes with it
+qboolean	G_CoopNpcHeld( const gentity_t *ent );					// G_CoopRunsLocally: our NPC has no goal entity yet
 void		G_CoopNpcLoadedSabers( void );							// ReadLevel: NPCs saved while the guest ran them
 void		G_CoopNpcCommand( const char *name );
 void		G_CoopNpcs_f( void );									// console: coop_npcs
