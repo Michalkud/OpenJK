@@ -312,6 +312,21 @@ static void G_CoopCmd_Throw( void ) {
 		return;
 	}
 	const qboolean pull = (qboolean)( atoi( gi.argv( 4 ) ) != 0 );
+	if ( !target->client ) {
+		// the slot may have been freed and reused since the partner chose it: take only what a toss can move
+		if ( target->s.eFlags & ( EF_MISSILE_STICK | EF_NODRAW ) ) {
+			return;
+		}
+		if ( target->s.eType == ET_MISSILE && target->s.weapon != WP_THERMAL ) {
+			return;
+		}
+		if ( !pull && ( target->flags & FL_FORCE_PULLABLE_ONLY ) ) {
+			return;
+		}
+		if ( target->item && target->item->giTag == INV_SECURITY_KEY && ( !pull || !G_IsPlayer( self ) ) ) {
+			return;	// a key moves only by a player's pull, as on the pusher's side
+		}
+	}
 	if ( target->client ) {
 		ForceThrowClient( self, target, pull );
 	} else if ( target->s.eType == ET_MISSILE || target->s.eType == ET_ITEM || target->e_ThinkFunc == thinkF_G_RunObject

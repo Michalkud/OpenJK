@@ -5878,13 +5878,14 @@ void ForceThrowObject( gentity_t *self, gentity_t *obj, qboolean pull )
 		obj->nextthink = level.time + FRAMETIME;
 	}
 	obj->forcePushTime = level.time + 600; // let the push effect last for 600 ms
+	gentity_t *seen = G_IsPlayer( self ) ? self : player;	// coop: a forwarded push is the pusher's, not this machine's player
 	if ( obj->item && obj->item->giTag == INV_SECURITY_KEY )
 	{
-		AddSightEvent( player, obj->currentOrigin, 128, AEL_DISCOVERED );//security keys are more important
+		AddSightEvent( seen, obj->currentOrigin, 128, AEL_DISCOVERED );//security keys are more important
 	}
 	else
 	{
-		AddSightEvent( player, obj->currentOrigin, 128, AEL_SUSPICIOUS );//hmm... or should this always be discovered?
+		AddSightEvent( seen, obj->currentOrigin, 128, AEL_SUSPICIOUS );//hmm... or should this always be discovered?
 	}
 }
 
@@ -6486,6 +6487,7 @@ void ForceThrow( gentity_t *self, qboolean pull )
 			{//general object, toss it
 				if ( G_CoopForwardThrow( self, push_list[x], pull ) )
 				{//coop: the owner of the object tosses it (here it would follow its arc through the floor)
+					push_list[x]->forcePushTime = level.time + 600;	// the push glow on this screen too
 					continue;
 				}
 				ForceThrowObject( self, push_list[x], pull );
