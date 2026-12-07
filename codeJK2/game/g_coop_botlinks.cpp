@@ -393,26 +393,34 @@ static qboolean Links_Measure( const vec3_t a, const vec3_t b, linkMeasure_t *m 
 	return qtrue;
 }
 
-// one direction of a measured pair
-static int Links_AddMeasured( int from, int to, const linkMeasure_t *m, qboolean reverse ) {
+// one direction of a measured pair: kind (COOP_LINK_NONE: no link), Force level, cost and takeoff
+static coopLinkKind_t Links_Judge( const linkMeasure_t *m, qboolean reverse, int *need, float *cost, vec3_t takeoff ) {
 	coopMoveProbe_t probe = m->probe;
 	if ( reverse ) {
 		probe.rise = -probe.rise;
 	}
-	int need = 0;
-	const coopLinkKind_t kind = CoopMove_Classify( &probe, &need );
+	*need = 0;
+	const coopLinkKind_t kind = CoopMove_Classify( &probe, need );
+	if ( kind == COOP_LINK_NONE ) {
+		return kind;
+	}
+	if ( kind == COOP_LINK_JUMP || kind == COOP_LINK_DROP ) {
+		*cost = m->lead + m->tail + CoopMove_Cost( kind, probe.flat, probe.rise, *need );
+	} else {
+		*cost = CoopMove_Cost( kind, m->edge ? m->lead + m->tail + probe.flat : probe.flat, probe.rise, *need );
+	}
+	// JUMP/DROP: the edge; WALK/CROUCH: the from waypoint, or the point beside the line to walk through
+	VectorCopy( reverse ? m->takeoffB : m->takeoffA, takeoff );
+	return kind;
+}
+
+static int Links_AddMeasured( int from, int to, const linkMeasure_t *m, qboolean reverse ) {
+	int need;
+	float cost;
+	vec3_t takeoff;
+	const coopLinkKind_t kind = Links_Judge( m, reverse, &need, &cost, takeoff );
 	if ( kind == COOP_LINK_NONE ) {
 		return 0;
-	}
-	float cost;
-	const float *takeoff;
-	if ( kind == COOP_LINK_JUMP || kind == COOP_LINK_DROP ) {
-		cost = m->lead + m->tail + CoopMove_Cost( kind, probe.flat, probe.rise, need );
-		takeoff = reverse ? m->takeoffB : m->takeoffA;
-	} else {
-		const float whole = m->edge ? m->lead + m->tail + probe.flat : probe.flat;
-		cost = CoopMove_Cost( kind, whole, probe.rise, need );
-		takeoff = reverse ? m->takeoffB : m->takeoffA;		// the from waypoint, or the point beside the line to walk through
 	}
 	return BotLinks_Add( from, to, kind, need, -1, cost, takeoff, 0 ) ? 1 : 0;
 }
@@ -528,13 +536,145 @@ void BotLinks_Build( gentity_t *self ) {
 		made, ms, pieces, Links_Pieces( qtrue, 0 ), pairs, linkTraces );
 }
 
+// A player standing off the graph (no clear walk to any waypoint: on a ledge, a deck the NPCs never walk):
+// measured now from where it stands to the nearest waypoints within reach. Fills links (from -1) usable at
+// forceLevel, nearest first; returns how many.
+int BotLinks_FromPoint( gentity_t *self, const vec3_t point, int forceLevel, botLink_t *out, int max ) {
+	const int count = navigator.GetNumNodes();
+	int near[16];
+	float nearDist[16];
+	int found = 0;
+	for ( int j = 0; j < count; j++ ) {
+		vec3_t pos;
+		navigator.GetNodePosition( j, pos );
+		const float d = DistanceHorizontalSquared( point, pos );
+		if ( d > LINK_MAX_FLAT * LINK_MAX_FLAT || fabs( pos[2] - point[2] ) > LINK_MAX_RISE ) {
+			continue;
+		}
+		int k = found < 16 ? found++ : 16;
+		if ( k == 16 && nearDist[15] <= d ) {
+			continue;
+		}
+		if ( k == 16 ) {
+			k = 15;
+		}
+		while ( k > 0 && nearDist[k - 1] > d ) {
+			near[k] = near[k - 1];
+			nearDist[k] = nearDist[k - 1];
+			k--;
+		}
+		near[k] = j;
+		nearDist[k] = d;
+	}
+	linkPass = self ? self->s.number : ENTITYNUM_NONE;
+	int made = 0;		// measured against the world as it stands now (lifts where they are): the bot acts on it now
+	for ( int k = 0; k < found && made < max; k++ ) {
+		vec3_t pos;
+		navigator.GetNodePosition( near[k], pos );
+		linkMeasure_t m;
+		if ( !Links_Measure( point, pos, &m ) ) {
+			continue;
+		}
+		botLink_t *l = &out[made];
+		memset( l, 0, sizeof( *l ) );
+		int need;
+		const coopLinkKind_t kind = Links_Judge( &m, qfalse, &need, &l->cost, l->takeoff );
+		if ( kind == COOP_LINK_NONE || !CoopMove_LinkUsable( need, forceLevel, 0, 0 ) ) {
+			continue;
+		}
+		l->from = -1;
+		l->to = (short)near[k];
+		l->kind = (byte)kind;
+		l->needForce = (byte)need;
+		l->mover = -1;
+		made++;
+	}
+	// A drop right beside where we stand (into a shaft, off a ledge) and a walk from where we land to a waypoint:
+	// the straight line to a waypoint often runs through the wall the drop goes round. Nearest drop per direction.
+	float here;
+	if ( Links_Floor( point, point[2] + 8, point[2] - 200, &here, 12 ) != 1 ) {
+		return made;
+	}
+	for ( int dir = 0; dir < 16; dir++ ) {
+		const float yaw = dir * ( 2 * M_PI / 16 );
+		for ( float r = 48; r <= 160; r += 32 ) {
+			vec3_t spot, land;
+			VectorSet( spot, point[0] + r * cos( yaw ), point[1] + r * sin( yaw ), 0 );
+			float f;
+			if ( Links_Floor( spot, here + COOP_MOVE_STEP + 2, here - COOP_MOVE_HURT_DROP - 8, &f, 12 ) != 1 || f > here - COOP_MOVE_STEP ) {
+				continue;
+			}
+			VectorSet( land, spot[0], spot[1], f + LINK_ORIGIN_UP );
+			linkMeasure_t m;
+			int need;
+			float dropCost;
+			vec3_t edge;
+			if ( !Links_Measure( point, land, &m ) ) {
+				break;
+			}
+			const coopLinkKind_t kind = Links_Judge( &m, qfalse, &need, &dropCost, edge );
+			if ( kind != COOP_LINK_DROP ) {
+				break;			// the nearest lower floor this way is no drop: none further either
+			}
+			// the nearest waypoint a walk from the landing reaches
+			for ( int k = 0; k < found; k++ ) {
+				vec3_t pos;
+				navigator.GetNodePosition( near[k], pos );
+				linkMeasure_t w;
+				int wneed;
+				float walkCost;
+				vec3_t via;
+				if ( fabs( pos[2] - land[2] ) > 64 || !Links_Measure( land, pos, &w ) ) {
+					continue;
+				}
+				const coopLinkKind_t walk = Links_Judge( &w, qfalse, &wneed, &walkCost, via );
+				if ( walk != COOP_LINK_WALK && walk != COOP_LINK_CROUCH ) {
+					continue;
+				}
+				const float cost = dropCost + walkCost;
+				int slot = -1;
+				for ( int s = 0; s < made; s++ ) {
+					if ( out[s].to == near[k] ) {
+						slot = s;
+					}
+				}
+				if ( slot >= 0 && out[slot].cost <= cost ) {
+					break;
+				}
+				if ( slot < 0 ) {
+					if ( made >= max ) {
+						break;
+					}
+					slot = made++;
+				}
+				botLink_t *l = &out[slot];
+				memset( l, 0, sizeof( *l ) );
+				l->from = -1;
+				l->to = (short)near[k];
+				l->kind = COOP_LINK_DROP;
+				l->mover = -1;
+				l->cost = cost;
+				VectorCopy( land, l->takeoff );		// a drop from here: first to where we land, then on
+				break;
+			}
+			break;
+		}
+	}
+	return made;
+}
+
 // prints what the measuring sees between two waypoints (bot_links <file> <a> <b>)
+// (a -1: from where self stands)
 void BotLinks_Probe( gentity_t *self, int a, int b ) {
-	if ( a < 0 || b < 0 || a >= navigator.GetNumNodes() || b >= navigator.GetNumNodes() ) {
+	if ( a < -1 || b < 0 || a >= navigator.GetNumNodes() || b >= navigator.GetNumNodes() || ( a < 0 && !self ) ) {
 		return;
 	}
 	vec3_t pa, pb;
-	navigator.GetNodePosition( a, pa );
+	if ( a < 0 ) {
+		VectorCopy( self->currentOrigin, pa );
+	} else {
+		navigator.GetNodePosition( a, pa );
+	}
 	navigator.GetNodePosition( b, pb );
 	linkPass = self ? self->s.number : ENTITYNUM_NONE;
 	linkDebug = qtrue;
