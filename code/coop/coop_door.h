@@ -1,0 +1,39 @@
+#pragma once
+// Whether a player can get through a door now, and why not (bot planning, level facts). Pure module: no engine
+// headers (unit tested), compiled into the JK2 game DLL. Flag values are g_mover.cpp's.
+
+#define COOP_MOVER_FORCE_ACTIVATE	2
+#define COOP_MOVER_LOCKED			16
+#define COOP_MOVER_GOODIE			32
+#define COOP_MOVER_PLAYER_USE		64
+#define COOP_SVF_INACTIVE			0x00000002
+
+typedef enum {
+	COOP_DOOR_OPEN,
+	COOP_DOOR_MOVING,			// on its way: wait, do not re-plan
+	COOP_DOOR_APPROACH,			// opens when a player walks up (its trigger_door)
+	COOP_DOOR_USE,				// opens with the use key
+	COOP_DOOR_SHOOT,			// opens when shot (has health)
+	COOP_DOOR_FORCE,			// opens with Force push or pull, and this player has it
+	COOP_DOOR_NEED_KEY,			// a goodie key door and this player has no key
+	COOP_DOOR_LOCKED,			// something else unlocks it (panel, script)
+	COOP_DOOR_INACTIVE,			// switched off until a script turns it on
+	COOP_DOOR_FIRED_ONLY		// only a trigger, button or script elsewhere opens it
+} coopDoorVerdict_t;
+
+typedef struct {
+	int		spawnflags;
+	int		svFlags;
+	int		moverState;			// 0 POS1, 1 POS2, 2 1TO2, 3 2TO1 (moverState_t order)
+	int		startOpen;			// MOVER_START_ON style: POS1 is the open position
+	int		hasTouchTrigger;	// a trigger_door owned by the team master exists
+	int		health;				// > 0: it can be shot open
+	int		hasGoodieKey;		// this player carries INV_GOODIE_KEY
+	int		canForcePush;		// this player has Force push or pull
+} coopDoorInput_t;
+
+coopDoorVerdict_t CoopDoor_Verdict( const coopDoorInput_t *in );
+// 1: the player can get through now: open, on its way, or opens by the player's own action
+int CoopDoor_Passable( coopDoorVerdict_t v );
+// plain words for logs and the dashboard; never NULL
+const char *CoopDoor_Words( coopDoorVerdict_t v );

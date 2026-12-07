@@ -90,6 +90,7 @@ set(JK2SPGameGameFiles
 	"${JK2SPDir}/game/g_coop_bot.cpp"
 	"${SPDir}/coop/coop_entnum.cpp"
 	"${SPDir}/coop/coop_owner.cpp"
+	"${SPDir}/coop/coop_door.cpp"
 	"${JK2SPDir}/game/g_functions.cpp"
 	"${JK2SPDir}/game/g_fx.cpp"
 	"${JK2SPDir}/game/g_inventory.cpp"
