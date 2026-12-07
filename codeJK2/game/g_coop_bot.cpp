@@ -21,6 +21,7 @@
 // follows the bot's aim.
 
 extern bool		in_camera;
+extern cvar_t	*g_skippingcin;
 extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
@@ -772,8 +773,9 @@ static void Bot_Think( void ) {
 	qboolean aimed = qfalse;
 
 	if ( in_camera ) {
-		// a cutscene: a press of use (off, then on) asks to skip it
-		if ( bot_skipcin->integer && ( level.time / 400 ) % 2 ) {
+		// a cutscene: a press of use (off, then on) asks to skip it. Once the skip runs, no more presses: the game
+		// takes the next press as "stop skipping".
+		if ( bot_skipcin->integer && !g_skippingcin->integer && ( level.time / 400 ) % 2 ) {
 			buttons |= BUTTON_USE;
 		}
 		bot.stallSince = bot.progressTime = level.time;
