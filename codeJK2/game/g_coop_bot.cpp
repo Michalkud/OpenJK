@@ -26,6 +26,7 @@ extern cvar_t	*g_skippingcin;
 extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
+static cvar_t	*bot_pitGuard;		// test only: 0 lets the bot walk into pits (to test what a fall does)
 static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
 
 #define BOT_GOAL_NONE		0
@@ -69,6 +70,9 @@ static struct {
 	vec3_t		fallGoal;			// the goal we fell into a pit on the way to
 	int			fallCount;			// how often in a row: BOT_FALLS_UNREACHABLE and the goal counts as unreachable
 	int			fallTime;			// level.time of the last of them
+	qboolean	fallExpired;		// the unreachable they made ran out and the goal was planned again
+	vec3_t		lastOrigin;			// where we were last frame alive (a teleport moves us at once)
+	vec3_t		lastGround;			// where we last stood (a pit fall went over the edge there)
 	int			strafeUntil, strafeDir;
 	int			faceMoveUntil;		// look where we walk even with an enemy in sight (pressing use on a door)
 	int			blockNum;			// what is in our way, ENTITYNUM_NONE
@@ -170,10 +174,21 @@ static void Bot_NoteLink( int from, int to, int delta ) {
 	}
 }
 
+static qboolean	botFallOpen;			// Bot_Plan: the links we fell off count as open (they were the only way on)
+
 static qboolean Bot_LinkClosed( int from, int to ) {
 	const int i = Bot_BadLink( from, to, qfalse );
 	return (qboolean)( i >= 0 && ( ( botBadLinks[i].count >= 10 && level.time - botBadLinks[i].stuckTime < BOT_LINK_CLOSED_MS )
-		|| ( botBadLinks[i].fallUntil && level.time < botBadLinks[i].fallUntil ) ) );
+		|| ( !botFallOpen && botBadLinks[i].fallUntil && level.time < botBadLinks[i].fallUntil ) ) );
+}
+
+static qboolean Bot_AnyFallClosed( void ) {
+	for ( int i = 0; i < botNumBadLinks; i++ ) {
+		if ( botBadLinks[i].fallUntil && level.time < botBadLinks[i].fallUntil ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
 }
 
 // where our hits land on the target's body (0 feet .. 1 top of its box), per weapon: measuring the aim
@@ -220,6 +235,7 @@ void G_CoopBotInit( void ) {
 	bot_fight = gi.cvar( "bot_fight", "1", 0 );
 	bot_fightRange = gi.cvar( "bot_fightRange", "1200", 0 );
 	bot_skipcin = gi.cvar( "bot_skipcin", "1", 0 );
+	bot_pitGuard = gi.cvar( "bot_pitGuard", "1", 0 );
 	memset( &bot, 0, sizeof( bot ) );
 	bot.hopAt = -1;
 	bot.enemy = ENTITYNUM_NONE;
@@ -922,6 +938,17 @@ static void Bot_Plan( gentity_t *self ) {
 		bot.blockDoorTold = ENTITYNUM_NONE;
 		Bot_Event( "the way is open again" );
 	}
+	if ( start != NODE_NONE && bot.goalNode != NODE_NONE && !bot.pathLen && !botFallOpen && bot_navCosts->integer
+		&& Bot_AnyFallClosed() ) {
+		// the links we fell off close every way on: walk one again (a knockback, not the link, may have thrown us)
+		botFallOpen = qtrue;
+		Bot_Plan( self );
+		botFallOpen = qfalse;
+		if ( bot.pathLen || !Q_stricmp( bot.how, "direct" ) ) {
+			Bot_Event( "the only way on is over a link we fell off: walking it again" );
+		}
+		return;
+	}
 	if ( start == NODE_NONE || bot.goalNode == NODE_NONE || !bot.pathLen ) {
 		bot.goalStatus = BOT_GOAL_NOPATH;
 		Bot_Event( "no route over the waypoints from %.0f %.0f %.0f to %.0f %.0f %.0f (nodes %d -> %d)",
@@ -933,9 +960,14 @@ static void Bot_Plan( gentity_t *self ) {
 }
 
 static qboolean Bot_GoalFellTooOften( void );
+static void Bot_DeathSeen( gentity_t *self );
+static int Bot_GoalFalls( void );
 
 static void Bot_SetGoal( const vec3_t point, float radius ) {
 	gentity_t *self = &g_entities[0];
+	if ( self->health <= 0 && !bot.deadSeen ) {
+		Bot_DeathSeen( self );			// a goto between the death and our first dead frame: the fall was the old goal's
+	}
 	botRide.active = qfalse;			// a new goal ends any ride
 	VectorCopy( point, bot.goal );
 	bot.goalRadius = CoopMove_ArriveRadius( radius );		// the route's own (at least 8; none given: 48)
@@ -953,7 +985,7 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 		Bot_Event( "still unreachable: fell into a pit %d times on the way here lately", bot.fallCount );
 		return;
 	}
-	if ( DistanceSquared( bot.fallGoal, bot.goal ) >= 1.0f ) {
+	if ( !Bot_GoalFalls() ) {
 		bot.fallCount = 0;
 	}
 	if ( self->health <= 0 ) {
@@ -975,6 +1007,27 @@ static qboolean Bot_GoalFellTooOften( void ) {
 		&& level.time - bot.fallTime < BOT_FALL_MS );
 }
 
+static qboolean Bot_EnemyLately( void );
+static void Bot_HopDone( int k, coopHopVerdict_t verdict, const char *why );
+static coopHopVerdict_t Bot_HopFailure( qboolean died );
+
+// the goal's falls, kept until the goal changes or we arrive (the supervisor names them as the reason it gave up)
+static int Bot_GoalFalls( void ) {
+	return DistanceSquared( bot.fallGoal, bot.goal ) < 1.0f ? bot.fallCount : 0;
+}
+
+// how far p lies from the stretch a-b, sideways (2D)
+static float Bot_OffStretch( const vec3_t p, const vec3_t a, const vec3_t b ) {
+	const float dx = b[0] - a[0], dy = b[1] - a[1];
+	const float len2 = dx * dx + dy * dy;
+	float t = len2 > 0 ? ( ( p[0] - a[0] ) * dx + ( p[1] - a[1] ) * dy ) / len2 : 0;
+	t = t < 0 ? 0 : t > 1 ? 1 : t;
+	const float ex = p[0] - ( a[0] + t * dx ), ey = p[1] - ( a[1] + t * dy );
+	return (float)sqrt( ex * ex + ey * ey );
+}
+
+#define BOT_FALL_ON_LINK		48.0f		// we went over the edge this near the stretch: the stretch is to blame
+
 static void Bot_NoteFall( void ) {
 	if ( !G_CoopDiedFalling() || bot.goalStatus != BOT_GOAL_MOVING ) {
 		return;
@@ -985,37 +1038,82 @@ static void Bot_NoteFall( void ) {
 		Bot_Event( "fell into a pit on an extra link to waypoint %d: the hop's verdict is its own", bot.path[bot.pathAt] );
 	} else if ( onPath && link == -1 && bot.pathAt > 0 ) {
 		const int from = bot.path[bot.pathAt - 1], to = bot.path[bot.pathAt];
-		Bot_NoteLink( from, to, BOT_FALL_LINK_COUNT );
-		const int i = Bot_BadLink( from, to, qfalse );
-		if ( i >= 0 ) {
-			botBadLinks[i].fallUntil = level.time + BOT_FALL_MS;
+		vec3_t a, b;
+		navigator.GetNodePosition( from, a );
+		navigator.GetNodePosition( to, b );
+		const float off = Bot_OffStretch( bot.lastGround, a, b );
+		if ( Bot_EnemyLately() ) {
+			Bot_Event( "fell into a pit between waypoints %d and %d with an enemy about: the link is not blamed", from, to );
+		} else if ( off > BOT_FALL_ON_LINK ) {
+			Bot_Event( "fell into a pit %.0f off the link between waypoints %d and %d (a corner cut): not blamed", off, from, to );
+		} else {
+			Bot_NoteLink( from, to, BOT_FALL_LINK_COUNT );
+			const int i = Bot_BadLink( from, to, qfalse );
+			if ( i >= 0 ) {
+				botBadLinks[i].fallUntil = level.time + BOT_FALL_MS;
+			}
+			Bot_Event( "fell into a pit between waypoints %d and %d: that link is closed for %d s", from, to, BOT_FALL_MS / 1000 );
 		}
-		Bot_Event( "fell into a pit between waypoints %d and %d: that link is closed for %d s", from, to, BOT_FALL_MS / 1000 );
 	} else {
 		Bot_Event( "fell into a pit (%s, waypoint %d of %d): no link to blame", bot.how, bot.pathAt, bot.pathLen );
 	}
-	if ( DistanceSquared( bot.fallGoal, bot.goal ) < 1.0f && level.time - bot.fallTime < BOT_FALL_MS ) {
-		bot.fallCount++;
+	if ( Bot_GoalFalls() ) {
+		bot.fallCount++;				// the same goal: counted until it changes or we get there
 	} else {
 		VectorCopy( bot.goal, bot.fallGoal );
 		bot.fallCount = 1;
 	}
 	bot.fallTime = level.time;
+	bot.fallExpired = qfalse;
 	if ( Bot_GoalFellTooOften() ) {
 		// the way we know ends over a drop (the last stretch from the nearest waypoint, a ramp not out): the goal
 		// stays, but we stop walking into the pit for it for a while, or until a teleport puts us elsewhere
 		bot.goalStatus = BOT_GOAL_NOPATH;
 		bot.pathLen = bot.pathAt = 0;
-		Bot_Event( "fell into a pit %d times on the way to %.0f %.0f %.0f: unreachable from here", bot.fallCount,
-			bot.goal[0], bot.goal[1], bot.goal[2] );
+		Bot_Event( "fell into a pit %d times on the way to %.0f %.0f %.0f: unreachable from here for %d s", bot.fallCount,
+			bot.goal[0], bot.goal[1], bot.goal[2], BOT_FALL_MS / 1000 );
 	}
 }
 
+// our first frame dead (or a goto before it): the hop under way and a pit fall are judged once
+static void Bot_DeathSeen( gentity_t *self ) {
+	bot.deadSeen = qtrue;
+	if ( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ) {
+		// a death in a pit's falling trigger with no enemy about is the hop's own failure (a jump that lands in a
+		// pit); any other death says nothing about the link
+		const qboolean fell = (qboolean)( G_CoopDiedFalling() && !Bot_EnemyLately() );
+		Bot_HopDone( bot.hopAt, Bot_HopFailure( (qboolean)!fell ), fell ? "fell into a pit" : "died on the way" );
+	}
+	Bot_NoteFall();
+}
+
+// a goal we gave up for its falls: once BOT_FALL_MS have gone by, the world may have changed (a ramp out)
+static void Bot_FallsExpired( gentity_t *self ) {
+	if ( bot.goalStatus != BOT_GOAL_NOPATH || bot.fallExpired || Bot_GoalFalls() < BOT_FALLS_UNREACHABLE
+		|| Bot_GoalFellTooOften() ) {
+		return;
+	}
+	bot.fallExpired = qtrue;
+	bot.goalStatus = BOT_GOAL_MOVING;
+	VectorCopy( self->currentOrigin, bot.progressFrom );
+	bot.progressTime = bot.stallSince = level.time;
+	bot.stallStep = 0;
+	bot.pitSince = bot.pitReplans = 0;
+	Bot_Plan( self );
+	Bot_Event( "the falls on the way to %.0f %.0f %.0f are %d s old: planned again", bot.goal[0], bot.goal[1], bot.goal[2],
+		BOT_FALL_MS / 1000 );
+}
+
 // alive again (a revive) or put somewhere else (a teleport: setviewpos, a script): the path still starts where we were
+#define BOT_TELEPORT_MOVE		48.0f		// a frame's move this far sideways (or twice that up or down) with the bit's
+										// change is a teleport; the bit also flips on a duck in the air, in place
 static void Bot_ReplanIfMoved( gentity_t *self, qboolean revived ) {
 	const int bit = self->client->ps.eFlags & EF_TELEPORT_BIT;
-	const qboolean teleported = (qboolean)( bit != bot.teleportBit && !revived );	// the revive's own move is not one
+	const qboolean jumped = (qboolean)( DistanceHorizontalSquared( self->currentOrigin, bot.lastOrigin ) > BOT_TELEPORT_MOVE * BOT_TELEPORT_MOVE
+		|| fabs( self->currentOrigin[2] - bot.lastOrigin[2] ) > 2 * BOT_TELEPORT_MOVE );
+	const qboolean teleported = (qboolean)( bit != bot.teleportBit && jumped && !revived );	// the revive's own move is not one
 	bot.teleportBit = bit;
+	VectorCopy( self->currentOrigin, bot.lastOrigin );
 	if ( teleported && bot.fallCount ) {
 		bot.fallCount = 0;			// somewhere else now: the falls said nothing about the way from here
 	}
@@ -1035,6 +1133,9 @@ static void Bot_ReplanIfMoved( gentity_t *self, qboolean revived ) {
 	bot.progressTime = bot.stallSince = level.time;
 	bot.stallStep = 0;
 	bot.pitSince = bot.pitReplans = 0;
+	if ( botRide.hop ) {
+		botRide.active = qfalse;	// a ride link's hop is over: Bot_Plan's direct walk would leave it standing
+	}
 	Bot_Plan( self );
 	Bot_Event( "planned again from %.0f %.0f %.0f (%s)", self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
 		revived ? "alive again" : "moved" );
@@ -1820,22 +1921,19 @@ static void Bot_Think( void ) {
 		}
 		bot.stallSince = bot.progressTime = level.time;
 	} else if ( self->health <= 0 ) {
-		if ( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ) {
-			Bot_HopDone( bot.hopAt, Bot_HopFailure( qtrue ), "died on the way" );
+		if ( !bot.deadSeen ) {
+			Bot_DeathSeen( self );
 		}
 		if ( bot_deadPress->integer && ( level.time / 400 ) % 2 ) {
 			buttons |= BUTTON_ATTACK;		// respawn / continue
 		}
 		bot.stallSince = bot.progressTime = level.time;
 		bot.replan = qtrue;
-		if ( !bot.deadSeen ) {
-			bot.deadSeen = qtrue;
-			Bot_NoteFall();
-		}
 	} else {
 		const qboolean revived = bot.deadSeen;
 		bot.deadSeen = qfalse;
 		Bot_ReplanIfMoved( self, revived );
+		Bot_FallsExpired( self );
 		// who to fight
 		float enemyDist = 0;
 		bot.enemy = bot_fight->integer ? Bot_PickEnemy( self, &enemyDist ) : ENTITYNUM_NONE;
@@ -1847,6 +1945,7 @@ static void Bot_Think( void ) {
 		}
 		const qboolean onGround = (qboolean)( client->ps.groundEntityNum != ENTITYNUM_NONE );
 		if ( onGround ) {
+			VectorCopy( self->currentOrigin, bot.lastGround );
 			bot.groundZ = self->currentOrigin[2] + playerMins[2];
 		}
 		if ( bot.enemy != bot.fightEnemy ) {
@@ -1896,6 +1995,7 @@ static void Bot_Think( void ) {
 					Bot_HopDone( bot.hopAt, COOP_HOP_CROSSED, NULL );
 				}
 				bot.goalStatus = BOT_GOAL_ARRIVED;
+				bot.fallCount = 0;
 				Bot_Event( "arrived at %.0f %.0f %.0f after %d ms (%d hops)", bot.goal[0], bot.goal[1], bot.goal[2],
 					level.time - bot.goalSetTime, bot.hops );
 			} else if ( holdGround ) {
@@ -2105,7 +2205,7 @@ static void Bot_Think( void ) {
 			}
 		}
 		// the pit guard: last, on the move as it goes out (a walk, a strafe, the fight's sidestep, the saber's chase)
-		const qboolean guarded = (qboolean)( !Bot_Leaping() && !botRide.active );
+		const qboolean guarded = (qboolean)( bot_pitGuard->integer && !Bot_Leaping() && !botRide.active );
 		vec3_t wish = { 0, 0, 0 };
 		if ( forward || right ) {
 			Bot_WishDir( angles[YAW], forward, right, wish );
@@ -2242,10 +2342,10 @@ static void Bot_WriteState( void ) {
 		fprintf( f, "%s%d", i ? "," : "", client->ps.forcePowerLevel[i] );
 	}
 	fprintf( f, "],\"saberStyle\":%d", client->ps.saberAnimLevel );
-	fprintf( f, ",\"goal\":{\"status\":\"%s\",\"point\":[%.0f,%.0f,%.0f],\"dist\":%.0f,\"how\":\"%s\",\"hops\":%d,\"age\":%d,\"falls\":%d}",
+	fprintf( f, ",\"goal\":{\"status\":\"%s\",\"point\":[%.0f,%.0f,%.0f],\"dist\":%.0f,\"how\":\"%s\",\"hops\":%d,\"age\":%d,\"falls\":%d,\"fellAgo\":%d}",
 		botGoalNames[bot.goalStatus], bot.goal[0], bot.goal[1], bot.goal[2],
 		bot.goalStatus ? Distance( self->currentOrigin, bot.goal ) : 0.0f, bot.how, bot.hops,
-		bot.goalStatus ? level.time - bot.goalSetTime : 0, Bot_GoalFellTooOften() ? bot.fallCount : 0 );
+		bot.goalStatus ? level.time - bot.goalSetTime : 0, Bot_GoalFalls(), Bot_GoalFalls() ? level.time - bot.fallTime : -1 );
 	fprintf( f, ",\"blockedBy\":" );
 	if ( bot.blockNum == ENTITYNUM_WORLD ) {
 		fprintf( f, "{\"num\":%d,\"classname\":\"worldspawn\",\"targetname\":\"\",\"kind\":\"%s\"}", ENTITYNUM_WORLD, bot.blockKind ? bot.blockKind : "wall" );
@@ -2510,6 +2610,7 @@ void G_CoopBotRide_f( void ) {
 	gentity_t *self = &g_entities[0];
 	const vec3_t off = { (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ), (float)atof( gi.argv( 4 ) ) };
 	VectorCopy( off, bot.goal );
+	bot.fallCount = 0;					// a ride is a new walk
 	bot.goalRadius = 24;
 	bot.goalStatus = BOT_GOAL_MOVING;
 	bot.goalSetTime = bot.progressTime = bot.stallSince = level.time;
