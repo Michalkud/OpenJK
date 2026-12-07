@@ -292,6 +292,28 @@ static qboolean G_CoopKeepLocalMove( const trajectory_t *local, const trajectory
 	return qfalse;
 }
 
+// Map entities that only tidy up after the load: info_null frees itself (g_misc.cpp), a targeted ref_tag
+// adds its tag (TAG_Add) and frees itself (ref_link). The guest runs no think of a host entity, so these
+// stayed here (unlinked: the snapshot sweep keeps them), aliased the slots the host reuses ("entity N mismatch
+// (ref_tag -> ammo_blaster)", G_CoopEntityPtr) and the guest lacked the tags. Run those two thinks here too,
+// when due, or now (soon): when the host already sent something else in the slot. No other think
+// (FinishSpawningItem would give the host's map items a touch here).
+static qboolean G_CoopRunLoadThink( gentity_t *ent, qboolean soon ) {
+	if ( g_coopMode != COOP_MODE_GUEST || !ent->inuse || ent->nextthink <= 0 || G_CoopOwnsEnt( ent ) ) {
+		return qfalse;
+	}
+	if ( ent->e_ThinkFunc != thinkF_ref_link
+		&& !( ent->e_ThinkFunc == thinkF_G_FreeEntity && ent->classname && !Q_stricmp( ent->classname, "info_null" ) ) ) {
+		return qfalse;
+	}
+	if ( !soon && ent->nextthink > level.time ) {
+		return qfalse;
+	}
+	ent->nextthink = 0;
+	GEntity_ThinkFunc( ent );
+	return qtrue;
+}
+
 void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *ex ) {
 	if ( g_coopMode == COOP_MODE_SOLO || entNum < 1 || entNum >= ENTITYNUM_MAX_NORMAL ) {
 		return;		// entity 0 is always our own player
@@ -313,6 +335,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		gi.Printf( "COOP: partner changed to %s\n", ex->npcType );		// M8: Jan <-> Luke
 		G_FreeEntity( ent );
 	}
+	G_CoopRunLoadThink( ent, qtrue );	// the host freed it and reused the slot before its think was due here
 	if ( ent->inuse && G_CoopReplicaMismatch( ent, ex ) ) {
 		gi.Printf( "COOP: entity %d mismatch (%s -> %s)\n", entNum, ent->classname, ex->classname );
 		G_FreeEntity( ent );
@@ -456,6 +479,9 @@ void G_Coop_FreeEntity( int entNum ) {
 }
 
 void G_CoopRunReplica( gentity_t *ent ) {
+	if ( G_CoopRunLoadThink( ent, qfalse ) ) {
+		return;		// freed
+	}
 	if ( ent->client ) {
 		G_CoopRunPuppet( ent );	// NPCs: every snapshot places them (ps.origin), nothing to integrate
 		return;
