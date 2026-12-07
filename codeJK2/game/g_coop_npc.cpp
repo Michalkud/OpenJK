@@ -3,6 +3,7 @@
 #include "g_functions.h"
 #include "b_local.h"
 #include "g_icarus.h"
+#include "wp_saber.h"
 #include "g_coop.h"
 #include "../../code/coop/coop_owner.h"
 
@@ -18,6 +19,8 @@
 // timers; position, animation, health and playerState_t come with the snapshots anyway.
 
 extern qboolean	PM_SaberInAttack( int move );
+extern int		WP_SetSaberModel( gclient_t *client, class_t npcClass );
+extern void		G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *weaponModel );
 
 #define COOP_NPC_PART_BYTES		480			// hex encoded in one reliable command (<= COOP_MAX_WIRE_CMD_LEN)
 #define COOP_NPC_DECIDE_MS		200
@@ -82,6 +85,71 @@ static int G_CoopEntNumOf( const gentity_t *ent ) {
 
 static gentity_t *G_CoopEntFromNum( intptr_t n ) {
 	return ( n >= 0 && n < ENTITYNUM_WORLD && g_entities[n].inuse ) ? &g_entities[n] : NULL;
+}
+
+// ---------------------------------------------------------------- saber
+
+// The NPC's saber entity (the blade WP_SaberUpdate moves and links to block shots) belongs to the machine
+// that runs the NPC, like tempGoal: it is SVF_NOCLIENT, so the partner has no copy, and ps.saberEntityNum
+// from the partner's snapshots names the partner's slot, here a free one or another entity (a ref_tag).
+// WP_SaberUpdate would turn that into a blade without an owner, and a shot into it crashes G_MissileImpact.
+static gentity_t *G_CoopOwnSaber( gentity_t *ent ) {
+	const int n = ent->client ? ent->client->ps.saberEntityNum : 0;
+	gentity_t *saber = ( n > 0 && n < ENTITYNUM_WORLD ) ? &g_entities[n] : NULL;
+	// s.weapon: the NPC's tempGoal has it as owner too
+	return ( saber && saber->inuse && saber->owner == ent && saber->s.weapon == WP_SABER && G_CoopOwnsEnt( saber ) ) ? saber : NULL;
+}
+
+// receiver: a saber of our own in the hand, made as WP_SaberInitBladeData makes it
+static void G_CoopNpcTakeSaber( gentity_t *ent ) {
+	gclient_t *cl = ent->client;
+	const int n = cl ? cl->ps.saberEntityNum : 0;
+	if ( n <= 0 || n >= ENTITYNUM_WORLD || G_CoopOwnSaber( ent ) ) {
+		return;		// no saber (WP_SaberUpdate skips these numbers too), or ours already
+	}
+	gentity_t *saber = G_Spawn();
+	saber->classname = "lightsaber";
+	saber->s.eType = ET_GENERAL;
+	saber->svFlags = SVF_USE_CURRENT_ORIGIN | SVF_NOCLIENT;
+	saber->s.weapon = WP_SABER;
+	saber->owner = ent;
+	saber->s.otherEntityNum = ent->s.number;
+	saber->clipmask = MASK_SOLID | CONTENTS_LIGHTSABER;
+	saber->contents = CONTENTS_LIGHTSABER;
+	VectorSet( saber->mins, -3.0f, -3.0f, -3.0f );
+	VectorSet( saber->maxs, 3.0f, 3.0f, 3.0f );
+	saber->mass = 10;
+	saber->s.eFlags |= EF_NODRAW;
+	saber->s.modelindex = WP_SetSaberModel( cl, cl->NPC_class );
+	gi.G2API_InitGhoul2Model( saber->ghoul2, cl->ps.saberModel, saber->s.modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0 );
+	gi.G2API_AddBolt( &saber->ghoul2[0], "*flash" );
+	cl->ps.saberEntityNum = saber->s.number;
+	cl->ps.saberInFlight = qfalse;		// a thrown saber stayed with the giver
+	cl->ps.saberEntityDist = 0;
+	cl->ps.saberEntityState = SES_LEAVING;
+	if ( ent->weaponModel < 0 && cl->ps.weapon == WP_SABER ) {
+		// a throw (WP_SaberLaunch) took the hilt off the hand and only the catch puts it back
+		G_CreateG2AttachedWeaponModel( ent, cl->ps.saberModel );
+	}
+}
+
+// a loaded save: a guest-run NPC was saved with the guest's slot as its saber (G_CoopSaveEnt)
+void G_CoopNpcLoadedSabers( void ) {
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		gentity_t *ent = &g_entities[i];
+		if ( ent->inuse && ent->NPC && ent->client && G_CoopOwnsEnt( ent ) ) {
+			G_CoopNpcTakeSaber( ent );
+		}
+	}
+}
+
+// giver: the NPC is the partner's now; our blade would stay behind as an invisible blocker, and once the
+// replica is freed its owner pointer would name another entity
+static void G_CoopNpcDropSaber( gentity_t *ent ) {
+	gentity_t *saber = G_CoopOwnSaber( ent );
+	if ( saber ) {
+		G_FreeEntity( saber );
+	}
 }
 
 // ---------------------------------------------------------------- state
@@ -200,6 +268,7 @@ static void G_CoopNpcUnpack( gentity_t *ent, const coopNpcState_t *st ) {
 	}
 	ent->client->ps.eFlags |= EF_NPC;
 	ent->svFlags |= SVF_NPC;
+	G_CoopNpcTakeSaber( ent );
 }
 
 // ---------------------------------------------------------------- protocol
@@ -283,6 +352,7 @@ static void G_CoopCmd_NpcTaken( void ) {
 	g_coopMig[num] = COOP_MIG_NONE;
 	g_coopMigTime[num] = level.time;
 	if ( atoi( gi.argv( 3 ) ) ) {
+		G_CoopNpcDropSaber( ent );
 		G_CoopSetOwner( ent, G_CoopPartnerMode() );		// from now on a replica here
 	}
 }
@@ -320,6 +390,7 @@ static void G_CoopReclaimAll( void ) {
 		g_coopMig[i] = COOP_MIG_NONE;
 		if ( G_CoopOwner( ent ) == COOP_MODE_GUEST && ent->NPC ) {
 			G_CoopSetOwner( ent, COOP_MODE_HOST );
+			G_CoopNpcTakeSaber( ent );
 			ent->enemy = NULL;
 			ent->NPC->goalEntity = NULL;
 			ent->nextthink = level.time + FRAMETIME;
@@ -376,7 +447,9 @@ void G_CoopNpcFrame( void ) {
 		in.currentOwner = G_CoopOwner( ent );
 		in.lastTransferTime = g_coopMigTime[i];
 		in.now = level.time;
-		in.inAttack = ent->client->ps.weapon == WP_SABER && PM_SaberInAttack( ent->client->ps.saberMove );
+		// a thrown or dropped saber stays with the machine that runs it: not handed over in flight
+		in.inAttack = ( ent->client->ps.weapon == WP_SABER && PM_SaberInAttack( ent->client->ps.saberMove ) )
+			|| ent->client->ps.saberInFlight;
 		in.dead = ent->health <= 0;
 		const int want = CoopOwner_Decide( &in );
 		if ( want == in.currentOwner ) {
@@ -451,6 +524,7 @@ qboolean G_CoopNpcKeep( gentity_t *ent ) {
 		return qfalse;
 	}
 	G_CoopSetOwner( ent, COOP_MODE_HOST );
+	G_CoopNpcTakeSaber( ent );
 	g_coopMig[ent->s.number] = COOP_MIG_NONE;
 	ent->enemy = NULL;
 	ent->NPC->goalEntity = NULL;
