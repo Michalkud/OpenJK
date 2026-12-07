@@ -70,6 +70,8 @@ typedef struct {
 static coopNpcDeath_t	g_coopDeath[MAX_GENTITIES];
 static byte		g_coopRepair[MAX_GENTITIES];	// no goal entity or blade (G_CoopNpcNoteRepair); cleared when G_CoopNpcRepair is done
 static qboolean	g_coopRepairAny;
+static int		g_coopRefusedTime[MAX_GENTITIES];	// the partner answered npctaken 0 (no free entity there)
+#define COOP_NPC_REFUSED_RETRY_MS	5000
 
 // receiving
 static byte		g_coopRxState[sizeof( coopNpcState_t )];
@@ -86,12 +88,14 @@ void G_CoopNpcInit( void ) {
 	memset( g_coopRepair, 0, sizeof( g_coopRepair ) );
 	g_coopRepairAny = qfalse;
 	memset( g_coopDeath, 0, sizeof( g_coopDeath ) );
+	memset( g_coopRefusedTime, 0, sizeof( g_coopRefusedTime ) );
 }
 
 // G_CoopEntityInit: a new entity in the slot inherits no kill or repair of the one before
 void G_CoopNpcSlotInit( int n ) {
 	g_coopDeath[n].pending = qfalse;
 	g_coopRepair[n] = 0;
+	g_coopRefusedTime[n] = 0;
 }
 
 // an NPC without its goal entity or blade: G_CoopNpcRepair makes them when an entity frees
@@ -323,9 +327,10 @@ void G_CoopNpcRepair( void ) {
 			continue;
 		}
 		g_coopRepairAny = qtrue;
-		if ( g_coopMode == COOP_MODE_GUEST && G_CoopPartnerInWorld() ) {
+		if ( g_coopMode == COOP_MODE_GUEST && G_CoopPartnerInWorld()
+			&& ( !g_coopRefusedTime[i] || level.time - g_coopRefusedTime[i] >= COOP_NPC_REFUSED_RETRY_MS ) ) {
 			gi.Printf( "COOP: npc %d (%s) goes back to the host until an entity frees\n", i, ent->NPC_type );
-			G_CoopGiveNpc( ent );
+			G_CoopGiveNpc( ent );		// (the host full too: npctaken 0, again after COOP_NPC_REFUSED_RETRY_MS)
 		}
 	}
 }
@@ -568,6 +573,7 @@ static void G_CoopCmd_NpcTaken( void ) {
 			G_CoopSend( "npcreq %d", G_CoopWireNum( num ) );	// killed here while it was on its way
 		}
 	} else {
+		g_coopRefusedTime[num] = level.time;	// G_CoopNpcRepair waits before it gives it again
 		G_CoopNpcPendingDeath( ent );	// it stays ours
 	}
 }
