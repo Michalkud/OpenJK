@@ -65,7 +65,8 @@ static struct {
 	int			strafeUntil, strafeDir;
 	int			faceMoveUntil;		// look where we walk even with an enemy in sight (pressing use on a door)
 	int			blockNum;			// what is in our way, ENTITYNUM_NONE
-	const char	*blockKind;			// "door", "wall", "client", "other"
+	const char	*blockKind;			// "door", "wall", "ledge", "low ceiling", "gap", "client", "other"
+	coopProbeKind_t	probeKind;		// what of the level's own the look-ahead saw (blockNum ENTITYNUM_WORLD)
 	int			blockDoor;			// the door (team master) that closes every route to the goal, ENTITYNUM_NONE
 	int			blockDoorVerdict;
 	int			blockDoorTold;		// the door we last reported, so it is said once
@@ -863,34 +864,70 @@ static qboolean Bot_NoAutoUse( const gentity_t *self ) {
 
 // what stands in the way two steps ahead; presses use on doors and switches-in-the-way
 static void Bot_ProbeAhead( gentity_t *self, const vec3_t moveDir ) {
-	vec3_t start, end, mins, maxs;
-	trace_t tr;
+	// three short boxes 56 ahead, at the knee (a step up to 34 over the feet), the waist (to the crouch height) and
+	// the head (crouch height to standing height), and a look for floor 40 ahead
+	static const float bands[3][2] = {
+		{ DEFAULT_MINS_2 + STEPSIZE, DEFAULT_MINS_2 + 34 },
+		{ DEFAULT_MINS_2 + 34, CROUCH_MAXS_2 },
+		{ CROUCH_MAXS_2, DEFAULT_MAXS_2 } };
+	vec3_t start, end;
+	trace_t tr, hitTr;
+	int hits[3] = { 0, 0, 0 }, entity = ENTITYNUM_NONE;
+	vec3_t wallNormal = { 0, 0, 0 };
 	VectorCopy( self->currentOrigin, start );
 	VectorMA( start, 56, moveDir, end );
-	VectorSet( mins, -12, -12, -4 );
-	VectorSet( maxs, 12, 12, 24 );
-	gi.trace( &tr, start, mins, maxs, end, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+	for ( int b = 0; b < 3; b++ ) {
+		const vec3_t mins = { -12, -12, bands[b][0] }, maxs = { 12, 12, bands[b][1] };
+		gi.trace( &tr, start, mins, maxs, end, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+		if ( tr.fraction >= 1.0f || tr.startsolid || tr.entityNum > ENTITYNUM_WORLD ) {
+			continue;
+		}
+		if ( tr.entityNum != ENTITYNUM_WORLD ) {
+			if ( entity == ENTITYNUM_NONE ) {
+				entity = tr.entityNum;
+				hitTr = tr;
+			}
+			continue;
+		}
+		if ( tr.plane.normal[2] > 0.7f ) {
+			continue;			// a slope we can walk up
+		}
+		hits[b] = 1;
+		if ( b < 2 && VectorLengthSquared( wallNormal ) == 0 ) {
+			VectorCopy( tr.plane.normal, wallNormal );
+		}
+	}
+	vec3_t ahead, below;
+	VectorMA( start, 40, moveDir, ahead );
+	VectorCopy( ahead, below );
+	below[2] -= 96;
+	const vec3_t fmins = { -4, -4, 0 }, fmaxs = { 4, 4, 1 };
+	gi.trace( &tr, ahead, fmins, fmaxs, below, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+	const int floorAhead = tr.fraction < 1.0f || tr.startsolid;
 	bot.blockNum = ENTITYNUM_NONE;
 	bot.blockKind = NULL;
-	if ( tr.fraction >= 1.0f || tr.startsolid || tr.entityNum > ENTITYNUM_WORLD ) {
-		return;
-	}
-	if ( tr.entityNum == ENTITYNUM_WORLD ) {
-		if ( tr.plane.normal[2] > 0.7f ) {
-			return;			// a slope we can walk up
+	bot.probeKind = COOP_PROBE_NONE;
+	if ( entity == ENTITYNUM_NONE ) {
+		bot.probeKind = CoopMove_ProbeKind( hits[0], hits[1], hits[2], floorAhead );
+		if ( bot.probeKind == COOP_PROBE_NONE ) {
+			return;
 		}
 		bot.blockNum = ENTITYNUM_WORLD;
-		bot.blockKind = "wall";
-		// slide along it, on the side that keeps closer to where we steer
-		vec3_t along, right, up = { 0, 0, 1 };
-		VectorMA( moveDir, -DotProduct( moveDir, tr.plane.normal ), tr.plane.normal, along );
-		CrossProduct( moveDir, up, right );
-		if ( level.time > bot.strafeUntil && VectorLength( along ) > 0.1f ) {
-			bot.strafeDir = DotProduct( along, right ) >= 0 ? 1 : -1;
-			bot.strafeUntil = level.time + 400;
+		bot.blockKind = bot.probeKind == COOP_PROBE_WALL ? "wall" : bot.probeKind == COOP_PROBE_LEDGE ? "ledge"
+			: bot.probeKind == COOP_PROBE_LOW_CEILING ? "low ceiling" : "gap";
+		if ( bot.probeKind == COOP_PROBE_WALL ) {
+			// slide along it, on the side that keeps closer to where we steer
+			vec3_t along, right, up = { 0, 0, 1 };
+			VectorMA( moveDir, -DotProduct( moveDir, wallNormal ), wallNormal, along );
+			CrossProduct( moveDir, up, right );
+			if ( level.time > bot.strafeUntil && VectorLength( along ) > 0.1f ) {
+				bot.strafeDir = DotProduct( along, right ) >= 0 ? 1 : -1;
+				bot.strafeUntil = level.time + 400;
+			}
 		}
 		return;
 	}
+	tr = hitTr;
 	gentity_t *hit = &g_entities[tr.entityNum];
 	bot.blockNum = tr.entityNum;
 	bot.blockKind = hit->client ? "client" : ( hit->classname && !Q_stricmp( hit->classname, "func_door" ) ) ? "door" : "other";
@@ -1123,8 +1160,24 @@ static void Bot_Think( void ) {
 							Bot_Event( "stuck at %.0f %.0f %.0f on the way to %.0f %.0f %.0f (%s, %.0f left, in the way: %s %s%s)",
 								self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
 								bot.goal[0], bot.goal[1], bot.goal[2], bot.how, flat,
-								bot.blockNum == ENTITYNUM_WORLD ? "a wall" : block && block->classname ? block->classname : "nothing seen",
+								bot.blockNum == ENTITYNUM_WORLD ? CoopMove_ProbeWords( bot.probeKind ) : block && block->classname ? block->classname : "nothing seen",
 								block && block->targetname ? block->targetname : "", why );
+						} else if ( bot.blockNum == ENTITYNUM_WORLD && bot.probeKind == COOP_PROBE_LEDGE ) {
+							bot.jumpUntil = level.time + 250;					// a ledge at the knee: jump onto it
+						} else if ( bot.blockNum == ENTITYNUM_WORLD && bot.probeKind == COOP_PROBE_LOW_CEILING ) {
+							bot.crouchUntil = level.time + 1000;				// a low ceiling: crouch under it
+						} else if ( bot.blockNum == ENTITYNUM_WORLD && bot.probeKind == COOP_PROBE_GAP ) {
+							if ( level.time >= bot.nextPlan ) {					// no floor ahead: another way, not on into the hole
+								if ( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ) {
+									Bot_HopDone( bot.hopAt, qfalse, "a gap ahead" );
+								} else if ( bot.pathAt > 0 && bot.pathAt < bot.pathLen ) {
+									Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], 1 );
+								}
+								Bot_Plan( self );
+								if ( bot.goalStatus != BOT_GOAL_MOVING ) {
+									moving = qfalse;
+								}
+							}
 						} else if ( bot.stallStep % 4 == 1 ) {
 							bot.strafeDir = ( bot.stallStep & 4 ) ? -1 : 1;		// slide along what holds us
 							bot.strafeUntil = level.time + 600;
@@ -1329,7 +1382,7 @@ static void Bot_WriteState( void ) {
 		bot.goalStatus ? level.time - bot.goalSetTime : 0 );
 	fprintf( f, ",\"blockedBy\":" );
 	if ( bot.blockNum == ENTITYNUM_WORLD ) {
-		fprintf( f, "{\"num\":%d,\"classname\":\"worldspawn\",\"targetname\":\"\",\"kind\":\"wall\"}", ENTITYNUM_WORLD );
+		fprintf( f, "{\"num\":%d,\"classname\":\"worldspawn\",\"targetname\":\"\",\"kind\":\"%s\"}", ENTITYNUM_WORLD, bot.blockKind ? bot.blockKind : "wall" );
 	} else if ( bot.blockNum != ENTITYNUM_NONE && g_entities[bot.blockNum].inuse ) {
 		fprintf( f, "{\"num\":%d,\"classname\":", bot.blockNum );
 		Bot_JsonString( f, g_entities[bot.blockNum].classname );
