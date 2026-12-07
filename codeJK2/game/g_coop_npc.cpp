@@ -61,6 +61,9 @@ static int		g_coopNextDecide;
 static qboolean	g_coopPullAll;
 static qboolean	g_coopHadPartner;
 
+static byte		g_coopRepair[MAX_GENTITIES];	// G_CoopNpcLocalLost noted it; cleared when G_CoopNpcRepair is done
+static qboolean	g_coopRepairAny;
+
 // receiving
 static byte		g_coopRxState[sizeof( coopNpcState_t )];
 static int		g_coopRxNum = -1, g_coopRxLen;
@@ -73,6 +76,8 @@ void G_CoopNpcInit( void ) {
 	g_coopHadPartner = qfalse;
 	g_coopRxNum = -1;
 	g_coopRxLen = 0;
+	memset( g_coopRepair, 0, sizeof( g_coopRepair ) );
+	g_coopRepairAny = qfalse;
 }
 
 qboolean G_CoopNpcGiving( const gentity_t *ent ) {
@@ -100,12 +105,13 @@ static gentity_t *G_CoopOwnSaber( gentity_t *ent ) {
 	return ( saber && saber->inuse && saber->owner == ent && saber->s.weapon == WP_SABER && G_CoopOwnsEnt( saber ) ) ? saber : NULL;
 }
 
-// receiver: a saber of our own in the hand, made as WP_SaberInitBladeData makes it
-static void G_CoopNpcTakeSaber( gentity_t *ent ) {
+// a saber of our own in the hand, made as WP_SaberInitBladeData makes it
+static void G_CoopNpcMakeSaber( gentity_t *ent ) {
 	gclient_t *cl = ent->client;
-	const int n = cl ? cl->ps.saberEntityNum : 0;
-	if ( n <= 0 || n >= ENTITYNUM_WORLD || G_CoopOwnSaber( ent ) ) {
-		return;		// no saber (WP_SaberUpdate skips these numbers too), or ours already
+	if ( !G_CoopFreeSlots( 1 ) ) {
+		cl->ps.saberEntityNum = ENTITYNUM_NONE;	// WP_SaberUpdate skips it; G_CoopNpcRepair tries again
+		gi.Printf( "COOP: npc %d (%s) has no saber entity yet, no free entity\n", ent->s.number, ent->NPC_type );
+		return;
 	}
 	gentity_t *saber = G_Spawn();
 	saber->classname = "lightsaber";
@@ -133,10 +139,32 @@ static void G_CoopNpcTakeSaber( gentity_t *ent ) {
 	}
 }
 
+// receiver: the partner's ps.saberEntityNum names the partner's slot; ours is made here
+static qboolean G_CoopNpcWantsSaber( gentity_t *ent ) {
+	gclient_t *cl = ent->client;
+	const int n = cl ? cl->ps.saberEntityNum : 0;
+	if ( !cl || G_CoopOwnSaber( ent ) ) {
+		return qfalse;	// ours already
+	}
+	// a blade number (WP_SaberUpdate skips the others), or a saber in the hand whose blade a takeover or a full
+	// map took (G_CoopNpcLocalLost, G_CoopNpcMakeSaber)
+	return (qboolean)( ( n > 0 && n < ENTITYNUM_WORLD ) || ( n == ENTITYNUM_NONE && cl->ps.weapon == WP_SABER ) );
+}
+
+static void G_CoopNpcTakeSaber( gentity_t *ent ) {
+	if ( G_CoopNpcWantsSaber( ent ) ) {
+		G_CoopNpcMakeSaber( ent );
+	}
+}
+
 // ---------------------------------------------------------------- goal entity
 
 // the per-NPC goal entity of this machine (NPC_SetMoveGoal moves it), made as NPC_Spawn_Go makes it
 static gentity_t *G_CoopNpcNewGoal( gentity_t *ent ) {
+	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game
+		gi.Printf( "COOP: npc %d (%s) has no goal entity yet, no free entity\n", ent->s.number, ent->NPC_type );
+		return NULL;
+	}
 	gentity_t *goal = G_Spawn();
 	goal->classname = "NPC_goal";
 	goal->owner = ent;
@@ -167,13 +195,23 @@ void G_CoopNpcFreed( gentity_t *ent ) {
 	}
 }
 
+// an NPC this machine runs needs its goal entity: the AI uses tempGoal without a NULL check
+// (AI_Stormtrooper, NPC_behavior, NPC_combat). qfalse: none and no free entity for one.
+static qboolean G_CoopNpcEnsureGoal( gentity_t *ent ) {
+	if ( G_CoopNpcOwnGoal( ent ) ) {
+		return qtrue;
+	}
+	ent->NPC->tempGoal = G_CoopNpcNewGoal( ent );
+	if ( ent->NPC->tempGoal ) {
+		gi.Printf( "COOP: npc %d (%s) has a new goal entity %d\n", ent->s.number, ent->NPC_type, ent->NPC->tempGoal->s.number );
+	}
+	return (qboolean)( ent->NPC->tempGoal != NULL );
+}
+
 // guest, G_Coop_ApplyEntity: a host entity takes the slot of one of our own (the map is nearly full, coop_entnum.h).
 // An NPC_goal there is an NPC's tempGoal: NPC_SetMoveGoal would write the NPC's moves into the host's entity, and
 // G_CoopNpcUnpack would take it as the NPC's goal again. Every NPC lets go of the lost entity; the ones we run get
 // a new goal (and saber) from G_CoopNpcRepair once the host's entity is in the slot.
-#define COOP_NPC_REPAIR_MAX		64
-static int		g_coopRepair[COOP_NPC_REPAIR_MAX];
-static int		g_coopRepairCount;
 
 void G_CoopNpcLocalLost( const gentity_t *lost ) {
 	const int lostNum = (int)( lost - g_entities );
@@ -193,34 +231,49 @@ void G_CoopNpcLocalLost( const gentity_t *lost ) {
 			}
 		}
 		if ( ent->client->ps.saberEntityNum == lostNum && lost->owner == ent ) {
-			hit = qtrue;	// its saber: G_CoopNpcTakeSaber makes a new one when the slot is the host's
+			// its blade: WP_SaberUpdate and G_MissileImpact would use the host's entity in the slot
+			ent->client->ps.saberEntityNum = ENTITYNUM_NONE;
+			hit = qtrue;
 		}
 		if ( hit ) {
 			gi.Printf( "COOP: npc %d (%s) lets go of entity %d (%s)\n", i, ent->NPC_type, lostNum, lost->classname );
-			if ( g_coopRepairCount < COOP_NPC_REPAIR_MAX ) {
-				g_coopRepair[g_coopRepairCount++] = i;
-			}
+			g_coopRepair[i] = 1;
+			g_coopRepairAny = qtrue;
 		}
 	}
 }
 
 // after G_CoopNpcLocalLost, the host's entity in the slot: a living NPC we run gets a goal and saber of its own
 // (one we do not run gets its goal from G_CoopNpcUnpack when it comes to us)
+// No free entity: the NPC stays noted and goes back to the host, which has its own goal and saber, until one frees.
 void G_CoopNpcRepair( void ) {
-	for ( int k = 0; k < g_coopRepairCount; k++ ) {
-		gentity_t *ent = &g_entities[g_coopRepair[k]];
-		if ( !ent->inuse || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) || ent->health <= 0 ) {
+	if ( !g_coopRepairAny ) {
+		return;
+	}
+	g_coopRepairAny = qfalse;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		if ( !g_coopRepair[i] ) {
 			continue;
 		}
-		if ( !G_CoopNpcOwnGoal( ent ) && G_CoopFreeSlots( 1 ) ) {
-			ent->NPC->tempGoal = G_CoopNpcNewGoal( ent );
-			gi.Printf( "COOP: npc %d (%s) has a new goal entity %d\n", ent->s.number, ent->NPC_type, ent->NPC->tempGoal->s.number );
+		gentity_t *ent = &g_entities[i];
+		if ( !ent->inuse || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) || ent->health <= 0 || g_coopMig[i] != COOP_MIG_NONE ) {
+			// gone, a replica (G_CoopNpcUnpack makes its goal when it comes back), dead, or being handed over
+			g_coopRepair[i] = ( ent->inuse && ent->NPC && g_coopMig[i] != COOP_MIG_NONE ) ? 1 : 0;
+			g_coopRepairAny = (qboolean)( g_coopRepairAny || g_coopRepair[i] );
+			continue;
 		}
-		if ( G_CoopFreeSlots( 1 ) ) {
-			G_CoopNpcTakeSaber( ent );
+		const qboolean goal = G_CoopNpcEnsureGoal( ent );
+		G_CoopNpcTakeSaber( ent );
+		if ( goal && !G_CoopNpcWantsSaber( ent ) ) {
+			g_coopRepair[i] = 0;
+			continue;
+		}
+		g_coopRepairAny = qtrue;
+		if ( g_coopMode == COOP_MODE_GUEST && G_CoopPartnerInWorld() ) {
+			gi.Printf( "COOP: npc %d (%s) goes back to the host until an entity frees\n", i, ent->NPC_type );
+			G_CoopGiveNpc( ent );
 		}
 	}
-	g_coopRepairCount = 0;
 }
 
 // a loaded save: a guest-run NPC was saved with the guest's slot as its saber (G_CoopSaveEnt)
