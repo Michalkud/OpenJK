@@ -108,6 +108,18 @@ static struct {
 #define BOT_LINK_CLOSED_MS	60000		// a link at the top count is closed this long after it last held us (a locked door)
 static int		botNumBadLinks;
 static qboolean	botLinksLoaded;			// the supervisor has sent this map's memory (or said there is none)
+static qboolean	botMoveLinksLoaded;		// the same for the extra links' memory (bot_link); "moveLinksLoaded" in the state
+
+// learning walks: from the last waypoint reached to the next, what the bot did on the way
+static struct {
+	int			from;			// the last waypoint reached, -1: none (start, teleport, death)
+	int			since;
+	float		maxMove;		// the largest single-frame move
+	float		fromZ, minZ;
+	qboolean	crouched, jumped, died, rode;
+	vec3_t		last;
+	int			teleportBit;
+} botWalk;
 
 static int Bot_BadLink( int from, int to, qboolean add ) {
 	for ( int i = 0; i < botNumBadLinks; i++ ) {
@@ -199,6 +211,8 @@ void G_CoopBotInit( void ) {
 	bot.fightEnemy = ENTITYNUM_NONE;
 	botNumBadLinks = 0;
 	botLinksLoaded = qfalse;
+	botMoveLinksLoaded = qfalse;
+	botWalk.from = -1;
 	memset( botHits, 0, sizeof( botHits ) );
 }
 
@@ -1352,6 +1366,100 @@ static int Bot_BestWeapon( const gclient_t *client ) {
 	return ( client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ? WP_SABER : 0;
 }
 
+// Learning a walk: the bot reaches waypoint B (within 40) after A, with no graph edge and no link A -> B, in a walk
+// CoopMove_WalkLearnable allows (not too long, no teleport-sized frame, no death): a link (source 1) of the kind
+// it did. A ride is not learnt (the lift is a RIDE link or a route's ride step).
+static void Bot_WalkReset( const gentity_t *self, int from ) {
+	botWalk.from = from;
+	botWalk.since = level.time;
+	botWalk.maxMove = 0;
+	botWalk.fromZ = botWalk.minZ = self->currentOrigin[2];
+	botWalk.crouched = botWalk.jumped = botWalk.died = botWalk.rode = qfalse;
+	VectorCopy( self->currentOrigin, botWalk.last );
+}
+
+static void Bot_LearnWalk( gentity_t *self ) {
+	const int bit = self->client->ps.eFlags & EF_TELEPORT_BIT;
+	if ( bit != botWalk.teleportBit ) {
+		botWalk.teleportBit = bit;
+		botWalk.from = -1;				// a teleport (a route's jump, a respawn): no walk to learn from
+	}
+	if ( self->health <= 0 ) {
+		botWalk.died = qtrue;
+		botWalk.from = -1;
+		return;
+	}
+	const float move = Distance( self->currentOrigin, botWalk.last );
+	VectorCopy( self->currentOrigin, botWalk.last );
+	if ( move > botWalk.maxMove ) {
+		botWalk.maxMove = move;
+	}
+	if ( self->currentOrigin[2] < botWalk.minZ ) {
+		botWalk.minZ = self->currentOrigin[2];
+	}
+	if ( self->client->ps.pm_flags & PMF_DUCKED ) {
+		botWalk.crouched = qtrue;
+	}
+	const int ground = self->client->ps.groundEntityNum;
+	if ( self->client->usercmd.upmove > 0 && ground == ENTITYNUM_NONE ) {
+		botWalk.jumped = qtrue;
+	}
+	if ( botRide.active || ( ground > 0 && ground < ENTITYNUM_WORLD && g_entities[ground].s.eType == ET_MOVER ) ) {
+		botWalk.rode = qtrue;
+	}
+	// the waypoint we are at, if any
+	const int count = navigator.GetNumNodes();
+	int at = -1;
+	float best = 40 * 40;
+	for ( int n = 0; n < count; n++ ) {
+		vec3_t pos;
+		navigator.GetNodePosition( n, pos );
+		const float d = DistanceHorizontalSquared( pos, self->currentOrigin );
+		if ( d <= best && fabs( pos[2] - self->currentOrigin[2] ) < 48 ) {
+			best = d;
+			at = n;
+		}
+	}
+	if ( at < 0 || at == botWalk.from || ground == ENTITYNUM_NONE ) {
+		return;
+	}
+	const int from = botWalk.from;
+	if ( from >= 0 && !botWalk.rode && CoopMove_WalkLearnable( level.time - botWalk.since, botWalk.maxMove, botWalk.died ) ) {
+		// known: a link, a graph edge, or two edges through a waypoint the bot passed more than 40 away (a cut
+		// corner is no new way)
+		qboolean known = (qboolean)( BotLinks_Find( from, at ) != NULL );
+		for ( int e = 0, edges = navigator.GetNodeNumEdges( from ); e < edges && !known; e++ ) {
+			const int mid = navigator.GetNodeEdge( from, e );
+			known = (qboolean)( mid == at );
+			for ( int f = 0, edges2 = mid >= 0 ? navigator.GetNodeNumEdges( mid ) : 0; f < edges2 && !known; f++ ) {
+				known = (qboolean)( navigator.GetNodeEdge( mid, f ) == at );
+			}
+		}
+		if ( !known ) {
+			vec3_t a, b;
+			navigator.GetNodePosition( from, a );
+			navigator.GetNodePosition( at, b );
+			coopLinkKind_t kind = COOP_LINK_WALK;
+			int need = 0;
+			if ( botWalk.jumped ) {
+				kind = COOP_LINK_JUMP;
+				need = Bot_ForceLevel( self );
+			} else if ( botWalk.minZ < botWalk.fromZ - COOP_MOVE_STEP && b[2] < a[2] - COOP_MOVE_STEP ) {
+				kind = COOP_LINK_DROP;
+			} else if ( botWalk.crouched ) {
+				kind = COOP_LINK_CROUCH;
+			}
+			const float flat = (float)sqrt( DistanceHorizontalSquared( a, b ) );
+			botLink_t *l = BotLinks_Add( from, at, kind, need, -1, CoopMove_Cost( kind, flat, b[2] - a[2], need ) + flat, a, 1 );
+			if ( l ) {
+				l->ok = l->ok ? l->ok : 1;
+				Bot_Event( "learnt a %s from waypoint %d to %d", CoopMove_LinkWords( kind ), from, at );
+			}
+		}
+	}
+	Bot_WalkReset( self, at );
+}
+
 static void Bot_Think( void ) {
 	gentity_t *self = &g_entities[0];
 	gclient_t *client = self->client;
@@ -1362,6 +1470,11 @@ static void Bot_Think( void ) {
 	int forward = 0, right = 0, up = 0, buttons = 0;
 	qboolean aimed = qfalse;
 
+	if ( !in_camera ) {
+		Bot_LearnWalk( self );
+	} else {
+		botWalk.from = -1;
+	}
 	if ( in_camera ) {
 		// a cutscene: a press of use (off, then on) asks to skip it
 		if ( bot_skipcin->integer && ( level.time / 400 ) % 2 ) {
@@ -1832,6 +1945,14 @@ static void Bot_WriteState( void ) {
 	BotLinks_Build( self );
 	fprintf( f, ",\"links\":{\"count\":%d,\"pieces\":[%d,%d]}", BotLinks_Num(), BotLinks_Pieces( qfalse, 0 ),
 		BotLinks_Pieces( qtrue, client->ps.forcePowerLevel[FP_LEVITATION] ) );
+	fprintf( f, ",\"moveLinksLoaded\":%d,\"linkStats\":[", botMoveLinksLoaded ? 1 : 0 );
+	for ( int i = 0, n = 0; i < BotLinks_Num() && n < 64; i++ ) {
+		const botLink_t *l = BotLinks_At( i );
+		if ( l->ok || l->fail || l->source == 1 ) {
+			fprintf( f, "%s[%d,%d,%d,%d,%d,%d,%d]", n++ ? "," : "", l->from, l->to, l->kind, l->needForce, l->ok, l->fail, l->source );
+		}
+	}
+	fprintf( f, "]" );
 	fprintf( f, ",\"linksLoaded\":%d,\"badLinks\":[", botLinksLoaded ? 1 : 0 );
 	for ( int i = 0, n = 0; i < botNumBadLinks; i++ ) {
 		if ( botBadLinks[i].count ) {
@@ -1895,6 +2016,37 @@ void G_CoopBotGoto_f( void ) {
 	vec3_t point = { (float)atof( gi.argv( 1 ) ), (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ) };
 	Bot_SetGoal( point, gi.argc() > 4 ? (float)atof( gi.argv( 4 ) ) : 48 );
 	Bot_Event( "goto %.0f %.0f %.0f radius %.0f (goal node %d)", point[0], point[1], point[2], bot.goalRadius, bot.goalNode );
+}
+
+// bot_link <from> <to> <kind> <need> <ok> <fail>: an extra link the fleet remembers for this level (source 2), or
+// the walks across a measured one; bot_link none: nothing remembered
+void G_CoopBotLink_f( void ) {
+	botMoveLinksLoaded = qtrue;
+	if ( gi.argc() < 7 ) {
+		return;
+	}
+	gentity_t *self = &g_entities[0];
+	BotLinks_Build( self );			// first the measured table: a later build would drop what we add here
+	const int from = atoi( gi.argv( 1 ) ), to = atoi( gi.argv( 2 ) ), kind = atoi( gi.argv( 3 ) ), need = atoi( gi.argv( 4 ) );
+	const int count = navigator.GetNumNodes();
+	if ( from < 0 || to < 0 || from >= count || to >= count || kind <= COOP_LINK_NONE || kind > COOP_LINK_RIDE ) {
+		return;
+	}
+	botLink_t *l = BotLinks_Find( from, to );
+	if ( !l ) {
+		if ( kind == COOP_LINK_RIDE ) {
+			return;					// a lift's link comes from its mover, never from memory alone
+		}
+		vec3_t a, b;
+		navigator.GetNodePosition( from, a );
+		navigator.GetNodePosition( to, b );
+		const float flat = (float)sqrt( DistanceHorizontalSquared( a, b ) );
+		l = BotLinks_Add( from, to, (coopLinkKind_t)kind, need, -1, CoopMove_Cost( (coopLinkKind_t)kind, flat, b[2] - a[2], need ) + flat, a, 2 );
+	}
+	if ( l ) {
+		l->ok = atoi( gi.argv( 5 ) );
+		l->fail = atoi( gi.argv( 6 ) );
+	}
 }
 
 // bot_ride <entity number or targetname> <x> <y> <z>: wait for the lift by where it stands, ride it, and once it has
