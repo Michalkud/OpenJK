@@ -1,0 +1,188 @@
+#include "coop_move.h"
+#include <math.h>
+
+static const float jumpStrength[COOP_MOVE_MAX_FORCE + 1] = { 225, 420, 590, 840 };	// wp_saber.cpp forceJumpStrength
+static const float jumpHeight[COOP_MOVE_MAX_FORCE + 1] = { 32, 96, 192, 384 };		// wp_saber.cpp forceJumpHeight
+
+static int ClampLevel( int level ) {
+	return level < 0 ? 0 : level > COOP_MOVE_MAX_FORCE ? COOP_MOVE_MAX_FORCE : level;
+}
+
+float CoopMove_JumpRise( int forceLevel ) {
+	return jumpHeight[ClampLevel( forceLevel )] + COOP_MOVE_STEP - 6;
+}
+
+float CoopMove_JumpReach( int forceLevel ) {
+	// time in the air (up and down to the same height) at full run speed, with a margin for the run-up
+	return 0.85f * COOP_MOVE_RUN_SPEED * 2 * jumpStrength[ClampLevel( forceLevel )] / COOP_MOVE_GRAVITY;
+}
+
+coopLinkKind_t CoopMove_Classify( const coopMoveProbe_t *p, int *needForce ) {
+	if ( needForce ) {
+		*needForce = 0;
+	}
+	if ( !p->standClear && !p->crouchClear ) {
+		return COOP_LINK_NONE;
+	}
+	if ( -p->rise > COOP_MOVE_HURT_DROP ) {
+		return COOP_LINK_NONE;			// a landing this deep hurts badly whatever the way down
+	}
+	const float rise = p->rise;
+	if ( rise <= COOP_MOVE_STEP && rise >= -COOP_MOVE_STEP && p->gap <= 0 ) {
+		return p->standClear ? COOP_LINK_WALK : COOP_LINK_CROUCH;
+	}
+	if ( !p->standClear ) {
+		return COOP_LINK_NONE;			// no dropping or jumping through a passage only a crouching player fits
+	}
+	if ( rise < -COOP_MOVE_STEP && p->gap <= 0 ) {
+		return COOP_LINK_DROP;
+	}
+	const float across = rise > COOP_MOVE_STEP && p->flat > p->gap ? p->flat : p->gap;
+	for ( int level = 0; level <= COOP_MOVE_MAX_FORCE; level++ ) {
+		if ( rise <= CoopMove_JumpRise( level ) && across <= CoopMove_JumpReach( level ) ) {
+			if ( needForce ) {
+				*needForce = level;
+			}
+			return COOP_LINK_JUMP;
+		}
+	}
+	return COOP_LINK_NONE;
+}
+
+float CoopMove_Cost( coopLinkKind_t kind, float flat, float rise, int needForce ) {
+	switch ( kind ) {
+	case COOP_LINK_WALK:	return flat;
+	case COOP_LINK_CROUCH:	return 2 * flat;
+	case COOP_LINK_DROP:	return flat + 50 + ( -rise > COOP_MOVE_SAFE_DROP ? 400 : 0 );
+	case COOP_LINK_JUMP:	return flat + 100 + 300.0f * needForce;
+	case COOP_LINK_RIDE:	return flat + 300;
+	default:				return 1e9f;
+	}
+}
+
+int CoopMove_LinkDropped( int ok, int fail ) {
+	return fail >= 3 && fail > 2 * ok;
+}
+
+int CoopMove_LinkUsable( int needForce, int playerLevel, int ok, int fail ) {
+	return playerLevel >= needForce && !CoopMove_LinkDropped( ok, fail );
+}
+
+int CoopMove_WalkLearnable( int elapsedMs, float maxFrameMove, int died ) {
+	return elapsedMs >= 0 && elapsedMs <= 6000 && maxFrameMove < 300 && !died;
+}
+
+float CoopMove_ArriveRadius( float requested ) {
+	if ( requested <= 0 ) {
+		return 48;
+	}
+	return requested < 8 ? 8 : requested;
+}
+
+int CoopMove_ApproachSpeed( float dist, float radius ) {
+	const float full = 96;
+	if ( dist >= full || radius >= full ) {
+		return 127;
+	}
+	// at the radius: the speed that slides on about the radius (the inverse of CoopMove_SlideDistance)
+	const float r = radius < 1 ? 1 : radius;
+	const float edge = r <= 100.0f * 100.0f / 1200.0f ? (float)sqrt( 1200.0f * r ) : 100 + 6 * ( r - 100.0f * 100.0f / 1200.0f );
+	float low = 127.0f * edge / COOP_MOVE_RUN_SPEED;
+	low = low < 40 ? 40 : low > 127 ? 127 : low;
+	if ( dist <= radius ) {
+		return (int)low;
+	}
+	const float speed = low + ( 127 - low ) * ( dist - radius ) / ( full - radius );
+	return speed < low ? (int)low : speed > 127 ? 127 : (int)speed;
+}
+
+float CoopMove_SlideDistance( float speed ) {
+	// PM_Friction: the speed drops by max( speed, 100 ) * 6 per second
+	if ( speed <= 0 ) {
+		return 0;
+	}
+	if ( speed <= 100 ) {
+		return speed * speed / 1200.0f;
+	}
+	return ( speed - 100 ) / 6.0f + 100.0f * 100.0f / 1200.0f;
+}
+
+int CoopMove_PitAhead( const int *has, const float *z, int n, float spacing, float within ) {
+	float before = 0;
+	int haveBefore = 0;
+	for ( int i = 0; i < n; i++ ) {
+		if ( has[i] ) {
+			before = z[i];
+			haveBefore = 1;
+			continue;
+		}
+		if ( i * spacing > within ) {
+			return 0;					// the first stretch with no floor begins further on: not yet
+		}
+		int j = i;
+		while ( j < n && !has[j] ) {
+			j++;
+		}
+		if ( j >= n || ( j - i ) * spacing > COOP_MOVE_RUN_GAP || ( haveBefore && z[j] < before - COOP_MOVE_STEP ) ) {
+			return 1;
+		}
+		before = z[j];					// a gap a run clears: on past it
+		haveBefore = 1;
+		i = j;
+	}
+	return 0;
+}
+
+int CoopMove_AutoUseOk( int isDoor, int hasTarget, int hasScript, int targetsOnlyDoors ) {
+	if ( isDoor ) {
+		return 1;
+	}
+	if ( hasScript ) {
+		return 0;
+	}
+	return !hasTarget || targetsOnlyDoors;
+}
+
+coopHopVerdict_t CoopMove_HopVerdict( int crossed, int onGround, int died, int enemyMet ) {
+	if ( crossed ) {
+		return onGround ? COOP_HOP_CROSSED : COOP_HOP_WAIT;
+	}
+	return died || enemyMet ? COOP_HOP_UNCOUNTED : COOP_HOP_FAILED;
+}
+
+coopProbeKind_t CoopMove_ProbeKind( int kneeHit, int waistHit, int headHit, int floorAhead ) {
+	if ( !floorAhead ) {
+		return COOP_PROBE_GAP;
+	}
+	if ( kneeHit && !waistHit && !headHit ) {
+		return COOP_PROBE_LEDGE;
+	}
+	if ( headHit && !kneeHit && !waistHit ) {
+		return COOP_PROBE_LOW_CEILING;
+	}
+	if ( kneeHit || waistHit ) {
+		return COOP_PROBE_WALL;
+	}
+	return COOP_PROBE_NONE;
+}
+
+const char *CoopMove_ProbeWords( coopProbeKind_t k ) {
+	switch ( k ) {
+	case COOP_PROBE_WALL:			return "a wall";
+	case COOP_PROBE_LEDGE:			return "a ledge";
+	case COOP_PROBE_LOW_CEILING:	return "a low ceiling";
+	case COOP_PROBE_GAP:			return "a gap";
+	default:						return "nothing seen";
+	}
+}
+
+const char *CoopMove_LinkWords( coopLinkKind_t k ) {
+	switch ( k ) {
+	case COOP_LINK_WALK:	return "walk";
+	case COOP_LINK_CROUCH:	return "crouch";
+	case COOP_LINK_DROP:	return "drop";
+	case COOP_LINK_JUMP:	return "jump";
+	case COOP_LINK_RIDE:	return "ride";
+	default:				return "no link";
+	}
+}
