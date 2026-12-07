@@ -149,7 +149,7 @@ gentity_t *TossClientItems( gentity_t *self )
 		{// find the item type for this weapon
 			item = FindItemForWeapon( (weapon_t) weapon );
 		}
-		if ( item && !dropped )
+		if ( item && !dropped && !G_CoopKeepsDeathWeapon( self ) )	// coop: the revive keeps the gun
 		{
 			// spawn the item
 			dropped = Drop_Item( self, item, 0, qtrue );
