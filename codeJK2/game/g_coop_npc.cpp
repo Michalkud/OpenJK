@@ -205,6 +205,13 @@ void G_CoopNpcFreed( gentity_t *ent ) {
 	gentity_t *goal = G_CoopNpcOwnGoal( ent );
 	ent->NPC->tempGoal = NULL;
 	if ( goal ) {
+		gNPC_t *n = ent->NPC;
+		gentity_t **goals[] = { &n->goalEntity, &n->lastGoalEntity, &n->eventualGoal };
+		for ( size_t i = 0; i < ARRAY_LEN( goals ); i++ ) {
+			if ( *goals[i] == goal ) {
+				*goals[i] = NULL;
+			}
+		}
 		G_FreeEntity( goal );
 	}
 }
