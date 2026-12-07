@@ -751,7 +751,7 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 	gentity_t *self = &g_entities[0];
 	botRide.active = qfalse;			// a new goal ends any ride
 	VectorCopy( point, bot.goal );
-	bot.goalRadius = radius > 8 ? radius : 48;
+	bot.goalRadius = CoopMove_ArriveRadius( radius );		// the route's own (at least 8; none given: 48)
 	bot.goalStatus = BOT_GOAL_MOVING;
 	bot.goalSetTime = bot.progressTime = bot.stallSince = level.time;
 	bot.stallStep = 0;
@@ -1599,7 +1599,14 @@ static void Bot_Think( void ) {
 			}
 			// the move in the view's frame
 			const float rel = DEG2RAD( AngleNormalize180( moveAngles[YAW] - angles[YAW] ) );
-			const float speed = botRide.active && botRide.speed > 0 ? (float)botRide.speed : 127.0f;	// a lift's top: slowly
+			// a lift's top, and the last stretch to a goal: slowly, so the bot stops where the route asks
+			float speed = 127.0f;
+			if ( botRide.active && botRide.speed > 0 ) {
+				speed = (float)botRide.speed;
+			} else if ( bot.goalStatus == BOT_GOAL_MOVING && bot.pathAt >= bot.pathLen && bot.blockDoor == ENTITYNUM_NONE && !botRide.active
+				&& bot.enemy == ENTITYNUM_NONE ) {
+				speed = (float)CoopMove_ApproachSpeed( (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, bot.goal ) ), bot.goalRadius );
+			}
 			forward = (int)( speed * cos( rel ) );
 			right = (int)( -speed * sin( rel ) );
 			if ( level.time < bot.strafeUntil ) {
