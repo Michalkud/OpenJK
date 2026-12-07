@@ -547,6 +547,13 @@ static void G_CoopCmd_NpcGive( void ) {
 		return;
 	}
 	g_coopRxNum = -1;
+	if ( g_coopMode == COOP_MODE_HOST && G_CoopOwnsEnt( ent ) && ent->health <= 0 ) {
+		// we took it and ran a kill of ours before this came (G_CoopNpcBeforeSave): it stays dead, the guest's copy
+		// is a replica (its "npcdie" finds it dead)
+		gi.Printf( "COOP: npc %d (%s) died here already, the guest's state is dropped\n", num, ent->NPC_type );
+		G_CoopSend( "npctaken %d 1", G_CoopWireNum( num ) );
+		return;
+	}
 	const qboolean dying = (qboolean)( atoi( gi.argv( 5 ) ) != 0 );		// G_CoopGiveNpcAs
 	if ( !dying && !G_CoopNpcOwnGoal( ent ) && !G_CoopFreeSlots( 2 ) ) {
 		// no room for its goal entity (and blade): the AI needs one, the giver keeps it
@@ -582,6 +589,19 @@ static void G_CoopCmd_NpcTaken( void ) {
 		g_coopRefusedTime[num] = level.time;	// G_CoopNpcRepair waits before it gives it again
 		G_CoopNpcPendingDeath( ent );	// it stays ours
 	}
+}
+
+// guest: the host took the NPC (G_CoopNpcBeforeSave): from now on a replica here
+static void G_CoopCmd_NpcClaim( void ) {
+	gentity_t *ent = G_CoopEntFromNum( atoi( gi.argv( 2 ) ) );
+	if ( g_coopMode != COOP_MODE_GUEST || !ent || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) ) {
+		return;
+	}
+	G_CoopNpcDropSaber( ent );
+	G_CoopSetOwner( ent, COOP_MODE_HOST );
+	g_coopMig[ent->s.number] = COOP_MIG_NONE;		// a "npctaken" for a give of ours is ignored then
+	g_coopRepair[ent->s.number] = 0;
+	gi.Printf( "COOP: npc %d (%s) taken by the host\n", ent->s.number, ent->NPC_type );
 }
 
 static void G_CoopCmd_NpcRequest( void ) {
@@ -794,6 +814,27 @@ void G_CoopNpcPendingDeath( gentity_t *ent ) {
 	GEntity_DieFunc( ent, inflictor, attacker, d->damage, d->mod, d->dflags, d->hitLoc );
 }
 
+// host, WriteLevel: a kill still waiting for its NPC happens now, so the save has the NPC dead (the load
+// would have it alive and the kill forgotten). The NPC is taken from the guest ("npcclaim") and dies here.
+void G_CoopNpcBeforeSave( void ) {
+	if ( g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		gentity_t *ent = &g_entities[i];
+		if ( !g_coopDeath[i].pending || !ent->inuse || !ent->NPC || !ent->client ) {
+			continue;
+		}
+		if ( !G_CoopOwnsEnt( ent ) || G_CoopNpcGiving( ent ) ) {
+			gi.Printf( "COOP: npc %d (%s) taken from the guest for a save, it dies now\n", i, ent->NPC_type );
+			if ( G_CoopPartnerInWorld() ) {
+				G_CoopSend( "npcclaim %d", G_CoopWireNum( i ) );
+			}
+		}
+		G_CoopNpcKeep( ent );	// ours, its own blade (player_die frees the one ps.saberEntityNum names), dies
+	}
+}
+
 static void G_CoopCmd_NpcDie( void ) {	// host: comes after the "npcgive" of the same NPC
 	gentity_t *ent = G_CoopEntFromNum( atoi( gi.argv( 2 ) ) );
 	if ( g_coopMode != COOP_MODE_HOST || !ent || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) ) {
@@ -879,6 +920,8 @@ void G_CoopNpcCommand( const char *name ) {
 		G_CoopCmd_NpcRequest();
 	} else if ( !Q_stricmp( name, "npcdie" ) ) {
 		G_CoopCmd_NpcDie();
+	} else if ( !Q_stricmp( name, "npcclaim" ) ) {
+		G_CoopCmd_NpcClaim();
 	}
 }
 
