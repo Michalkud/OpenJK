@@ -463,6 +463,7 @@ void G_CoopLifeFrame( void ) {
 		g_coopThrowKnown = self->client->ps.forcePowersKnown & ( 1 << FP_SABERTHROW );
 		g_coopThrowLevel = self->client->ps.forcePowerLevel[FP_SABERTHROW];
 	}
+	G_CoopCamFrame();	// before "near"
 	if ( !G_CoopPartnerInWorld() ) {
 		g_coopObjectivesSent = qfalse;
 		g_coopArrived = qfalse;
