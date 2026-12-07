@@ -51,13 +51,16 @@ void G_CoopP2Init( void ) {
 static trace_t	g_coopSpotFloor;	// the ground trace of the last spot G_CoopSpotFree took (the placement's log)
 
 #define COOP_SPOT_RIM		32.0f	// from the middle: ground all round this far, a box on a rim slips off at the first step
-#define COOP_SPOT_LEDGE		36.0f	// lower than our floor by more than this (two steps) around us: a drop edge
+#define COOP_SPOT_LEDGE		36.0f	// lower than our floor by more than this (two steps) under our middle: a drop edge
+#define COOP_SPOT_TREAD		16.0f	// around us also one tread more: on 45-degree stairs the box rests on the highest
+										// tread it covers, and the stairs fall 16 per 16 out from there
 #define COOP_SPOT_BELOW		40.0f	// our floor lower than the partner's by more than this: a ledge or a beam under it
 #define COOP_SPOT_HURT_NEAR	64.0f	// a trigger_hurt this far under our floor is right there (a pit's lip)
 
 // ground under the middle of the spot and all round it: no drop edge within COOP_SPOT_RIM. A wall or a railing
 // between the middle and a sample keeps us from that side, and on a slope (normal: our floor's) each sample's drop
-// is measured from where the slope would put its floor; stairs (16 up per 16 along) stay within COOP_SPOT_LEDGE.
+// is measured from where the slope would put its floor; stairs (16 down per 16 out) are allowed that much more, plus
+// the tread the box may rest on above its middle.
 static qboolean G_CoopSpotOffRim( const gentity_t *ent, const vec3_t org, const vec3_t normal ) {
 	const int mask = ( MASK_PLAYERSOLID & ~CONTENTS_BODY ) | CONTENTS_LAVA | CONTENTS_SLIME;	// bodies, lava, slime: no ground
 	const float floorZ = org[2] + ent->mins[2];
@@ -80,7 +83,8 @@ static qboolean G_CoopSpotOffRim( const gentity_t *ent, const vec3_t org, const 
 			}
 			VectorSet( start, to[0], to[1], floorHere + above );
 		}
-		VectorSet( end, start[0], start[1], floorHere - COOP_SPOT_LEDGE );
+		const float ledge = a < 0 ? COOP_SPOT_LEDGE : COOP_SPOT_LEDGE + COOP_SPOT_TREAD;
+		VectorSet( end, start[0], start[1], floorHere - ledge );
 		trace_t tr;
 		gi.trace( &tr, start, vec3_origin, vec3_origin, end, ent->s.number, mask, G2_NOCOLLIDE, 0 );
 		if ( tr.startsolid || tr.allsolid ) {
