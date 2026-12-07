@@ -23,7 +23,7 @@ extern bool		in_camera;
 extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
-static cvar_t	*bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
+static cvar_t	*bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
 
 #define BOT_GOAL_NONE		0
 #define BOT_GOAL_MOVING		1
@@ -78,6 +78,55 @@ static struct {
 	char		lastEvent[128];
 } bot;
 
+// Links of the waypoint graph this bot got stuck on: each count makes the link dearer for the planner, a
+// walk across it lowers the count again. The supervisor keeps them per map (bot_badlink) between runs.
+#define BOT_MAX_BADLINKS	128
+#define BOT_BADLINK_COST	400.0f		// per count, a count stops at 10
+static struct {
+	short		from, to;
+	byte		count;
+	int			stuckTime;			// level.time the bot last got stuck on it
+} botBadLinks[BOT_MAX_BADLINKS];
+#define BOT_LINK_CLOSED_MS	60000		// a link at the top count is closed this long after it last held us (a locked door)
+static int		botNumBadLinks;
+static qboolean	botLinksLoaded;			// the supervisor has sent this map's memory (or said there is none)
+
+static int Bot_BadLink( int from, int to, qboolean add ) {
+	for ( int i = 0; i < botNumBadLinks; i++ ) {
+		if ( botBadLinks[i].from == from && botBadLinks[i].to == to ) {
+			return i;
+		}
+	}
+	if ( !add || botNumBadLinks >= BOT_MAX_BADLINKS ) {
+		return -1;
+	}
+	botBadLinks[botNumBadLinks].from = (short)from;
+	botBadLinks[botNumBadLinks].to = (short)to;
+	botBadLinks[botNumBadLinks].count = 0;
+	botBadLinks[botNumBadLinks].stuckTime = -BOT_LINK_CLOSED_MS;
+	return botNumBadLinks++;
+}
+
+static void Bot_NoteLink( int from, int to, int delta ) {
+	if ( from < 0 || to < 0 || from == to ) {
+		return;
+	}
+	const int i = Bot_BadLink( from, to, (qboolean)( delta > 0 ) );
+	if ( i < 0 ) {
+		return;
+	}
+	int count = botBadLinks[i].count + delta;
+	botBadLinks[i].count = (byte)( count < 0 ? 0 : count > 10 ? 10 : count );
+	if ( delta > 0 ) {
+		botBadLinks[i].stuckTime = level.time;
+	}
+}
+
+static qboolean Bot_LinkClosed( int from, int to ) {
+	const int i = Bot_BadLink( from, to, qfalse );
+	return (qboolean)( i >= 0 && botBadLinks[i].count >= 10 && level.time - botBadLinks[i].stuckTime < BOT_LINK_CLOSED_MS );
+}
+
 static void Bot_Event( const char *fmt, ... ) {
 	va_list ap;
 	va_start( ap, fmt );
@@ -88,7 +137,8 @@ static void Bot_Event( const char *fmt, ... ) {
 
 void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
-	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );		// 0: a dead bot waits (no SP reload), for coop revive tests
+	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );
+	bot_navCosts = gi.cvar( "bot_navCosts", "1", 0 );		// 0: links cost their length only (to compare)		// 0: a dead bot waits (no SP reload), for coop revive tests
 	bot_stateFile = gi.cvar( "bot_stateFile", "", 0 );
 	bot_stateMsec = gi.cvar( "bot_stateMsec", "250", 0 );
 	bot_cmdFile = gi.cvar( "bot_cmdFile", "", 0 );
@@ -100,6 +150,8 @@ void G_CoopBotInit( void ) {
 	bot.goalNode = NODE_NONE;
 	bot.blockNum = ENTITYNUM_NONE;
 	bot.fightEnemy = ENTITYNUM_NONE;
+	botNumBadLinks = 0;
+	botLinksLoaded = qfalse;
 }
 
 static qboolean Bot_On( void ) {
@@ -158,16 +210,70 @@ static int Bot_NearestNode( gentity_t *self, const vec3_t point, qboolean needCl
 	return ( best != NODE_NONE || needClear ) ? best : bestAny;
 }
 
-// shortest route over the waypoint graph (Dijkstra, the graphs have a few hundred nodes). qfalse: none
+// A waypoint in harm's way: inside an active trigger_hurt, or where the world hurt our player lately.
+#define BOT_DANGER_COST		1500.0f
+#define BOT_FAILED_COST		800.0f		// a link the game marked as failed for its NPCs
+static void Bot_MarkDanger( byte *danger, int count ) {
+	gentity_t *hurts[64];
+	int numHurts = 0;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities && numHurts < 64; i++ ) {
+		gentity_t *ent = &g_entities[i];
+		if ( ent->inuse && ent->classname && !Q_stricmp( ent->classname, "trigger_hurt" ) && ent->contents
+			&& ent->damage > 0 && !( ent->NPC_targetname && ent->NPC_targetname[0] ) ) {
+			hurts[numHurts++] = ent;		// as G_CoopSpotFree: on, hurts players
+		}
+	}
+	for ( int n = 0; n < count; n++ ) {
+		vec3_t pos;
+		navigator.GetNodePosition( n, pos );
+		danger[n] = (byte)G_CoopNearDanger( pos );
+		for ( int h = 0; h < numHurts && !danger[n]; h++ ) {
+			const gentity_t *hurt = hurts[h];
+			danger[n] = (byte)( pos[0] > hurt->absmin[0] - 16 && pos[0] < hurt->absmax[0] + 16
+				&& pos[1] > hurt->absmin[1] - 16 && pos[1] < hurt->absmax[1] + 16
+				&& pos[2] > hurt->absmin[2] - 64 && pos[2] < hurt->absmax[2] + 24 );
+		}
+	}
+}
+
+// What a link costs: its length, more for climbing and long drops, harm's way, links the game or our own
+// memory knows to fail. Every extra is positive, so the search stays exact over these costs.
+static float Bot_LinkCost( int from, int to, const vec3_t a, const vec3_t b, const byte *danger ) {
+	float c = Distance( a, b );
+	if ( !bot_navCosts->integer ) {
+		return c;
+	}
+	const float rise = b[2] - a[2];
+	if ( rise > 18 ) {
+		c += 2.0f * rise;				// stairs and ramps are slow, ledges may need a jump
+	} else if ( rise < -200 ) {
+		c += 3.0f * ( -rise - 200 );	// a long drop hurts, and there is no way back
+	}
+	if ( danger[to] ) {
+		c += BOT_DANGER_COST;
+	}
+	if ( navigator.EdgeFailed( from, to ) != -1 ) {
+		c += BOT_FAILED_COST;
+	}
+	const int bad = Bot_BadLink( from, to, qfalse );
+	if ( bad >= 0 ) {
+		c += BOT_BADLINK_COST * botBadLinks[bad].count;
+	}
+	return c;
+}
+
+// cheapest route over the waypoint graph (Dijkstra, the graphs have a few hundred nodes). qfalse: none
 static qboolean Bot_PlanPath( int from, int to ) {
 	static float cost[1024];
 	static short prev[1024];
 	static byte done[1024];
+	static byte danger[1024];
 	const int count = navigator.GetNumNodes();
 	bot.pathLen = bot.pathAt = 0;
 	if ( from < 0 || to < 0 || from >= count || to >= count || count > 1024 ) {
 		return qfalse;
 	}
+	Bot_MarkDanger( danger, count );
 	for ( int i = 0; i < count; i++ ) {
 		cost[i] = 1e12f;
 		prev[i] = -1;
@@ -190,12 +296,12 @@ static qboolean Bot_PlanPath( int from, int to ) {
 		const int edges = navigator.GetNodeNumEdges( cur );
 		for ( int e = 0; e < edges; e++ ) {
 			const int other = navigator.GetNodeEdge( cur, e );
-			if ( other < 0 || other >= count || done[other] ) {
+			if ( other < 0 || other >= count || done[other] || ( bot_navCosts->integer && Bot_LinkClosed( cur, other ) ) ) {
 				continue;
 			}
 			vec3_t b;
 			navigator.GetNodePosition( other, b );
-			const float c = cost[cur] + Distance( a, b );
+			const float c = cost[cur] + Bot_LinkCost( cur, other, a, b, danger );
 			if ( c < cost[other] ) {
 				cost[other] = c;
 				prev[other] = (short)cur;
@@ -262,6 +368,9 @@ static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 		vec3_t pos;
 		navigator.GetNodePosition( bot.path[bot.pathAt], pos );
 		if ( DistanceHorizontalSquared( self->currentOrigin, pos ) < 40 * 40 && fabs( self->currentOrigin[2] - pos[2] ) < 72 ) {
+			if ( bot.pathAt > 0 ) {
+				Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], -1 );	// it can be walked after all
+			}
 			bot.pathAt++;		// reached this node
 			bot.hops++;
 			continue;
@@ -471,6 +580,9 @@ static void Bot_Think( void ) {
 						const int stalled = level.time - bot.stallSince;
 						bot.stallStep++;
 						if ( stalled > 9000 ) {
+							if ( bot.pathAt > 0 && bot.pathAt < bot.pathLen ) {
+								Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], 2 );
+							}
 							bot.goalStatus = BOT_GOAL_STUCK;
 							moving = qfalse;
 							const gentity_t *block = bot.blockNum != ENTITYNUM_NONE ? &g_entities[bot.blockNum] : NULL;
@@ -489,6 +601,9 @@ static void Bot_Think( void ) {
 						} else if ( bot.stallStep % 4 == 3 ) {
 							bot.jumpUntil = level.time + 250;					// something low
 						} else if ( level.time >= bot.nextPlan ) {
+							if ( bot.pathAt > 0 && bot.pathAt < bot.pathLen ) {
+								Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], 1 );	// a full ladder did not get us across
+							}
 							Bot_Plan( self );									// we were pushed off the route
 							if ( bot.goalStatus != BOT_GOAL_MOVING ) {
 								moving = qfalse;
@@ -734,6 +849,13 @@ static void Bot_WriteState( void ) {
 		objHash = Bot_Mix( objHash, i * 4 + obj->status );
 	}
 	fprintf( f, "]" );
+	fprintf( f, ",\"linksLoaded\":%d,\"badLinks\":[", botLinksLoaded ? 1 : 0 );
+	for ( int i = 0, n = 0; i < botNumBadLinks; i++ ) {
+		if ( botBadLinks[i].count ) {
+			fprintf( f, "%s[%d,%d,%d]", n++ ? "," : "", botBadLinks[i].from, botBadLinks[i].to, botBadLinks[i].count );
+		}
+	}
+	fprintf( f, "]" );
 	fprintf( f, ",\"digest\":{\"npcAlive\":%d,\"enemyAlive\":%d,\"npcHash\":%u,\"movers\":%d,\"moverHash\":%u,\"objHash\":%u}",
 		npcAlive, enemyAlive, npcHash, movers, moverHash, objHash );
 	fprintf( f, "}\n" );
@@ -790,6 +912,19 @@ void G_CoopBotGoto_f( void ) {
 	vec3_t point = { (float)atof( gi.argv( 1 ) ), (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ) };
 	Bot_SetGoal( point, gi.argc() > 4 ? (float)atof( gi.argv( 4 ) ) : 48 );
 	Bot_Event( "goto %.0f %.0f %.0f radius %.0f (goal node %d)", point[0], point[1], point[2], bot.goalRadius, bot.goalNode );
+}
+
+// bot_badlink <from> <to> <count>: what an earlier run learnt about a link; bot_badlink none: nothing learnt
+void G_CoopBotBadLink_f( void ) {
+	botLinksLoaded = qtrue;
+	if ( gi.argc() < 4 ) {
+		return;
+	}
+	const int i = Bot_BadLink( atoi( gi.argv( 1 ) ), atoi( gi.argv( 2 ) ), qtrue );
+	if ( i >= 0 ) {
+		const int count = atoi( gi.argv( 3 ) );
+		botBadLinks[i].count = (byte)( count < 0 ? 0 : count > 10 ? 10 : count );
+	}
 }
 
 // bot_look <x> <y> <z>, bot_look off

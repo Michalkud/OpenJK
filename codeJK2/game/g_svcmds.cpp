@@ -564,6 +564,7 @@ static svcmd_t svcmds[] = {
 	{ "coop_npcmove",				G_CoopNpcMove_f,							CMD_NONE },
 	{ "coop_dropitem",			G_CoopDropItem_f,							CMD_NONE },
 	{ "bot_goto",					G_CoopBotGoto_f,							CMD_NONE },
+	{ "bot_badlink",				G_CoopBotBadLink_f,							CMD_NONE },
 	{ "bot_look",					G_CoopBotLook_f,							CMD_NONE },
 	{ "bot_tap",					G_CoopBotTap_f,								CMD_NONE },
 	{ "bot_stop",					G_CoopBotStop_f,							CMD_NONE },

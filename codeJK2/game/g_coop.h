@@ -148,6 +148,7 @@ void		G_CoopBotInit( void );									// InitGame
 void		G_CoopBotFrame( void );									// G_RunFrame
 qboolean	G_Coop_BotUserCmd( usercmd_t *cmd, float *viewangles );	// game export: the client's usercmd for this frame
 void		G_CoopBotGoto_f( void );								// console: bot_goto <x> <y> <z> [radius]
+void		G_CoopBotBadLink_f( void );								// console: bot_badlink <from> <to> <count> | none
 void		G_CoopBotLook_f( void );								// console: bot_look <x> <y> <z> | off
 void		G_CoopBotTap_f( void );									// console: bot_tap <button> [msec]
 void		G_CoopBotStop_f( void );								// console: bot_stop
