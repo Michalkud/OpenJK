@@ -23,7 +23,7 @@ extern bool		in_camera;
 extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
-static cvar_t	*bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
+static cvar_t	*bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
 
 #define BOT_GOAL_NONE		0
 #define BOT_GOAL_MOVING		1
@@ -88,6 +88,7 @@ static void Bot_Event( const char *fmt, ... ) {
 
 void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
+	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );		// 0: a dead bot waits (no SP reload), for coop revive tests
 	bot_stateFile = gi.cvar( "bot_stateFile", "", 0 );
 	bot_stateMsec = gi.cvar( "bot_stateMsec", "250", 0 );
 	bot_cmdFile = gi.cvar( "bot_cmdFile", "", 0 );
@@ -418,7 +419,7 @@ static void Bot_Think( void ) {
 		}
 		bot.stallSince = bot.progressTime = level.time;
 	} else if ( self->health <= 0 ) {
-		if ( ( level.time / 400 ) % 2 ) {
+		if ( bot_deadPress->integer && ( level.time / 400 ) % 2 ) {
 			buttons |= BUTTON_ATTACK;		// respawn / continue
 		}
 		bot.stallSince = bot.progressTime = level.time;
@@ -523,8 +524,16 @@ static void Bot_Think( void ) {
 			}
 			aimed = qtrue;
 			if ( holdGround ) {
-				// do not stand still to be shot: sidestep, changing side every second
-				right = ( ( level.time / 1000 + self->s.number ) & 1 ) ? 100 : -100;
+				// do not stand still to be shot: sidestep, changing side every second, never off a ledge
+				const int side = ( ( level.time / 1000 + self->s.number ) & 1 ) ? 1 : -1;
+				vec3_t rightDir, to;
+				AngleVectors( angles, NULL, rightDir, NULL );
+				rightDir[2] = 0;
+				VectorNormalize( rightDir );
+				VectorMA( self->currentOrigin, side * 56.0f, rightDir, to );
+				if ( Bot_ClearWalk( self, self->currentOrigin, to ) ) {
+					right = side * 100;
+				}
 			} else if ( saber && !moving && enemyDist > 60 ) {
 				vec3_t to;
 				VectorSubtract( enemy->currentOrigin, self->currentOrigin, to );
@@ -548,6 +557,14 @@ static void Bot_Think( void ) {
 			const float rel = DEG2RAD( AngleNormalize180( moveAngles[YAW] - angles[YAW] ) );
 			forward = (int)( 127 * cos( rel ) );
 			right = (int)( -127 * sin( rel ) );
+			if ( level.time < bot.strafeUntil ) {
+				vec3_t sideDir, to;
+				VectorSet( sideDir, moveDir[1] * bot.strafeDir, -moveDir[0] * bot.strafeDir, 0 );
+				VectorMA( self->currentOrigin, 56.0f, sideDir, to );
+				if ( !Bot_ClearWalk( self, self->currentOrigin, to ) ) {
+					bot.strafeUntil = 0;		// no floor (or a wall) on that side: no slide
+				}
+			}
 			if ( level.time < bot.strafeUntil ) {
 				// around an obstacle: sideways to the walk, still a little forward
 				const float side = rel - bot.strafeDir * ( M_PI / 2 );
