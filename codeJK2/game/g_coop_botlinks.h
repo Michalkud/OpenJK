@@ -27,4 +27,5 @@ void		BotLinks_Note( botLink_t *link, qboolean ok );
 int			BotLinks_Pieces( qboolean withLinks, int forceLevel );	// connected pieces of the graph (doors ignored)
 void		BotLinks_Write( FILE *f );					// JSON lines {"from","to","kind","need","source","mover","cost","takeoff","ok","fail","a","b"}
 int			BotLinks_Version( void );					// changes whenever the table does
+int			BotLinks_FromPoint( gentity_t *self, const vec3_t point, int forceLevel, botLink_t *out, int max );	// measured from a spot off the graph
 void		BotLinks_Probe( gentity_t *self, int a, int b );	// prints the measuring between two waypoints

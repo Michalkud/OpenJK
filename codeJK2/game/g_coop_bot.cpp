@@ -25,7 +25,7 @@ extern bool		in_camera;
 extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
-static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
+static cvar_t	*bot_debugPlan, *bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
 
 #define BOT_GOAL_NONE		0
 #define BOT_GOAL_MOVING		1
@@ -34,6 +34,9 @@ static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFi
 #define BOT_GOAL_NOPATH		4		// the waypoints do not connect us to the goal: no point in pushing at a wall
 #define BOT_GOAL_BLOCKED	5		// a door we cannot open closes every route: we wait in front of it
 #define BOT_MAX_PATH		256
+#define BOT_LINK_START		-2		// pathLink: the first hop, measured from where the bot stood off the graph
+#define BOT_MAX_STARTS		8
+#define BOT_HOP_MS			5000	// a link not crossed in this long has failed
 static const char *botGoalNames[] = { "none", "moving", "arrived", "stuck", "unreachable", "blocked" };
 
 static struct {
@@ -48,7 +51,13 @@ static struct {
 	int			hops;				// waypoints passed on the way
 	char		how[16];			// "direct" / "nav": how the current step is steered
 	int			path[BOT_MAX_PATH];	// waypoints from here to the goal, in order
+	int			pathLink[BOT_MAX_PATH];	// the extra link (g_coop_botlinks) that reaches path[k]; -1 a graph link
 	int			pathLen, pathAt;
+	botLink_t	startLink;			// BOT_LINK_START: the hop measured from where we stood
+	int			hopAt;				// the path index of the link hop under way, -1: none
+	int			hopStart;			// when it began (the hop's clock: BOT_HOP_MS)
+	int			hopPhase;			// 0 on the way to the takeoff, 1 past it (jump pressed), 2 off the ground
+	float		hopStartZ;			// where it began (a drop is under way once we are lower)
 	int			nextLookahead;
 	int			nextPlan;			// no replanning before this time
 	int			stallSince;			// when we last made real progress (unstick ladder)
@@ -172,6 +181,7 @@ void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
 	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );
 	bot_navCosts = gi.cvar( "bot_navCosts", "1", 0 );
+	bot_debugPlan = gi.cvar( "bot_debugPlan", "0", 0 );		// 1: say where each plan starts
 	bot_aim = gi.cvar( "bot_aim", "1", 0 );		// 0: the first aim (eye to belt, fire within 5 degrees), to compare		// 0: links cost their length only (to compare)		// 0: a dead bot waits (no SP reload), for coop revive tests
 	bot_stateFile = gi.cvar( "bot_stateFile", "", 0 );
 	bot_stateMsec = gi.cvar( "bot_stateMsec", "250", 0 );
@@ -180,6 +190,7 @@ void G_CoopBotInit( void ) {
 	bot_fightRange = gi.cvar( "bot_fightRange", "1200", 0 );
 	bot_skipcin = gi.cvar( "bot_skipcin", "1", 0 );
 	memset( &bot, 0, sizeof( bot ) );
+	bot.hopAt = -1;
 	bot.enemy = ENTITYNUM_NONE;
 	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
 	bot.goalNode = NODE_NONE;
@@ -325,6 +336,9 @@ static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t 
 	VectorCopy( from, a );
 	VectorCopy( to, b );
 	gi.trace( &tr, a, mins, playerMaxs, b, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+	if ( bot_debugPlan && bot_debugPlan->integer > 1 ) {
+		gi.Printf( "BOT: clearwalk %.0f %.0f %.0f -> %.0f %.0f %.0f: box %.2f%s\n", a[0], a[1], a[2], b[0], b[1], b[2], tr.fraction, tr.startsolid ? " startsolid" : "" );
+	}
 	if ( tr.fraction < 0.98f || tr.startsolid ) {
 		return qfalse;
 	}
@@ -336,6 +350,9 @@ static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t 
 		VectorCopy( mid, down );
 		down[2] -= 96;
 		gi.trace( &tr, mid, NULL, NULL, down, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+		if ( bot_debugPlan && bot_debugPlan->integer > 1 ) {
+			gi.Printf( "BOT: clearwalk floor %d at %.0f %.0f %.0f: %.2f%s ent %d\n", k, mid[0], mid[1], mid[2], tr.fraction, tr.startsolid ? " startsolid" : "", tr.entityNum );
+		}
 		if ( tr.fraction >= 1.0f ) {
 			return qfalse;
 		}
@@ -416,24 +433,67 @@ static float Bot_LinkCost( int from, int to, const vec3_t a, const vec3_t b, con
 	return c;
 }
 
-// cheapest route over the waypoint graph (Dijkstra, the graphs have a few hundred nodes). qfalse: none
+static int Bot_ForceLevel( const gentity_t *self ) {
+	return self->client ? self->client->ps.forcePowerLevel[FP_LEVITATION] : 0;
+}
+
+static botLink_t *Bot_PathLink( int k ) {
+	if ( k < 0 || k >= bot.pathLen ) {
+		return NULL;
+	}
+	if ( bot.pathLink[k] == BOT_LINK_START ) {
+		return &bot.startLink;
+	}
+	return bot.pathLink[k] >= 0 ? BotLinks_At( bot.pathLink[k] ) : NULL;
+}
+
+// the door standing on an extra link's way (by its takeoff), -1: none
+static int Bot_DoorOnExtraLink( const vec3_t a, const botLink_t *l, const vec3_t b ) {
+	const int first = Bot_DoorOnLink( a, l->takeoff );
+	if ( first >= 0 && !CoopDoor_Passable( botDoors[first].verdict ) ) {
+		return first;
+	}
+	const int second = Bot_DoorOnLink( l->takeoff, b );
+	return second >= 0 ? second : first;
+}
+
+// where the planner may start when the bot stands off the graph (Bot_Plan fills them)
+static botLink_t	botStarts[BOT_MAX_STARTS];
+static int			botNumStarts;
+
+// cheapest route over the waypoint graph and the extra links (Dijkstra, the graphs have a few hundred nodes).
+// from BOT_LINK_START: from the measured botStarts. qfalse: none
 static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 	static float cost[1024];
 	static short prev[1024];
+	static short prevLink[1024];		// the extra link that reached the node, -1: a graph link, -10 - s: botStarts[s]
 	static byte done[1024];
 	static byte danger[1024];
 	const int count = navigator.GetNumNodes();
 	bot.pathLen = bot.pathAt = 0;
-	if ( from < 0 || to < 0 || from >= count || to >= count || count > 1024 ) {
+	if ( ( from < 0 && from != BOT_LINK_START ) || to < 0 || from >= count || to >= count || count > 1024 ) {
 		return qfalse;
 	}
+	const int force = Bot_ForceLevel( &g_entities[0] );
 	Bot_MarkDanger( danger, count );
 	for ( int i = 0; i < count; i++ ) {
 		cost[i] = 1e12f;
 		prev[i] = -1;
+		prevLink[i] = -1;
 		done[i] = 0;
 	}
-	cost[from] = 0;
+	if ( from == BOT_LINK_START ) {
+		for ( int s = 0; s < botNumStarts; s++ ) {
+			const int n = botStarts[s].to;
+			const float c = botStarts[s].cost + ( danger[n] ? BOT_DANGER_COST : 0 );
+			if ( n >= 0 && n < count && c < cost[n] ) {
+				cost[n] = c;
+				prevLink[n] = (short)( -10 - s );
+			}
+		}
+	} else {
+		cost[from] = 0;
+	}
 	for ( ;; ) {
 		int cur = -1;
 		for ( int i = 0; i < count; i++ ) {
@@ -468,6 +528,34 @@ static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 			if ( c < cost[other] ) {
 				cost[other] = c;
 				prev[other] = (short)cur;
+				prevLink[other] = -1;
+			}
+		}
+		// the extra links leaving this waypoint: crouch, drop, jump, ride; those this player can do and not given up
+		int out[64];
+		const int links = BotLinks_From( cur, out, 64 );
+		for ( int k = 0; k < links; k++ ) {
+			const botLink_t *l = BotLinks_At( out[k] );
+			const int other = l->to;
+			if ( other < 0 || other >= count || done[other] || !CoopMove_LinkUsable( l->needForce, force, l->ok, l->fail ) ) {
+				continue;
+			}
+			vec3_t b;
+			navigator.GetNodePosition( other, b );
+			float c = cost[cur] + l->cost + ( danger[other] ? BOT_DANGER_COST : 0 );
+			if ( !ignoreDoors ) {
+				const int door = Bot_DoorOnExtraLink( a, l, b );
+				if ( door >= 0 && !CoopDoor_Passable( botDoors[door].verdict ) ) {
+					continue;
+				}
+				if ( door >= 0 && botDoors[door].verdict == COOP_DOOR_MOVING ) {
+					c += BOT_DOOR_MOVING_COST;
+				}
+			}
+			if ( c < cost[other] ) {
+				cost[other] = c;
+				prev[other] = (short)cur;
+				prevLink[other] = (short)out[k];
 			}
 		}
 	}
@@ -484,7 +572,13 @@ static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 	bot.pathLen = length;
 	for ( int n = to, k = length - 1; n >= 0; n = prev[n], k-- ) {
 		bot.path[k] = n;
+		bot.pathLink[k] = prevLink[n] >= 0 ? prevLink[n] : -1;
+		if ( prevLink[n] <= -10 ) {
+			bot.pathLink[k] = BOT_LINK_START;
+			bot.startLink = botStarts[-10 - prevLink[n]];
+		}
 	}
+	bot.hopAt = -1;
 	return qtrue;
 }
 
@@ -506,7 +600,10 @@ static void Bot_Plan( gentity_t *self ) {
 	}
 	int start = Bot_NearestNode( self, self->currentOrigin, qtrue );
 	if ( start == NODE_NONE ) {
-		start = ( self->waypoint != WAYPOINT_NONE && self->waypoint >= 0 ) ? self->waypoint : Bot_NearestNode( self, self->currentOrigin, qfalse );
+		// off the graph (no clear walk to a waypoint): what can a player do from here to the nearest ones
+		botNumStarts = BotLinks_FromPoint( self, self->currentOrigin, Bot_ForceLevel( self ), botStarts, BOT_MAX_STARTS );
+		start = botNumStarts ? BOT_LINK_START
+			: ( self->waypoint != WAYPOINT_NONE && self->waypoint >= 0 ) ? self->waypoint : Bot_NearestNode( self, self->currentOrigin, qfalse );
 	}
 	bot.goalNode = Bot_NearestNode( self, bot.goal, qfalse );
 	Bot_ScanDoors( self );
@@ -541,6 +638,13 @@ static void Bot_Plan( gentity_t *self ) {
 			return;
 		}
 	}
+	if ( start == BOT_LINK_START && bot.pathLen && bot.pathLink[0] == BOT_LINK_START ) {
+		Bot_Event( "off the waypoints: a %s from here by %.0f %.0f %.0f to waypoint %d first (%d ways measured)",
+			CoopMove_LinkWords( (coopLinkKind_t)bot.startLink.kind ), bot.startLink.takeoff[0], bot.startLink.takeoff[1],
+			bot.startLink.takeoff[2], bot.path[0], botNumStarts );
+	} else if ( start != BOT_LINK_START && bot_debugPlan && bot_debugPlan->integer ) {
+		Bot_Event( "plan from waypoint %d: %d waypoints, first %d", start, bot.pathLen, bot.pathLen ? bot.path[0] : -1 );
+	}
 	if ( bot.goalStatus == BOT_GOAL_BLOCKED && bot.pathLen ) {
 		bot.goalStatus = BOT_GOAL_MOVING;			// the door opened: on we go
 		bot.blockDoorTold = ENTITYNUM_NONE;
@@ -570,14 +674,78 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 	Bot_Plan( self );
 }
 
+// the waypoint at path index k is reached: near it for a graph link; for an extra link also on the ground at its
+// floor (a bot under a ledge it failed to jump onto is not there)
+static qboolean Bot_Reached( gentity_t *self, int k, const vec3_t pos ) {
+	if ( DistanceHorizontalSquared( self->currentOrigin, pos ) >= 40 * 40 ) {
+		return qfalse;
+	}
+	if ( !Bot_PathLink( k ) ) {
+		return (qboolean)( fabs( self->currentOrigin[2] - pos[2] ) < 72 );
+	}
+	if ( self->client->ps.groundEntityNum == ENTITYNUM_NONE ) {
+		return qfalse;
+	}
+	vec3_t top, bottom;
+	const vec3_t mins = { -8, -8, 0 }, maxs = { 8, 8, 1 };
+	VectorSet( top, pos[0], pos[1], pos[2] + 8 );
+	VectorSet( bottom, pos[0], pos[1], pos[2] - 200 );
+	trace_t tr;
+	gi.trace( &tr, top, mins, maxs, bottom, self->s.number, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+	const float floor = tr.fraction < 1.0f && !tr.startsolid ? tr.endpos[2] : pos[2] - 24;
+	return (qboolean)( fabs( self->currentOrigin[2] + self->mins[2] - floor ) < 16 );
+}
+
+static void Bot_HopWords( int k, char *out, size_t size ) {
+	if ( bot.pathLink[k] == BOT_LINK_START ) {
+		Com_sprintf( out, size, "from where it stood to waypoint %d", bot.path[k] );
+	} else {
+		Com_sprintf( out, size, "from waypoint %d to %d", k > 0 ? bot.path[k - 1] : -1, bot.path[k] );
+	}
+}
+
+// the link hop to path index k is over: crossed (ok) or not (why)
+static void Bot_HopDone( int k, qboolean ok, const char *why ) {
+	botLink_t *l = Bot_PathLink( k );
+	if ( !l ) {
+		return;
+	}
+	char words[96];
+	Bot_HopWords( k, words, sizeof( words ) );
+	if ( bot.pathLink[k] != BOT_LINK_START ) {
+		BotLinks_Note( l, ok );
+	}
+	if ( l->needForce ) {
+		Q_strcat( words, sizeof( words ), va( " (Force jump %d)", l->needForce ) );
+	}
+	if ( ok ) {
+		Bot_Event( "took a %s %s", CoopMove_LinkWords( (coopLinkKind_t)l->kind ), words );
+	} else {
+		Bot_Event( "the %s link %s failed (%s)", CoopMove_LinkWords( (coopLinkKind_t)l->kind ), words, why );
+	}
+	bot.hopAt = -1;
+}
+
+// is there an extra link among path[from..to]? Corner cutting never skips one.
+static qboolean Bot_LinkAhead( int from, int to ) {
+	for ( int k = from; k <= to && k < bot.pathLen; k++ ) {
+		if ( bot.pathLink[k] != -1 ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
 // where to steer right now
 static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 	VectorCopy( bot.blockDoor != ENTITYNUM_NONE ? bot.blockStop : bot.goal, out );
 	while ( bot.pathAt < bot.pathLen ) {
 		vec3_t pos;
 		navigator.GetNodePosition( bot.path[bot.pathAt], pos );
-		if ( DistanceHorizontalSquared( self->currentOrigin, pos ) < 40 * 40 && fabs( self->currentOrigin[2] - pos[2] ) < 72 ) {
-			if ( bot.pathAt > 0 ) {
+		if ( Bot_Reached( self, bot.pathAt, pos ) ) {
+			if ( Bot_PathLink( bot.pathAt ) ) {
+				Bot_HopDone( bot.pathAt, qtrue, NULL );
+			} else if ( bot.pathAt > 0 ) {
 				Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], -1 );	// it can be walked after all
 			}
 			bot.pathAt++;		// reached this node
@@ -585,16 +753,46 @@ static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 			continue;
 		}
 		VectorCopy( pos, out );
+		const botLink_t *l = Bot_PathLink( bot.pathAt );
+		if ( l ) {
+			if ( bot.hopAt != bot.pathAt ) {
+				bot.hopAt = bot.pathAt;		// a link hop begins: its clock runs
+				bot.hopStart = level.time;
+				bot.hopStartZ = self->currentOrigin[2];
+				bot.hopPhase = 0;
+			}
+			if ( bot.hopPhase == 0 ) {
+				// first to the takeoff: the edge to jump from, or the point beside the line a crouch or walk goes through
+				vec3_t from;
+				if ( bot.pathLink[bot.pathAt] == BOT_LINK_START || bot.pathAt == 0 ) {
+					VectorCopy( self->currentOrigin, from );
+				} else {
+					navigator.GetNodePosition( bot.path[bot.pathAt - 1], from );
+				}
+				// (a drop's takeoff: the edge, or where a drop beside us lands)
+				const qboolean hasTakeoff = (qboolean)( l->kind == COOP_LINK_JUMP || DistanceHorizontalSquared( l->takeoff, from ) > 8 * 8 );
+				const float near = l->kind == COOP_LINK_DROP ? 8 : 24;		// a drop: on to its spot until we fall
+				if ( !hasTakeoff || DistanceHorizontalSquared( self->currentOrigin, l->takeoff ) < near * near
+					|| ( l->kind == COOP_LINK_DROP && self->currentOrigin[2] < bot.hopStartZ - COOP_MOVE_STEP - 4 ) ) {
+					bot.hopPhase = 1;
+				} else {
+					VectorCopy( l->takeoff, out );
+				}
+			}
+		}
 		break;
 	}
 	if ( bot.pathAt < bot.pathLen && level.time >= bot.nextLookahead ) {
-		// cut corners: whatever later node (or the goal itself) we can already walk to
+		// cut corners: whatever later node (or the goal itself) we can already walk to, never past an extra link
 		bot.nextLookahead = level.time + 250;
-		if ( bot.blockDoor == ENTITYNUM_NONE && Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
+		if ( bot.blockDoor == ENTITYNUM_NONE && !Bot_LinkAhead( bot.pathAt, bot.pathLen - 1 ) && Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
 			bot.pathAt = bot.pathLen;
 			VectorCopy( bot.goal, out );
 		} else {
-			const int last = bot.pathAt + 3 < bot.pathLen - 1 ? bot.pathAt + 3 : bot.pathLen - 1;
+			int last = bot.pathAt + 3 < bot.pathLen - 1 ? bot.pathAt + 3 : bot.pathLen - 1;
+			while ( last > bot.pathAt && Bot_LinkAhead( bot.pathAt, last ) ) {
+				last--;
+			}
 			for ( int k = last; k > bot.pathAt; k-- ) {
 				vec3_t pos;
 				navigator.GetNodePosition( bot.path[k], pos );
@@ -607,6 +805,60 @@ static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 			}
 		}
 	}
+}
+
+// Doing the link hop under way: crouch through, jump at the takeoff (Force jump held until the rise is covered),
+// drop straight on. A hop not done in BOT_HOP_MS has failed: its count goes up and the route is planned again.
+static void Bot_PerformHop( gentity_t *self ) {
+	const qboolean active = (qboolean)( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen );
+	const botLink_t *hop = active ? Bot_PathLink( bot.hopAt ) : NULL;
+	if ( !hop ) {
+		// crouch from 64 units before a crouch link begins
+		const botLink_t *next = Bot_PathLink( bot.pathAt + 1 );
+		if ( next && next->kind == COOP_LINK_CROUCH && bot.pathAt < bot.pathLen ) {
+			vec3_t pos;
+			navigator.GetNodePosition( bot.path[bot.pathAt], pos );
+			if ( DistanceHorizontalSquared( self->currentOrigin, pos ) < 64 * 64 ) {
+				bot.crouchUntil = level.time + 100;
+			}
+		}
+		return;
+	}
+	if ( level.time - bot.hopStart > BOT_HOP_MS ) {
+		Bot_HopDone( bot.hopAt, qfalse, "not there after 5 s" );
+		Bot_Plan( self );
+		return;
+	}
+	bot.strafeUntil = 0;						// no sliding off the edge or out of the low door
+	if ( hop->kind != COOP_LINK_WALK ) {
+		bot.faceMoveUntil = level.time + 300;	// look where we go: the jump goes the way we run
+	}
+	switch ( hop->kind ) {
+	case COOP_LINK_CROUCH:
+		bot.crouchUntil = level.time + 100;
+		break;
+	case COOP_LINK_JUMP:
+		if ( bot.hopPhase == 1 && self->client->ps.groundEntityNum != ENTITYNUM_NONE ) {
+			bot.jumpUntil = level.time + ( hop->needForce ? 1500 : 200 );
+			bot.hopPhase = 2;
+		} else if ( bot.hopPhase == 2 && hop->needForce ) {
+			vec3_t far;
+			navigator.GetNodePosition( bot.path[bot.hopAt], far );
+			if ( self->currentOrigin[2] >= far[2] + 8 || ( self->client->ps.velocity[2] < 0 && level.time > bot.jumpUntil - 1300 ) ) {
+				bot.jumpUntil = 0;				// high enough, or on the way down: let go
+			}
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+// Near a precise stop (a route's radius of 24 or less: a code wheel, a switch) the bot presses nothing by itself:
+// the route's own use step presses there, and a stray press turns a wheel or a switch it did not mean to.
+static qboolean Bot_NoAutoUse( const gentity_t *self ) {
+	return (qboolean)( bot.goalStatus == BOT_GOAL_MOVING && bot.goalRadius <= 24
+		&& DistanceSquared( self->currentOrigin, bot.goal ) < 96 * 96 );
 }
 
 // what stands in the way two steps ahead; presses use on doors and switches-in-the-way
@@ -656,7 +908,7 @@ static void Bot_ProbeAhead( gentity_t *self, const vec3_t moveDir ) {
 		if ( !Q_stricmp( hit->classname, "func_breakable" ) || ( !Q_stricmp( hit->classname, "func_door" ) && hit->takedamage && hit->health > 0 ) ) {
 			bot.tapButtons[2] = BUTTON_ATTACK;		// shoot what breaks
 			bot.tapUntil[2] = level.time + 400;
-		} else if ( ( level.time / 600 ) & 1 ) {
+		} else if ( ( ( level.time / 600 ) & 1 ) && !Bot_NoAutoUse( self ) ) {
 			bot.tapButtons[3] = BUTTON_USE;
 			bot.tapUntil[3] = level.time + 200;
 		}
@@ -780,6 +1032,9 @@ static void Bot_Think( void ) {
 		}
 		bot.stallSince = bot.progressTime = level.time;
 	} else if ( self->health <= 0 ) {
+		if ( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ) {
+			Bot_HopDone( bot.hopAt, qfalse, "died on the way" );
+		}
 		if ( bot_deadPress->integer && ( level.time / 400 ) % 2 ) {
 			buttons |= BUTTON_ATTACK;		// respawn / continue
 		}
@@ -796,8 +1051,14 @@ static void Bot_Think( void ) {
 		const qboolean saber = (qboolean)( gun == WP_SABER || client->ps.weapon == WP_SABER );
 		// Stand and fight for a while (walking spoils the aim), then press on while shooting: an enemy we
 		// cannot kill from here must not hold the bot forever. With the saber we close in instead.
+		// a link hop under way (at the takeoff, in the air, dropping) is not stopped for a fight
+		const qboolean inHop = (qboolean)( bot.goalStatus == BOT_GOAL_MOVING && bot.hopAt >= 0 && bot.hopAt == bot.pathAt
+			&& bot.hopPhase >= 1 );
 		const qboolean holdGround = (qboolean)( bot.enemy != ENTITYNUM_NONE && !saber && enemyDist < 900
-			&& level.time - bot.fightSince < 7000 );
+			&& level.time - bot.fightSince < 7000 && !inHop );
+		if ( holdGround && bot.hopAt >= 0 ) {
+			bot.hopStart += level.time - bot.hopStart > 0 ? 50 : 0;		// fighting stops the hop's clock (frames are 50 ms)
+		}
 
 		// moving
 		vec3_t moveDir = { 0, 0, 0 };
@@ -827,6 +1088,7 @@ static void Bot_Think( void ) {
 				moveDir[2] = 0;
 				VectorNormalize( moveDir );
 				moving = qtrue;
+				Bot_PerformHop( self );
 				if ( level.time >= bot.nextProbe ) {
 					bot.nextProbe = level.time + 200;
 					Bot_ProbeAhead( self, moveDir );
@@ -840,7 +1102,9 @@ static void Bot_Think( void ) {
 						const int stalled = level.time - bot.stallSince;
 						bot.stallStep++;
 						if ( stalled > 9000 ) {
-							if ( bot.pathAt > 0 && bot.pathAt < bot.pathLen ) {
+							if ( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ) {
+								Bot_HopDone( bot.hopAt, qfalse, "stuck" );
+							} else if ( bot.pathAt > 0 && bot.pathAt < bot.pathLen ) {
 								Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], 2 );
 							}
 							bot.goalStatus = BOT_GOAL_STUCK;
@@ -866,12 +1130,14 @@ static void Bot_Think( void ) {
 							bot.strafeUntil = level.time + 600;
 						} else if ( bot.stallStep % 4 == 2 ) {
 							bot.faceMoveUntil = level.time + 500;				// a door or a switch in the way
-							bot.tapButtons[3] = BUTTON_USE;
+							bot.tapButtons[3] = Bot_NoAutoUse( self ) ? 0 : BUTTON_USE;
 							bot.tapUntil[3] = level.time + 200;
 						} else if ( bot.stallStep % 4 == 3 ) {
 							bot.jumpUntil = level.time + 250;					// something low
 						} else if ( level.time >= bot.nextPlan ) {
-							if ( bot.pathAt > 0 && bot.pathAt < bot.pathLen ) {
+							if ( bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ) {
+								Bot_HopDone( bot.hopAt, qfalse, "stalled" );		// the extra link counts its own failures
+							} else if ( bot.pathAt > 0 && bot.pathAt < bot.pathLen ) {
 								Bot_NoteLink( bot.path[bot.pathAt - 1], bot.path[bot.pathAt], 1 );	// a full ladder did not get us across
 							}
 							Bot_Plan( self );									// we were pushed off the route
@@ -1169,6 +1435,13 @@ static void Bot_WriteState( void ) {
 		}
 	}
 	fprintf( f, "}" );
+	{
+		const botLink_t *hop = bot.goalStatus == BOT_GOAL_MOVING && bot.hopAt >= 0 && bot.hopAt == bot.pathAt ? Bot_PathLink( bot.hopAt ) : NULL;
+		if ( hop && hop->kind != COOP_LINK_WALK ) {
+			fprintf( f, ",\"hop\":{\"kind\":\"%s\",\"from\":%d,\"to\":%d}", CoopMove_LinkWords( (coopLinkKind_t)hop->kind ),
+				bot.pathLink[bot.hopAt] == BOT_LINK_START || bot.hopAt == 0 ? -1 : bot.path[bot.hopAt - 1], bot.path[bot.hopAt] );
+		}
+	}
 	BotLinks_Build( self );
 	fprintf( f, ",\"links\":{\"count\":%d,\"pieces\":[%d,%d]}", BotLinks_Num(), BotLinks_Pieces( qfalse, 0 ),
 		BotLinks_Pieces( qtrue, client->ps.forcePowerLevel[FP_LEVITATION] ) );
@@ -1313,7 +1586,8 @@ void G_CoopBotLinks_f( void ) {
 	BotLinks_Write( f );
 	fclose( f );
 	if ( gi.argc() > 3 ) {
-		BotLinks_Probe( &g_entities[0], atoi( gi.argv( 2 ) ), atoi( gi.argv( 3 ) ) );		// bot_links <file> <a> <b>
+		// bot_links <file> <a> <b>; <a> "here": from where this player stands
+		BotLinks_Probe( &g_entities[0], Q_stricmp( gi.argv( 2 ), "here" ) ? atoi( gi.argv( 2 ) ) : -1, atoi( gi.argv( 3 ) ) );
 	}
 	gi.Printf( "BOT: wrote %d links to %s\n", BotLinks_Num(), gi.argv( 1 ) );
 }
