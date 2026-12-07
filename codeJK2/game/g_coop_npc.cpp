@@ -495,8 +495,9 @@ static void G_CoopSendHex( int num, const byte *data, int len ) {
 	}
 }
 
-// the owner hands an NPC to the partner; it stays frozen here until "npctaken"
-void G_CoopGiveNpc( gentity_t *ent ) {
+// the owner hands an NPC to the partner; it stays frozen here until "npctaken". dying: it comes to die
+// ("npcdie" follows), so a full partner takes it all the same (it needs no goal or blade).
+static void G_CoopGiveNpcAs( gentity_t *ent, qboolean dying ) {
 	const int num = ent->s.number;
 	if ( !G_CoopPartnerInWorld() || !G_CoopOwnsEnt( ent ) || g_coopMig[num] != COOP_MIG_NONE || !ent->NPC || !ent->client ) {
 		return;
@@ -506,9 +507,13 @@ void G_CoopGiveNpc( gentity_t *ent ) {
 	G_CoopSendHex( num, (const byte *)&st, sizeof( st ) );
 	char timers[900];
 	TIMER_Export( num, timers, sizeof( timers ) );
-	G_CoopSend( "npcgive %d %d \"%s\"", G_CoopWireNum( num ), (int)sizeof( st ), timers );
+	G_CoopSend( "npcgive %d %d \"%s\" %d", G_CoopWireNum( num ), (int)sizeof( st ), timers, dying ? 1 : 0 );
 	g_coopMig[num] = COOP_MIG_GIVING;
 	g_coopMigTime[num] = level.time;
+}
+
+void G_CoopGiveNpc( gentity_t *ent ) {
+	G_CoopGiveNpcAs( ent, qfalse );
 }
 
 static void G_CoopCmd_NpcState( void ) {
@@ -542,7 +547,8 @@ static void G_CoopCmd_NpcGive( void ) {
 		return;
 	}
 	g_coopRxNum = -1;
-	if ( !G_CoopNpcOwnGoal( ent ) && !G_CoopFreeSlots( 2 ) ) {
+	const qboolean dying = (qboolean)( atoi( gi.argv( 5 ) ) != 0 );		// G_CoopGiveNpcAs
+	if ( !dying && !G_CoopNpcOwnGoal( ent ) && !G_CoopFreeSlots( 2 ) ) {
 		// no room for its goal entity (and blade): the AI needs one, the giver keeps it
 		gi.Printf( "COOP: npc %d not taken, no free entity for its goal\n", num );
 		G_CoopSend( "npctaken %d 0", G_CoopWireNum( num ) );
@@ -727,7 +733,7 @@ qboolean G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t 
 	}
 	const int num = self->s.number;
 	if ( g_coopMig[num] == COOP_MIG_NONE ) {
-		G_CoopGiveNpc( self );
+		G_CoopGiveNpcAs( self, qtrue );
 	}
 	if ( g_coopMig[num] != COOP_MIG_GIVING ) {
 		return qfalse;
