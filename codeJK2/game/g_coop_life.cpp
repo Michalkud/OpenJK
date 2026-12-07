@@ -43,6 +43,7 @@ static byte		g_coopDeathFailed[MAX_MISSION_OBJ];	// pending objectives our playe
 static int		g_coopNoSpotSince;		// the respawn has been waiting for a free spot next to the partner since
 static qboolean	g_coopOnto;				// G_CoopRevive: onto the partner, not next to it
 static qboolean	g_coopRevivedOnto;		// our last revive was onto the partner (until the next one)
+static int		g_coopLastReviveAt;		// level.time of our last revive, 0 none (kept after the judgement)
 
 #define COOP_NO_SPOT_MS		3000		// then onto the partner: a scripted ride or a tight corridor may never free a spot
 
@@ -75,10 +76,13 @@ static int			g_coopDangerNext;
 #define COOP_BAD_SPOT_HEIGHT	48.0f	// and this close in height (a partner mid-jump looks from higher up)
 #define COOP_BAD_SPOT_LIFE		120000	// then the spot may be tried again: the world changes (a ramp, a fire that went out)
 #define COOP_WORLD_DEATH_MS		500		// the world hurt us this close to the death: the world killed us
+#define COOP_ONTO_HOLD_MS		20000	// a revive onto the partner died there: the next one waits this long at most for it to
+										// move (the supervisor calls a player dead for 60 s a bug, a bot at its goal never moves)
 typedef struct {
 	vec3_t		org;
 	int			time;					// level.time it was barred
 	qboolean	used;
+	qboolean	onto;					// barred by a revive onto the partner (only these hold the next revive back)
 } coopBadSpot_t;
 static coopBadSpot_t	g_coopBadSpot[COOP_BAD_SPOTS];
 static int			g_coopBadSpotNext;
@@ -90,6 +94,8 @@ static int			g_coopWorldHitTime;	// level.time the world (not a character) last 
 static qboolean		g_coopWasAlive;
 static vec3_t		g_coopPartnerGround;	// where the partner last stood on the ground
 static qboolean		g_coopPartnerGroundSet;
+static qboolean		g_coopPartnerOnGround;	// it stands on the ground this frame
+static int			g_coopReviveTeleport;	// our EF_TELEPORT_BIT right after the revive: a change is a teleport since
 #define COOP_PARTNER_GROUND_NEAR	256.0f	// further from it than this: the partner was moved, not jumping
 
 // A pit kills at its bottom, but the danger is where we fell from: our last place on the ground
@@ -113,6 +119,8 @@ void G_CoopLifeInit( void ) {
 	g_coopNoSpotSince = 0;
 	g_coopOnto = qfalse;
 	g_coopRevivedOnto = qfalse;
+	g_coopLastReviveAt = 0;
+	g_coopPartnerOnGround = qfalse;
 	g_coopThrowKnown = -1;
 	g_coopNearPending = qfalse;
 	memset( g_coopDanger, 0, sizeof( g_coopDanger ) );
@@ -177,6 +185,8 @@ static qboolean G_CoopAddDanger( const vec3_t org, qboolean edge ) {
 	return qtrue;
 }
 
+static qboolean G_CoopSpotsMatch( const vec3_t a, const vec3_t b );
+
 void G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const gentity_t *attacker, int mod ) {
 	if ( g_coopMode == COOP_MODE_SOLO || targ->s.number != 0 || mod == MOD_CRUSH
 		|| G_CoopIsCharacter( attacker ) || G_CoopIsCharacter( inflictor ) ) {
@@ -189,7 +199,9 @@ void G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const 
 		if ( inflictor && inflictor->classname && !Q_stricmp( inflictor->classname, "trigger_hurt" ) ) {
 			// not after a revive onto the partner: that edge is the partner's own place, which keeps the spots
 			// next to it barred for good if every fall from there renews it
-			if ( !g_coopFallTime && g_coopLastGroundSet && !g_coopRevivedOnto && G_CoopAddDanger( g_coopLastGround, qtrue ) ) {
+			const qboolean ontoEdge = (qboolean)( g_coopRevivedOnto && g_coopLastReviveAt && level.time >= g_coopLastReviveAt
+				&& level.time - g_coopLastReviveAt < COOP_BAD_SPOT_MS && g_coopLastGroundSet && G_CoopSpotsMatch( g_coopLastGround, g_coopReviveSpot ) );
+			if ( !g_coopFallTime && g_coopLastGroundSet && !ontoEdge && G_CoopAddDanger( g_coopLastGround, qtrue ) ) {
 				gi.Printf( "COOP: fell into a pit from (%.0f %.0f %.0f), placing us keeps away from there\n",
 					g_coopLastGround[0], g_coopLastGround[1], g_coopLastGround[2] );
 			}
@@ -211,6 +223,10 @@ static void G_CoopTrackGround( const gentity_t *self ) {
 		VectorCopy( self->currentOrigin, g_coopDiedOrg );
 	}
 	g_coopWasAlive = alive;
+	if ( alive && g_coopReviveTime && ( self->client->ps.eFlags & EF_TELEPORT_BIT ) != g_coopReviveTeleport ) {
+		g_coopReviveTime = 0;		// teleported since the revive (setviewpos, a script): its spot is not what kills us now
+		gi.Printf( "COOP: moved away by a teleport after the revive, its spot is not judged\n" );
+	}
 	if ( !alive || self->client->ps.groundEntityNum == ENTITYNUM_NONE ) {
 		return;
 	}
@@ -229,6 +245,7 @@ static qboolean G_CoopSpotsMatch( const vec3_t a, const vec3_t b ) {
 
 // G_CoopLifeFrame: where the partner last stood on the ground (a revive onto it goes there, not into the air)
 static void G_CoopTrackPartnerGround( void ) {
+	g_coopPartnerOnGround = qfalse;
 	const gentity_t *partner = G_PlayerNum( 1 );
 	if ( !partner || !partner->inuse || partner->health <= 0 || !G_CoopPartnerInWorld() ) {
 		return;
@@ -243,6 +260,7 @@ static void G_CoopTrackPartnerGround( void ) {
 	}
 	VectorCopy( partner->currentOrigin, g_coopPartnerGround );
 	g_coopPartnerGroundSet = qtrue;
+	g_coopPartnerOnGround = qtrue;
 }
 
 // the partner's place to put us onto: where it last stood if that is near org (a jump, a fall), else org
@@ -259,6 +277,22 @@ qboolean G_CoopBadSpot( const vec3_t spot ) {
 	for ( int i = 0; i < COOP_BAD_SPOTS; i++ ) {
 		const coopBadSpot_t *b = &g_coopBadSpot[i];
 		if ( b->used && b->time <= level.time && level.time - b->time < COOP_BAD_SPOT_LIFE && G_CoopSpotsMatch( b->org, spot ) ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+// G_CoopRespawnThink, no free spot: wait before a revive onto the partner? Only when a revive onto it died right there
+// in the last COOP_ONTO_HOLD_MS and the partner does not stand there now: a revive onto a partner standing alive on
+// that ground lands on its floor, and a death there is our own walk off it
+static qboolean G_CoopOntoHold( const gentity_t *partner, const vec3_t onto ) {
+	if ( g_coopPartnerOnGround && G_CoopSpotsMatch( partner->currentOrigin, onto ) ) {
+		return qfalse;
+	}
+	for ( int i = 0; i < COOP_BAD_SPOTS; i++ ) {
+		const coopBadSpot_t *b = &g_coopBadSpot[i];
+		if ( b->used && b->onto && b->time <= level.time && level.time - b->time < COOP_ONTO_HOLD_MS && G_CoopSpotsMatch( b->org, onto ) ) {
 			return qtrue;
 		}
 	}
@@ -292,6 +326,7 @@ static void G_CoopNoteReviveDeath( void ) {
 	VectorCopy( g_coopReviveSpot, b->org );
 	b->time = level.time;
 	b->used = qtrue;
+	b->onto = g_coopRevivedOnto;
 	gi.Printf( "COOP: the world killed us %.1f s after the revive at (%.0f %.0f %.0f), right there: no revive goes there for %d s\n",
 		lived / 1000.0f, g_coopReviveSpot[0], g_coopReviveSpot[1], g_coopReviveSpot[2], COOP_BAD_SPOT_LIFE / 1000 );
 }
@@ -416,7 +451,9 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	G_CoopTeleportNear( ent, near );
 	g_coopShieldUntil = level.time + COOP_RESPAWN_SHIELD_MS;
 	g_coopReviveTime = level.time;		// onto the partner too: a revive there that dies at once must not repeat
+	g_coopLastReviveAt = level.time;
 	g_coopRevivedOnto = g_coopOnto;
+	g_coopReviveTeleport = cl->ps.eFlags & EF_TELEPORT_BIT;
 	VectorCopy( ent->currentOrigin, g_coopReviveSpot );
 	VectorCopy( ent->currentOrigin, g_coopLastGround );	// a fall from here starts here, not where the body lies
 	g_coopLastGroundSet = qtrue;
@@ -479,14 +516,14 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 		// a revive onto the partner was just killed, we wait for the partner to move (or the bar to run out)
 		vec3_t onto;
 		G_CoopPartnerGround( partner->currentOrigin, onto );
-		const qboolean ontoBad = G_CoopBadSpot( onto );
+		const qboolean ontoBad = G_CoopOntoHold( partner, onto );
 		if ( level.time - g_coopNoSpotSince < COOP_NO_SPOT_MS || G_CoopNearDangerOf( partner->currentOrigin, qfalse ) || ontoBad ) {
 			if ( g_coopLastCountdown != ( ontoBad ? -2 : 0 ) ) {
 				g_coopLastCountdown = ontoBad ? -2 : 0;
 				G_CoopCenterPrint( "Ceka se, az bude partner na bezpecnem miste" );
 				gi.Printf( "COOP: respawn waits: no free spot next to the partner (%.0f %.0f %.0f)%s\n",
 					partner->currentOrigin[0], partner->currentOrigin[1], partner->currentOrigin[2],
-					ontoBad ? ", and a revive onto it just died there: until it moves" : "" );
+					ontoBad ? ", and a revive onto it just died there: until it moves (20 s at most)" : "" );
 			}
 			return qtrue;
 		}
