@@ -1057,6 +1057,15 @@ static void Bot_WriteState( void ) {
 		self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
 		client->ps.viewangles[PITCH], client->ps.viewangles[YAW],
 		self->health, client->ps.stats[STAT_ARMOR], client->ps.weapon, self->waypoint, client->noclip ? 1 : 0 );
+	fprintf( f, ",\"weapons\":%d,\"ammo\":[", client->ps.stats[STAT_WEAPONS] );		// what we carry (coop_testLoadout checks)
+	for ( int i = 0; i < AMMO_MAX; i++ ) {
+		fprintf( f, "%s%d", i ? "," : "", client->ps.ammo[i] );
+	}
+	fprintf( f, "],\"force\":[" );
+	for ( int i = 0; i < NUM_FORCE_POWERS; i++ ) {
+		fprintf( f, "%s%d", i ? "," : "", client->ps.forcePowerLevel[i] );
+	}
+	fprintf( f, "],\"saberStyle\":%d", client->ps.saberAnimLevel );
 	fprintf( f, ",\"goal\":{\"status\":\"%s\",\"point\":[%.0f,%.0f,%.0f],\"dist\":%.0f,\"how\":\"%s\",\"hops\":%d,\"age\":%d}",
 		botGoalNames[bot.goalStatus], bot.goal[0], bot.goal[1], bot.goal[2],
 		bot.goalStatus ? Distance( self->currentOrigin, bot.goal ) : 0.0f, bot.how, bot.hops,
