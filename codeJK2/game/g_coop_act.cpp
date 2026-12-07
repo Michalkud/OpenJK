@@ -252,7 +252,7 @@ static void G_CoopCmd_Pickup( void ) {
 	gi.Printf( "COOP: picked up %s (the partner decided)\n", tmp.item->classname );
 	G_ItemPickupInto( &tmp, player );
 	G_CoopP2Restrict( player );
-	const gentity_t *item = G_CoopLocalEnt( gi.argv( 7 ), qfalse );	// a replica of a dropped item has no ->item
+	const gentity_t *item = G_CoopLocalEnt( gi.argv( 7 ), qfalse );	// our replica of the partner's item
 	if ( item && item->s.number >= MAX_CLIENTS && tmp.item->giType == IT_WEAPON ) {
 		g_coopItemTaken[item->s.number] |= 1 << g_coopMode;	// the weapon stays for the partner only
 		g_coopLastDropped = item->s.number;
