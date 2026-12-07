@@ -157,8 +157,8 @@ static void G_CoopNpcMakeSaber( gentity_t *ent ) {
 static qboolean G_CoopNpcWantsSaber( gentity_t *ent ) {
 	gclient_t *cl = ent->client;
 	const int n = cl ? cl->ps.saberEntityNum : 0;
-	if ( !cl || G_CoopOwnSaber( ent ) ) {
-		return qfalse;	// ours already
+	if ( !cl || ent->health <= 0 || G_CoopOwnSaber( ent ) ) {
+		return qfalse;	// dead (player_die, dismemberment, WP_SaberUpdate set ENTITYNUM_NONE), or ours already
 	}
 	// a blade number (WP_SaberUpdate skips the others), or a saber in the hand whose blade a takeover or a full
 	// map took (G_CoopNpcLocalLost, G_CoopNpcMakeSaber)
@@ -166,6 +166,13 @@ static qboolean G_CoopNpcWantsSaber( gentity_t *ent ) {
 }
 
 static void G_CoopNpcTakeSaber( gentity_t *ent ) {
+	gclient_t *cl = ent->client;
+	if ( cl && ent->health <= 0 && g_coopMode != COOP_MODE_SOLO && !G_CoopOwnSaber( ent ) ) {
+		// dead: no blade made, and a number from the partner names its slot, here an unrelated entity that
+		// player_die and NPC_RemoveBody would free
+		cl->ps.saberEntityNum = ENTITYNUM_NONE;
+		return;
+	}
 	if ( G_CoopNpcWantsSaber( ent ) ) {
 		G_CoopNpcMakeSaber( ent );
 	}
@@ -308,6 +315,9 @@ qboolean G_CoopMayFreeSaber( const gentity_t *owner, int saberNum ) {
 
 // a loaded save: a guest-run NPC was saved with the guest's slot as its saber (G_CoopSaveEnt)
 void G_CoopNpcLoadedSabers( void ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;		// SP's own save has the NPCs' blades (G_CoopNpcWantsSaber would make one for a dead saber user)
+	}
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		gentity_t *ent = &g_entities[i];
 		if ( ent->inuse && ent->NPC && ent->client && G_CoopOwnsEnt( ent ) ) {
