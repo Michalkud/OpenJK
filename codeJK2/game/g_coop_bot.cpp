@@ -404,13 +404,15 @@ static qboolean Bot_FloorUnder( gentity_t *self, const vec3_t at, float *z ) {
 	return (qboolean)( tr.startsolid || tr.fraction < 1.0f );
 }
 
-// a pit along the way from the bot through way[0..ways-1] (CoopMove_PitAhead). A wall or a railing on the way ends
-// the look there: a walk does not get past it.
+// a pit along the way from the bot through way[0..ways-1] (CoopMove_PitAhead), walked at the floor's height: the
+// way's points give the direction only (a steer point may be a lift's top far above). A wall or a railing on the way
+// ends the look there: a walk does not get past it.
 static qboolean Bot_PitAlong( gentity_t *self, const vec3_t *way, int ways ) {
 	int has[BOT_PIT_SAMPLES];
 	float z[BOT_PIT_SAMPLES];
 	int n = 0;
 	has[n] = Bot_FloorUnder( self, self->currentOrigin, &z[n] );
+	float floor = has[n] ? z[n] : self->currentOrigin[2] + playerMins[2];
 	n++;
 	vec3_t from, mins;
 	VectorCopy( self->currentOrigin, from );
@@ -418,25 +420,31 @@ static qboolean Bot_PitAlong( gentity_t *self, const vec3_t *way, int ways ) {
 	mins[2] += COOP_MOVE_STEP;
 	float walked = 0;
 	for ( int w = 0; w < ways && n < BOT_PIT_SAMPLES && walked < BOT_PIT_LOOK; w++ ) {
-		const float len = (float)sqrt( DistanceHorizontalSquared( from, way[w] ) );
+		vec3_t to;
+		VectorSet( to, way[w][0], way[w][1], from[2] );
+		const float len = (float)sqrt( DistanceHorizontalSquared( from, to ) );
 		if ( len < 1 ) {
 			continue;
 		}
 		trace_t tr;
-		gi.trace( &tr, from, mins, playerMaxs, way[w], self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+		gi.trace( &tr, from, mins, playerMaxs, to, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
 		const float reach = tr.startsolid ? 0 : tr.fraction * len;
 		while ( n < BOT_PIT_SAMPLES && n * BOT_PIT_SPACING - walked <= reach && n * BOT_PIT_SPACING <= BOT_PIT_LOOK ) {
 			vec3_t at;
-			VectorSubtract( way[w], from, at );
+			VectorSubtract( to, from, at );
 			VectorMA( from, ( n * BOT_PIT_SPACING - walked ) / len, at, at );
+			at[2] = floor - playerMins[2] + COOP_MOVE_STEP;		// a step above the last floor: stairs up and down
 			has[n] = Bot_FloorUnder( self, at, &z[n] );
+			if ( has[n] ) {
+				floor = z[n];
+			}
 			n++;
 		}
 		if ( reach < len - 1 ) {
 			break;						// a wall or a railing: no further
 		}
 		walked += len;
-		VectorCopy( way[w], from );
+		VectorCopy( to, from );
 	}
 	return (qboolean)CoopMove_PitAhead( has, z, n, BOT_PIT_SPACING, BOT_PIT_WITHIN );
 }
