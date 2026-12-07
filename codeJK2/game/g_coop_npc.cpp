@@ -133,6 +133,40 @@ static void G_CoopNpcTakeSaber( gentity_t *ent ) {
 	}
 }
 
+// ---------------------------------------------------------------- goal entity
+
+// the per-NPC goal entity of this machine (NPC_SetMoveGoal moves it), made as NPC_Spawn_Go makes it
+static gentity_t *G_CoopNpcNewGoal( gentity_t *ent ) {
+	gentity_t *goal = G_Spawn();
+	goal->classname = "NPC_goal";
+	goal->owner = ent;
+	goal->svFlags |= SVF_NOCLIENT;
+	return goal;
+}
+
+// ent->NPC->tempGoal, when it is this machine's goal entity of ent and still there
+static gentity_t *G_CoopNpcOwnGoal( gentity_t *ent ) {
+	gentity_t *goal = ent->NPC ? ent->NPC->tempGoal : NULL;
+	// (never sent, SVF_NOCLIENT: no partner entity in the slot is an NPC_goal)
+	return ( goal && goal != ent && goal->inuse && goal->owner == ent && goal->classname
+		&& !Q_stricmp( goal->classname, "NPC_goal" ) ) ? goal : NULL;
+}
+
+// a replica NPC is freed here (G_Coop_FreeEntity, a mismatch): its goal entity goes too. SP frees the goal in
+// the death code (and Q3_Remove), but an NPC this machine ran and handed back keeps the goal it made
+// (G_CoopNpcUnpack) while it is a replica, and a replica never dies here: the owner's death frees only the
+// owner's goal. One goal stayed for good per NPC this machine ever ran.
+void G_CoopNpcFreed( gentity_t *ent ) {
+	if ( g_coopMode == COOP_MODE_SOLO || !ent->NPC ) {
+		return;
+	}
+	gentity_t *goal = G_CoopNpcOwnGoal( ent );
+	ent->NPC->tempGoal = NULL;
+	if ( goal ) {
+		G_FreeEntity( goal );
+	}
+}
+
 // a loaded save: a guest-run NPC was saved with the guest's slot as its saber (G_CoopSaveEnt)
 void G_CoopNpcLoadedSabers( void ) {
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
@@ -251,10 +285,7 @@ static void G_CoopNpcUnpack( gentity_t *ent, const coopNpcState_t *st ) {
 	}
 	n->group = NULL;
 	if ( !ownGoal ) {
-		ownGoal = G_Spawn();
-		ownGoal->classname = "NPC_goal";
-		ownGoal->owner = ent;
-		ownGoal->svFlags |= SVF_NOCLIENT;
+		ownGoal = G_CoopNpcNewGoal( ent );
 	}
 	n->tempGoal = ownGoal;
 	if ( senderGoal ) {
