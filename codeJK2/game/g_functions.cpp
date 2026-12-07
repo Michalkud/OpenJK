@@ -392,6 +392,10 @@ void GEntity_DieFunc(gentity_t *self, gentity_t *inflictor, gentity_t *attacker,
 	{//coop: a guest NPC dies on the host, where its scripts and counters run (design 6)
 		return;
 	}
+	if ( G_CoopNpcDeathToOwner( self, inflictor, attacker, damage, mod, dFlags, hitLoc ) )
+	{//coop: the host killed an NPC the guest runs: it comes home, then dies once
+		return;
+	}
 
 	switch (self->e_DieFunc)
 	{

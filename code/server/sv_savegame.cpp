@@ -1161,6 +1161,13 @@ qboolean SG_GameAllowedToSaveHere(qboolean inCamera)
 
 qboolean SG_WriteSavegame(const char *psPathlessBaseName, qboolean qbAutosave)
 {
+#ifdef JK2_MODE
+	if ( ge && ge->Coop_BeforeSave )
+	{// coop: deaths the host kept for NPCs the guest runs happen before the save check and any write (portals,
+	 // configstrings, entities); inert in solo and on the guest
+		ge->Coop_BeforeSave();
+	}
+#endif
 	if (!qbAutosave && !SG_GameAllowedToSaveHere(qfalse))	//full check
 		return qfalse;	// this prevents people saving via quick-save now during cinematics
 

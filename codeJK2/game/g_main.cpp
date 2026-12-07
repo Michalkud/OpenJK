@@ -816,6 +816,7 @@ extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI( game_import_t *import ) {
 	globals.Coop_FreeEntity = G_Coop_FreeEntity;
 	globals.Coop_GameCommand = G_Coop_GameCommand;
 	globals.Bot_UserCmd = G_Coop_BotUserCmd;
+	globals.Coop_BeforeSave = G_CoopNpcBeforeSave;
 //	globals.PrintEntClassname = PrintEntClassname;
 
 //	globals.ValidateAnimRange = PM_ValidateAnimRange;
