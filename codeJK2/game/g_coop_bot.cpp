@@ -23,7 +23,7 @@ extern bool		in_camera;
 extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
-static cvar_t	*bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
+static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
 
 #define BOT_GOAL_NONE		0
 #define BOT_GOAL_MOVING		1
@@ -127,6 +127,31 @@ static qboolean Bot_LinkClosed( int from, int to ) {
 	return (qboolean)( i >= 0 && botBadLinks[i].count >= 10 && level.time - botBadLinks[i].stuckTime < BOT_LINK_CLOSED_MS );
 }
 
+// where our hits land on the target's body (0 feet .. 1 top of its box), per weapon: measuring the aim
+static int botHits[WP_NUM_WEAPONS][4];		// legs (< .45), body, head (> .8), shots fired
+
+void G_CoopBotNoteShot( const gentity_t *ent ) {
+	if ( bot_enable && bot_enable->integer && ent == &g_entities[0] && ent->client
+		&& ent->client->ps.weapon >= 0 && ent->client->ps.weapon < WP_NUM_WEAPONS ) {
+		botHits[ent->client->ps.weapon][3]++;
+	}
+}
+
+void G_CoopBotNoteHit( const gentity_t *targ, const gentity_t *attacker, const vec3_t point ) {
+	if ( !bot_enable || !bot_enable->integer || attacker != &g_entities[0] || !targ || !targ->client || targ == attacker || !point ) {
+		return;
+	}
+	const float height = targ->absmax[2] - targ->absmin[2];
+	if ( height < 8 ) {
+		return;
+	}
+	const float at = ( point[2] - targ->absmin[2] ) / height;
+	const int weapon = attacker->client ? attacker->client->ps.weapon : 0;
+	if ( weapon >= 0 && weapon < WP_NUM_WEAPONS ) {
+		botHits[weapon][at < 0.45f ? 0 : at > 0.8f ? 2 : 1]++;
+	}
+}
+
 static void Bot_Event( const char *fmt, ... ) {
 	va_list ap;
 	va_start( ap, fmt );
@@ -138,7 +163,8 @@ static void Bot_Event( const char *fmt, ... ) {
 void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
 	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );
-	bot_navCosts = gi.cvar( "bot_navCosts", "1", 0 );		// 0: links cost their length only (to compare)		// 0: a dead bot waits (no SP reload), for coop revive tests
+	bot_navCosts = gi.cvar( "bot_navCosts", "1", 0 );
+	bot_aim = gi.cvar( "bot_aim", "1", 0 );		// 0: the first aim (eye to belt, fire within 5 degrees), to compare		// 0: links cost their length only (to compare)		// 0: a dead bot waits (no SP reload), for coop revive tests
 	bot_stateFile = gi.cvar( "bot_stateFile", "", 0 );
 	bot_stateMsec = gi.cvar( "bot_stateMsec", "250", 0 );
 	bot_cmdFile = gi.cvar( "bot_cmdFile", "", 0 );
@@ -152,6 +178,7 @@ void G_CoopBotInit( void ) {
 	bot.fightEnemy = ENTITYNUM_NONE;
 	botNumBadLinks = 0;
 	botLinksLoaded = qfalse;
+	memset( botHits, 0, sizeof( botHits ) );
 }
 
 static qboolean Bot_On( void ) {
@@ -489,6 +516,31 @@ static int Bot_PickEnemy( gentity_t *self, float *distOut ) {
 
 // ---------------------------------------------------------------- the frame
 
+extern void CalcMuzzlePoint( gentity_t *const ent, vec3_t forward, vec3_t right, vec3_t up, vec3_t muzzlePoint, float lead_in );
+
+// How fast this weapon's main shot flies (0: instant or melee): to lead a moving target
+static float Bot_ShotSpeed( int weapon ) {
+	switch ( weapon ) {
+	case WP_BRYAR_PISTOL:	return BRYAR_PISTOL_VEL;
+	case WP_BLASTER:		return BLASTER_VELOCITY;
+	case WP_SABER:
+	case WP_DISRUPTOR:		return 0;
+	default:				return 2000;
+	}
+}
+
+// Where to put the shot: the upper chest (72% up its box, so a crouching enemy too), ahead of a moving enemy by
+// the shot's flight time
+static void Bot_AimPoint( gentity_t *self, gentity_t *enemy, vec3_t point ) {
+	VectorCopy( enemy->currentOrigin, point );
+	point[2] = enemy->absmin[2] + 0.72f * ( enemy->absmax[2] - enemy->absmin[2] );
+	const float speed = Bot_ShotSpeed( self->client->ps.weapon );
+	if ( speed > 0 && enemy->client ) {
+		const float flight = Distance( self->currentOrigin, point ) / speed;
+		VectorMA( point, flight, enemy->client->ps.velocity, point );
+	}
+}
+
 static void Bot_AnglesTo( const vec3_t from, const vec3_t to, vec3_t angles ) {
 	vec3_t dir;
 	VectorSubtract( to, from, dir );
@@ -620,12 +672,29 @@ static void Bot_Think( void ) {
 		if ( bot.enemy != ENTITYNUM_NONE && level.time >= bot.faceMoveUntil ) {
 			gentity_t *enemy = &g_entities[bot.enemy];
 			vec3_t chest;
-			VectorCopy( enemy->currentOrigin, chest );
-			chest[2] += 12;
-			Bot_AnglesTo( eye, chest, angles );
-			const float yawOff = (float)fabs( AngleNormalize180( angles[YAW] - client->ps.viewangles[YAW] ) );
-			const float pitchOff = (float)fabs( AngleNormalize180( angles[PITCH] - client->ps.viewangles[PITCH] ) );
-			if ( yawOff < 5 && pitchOff < 5 && ( !saber || enemyDist < 90 ) ) {
+			qboolean onTarget;
+			if ( bot_aim->integer ) {
+				// The shot leaves the gun, below and beside the eye, along the view: aim from the muzzle so the
+				// shot's own line goes through the chest, and fire only when that line meets the enemy.
+				vec3_t fwd, right, up, muzzle, end;
+				trace_t tr;
+				Bot_AimPoint( self, enemy, chest );
+				AngleVectors( client->ps.viewangles, fwd, right, up );
+				CalcMuzzlePoint( self, fwd, right, up, muzzle, 0 );
+				Bot_AnglesTo( muzzle, chest, angles );
+				VectorMA( muzzle, enemyDist + 64, fwd, end );
+				const vec3_t box = { -3, -3, -3 }, boxMax = { 3, 3, 3 };
+				gi.trace( &tr, muzzle, box, boxMax, end, self->s.number, MASK_SHOT, G2_NOCOLLIDE, 0 );
+				onTarget = (qboolean)( tr.entityNum == bot.enemy || ( saber && enemyDist < 90 ) );
+			} else {
+				VectorCopy( enemy->currentOrigin, chest );
+				chest[2] += 12;
+				Bot_AnglesTo( eye, chest, angles );
+				const float yawOff = (float)fabs( AngleNormalize180( angles[YAW] - client->ps.viewangles[YAW] ) );
+				const float pitchOff = (float)fabs( AngleNormalize180( angles[PITCH] - client->ps.viewangles[PITCH] ) );
+				onTarget = (qboolean)( yawOff < 5 && pitchOff < 5 );
+			}
+			if ( onTarget && ( !saber || enemyDist < 90 ) ) {
 				// only when the shot would land on it, not on the partner or an ally standing between
 				vec3_t fwd, end;
 				trace_t tr;
@@ -849,6 +918,13 @@ static void Bot_WriteState( void ) {
 		objHash = Bot_Mix( objHash, i * 4 + obj->status );
 	}
 	fprintf( f, "]" );
+	fprintf( f, ",\"hits\":{" );
+	for ( int w = 0, n = 0; w < WP_NUM_WEAPONS; w++ ) {
+		if ( botHits[w][0] + botHits[w][1] + botHits[w][2] + botHits[w][3] ) {
+			fprintf( f, "%s\"%d\":[%d,%d,%d,%d]", n++ ? "," : "", w, botHits[w][0], botHits[w][1], botHits[w][2], botHits[w][3] );
+		}
+	}
+	fprintf( f, "}" );
 	fprintf( f, ",\"linksLoaded\":%d,\"badLinks\":[", botLinksLoaded ? 1 : 0 );
 	for ( int i = 0, n = 0; i < botNumBadLinks; i++ ) {
 		if ( botBadLinks[i].count ) {

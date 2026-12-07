@@ -465,6 +465,7 @@ void FireWeapon( gentity_t *ent, qboolean alt_fire )
 
 	// track shots taken for accuracy tracking.
 	ent->client->ps.persistant[PERS_ACCURACY_SHOTS]++;
+	G_CoopBotNoteShot( ent );	// test bots: aim statistics only
 
 	// set aiming directions
 	if ( ent->s.weapon == WP_DISRUPTOR && alt_fire )
