@@ -39,6 +39,58 @@ cvar_t *s_sdlChannels;
 cvar_t *s_sdlDevSamps;
 cvar_t *s_sdlMixSamps;
 
+// Coop bot dashboard: s_streamPort <n> also sends every mixed block as raw PCM to UDP 127.0.0.1:<n>, so the
+// page can play a bot's sound while the game itself is silent (SDL_AUDIODRIVER=dummy). Off when 0.
+#ifndef _WIN32
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <unistd.h>
+static int s_streamSocket = -1;
+static struct sockaddr_in s_streamAddr;
+
+static void SNDDMA_StreamOpen( void )
+{
+	const int port = Cvar_Get( "s_streamPort", "0", 0 )->integer;
+	if ( s_streamSocket >= 0 )
+	{
+		close( s_streamSocket );
+		s_streamSocket = -1;
+	}
+	if ( port <= 0 )
+	{
+		return;
+	}
+	const int sock = socket( AF_INET, SOCK_DGRAM, 0 );
+	if ( sock < 0 )
+	{
+		return;
+	}
+	fcntl( sock, F_SETFL, fcntl( sock, F_GETFL, 0 ) | O_NONBLOCK );
+	memset( &s_streamAddr, 0, sizeof( s_streamAddr ) );
+	s_streamAddr.sin_family = AF_INET;
+	s_streamAddr.sin_port = htons( (unsigned short)port );
+	s_streamAddr.sin_addr.s_addr = htonl( INADDR_LOOPBACK );
+	s_streamSocket = sock;
+	Com_Printf( "Sound stream to UDP 127.0.0.1:%d\n", port );
+}
+
+static void SNDDMA_StreamSend( const Uint8 *stream, int len )
+{
+	while ( s_streamSocket >= 0 && len > 0 )
+	{
+		const int part = len > 4096 ? 4096 : len;
+		sendto( s_streamSocket, stream, part, 0, (const struct sockaddr *)&s_streamAddr, sizeof( s_streamAddr ) );
+		stream += part;
+		len -= part;
+	}
+}
+#else
+static void SNDDMA_StreamOpen( void ) {}
+static void SNDDMA_StreamSend( const Uint8 *stream, int len ) {}
+#endif
+
 /* The audio callback. All the magic happens here. */
 static int dmapos = 0;
 static int dmasize = 0;
@@ -82,6 +134,8 @@ static void SNDDMA_AudioCallback(void *userdata, Uint8 *stream, int len)
 
 	if (dmapos >= dmasize)
 		dmapos = 0;
+
+	SNDDMA_StreamSend( stream, len );
 }
 
 static struct
@@ -248,6 +302,7 @@ qboolean SNDDMA_Init(int sampleFrequencyInKHz)
 	dmasize = (dma.samples * (dma.samplebits/8));
 	dma.buffer = (byte *)calloc(1, dmasize);
 
+	SNDDMA_StreamOpen();
 	Com_Printf("Starting SDL audio callback...\n");
 	SDL_PauseAudioDevice(dev, 0);  // start callback.
 
