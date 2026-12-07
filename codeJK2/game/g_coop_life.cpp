@@ -380,8 +380,10 @@ static void G_CoopCmd_P2Restore( void ) {	// guest
 // With coop_testLoadout 1 each machine gives its own player what the campaign carries into this level
 // (coop/testloadout.txt in the game's base folder, written by tools/bot/loadout.py). It fills the carried-state
 // cvars as a level change would: the spawn's KEEP_PREV restore applies them, then the spawn point's NOWEAPON flag,
-// the level's scripts and the map-start autosave work as after a real level change. The guest gets the guns and
-// ammo only (Jan: no saber, no Force); as Luke it gets the saber and Force from the host as before (p2restore, p2force).
+// the level's scripts and the map-start autosave work as after a real level change. The guest gives itself the guns
+// and ammo only (Jan: no saber, no Force), but that lasts only moments: it came without a carried state, so it asks
+// the host (p2need) and the host's p2restore answer replaces it with a copy of Kyle's (G_CoopP2Restrict then takes
+// Jan's saber and Force; Luke keeps them, p2force). Nothing should rely on the guest's own give.
 
 #define COOP_LOADOUT_FILE		"coop/testloadout.txt"
 #define COOP_LOADOUT_VERSION	1
@@ -424,22 +426,30 @@ static qboolean G_CoopReadLoadout( const char *mapname, coopLoadout_t *out ) {
 		}
 		int values[2 + AMMO_MAX + NUM_FORCE_POWERS + INV_MAX];
 		for ( int i = 0; i < perMap && !bad; i++ ) {
-			const char *token = COM_ParseExt( &p, qtrue );
+			const char *token = COM_ParseExt( &p, qfalse );		// one map, one line: a short line ends here
 			bad = (qboolean)!token[0];
 			values[i] = atoi( token );
+		}
+		if ( !bad && COM_ParseExt( &p, qfalse )[0] ) {
+			bad = qtrue;		// a long line: more values than this build reads
 		}
 		if ( bad || Q_stricmp( map, mapname ) ) {
 			continue;
 		}
 		found = qtrue;
 		const int *v = values;
-		out->weapons = *v++;
+		const int playerWeapons = ( 1 << ( WP_STUN_BATON + 1 ) ) - ( 1 << WP_SABER );	// saber .. stun baton
+		out->weapons = *v++ & playerWeapons;
 		out->held = *v++;
+		if ( out->held < WP_NONE || out->held >= WP_NUM_WEAPONS || !( out->weapons & ( 1 << out->held ) ) ) {
+			out->held = WP_NONE;
+		}
 		for ( int i = 0; i < AMMO_MAX; i++ ) {
 			out->ammo[i] = *v++;
 		}
 		for ( int i = 0; i < NUM_FORCE_POWERS; i++ ) {
-			out->force[i] = *v++;
+			const int level = *v++;
+			out->force[i] = level < FORCE_LEVEL_0 ? FORCE_LEVEL_0 : level > FORCE_LEVEL_3 ? FORCE_LEVEL_3 : level;
 		}
 		for ( int i = 0; i < INV_MAX; i++ ) {
 			out->inv[i] = *v++;
@@ -497,7 +507,7 @@ void G_CoopTestLoadout( const char *mapname ) {
 			ps.forcePowersKnown |= ( 1 << i );
 		}
 	}
-	ps.saberAnimLevel = lo.force[FP_SABER_OFFENSE] >= FORCE_LEVEL_2 ? FORCE_LEVEL_2 : FORCE_LEVEL_1;
+	ps.saberAnimLevel = FORCE_LEVEL_2;		// the medium style: all that saber offense 1 allows (g_svcmds.cpp), WP_SaberInitBladeData's pick
 	ps.saberLockEnemy = ENTITYNUM_NONE;
 	memcpy( ps.ammo, lo.ammo, sizeof( lo.ammo ) );
 	memcpy( ps.inventory, lo.inv, sizeof( lo.inv ) );
@@ -653,10 +663,11 @@ typedef struct {
 	int			force[NUM_FORCE_POWERS];	// minimum levels after it
 } coopSkipReward_t;
 
-// what Kyle would have had after these levels (yavin_temple / yavin_trial scripts give the saber and
-// the first Force powers); applied to Kyle, player 2 follows through the usual mirroring
+// what Kyle would have had after these levels: yavin_temple gives no Force (its start script sets every power to 0,
+// and yavin_trial's start script resets them again); yavin_trial gives the saber (a pickup, getsaber.ibi: saber 1)
+// and the first Force powers (its holocrons); applied to Kyle, player 2 follows through the usual mirroring
 static const coopSkipReward_t coopSkipRewards[] = {
-	{ "yavin_temple",	qfalse,	{ 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0 } },	// heal levitation speed push pull | mind grip lightning | throw defense offense
+	{ "yavin_temple",	qfalse,	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } },	// heal levitation speed push pull | mind grip lightning | throw defense offense
 	{ "yavin_trial",	qtrue,	{ 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1 } },
 };
 
