@@ -2494,6 +2494,20 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 	VectorSubtract( headFor, self->currentOrigin, moveDir );
 	moveDir[2] = 0;
 	float toGo = VectorNormalize( moveDir );
+	if ( !onGround && !botStraight.toRunup ) {
+		// in the air: steer the flight to come to rest at the landing (CoopMove_StraightAirSteer)
+		const float toPoint[2] = { botStraight.target[0] - self->currentOrigin[0], botStraight.target[1] - self->currentOrigin[1] };
+		const float vel[2] = { self->client->ps.velocity[0], self->client->ps.velocity[1] };
+		float dir[2];
+		botStraight.speed = CoopMove_StraightAirSteer( toPoint, vel, dir );
+		VectorSet( moveDir, dir[0], dir[1], 0 );
+		if ( bot_straightTrace->integer ) {
+			gi.Printf( "STRACE %d %.0f %.0f %.0f vel %.0f %.0f %.0f air flat %.0f dz %.0f push %d\n", level.time - botStraight.s.start,
+				self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], vel[0], vel[1], self->client->ps.velocity[2],
+				flat, dz, botStraight.speed );
+		}
+		return (qboolean)( botStraight.speed > 0 );
+	}
 	// still up on the takeoff's floor, above the landing: on along the line, takeoff to landing, not at the point (a
 	// drop's landing is often within the box's half width of the edge: at the point the box still stands on the
 	// ledge; kejim_base's coolant drop lands 16 out and the bot stood at the edge, 9 from it, until its stall)
@@ -3334,7 +3348,7 @@ void G_CoopBotStraight_f( void ) {
 		mode = CoopMove_StraightMode( gi.argv( arg++ ) );
 	}
 	int timeMs = COOP_STRAIGHT_TIME_MS;
-	if ( arg < gi.argc() ) {
+	if ( arg < gi.argc() && gi.argc() - arg != 3 ) {		// (three left: a run-up point, no seconds)
 		timeMs = (int)( atof( gi.argv( arg++ ) ) * 1000 );
 	}
 	botRide.active = qfalse;

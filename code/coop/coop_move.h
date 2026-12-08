@@ -204,6 +204,12 @@ int   CoopMove_StraightJump( int mode, int onGround, int edgeAhead, int stuckMs,
 // second) at the landing, so a drop is a step off the edge, not a flight past the ledge below, and a box-wide hole is
 // not stepped over; in the air full again
 int   CoopMove_StraightSpeed( int mode, int onGround, float flat );
+// in the air: the push (0..127) and its direction (dir, flat, unit) that turn the flight's velocity (vel, flat) toward
+// the one that comes to rest at the landing (toPoint: from us to it, flat): 4 times the way left a second, 250 at most,
+// in about one frame.
+// Not "at the point at full push": on kejim_base's claw the bot flew over its landing at 107 and came down 10 past it,
+// on the narrow top's edge, and slid off.
+int   CoopMove_StraightAirSteer( const float toPoint[2], const float vel[2], float dir[2] );
 // 1: on along the takeoff-to-landing line, not at the point: at the point (flat: across to it; past: how far along
 // the line from the takeoff) but still up on the ground above the landing (dz: our z less the landing's): the floor
 // holds the box until it is off the edge. At most COOP_STRAIGHT_OVER_EDGE past it
