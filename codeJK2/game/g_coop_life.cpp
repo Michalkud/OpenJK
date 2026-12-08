@@ -44,6 +44,8 @@ static qboolean	g_coopObjectivesSent;	// host: the guest in the world has our ob
 static byte		g_coopDeathFailed[MAX_MISSION_OBJ];	// pending objectives our player's death failed (a revive undoes it)
 static int		g_coopNoSpotSince;		// the respawn has been waiting for a free spot next to the partner since
 static qboolean	g_coopOnto;				// G_CoopRevive: onto the partner, not next to it
+static int		g_coopPartnerGoneSince;	// dead, the partner is in the world but its character is not here yet, since
+#define COOP_PARTNER_COMING_MS	15000	// that long at most: then a missing partner counts as dead
 static qboolean	g_coopRevivedOnto;		// our last revive was onto the partner (until the next one)
 static int		g_coopLastReviveAt;		// level.time of our last revive, 0 none (kept after the judgement)
 
@@ -131,6 +133,7 @@ void G_CoopLifeInit( void ) {
 	memset( g_coopDeathFailed, 0, sizeof( g_coopDeathFailed ) );
 	g_coopNoSpotSince = 0;
 	g_coopOnto = qfalse;
+	g_coopPartnerGoneSince = 0;
 	g_coopRevivedOnto = qfalse;
 	g_coopLastReviveAt = 0;
 	g_coopPartnerOnGround = qfalse;
@@ -546,14 +549,30 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 	if ( !g_coopDeathTime ) {
 		g_coopDeathTime = level.time;
 		g_coopLastCountdown = -1;
-		gi.Printf( "COOP: our player died, the partner %s (health %d)\n", partnerAlive ? "lives" : "is dead or missing",
+		g_coopPartnerGoneSince = 0;
+		gi.Printf( "COOP: our player died, the partner %s (health %d)\n", partnerAlive ? "lives" : partner ? "is dead" : "is coming in",
 			partner ? partner->health : -1 );
 		G_CoopNoteReviveDeath();
+	}
+	if ( !partner ) {
+		// in the world, but its character is not here yet (it is just coming in: the first snapshot): not dead, a
+		// join must not restart the level. A partner that never shows up counts as dead after a while.
+		if ( !g_coopPartnerGoneSince ) {
+			g_coopPartnerGoneSince = level.time;
+		}
+		if ( level.time - g_coopPartnerGoneSince < COOP_PARTNER_COMING_MS ) {
+			g_coopBothDeadTime = 0;
+			return qtrue;
+		}
+	} else {
+		g_coopPartnerGoneSince = 0;
 	}
 	if ( !partnerAlive ) {
 		// both dead (design 10): the host reloads the autosave, the guest follows the host's map
 		if ( !g_coopBothDeadTime ) {
 			g_coopBothDeadTime = level.time;
+			gi.Printf( "COOP: both players are dead (the partner %s)%s\n", partner ? "too" : "never came in",
+				g_coopMode == COOP_MODE_HOST ? ", reloading" : "" );
 		}
 		if ( g_coopMode == COOP_MODE_HOST && level.time - g_coopBothDeadTime > COOP_BOTH_DEAD_MS ) {
 			g_coopBothDeadTime = 0;
@@ -562,8 +581,10 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 		return qtrue;
 	}
 	g_coopBothDeadTime = 0;
+	// the delay runs from the death itself: a player that died before the partner came in has waited already
+	const int diedAt = ( g_coopDiedAt && g_coopDiedAt <= level.time && g_coopDiedAt < g_coopDeathTime ) ? g_coopDiedAt : g_coopDeathTime;
 	const int delay = coop_respawnDelay->integer * 1000;
-	const int left = ( g_coopDeathTime + delay - level.time + 999 ) / 1000;
+	const int left = ( diedAt + delay - level.time + 999 ) / 1000;
 	if ( left > 0 ) {
 		if ( left != g_coopLastCountdown ) {
 			g_coopLastCountdown = left;
@@ -871,6 +892,19 @@ static void G_CoopNearFrame( gentity_t *self ) {
 	if ( in_camera ) {
 		g_coopNearPending = qfalse;		// the cutscene's end places us (design 21)
 		gi.Printf( "COOP: joined in a cutscene, its end places us\n" );
+		return;
+	}
+	if ( kyle->health <= 0 ) {
+		// Kyle lies dead: next to him only on a free spot (never onto his body, where whatever killed him is:
+		// artus_detention, a pit's hurt); with none we stay where we are, and his revive comes next to us
+		vec3_t deadSpot;
+		g_coopNearPending = qfalse;
+		if ( G_CoopFindSpotNear( self, kyle->currentOrigin, deadSpot ) ) {
+			G_CoopTeleportNear( self, kyle->currentOrigin );
+		} else {
+			gi.Printf( "COOP: joined while the partner is dead (%.0f %.0f %.0f) with no free spot next to it, staying here: its revive comes to us\n",
+				kyle->currentOrigin[0], kyle->currentOrigin[1], kyle->currentOrigin[2] );
+		}
 		return;
 	}
 	if ( !g_coopNearUntil ) {
