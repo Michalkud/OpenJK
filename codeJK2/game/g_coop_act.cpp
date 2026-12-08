@@ -268,8 +268,9 @@ void G_CoopSendPickup( const gentity_t *item ) {
 static void G_CoopCmd_Pickup( void ) {
 	const int index = atoi( gi.argv( 2 ) );
 	gentity_t *player = &g_entities[0];
-	if ( index <= 0 || index >= bg_numItems || !player->inuse || !player->client || player->health <= 0 ) {
-		return;
+	if ( index <= 0 || index >= bg_numItems || !player->inuse || !player->client
+		|| ( player->health <= 0 && !G_CoopSharedItem( &bg_itemlist[index] ) ) ) {
+		return;		// keys reach our player dead too (they are the team's, a revive keeps them)
 	}
 	static gentity_t tmp;	// stands in for the host's item entity
 	memset( &tmp, 0, sizeof( tmp ) );
@@ -303,12 +304,28 @@ gentity_t *G_CoopKeyHolder( gentity_t *activator ) {
 	return activator;
 }
 
-void G_CoopKeyTaken( const char *keyname ) {		// our player got this key from a body ("goodie": a supply key)
+void G_CoopKeyTaken( const char *keyname, const gentity_t *body ) {	// our player got this key from body ("goodie": a supply key)
 	if ( g_coopMode == COOP_MODE_SOLO ) {
 		return;
 	}
 	gi.Printf( "COOP: our player holds key %s now, the partner's too\n", keyname );
-	G_CoopSend( "keygive \"%s\"", keyname );
+	G_CoopSend( "keygive \"%s\" %d", keyname, G_CoopWireEnt( body ) );
+}
+
+// host, a guest that came without its carried state (late join, load): its keys are the host player's, by name
+void G_CoopSendKeys( void ) {
+	const gclient_t *cl = g_entities[0].client;
+	if ( g_coopMode != COOP_MODE_HOST || !cl ) {
+		return;
+	}
+	char names[MAX_SECURITY_KEYS * ( MAX_SECURITY_KEY_MESSSAGE + 3 ) + 1] = "";
+	for ( int i = 0; i < MAX_SECURITY_KEYS; i++ ) {
+		if ( cl->ps.security_key_message[i][0] ) {
+			Q_strcat( names, sizeof( names ), va( " \"%s\"", cl->ps.security_key_message[i] ) );
+		}
+	}
+	gi.Printf( "COOP: the guest gets our keys:%s (%d supply)\n", names[0] ? names : " none", cl->ps.inventory[INV_GOODIE_KEY] );
+	G_CoopSend( "keyset %d%s", cl->ps.inventory[INV_GOODIE_KEY], names );
 }
 
 void G_CoopKeyUsed( const char *keyname ) {		// a lock took it from our player
@@ -329,10 +346,29 @@ static void G_CoopCmd_Key( void ) {
 	if ( !player->inuse || !player->client || !keyname[0] ) {
 		return;
 	}
+	if ( !Q_stricmp( gi.argv( 1 ), "keyset" ) ) {		// guest: the host's keys replace ours (argv 2: supply keys, then the names)
+		playerState_t *ps = &player->client->ps;
+		memset( ps->security_key_message, 0, sizeof( ps->security_key_message ) );
+		ps->inventory[INV_SECURITY_KEY] = 0;
+		ps->inventory[INV_GOODIE_KEY] = atoi( keyname );
+		for ( int i = 3; i < gi.argc(); i++ ) {
+			INV_SecurityKeyGive( player, gi.argv( i ) );
+		}
+		gi.Printf( "COOP: our keys set from the host's: %d security, %d supply\n", ps->inventory[INV_SECURITY_KEY],
+			ps->inventory[INV_GOODIE_KEY] );
+		return;
+	}
 	const qboolean goodie = (qboolean)( Q_stricmp( keyname, "goodie" ) == 0 );
 	if ( !Q_stricmp( gi.argv( 1 ), "keygive" ) ) {
 		const qboolean given = goodie ? INV_GoodieKeyGive( player ) : INV_SecurityKeyGive( player, keyname );
-		gi.Printf( "COOP: the partner took key %s, %s\n", keyname, given ? "our player holds it too" : "no room for it here" );
+		gentity_t *body = G_CoopLocalEnt( gi.argv( 3 ), qfalse );	// our copy of the body it came from
+		const qboolean hand = (qboolean)( body && body->client && body->ghoul2.size() && body->playerModel >= 0 );
+		if ( hand ) {
+			gi.G2API_SetSurfaceOnOff( &body->ghoul2[body->playerModel], "l_arm_key", 0x00000002 );	// as NPC_Touch
+			body->message = NULL;
+		}
+		gi.Printf( "COOP: the partner took key %s, %s%s\n", keyname, given ? "our player holds it too" : "no room for it here",
+			hand ? va( ", gone from body %d's hand here", body->s.number ) : "" );
 	} else {
 		if ( goodie ) {
 			INV_GoodieKeyTake( player );
@@ -749,6 +785,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "pickup",	G_CoopCmd_Pickup },
 	{ "keygive",	G_CoopCmd_Key },
 	{ "keytake",	G_CoopCmd_Key },
+	{ "keyset",	G_CoopCmd_Key },
 	{ "drop",	G_CoopCmd_Drop },
 	{ "dropgone",	G_CoopCmd_DropGone },
 	{ "fthrow",	G_CoopCmd_Throw },
