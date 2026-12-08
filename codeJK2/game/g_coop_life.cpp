@@ -12,6 +12,7 @@
 extern vec3_t	playerMins, playerMaxs;
 extern qboolean	stop_icarus;
 extern int		killPlayerTimer;
+extern void	G_ChangeMap( const char *mapname, const char *spawntarget, qboolean hub );	// g_utils
 extern void		PM_SetLegsAnimTimer( gentity_t *ent, int *legsAnimTimer, int time );
 extern void		PM_SetTorsoAnimTimer( gentity_t *ent, int *torsoAnimTimer, int time );
 extern void		Player_RestoreFromPrevLevel( gentity_t *ent );
@@ -97,6 +98,15 @@ static vec3_t		g_coopPartnerGround;	// where the partner last stood on the groun
 static qboolean		g_coopPartnerGroundSet;
 static qboolean		g_coopPartnerOnGround;	// it stands on the ground this frame
 static int			g_coopTeleportBit;		// our EF_TELEPORT_BIT last frame: a change with a jump in place is a teleport
+
+// A level change asked while our player lies dead and the partner lives (G_ChangeMap): SP drops it, a death there
+// ends the game. In coop we are back in seconds, but what asked is gone (a used trigger_once, a script that went
+// on, coop_skiplevel), and the level could not be left any more. It waits for our revive instead (never carries a
+// dead player into the next map); a reload (both dead) drops it with the level.
+static qboolean		g_coopHeldChange;
+static char			g_coopHeldMap[MAX_QPATH];
+static char			g_coopHeldSpawn[MAX_QPATH];
+static qboolean		g_coopHeldHub;
 static vec3_t		g_coopLastOrigin;		// where we were last frame
 #define COOP_TELEPORT_MOVE		48.0f		// a frame's move this far sideways (or twice that up or down) with the bit's
 											// change is a teleport; the bit also flips on a duck in the air, in place
@@ -138,6 +148,7 @@ void G_CoopLifeInit( void ) {
 	g_coopWasAlive = qfalse;
 	g_coopLastGroundSet = qfalse;
 	g_coopFallTime = 0;
+	g_coopHeldChange = qfalse;
 	char s[16];
 	gi.Cvar_VariableStringBuffer( "playersave", s, sizeof( s ) );
 	g_coopCameWithState = (qboolean)( s[0] != 0 );
@@ -378,6 +389,28 @@ qboolean G_CoopNearDanger( const vec3_t spot ) {
 qboolean G_CoopPartnerAlive( void ) {
 	const gentity_t *partner = G_PlayerNum( 1 );
 	return (qboolean)( G_CoopPartnerInWorld() && partner && partner->health > 0 );
+}
+
+qboolean G_CoopHoldLevelChange( const char *mapname, const char *spawntarget, qboolean hub ) {
+	if ( g_coopMode != COOP_MODE_HOST || !mapname || !G_CoopPartnerAlive() ) {
+		return qfalse;
+	}
+	Q_strncpyz( g_coopHeldMap, mapname, sizeof( g_coopHeldMap ) );
+	Q_strncpyz( g_coopHeldSpawn, spawntarget ? spawntarget : "", sizeof( g_coopHeldSpawn ) );
+	g_coopHeldHub = hub;
+	g_coopHeldChange = qtrue;
+	gi.Printf( "COOP: level change to %s waits for our player's respawn\n", mapname );
+	return qtrue;
+}
+
+// G_CoopLifeFrame: we live again, the held level change goes on
+static void G_CoopHeldChangeFrame( const gentity_t *self ) {
+	if ( !g_coopHeldChange || !self->client || self->health <= 0 || self->client->ps.pm_type == PM_DEAD ) {
+		return;
+	}
+	g_coopHeldChange = qfalse;
+	gi.Printf( "COOP: respawned, the held level change to %s goes on\n", g_coopHeldMap );
+	G_ChangeMap( g_coopHeldMap, g_coopHeldSpawn, g_coopHeldHub );
 }
 
 // Whether the partner lives is decided again every frame after our death (G_CoopRespawnThink): a player that
@@ -888,6 +921,7 @@ void G_CoopLifeFrame( void ) {
 	gentity_t *self = &g_entities[0];
 	G_CoopTrackGround( self );
 	G_CoopTrackPartnerGround();
+	G_CoopHeldChangeFrame( self );
 	if ( self->client && self->health > 0 ) {
 		g_coopThrowKnown = self->client->ps.forcePowersKnown & ( 1 << FP_SABERTHROW );
 		g_coopThrowLevel = self->client->ps.forcePowerLevel[FP_SABERTHROW];
