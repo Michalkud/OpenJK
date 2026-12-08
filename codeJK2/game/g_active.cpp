@@ -2205,6 +2205,20 @@ extern cvar_t	*g_skippingcin;
 				gentity_t	*under = &g_entities[ent->client->ps.groundEntityNum];
 				if ( under && under->health && under->takedamage )
 				{
+					static int lastCrushLog[MAX_GENTITIES];
+					if ( g_coopMode != COOP_MODE_SOLO && under->client
+						&& ( !lastCrushLog[ent->s.number] || level.time < lastCrushLog[ent->s.number] || level.time - lastCrushLog[ent->s.number] >= 1000 ) )
+					{//coop diagnostics (at most once a second per AT-ST): an AT-ST standing on a client
+						lastCrushLog[ent->s.number] = level.time;
+						gi.Printf( "COOP: atst %d crushes %d (health %d) t %d: atst %.0f %.0f %.0f (z %.0f..%.0f, vz %.0f, ps %.0f %.0f %.0f), under %.0f %.0f %.0f (z %.0f..%.0f, ground %d)\n",
+							ent->s.number, under->s.number, under->health, level.time,
+							ent->currentOrigin[0], ent->currentOrigin[1], ent->currentOrigin[2],
+							ent->currentOrigin[2] + ent->mins[2], ent->currentOrigin[2] + ent->maxs[2], ent->client->ps.velocity[2],
+							ent->client->ps.origin[0], ent->client->ps.origin[1], ent->client->ps.origin[2],
+							under->currentOrigin[0], under->currentOrigin[1], under->currentOrigin[2],
+							under->currentOrigin[2] + under->mins[2], under->currentOrigin[2] + under->maxs[2],
+							under->client->ps.groundEntityNum );
+					}
 					vec3_t	down = {0,0,-1};
 					//FIXME: we'll be doing traces down from each foot, so we'll have a real impact origin
 					G_Damage( under, ent, ent, down, under->currentOrigin, 100, 0, MOD_CRUSH );
