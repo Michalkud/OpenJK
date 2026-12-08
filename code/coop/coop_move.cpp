@@ -344,20 +344,48 @@ int CoopMove_RidePressStep( coopRidePress_t *p, int now, int atSpot, int use, in
 	return r;
 }
 
-void CoopMove_StraightBegin( coopStraight_t *s, int now, float dist ) {
+static const char *coopStraightModes[] = { "walk", "crouch", "drop", "jump", "gap" };
+
+const char *CoopMove_StraightModeWord( int mode ) {
+	return mode >= 0 && mode < 5 ? coopStraightModes[mode] : "?";
+}
+
+int CoopMove_StraightMode( const char *word ) {
+	for ( int m = 0; m < 5; m++ ) {
+		const char *a = word, *b = coopStraightModes[m];
+		while ( *a && *b && ( *a | 32 ) == *b ) {
+			a++;
+			b++;
+		}
+		if ( !*a && !*b ) {
+			return m;
+		}
+	}
+	return -1;
+}
+
+void CoopMove_StraightBegin( coopStraight_t *s, int now, float dist, float startDz, int timeMs ) {
 	s->start = s->bestAt = now;
+	s->startDz = startDz;
+	s->timeMs = timeMs > 0 ? timeMs : COOP_STRAIGHT_TIME_MS;
 	s->best = dist;
 	s->waitSince = 0;
 }
 
-int CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, float dist, int onGround, int partnerInWay ) {
-	if ( onGround && flat <= COOP_STRAIGHT_REACH && dz <= COOP_STRAIGHT_REACH_Z && dz >= -COOP_STRAIGHT_REACH_Z ) {
+void CoopMove_StraightHeadFor( coopStraight_t *s, int now, float dist ) {
+	s->best = dist;
+	s->bestAt = now;
+}
+
+int CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, float dist, int onGround, int partnerInWay, float speed ) {
+	if ( onGround && flat <= COOP_STRAIGHT_REACH && dz <= COOP_STRAIGHT_REACH_Z && dz >= -COOP_STRAIGHT_REACH_Z
+		&& speed < COOP_STRAIGHT_SETTLED ) {
 		return COOP_STRAIGHT_REACHED;
 	}
-	if ( dz < -COOP_STRAIGHT_FALL ) {
+	if ( dz < -COOP_STRAIGHT_FALL && dz < s->startDz - 18 ) {		// (a jump up of 48 starts that far below)
 		return COOP_STRAIGHT_FELL;
 	}
-	if ( now - s->start > COOP_STRAIGHT_MAX_MS ) {
+	if ( now - s->start > s->timeMs ) {
 		return COOP_STRAIGHT_TIMEOUT;
 	}
 	if ( partnerInWay && onGround ) {
@@ -377,8 +405,34 @@ int CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, flo
 	return COOP_STRAIGHT_GO;
 }
 
-int CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run, float toGo ) {
-	return want && !jumped && onGround && ( edgeAhead || run >= COOP_STRAIGHT_JUMP_RUN || toGo <= COOP_STRAIGHT_JUMP_RUN );
+int CoopMove_StraightJump( int mode, int onGround, int edgeAhead, int stuckMs, float speed, int sinceJump, float pastTakeoff ) {
+	if ( !onGround ) {
+		return 0;
+	}
+	if ( mode == COOP_STRAIGHT_MODE_GAP ) {
+		return sinceJump < 0 && ( edgeAhead || pastTakeoff >= COOP_STRAIGHT_PAST_TAKEOFF );
+	}
+	if ( mode == COOP_STRAIGHT_MODE_JUMP ) {
+		return ( sinceJump < 0 || sinceJump >= COOP_STRAIGHT_JUMP_AGAIN )
+			&& ( edgeAhead || ( stuckMs >= COOP_STRAIGHT_STUCK_MS && speed < COOP_STRAIGHT_PRESSED ) );
+	}
+	return 0;
+}
+
+int CoopMove_StraightSpeed( int mode, int onGround, float flat ) {
+	if ( mode == COOP_STRAIGHT_MODE_GAP || !onGround || flat >= 96 ) {
+		return 127;
+	}
+	if ( mode == COOP_STRAIGHT_MODE_JUMP ) {
+		return flat >= 48 ? 127 : flat <= COOP_STRAIGHT_REACH ? 64 : (int)( 64 + 63 * ( flat - COOP_STRAIGHT_REACH ) / ( 48 - COOP_STRAIGHT_REACH ) );
+	}
+	const float f = flat <= COOP_STRAIGHT_REACH ? 0 : ( flat - COOP_STRAIGHT_REACH ) / ( 96 - COOP_STRAIGHT_REACH );
+	return (int)( COOP_STRAIGHT_SLOW + ( 127 - COOP_STRAIGHT_SLOW ) * f );
+}
+
+int CoopMove_StraightOverEdge( int onGround, float dz, float flat, float lineLen, float past ) {
+	return onGround && dz > COOP_STRAIGHT_REACH_Z && lineLen > 1 && ( flat < 2 || past >= lineLen - 2 )
+		&& past < lineLen + COOP_STRAIGHT_OVER_EDGE;
 }
 
 int CoopMove_StraightInWay( const float from[3], const float to[3], const float p[3] ) {
@@ -398,18 +452,10 @@ int CoopMove_StraightInWay( const float from[3], const float to[3], const float 
 
 const char *CoopMove_StraightWords( int verdict ) {
 	switch ( verdict ) {
-	case COOP_STRAIGHT_STALLED:	return "no nearer in 3 s";
-	case COOP_STRAIGHT_FELL:	return "fell more than 64 below the point";
-	case COOP_STRAIGHT_TIMEOUT:	return "10 s";
+	case COOP_STRAIGHT_STALLED:	return "no nearer in 1.5 s";
+	case COOP_STRAIGHT_FELL:	return "more than 48 below the landing";
+	case COOP_STRAIGHT_TIMEOUT:	return "out of time";
 	case COOP_STRAIGHT_BLOCKED:	return "the partner stayed in the way for 3 s";
 	default:					return "";
 	}
-}
-
-int CoopMove_StraightSpeed( int jump, int onGround, float flat ) {
-	if ( jump || !onGround || flat >= 96 ) {
-		return 127;
-	}
-	const float f = flat <= COOP_STRAIGHT_REACH ? 0 : ( flat - COOP_STRAIGHT_REACH ) / ( 96 - COOP_STRAIGHT_REACH );
-	return (int)( 24 + ( 127 - 24 ) * f );
 }
