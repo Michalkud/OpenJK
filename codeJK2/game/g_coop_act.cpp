@@ -78,7 +78,8 @@ static void G_CoopCmd_Hit( void ) {
 		point[i] = atof( gi.argv( 13 + i ) );
 	}
 	if ( targ->s.number == 0 || g_coopMode == COOP_MODE_HOST ) {
-		gi.Printf( "COOP: hit on %d (%s) for %d from the partner\n", targ->s.number, targ->classname, damage );
+		gi.Printf( "COOP: hit on %d (%s) for %d from the partner (mod %d, %s by %s)\n", targ->s.number, targ->classname, damage, mod,
+			inflictor && inflictor->classname ? inflictor->classname : "-", attacker && attacker->classname ? attacker->classname : "-" );
 	}
 	g_coopRemoteHit = qtrue;
 	G_Damage( targ, inflictor, attacker, ( has & 1 ) ? dir : NULL, ( has & 2 ) ? point : NULL, damage, dflags, mod, hitLoc );
