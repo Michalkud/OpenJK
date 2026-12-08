@@ -619,7 +619,16 @@ static void Bot_MarkDanger( byte *danger, int count ) {
 
 // the awake crusher whose reach a walk from a to b passes through (looked at every 64 units), NULL none
 static const gentity_t *Bot_CrusherOnWay( const vec3_t a, const vec3_t b ) {
+	static int seenAt = -1;
+	static qboolean any;
 	if ( !bot_crusherAway->integer ) {
+		return NULL;
+	}
+	if ( seenAt != level.time ) {		// a plan looks at every link: once a frame whether there is any crusher to look for
+		seenAt = level.time;
+		any = G_CoopAnyCrusherAwake();
+	}
+	if ( !any ) {
 		return NULL;
 	}
 	const float len = Distance( a, b );
@@ -2190,8 +2199,10 @@ static void Bot_Think( void ) {
 				bot.yieldFrom = 0;
 			}
 		}
-		// standing (arrived, waiting, stuck) in an awake crusher's reach: step out of it, away from it or to a side
-		if ( crusher && !moving && !inHop && !botRide.active ) {
+		// standing (arrived, waiting, stuck) in an awake crusher's reach: step out of it, away from it or to a side. Not
+		// from a goal we arrived at in its reach: the supervisor would see us pushed off it and send us back
+		if ( crusher && !moving && !inHop && !botRide.active
+			&& !( bot.goalStatus == BOT_GOAL_ARRIVED && G_CoopNearCrusher( bot.goal ) ) ) {
 			vec3_t away;
 			VectorSubtract( self->currentOrigin, crusher->currentOrigin, away );
 			away[2] = 0;

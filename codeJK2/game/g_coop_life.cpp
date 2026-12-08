@@ -457,6 +457,15 @@ qboolean G_CoopNearCrusher( const vec3_t spot ) {
 	return (qboolean)( G_CoopNearestCrusher( spot, &dist, &near ) && near );
 }
 
+qboolean G_CoopAnyCrusherAwake( void ) {
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		if ( g_coopCrusherAwakeAt[i] && CoopRevive_CrusherAwake( level.time, g_coopCrusherAwakeAt[i] ) && G_CoopIsCrusher( &g_entities[i] ) ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
 const gentity_t *G_CoopCrusherReaching( const vec3_t spot ) {
 	float dist;
 	qboolean near;
