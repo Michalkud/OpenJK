@@ -111,6 +111,8 @@ int ICARUS_RunScript( gentity_t *ent, const char *name )
 		return false;
 	}
 
+	G_CoopScriptRunOn( ent->s.number );	// coop: what it does now is its own script's, no affect of another run
+
 	//Attempt to run the script
 	if S_FAILED(ent->sequencer->Run( buf, len ))
 		return false;
