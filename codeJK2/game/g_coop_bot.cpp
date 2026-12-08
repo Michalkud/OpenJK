@@ -227,6 +227,8 @@ static void Bot_Event( const char *fmt, ... ) {
 	gi.Printf( "BOT: %s\n", bot.lastEvent );
 }
 
+static void Bot_RideClear( void );
+
 void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
 	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );
@@ -241,6 +243,7 @@ void G_CoopBotInit( void ) {
 	bot_skipcin = gi.cvar( "bot_skipcin", "1", 0 );
 	bot_pitGuard = gi.cvar( "bot_pitGuard", "1", 0 );
 	memset( &bot, 0, sizeof( bot ) );
+	Bot_RideClear();
 	bot.hopAt = -1;
 	bot.enemy = ENTITYNUM_NONE;
 	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
@@ -720,7 +723,11 @@ typedef struct {
 	qboolean	use;			// USE_BUTTON: press use in it
 	qboolean	facing;			// FACING: look along dir in it
 	vec3_t		dir;
+	int			misses;			// pressed and the lift did not go (cleared as it moves); BOT_RIDE_MISSES: left alone
 } botRideControl_t;
+#define BOT_RIDE_MISSES		3
+#define BOT_RIDE_MAX_MS		90000	// a ride (a RIDE hop too) that has not ended by then fails
+#define BOT_RIDE_CONTACTS	2000	// brush contact tests one look for a press spot may make
 
 static struct {
 	qboolean	active;
@@ -743,7 +750,7 @@ static struct {
 	qboolean	wired;			// the controls are wired to the lift (else use-button triggers by it)
 	int			press;			// the control being set off this frame, -1: none
 	vec3_t		pressAt;		// where to stand for it
-	int			pressSince;		// standing there since (0: not there)
+	coopRidePress_t pressState;	// its clock (CoopMove_RidePressStep)
 	qboolean	pressOnLift;	// set off from the lift's top (a walk-in one: out of it again at once, the lift goes)
 	int			pressUntil;		// after a press: leave the controls alone until then (the lift is on its way)
 	int			comeSince;		// waiting for the lift since it last moved or a control came back on
@@ -751,7 +758,32 @@ static struct {
 	qboolean	stepOffSet;		// we wait off the lift here (got off it for the partner's trip)
 	vec3_t		stepOff;
 	int			nextLevelLook;	// next look whether a walk gets to `off` from where we are
+	int			rideSince;		// the ride began (BOT_RIDE_MAX_MS)
+	qboolean	pickFailed;		// the last look found no control to set off from here (a use lift: use on it then)
+	int			nextStepOffLook;	// no place off the lift was found: look again then
+	qboolean	noStepOffTold;
 } botRide;
+
+static void Bot_RideClear( void ) {
+	memset( &botRide, 0, sizeof( botRide ) );
+	botRide.press = -1;
+}
+
+// the control to press (-1: none); its clock starts over
+static void Bot_RideSetPress( int k, qboolean onLift ) {
+	botRide.press = k;
+	botRide.pressOnLift = onLift;
+	CoopMove_RidePressBegin( &botRide.pressState, k >= 0 );
+}
+
+// Bot_ScriptNames answers, kept for the ride being set up (Bot_RideStart reads each script once)
+#define BOT_SCRIPT_CACHE	32
+static struct {
+	char		script[MAX_QPATH];
+	char		name[64];
+	qboolean	found;
+} botScriptCache[BOT_SCRIPT_CACHE];
+static int botScriptCached;
 static const char *botRideWords[] = { "waiting", "getting on", "riding", "getting off" };
 
 // does the script name the entity (ICARUS keeps names as strings, each ending in a 0)
@@ -759,18 +791,27 @@ static qboolean Bot_ScriptNames( const char *script, const char *name ) {
 	if ( !script || !script[0] || !name || !name[0] ) {
 		return qfalse;
 	}
+	for ( int c = 0; c < botScriptCached; c++ ) {
+		if ( !Q_stricmp( botScriptCache[c].script, script ) && !Q_stricmp( botScriptCache[c].name, name ) ) {
+			return botScriptCache[c].found;
+		}
+	}
 	char *buf = NULL;
 	const long len = gi.FS_ReadFile( va( "scripts/%s.IBI", script ), (void **)&buf );
-	if ( len <= 0 || !buf ) {
-		return qfalse;
-	}
 	const int n = (int)strlen( name );
 	qboolean found = qfalse;
-	for ( long i = 0; i + n < len && !found; i++ ) {
+	for ( long i = 0; buf && i + n < len && !found; i++ ) {
 		const char before = i ? buf[i - 1] : 0;
 		found = (qboolean)( buf[i + n] == 0 && !Q_stricmpn( buf + i, name, n ) && !isalnum( (unsigned char)before ) && before != '_' );
 	}
-	gi.FS_FreeFile( buf );
+	if ( buf ) {
+		gi.FS_FreeFile( buf );
+	}
+	if ( botScriptCached < BOT_SCRIPT_CACHE ) {
+		Q_strncpyz( botScriptCache[botScriptCached].script, script, sizeof( botScriptCache[0].script ) );
+		Q_strncpyz( botScriptCache[botScriptCached].name, name, sizeof( botScriptCache[0].name ) );
+		botScriptCache[botScriptCached++].found = found;
+	}
 	return found;
 }
 
@@ -814,13 +855,13 @@ static qboolean Bot_TargetMovesLift( const char *target, const gentity_t *m, int
 }
 
 static void Bot_RideStart( int mover, const vec3_t wait, const vec3_t off, int boardStop, qboolean hop ) {
-	memset( &botRide, 0, sizeof( botRide ) );
+	Bot_RideClear();
+	botScriptCached = 0;
 	botRide.active = qtrue;
 	botRide.hop = hop;
 	botRide.mover = mover;
 	botRide.boardStop = boardStop;
-	botRide.phaseSince = botRide.comeSince = level.time;
-	botRide.press = -1;
+	botRide.phaseSince = botRide.comeSince = botRide.rideSince = level.time;
 	VectorCopy( wait, botRide.wait );
 	VectorCopy( off, botRide.off );
 	const gentity_t *m = &g_entities[mover];
@@ -841,8 +882,9 @@ static void Bot_RideStart( int mover, const vec3_t wait, const vec3_t off, int b
 	if ( boardStop >= 0 ) {
 		BotLinks_MoverTop( m, boardStop, top );
 	}
+	int more = 0;			// wired past BOT_RIDE_CONTROLS
 	for ( int pass = 0; pass < 2 && !botRide.numControls; pass++ ) {
-		for ( int i = MAX_CLIENTS; i < globals.num_entities && botRide.numControls < BOT_RIDE_CONTROLS; i++ ) {
+		for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 			const gentity_t *t = &g_entities[i];
 			if ( !t->inuse || !t->classname || ( Q_stricmp( t->classname, "trigger_multiple" ) && Q_stricmp( t->classname, "trigger_once" ) )
 				|| ( t->spawnflags & ( 8 | 16 ) ) ) {
@@ -856,10 +898,17 @@ static void Bot_RideStart( int mover, const vec3_t wait, const vec3_t off, int b
 				vec3_t c;
 				VectorAdd( t->absmin, t->absmax, c );
 				VectorScale( c, 0.5f, c );
-				if ( !( t->spawnflags & 4 ) || ( ( DistanceHorizontalSquared( c, wait ) >= 160 * 160 || fabs( c[2] - wait[2] ) >= 96 )
+				// (a call panel: switched on, wired to something; one that does not answer is left alone after
+				// BOT_RIDE_MISSES presses, and a use lift is then used itself)
+				if ( !( t->spawnflags & 4 ) || ( t->svFlags & SVF_INACTIVE ) || !t->target || !t->target[0]
+					|| ( ( DistanceHorizontalSquared( c, wait ) >= 160 * 160 || fabs( c[2] - wait[2] ) >= 96 )
 					&& ( DistanceHorizontalSquared( c, top ) >= 160 * 160 || fabs( c[2] - top[2] ) >= 96 ) ) ) {
 					continue;
 				}
+			}
+			if ( botRide.numControls >= BOT_RIDE_CONTROLS ) {
+				more++;
+				continue;
 			}
 			botRideControl_t *c = &botRide.control[botRide.numControls++];
 			c->num = i;
@@ -870,6 +919,9 @@ static void Bot_RideStart( int mover, const vec3_t wait, const vec3_t off, int b
 			VectorNormalize( c->dir );
 			botRide.wired = (qboolean)( pass == 0 );
 		}
+	}
+	if ( more ) {
+		Bot_Event( "the lift %d has %d more controls than the %d kept: the first ones are used", mover, more, BOT_RIDE_CONTROLS );
 	}
 }
 
@@ -1375,14 +1427,17 @@ static qboolean Bot_Aboard( const gentity_t *p, const gentity_t *m ) {
 }
 
 // a player standing at p would be in one of the lift's walk-in controls (it would set the lift off)
+// (its brushes, as G_TouchTriggers tests them; a switched-off one or a trigger_once that went off sets off nothing)
 static qboolean Bot_InWalkInControl( const vec3_t p ) {
+	vec3_t mins, maxs;
+	VectorAdd( p, playerMins, mins );
+	VectorAdd( p, playerMaxs, maxs );
 	for ( int k = 0; k < botRide.numControls; k++ ) {
 		const gentity_t *t = &g_entities[botRide.control[k].num];
-		if ( botRide.control[k].use || !t->inuse ) {
+		if ( botRide.control[k].use || !t->inuse || !( t->contents & CONTENTS_TRIGGER ) || ( t->svFlags & SVF_INACTIVE ) ) {
 			continue;
 		}
-		if ( p[0] + playerMaxs[0] > t->absmin[0] && p[0] + playerMins[0] < t->absmax[0] && p[1] + playerMaxs[1] > t->absmin[1]
-			&& p[1] + playerMins[1] < t->absmax[1] && p[2] + playerMaxs[2] > t->absmin[2] && p[2] + playerMins[2] < t->absmax[2] ) {
+		if ( gi.EntityContact( mins, maxs, t ) ) {
 			return qtrue;
 		}
 	}
@@ -1418,7 +1473,12 @@ static void Bot_RideStepOffSpot( gentity_t *self, const gentity_t *m ) {
 		}
 	}
 	if ( best < 0 ) {
-		Bot_Event( "no place off the lift %d to wait at: waiting where the ride began", botRide.mover );
+		botRide.stepOffSet = qfalse;					// look again in a while (the partner may stand in the way)
+		botRide.nextStepOffLook = level.time + 1000;
+		if ( !botRide.noStepOffTold ) {
+			botRide.noStepOffTold = qtrue;
+			Bot_Event( "no place off the lift %d to wait at: waiting where the ride began", botRide.mover );
+		}
 		return;
 	}
 	Bot_Event( "off the lift %d to wait: at %.0f %.0f %.0f", botRide.mover, botRide.stepOff[0], botRide.stepOff[1], botRide.stepOff[2] );
@@ -1434,14 +1494,16 @@ static qboolean Bot_SpotTouches( const gentity_t *t, float x, float y, float fee
 	return gi.EntityContact( mins, maxs, t );
 }
 
-static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift, const vec3_t prefer, vec3_t at, qboolean *switchedOff ) {
+static int Bot_RidePickControl( gentity_t *self, const gentity_t *m, float feet, qboolean onLift, const vec3_t prefer, vec3_t at,
+	qboolean *switchedOff ) {
 	const float lmin[2] = { m->absmin[0] + 1, m->absmin[1] + 1 }, lmax[2] = { m->absmax[0] - 1, m->absmax[1] - 1 };
 	int best = -1;
 	float bestD = 0;
+	int contacts = 0;
 	for ( int k = 0; k < botRide.numControls; k++ ) {
 		const gentity_t *t = &g_entities[botRide.control[k].num];
-		if ( !t->inuse || !( t->contents & CONTENTS_TRIGGER ) ) {
-			continue;		// (a trigger_once that went off)
+		if ( !t->inuse || !( t->contents & CONTENTS_TRIGGER ) || botRide.control[k].misses >= BOT_RIDE_MISSES ) {
+			continue;		// (a trigger_once that went off; one that did not answer)
 		}
 		const float tmin[3] = { t->absmin[0] + 1, t->absmin[1] + 1, t->absmin[2] + 1 };
 		const float tmax[3] = { t->absmax[0] - 1, t->absmax[1] - 1, t->absmax[2] - 1 };
@@ -1453,16 +1515,21 @@ static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift,
 			*switchedOff = qtrue;
 			continue;
 		}
+		contacts++;
 		if ( !Bot_SpotTouches( t, spot[0], spot[1], feet ) ) {
 			// its brushes fill only part of its box (kejim_base's coolant elevator: trigger 130 covers the landing in
 			// front of the lift, not the lift's top): the nearest point of the region, on a grid, that meets them
 			const float grow = COOP_RIDE_HALF - COOP_RIDE_IN_TRIGGER;
 			qboolean found = qfalse;
 			float foundD = 0;
-			for ( float x = tmin[0] - grow; x <= tmax[0] + grow; x += 4 ) {
-				for ( float y = tmin[1] - grow; y <= tmax[1] + grow; y += 4 ) {
+			for ( float x = tmin[0] - grow; x <= tmax[0] + grow && contacts < BOT_RIDE_CONTACTS; x += 4 ) {
+				for ( float y = tmin[1] - grow; y <= tmax[1] + grow && contacts < BOT_RIDE_CONTACTS; y += 4 ) {
 					const float p[2] = { x, y };
-					if ( !CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, feet, onLift, p ) || !Bot_SpotTouches( t, x, y, feet ) ) {
+					if ( !CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, feet, onLift, p ) ) {
+						continue;
+					}
+					contacts++;
+					if ( !Bot_SpotTouches( t, x, y, feet ) ) {
 						continue;
 					}
 					const float d = ( x - prefer[0] ) * ( x - prefer[0] ) + ( y - prefer[1] ) * ( y - prefer[1] );
@@ -1478,6 +1545,11 @@ static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift,
 				continue;
 			}
 		}
+		// a walk gets there (on floor all the way: not across the open shaft of a lift resting at the other stop)
+		const vec3_t to = { spot[0], spot[1], feet - playerMins[2] };
+		if ( !Bot_ClearWalk( self, self->currentOrigin, to, MASK_PLAYERSOLID & ~CONTENTS_BODY ) ) {
+			continue;
+		}
 		const float d = ( spot[0] - prefer[0] ) * ( spot[0] - prefer[0] ) + ( spot[1] - prefer[1] ) * ( spot[1] - prefer[1] );
 		if ( best < 0 || d < bestD ) {
 			best = k;
@@ -1491,47 +1563,49 @@ static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift,
 // to the control's spot and set it off there: a use-button one wants use (looking its way, Bot_Think aims), a walk-in
 // one goes off as we stand in it. qtrue: out is where to walk. Gives it up after 4 s there with the lift still
 static qboolean Bot_RidePress( gentity_t *self, vec3_t out ) {
-	const botRideControl_t *c = &botRide.control[botRide.press];
+	botRideControl_t *c = &botRide.control[botRide.press];
+	const gentity_t *t = &g_entities[c->num];
+	if ( !t->inuse || !( t->contents & CONTENTS_TRIGGER ) ) {
+		Bot_RideSetPress( -1, qfalse );				// gone (a trigger_once that went off)
+		botRide.pressUntil = level.time + 500;
+		return qfalse;
+	}
 	const float dist = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, botRide.pressAt ) );
-	if ( dist > 4 ) {
-		botRide.pressSince = 0;
+	const qboolean onLift = botRide.pressOnLift;
+	switch ( CoopMove_RidePressStep( &botRide.pressState, level.time, dist <= 4, c->use, ( t->svFlags & SVF_INACTIVE ) != 0, onLift,
+		t->delay, level.time >= botRide.nextUse ) ) {
+	case COOP_PRESS_WALK:
 		VectorCopy( botRide.pressAt, out );
 		out[2] = self->currentOrigin[2];
 		botRide.speed = CoopMove_ApproachSpeed( dist, 2 );
 		return qtrue;
-	}
-	if ( !botRide.pressSince ) {
-		botRide.pressSince = level.time;
-	}
-	const gentity_t *t = &g_entities[c->num];
-	if ( !c->use && ( ( t->svFlags & SVF_INACTIVE )
-		|| level.time - botRide.pressSince > ( botRide.pressOnLift ? 400 : 1500 + t->delay ) ) ) {
+	case COOP_PRESS_TAP:
+		botRide.nextUse = level.time + 800;
+		bot.tapButtons[3] = BUTTON_USE;
+		bot.tapUntil[3] = level.time + 250;
+		return qfalse;
+	case COOP_PRESS_OUT:
+		c->misses++;							// (cleared when the lift moves)
+		// fall through
+	case COOP_PRESS_WENT:
 		// a walk-in trigger went off (its script switched it off), or had its chance: out of it again. Standing on in it
 		// sets the script off again and again, and each new run starts the lift's trip over: kejim_base's cell elevator
 		// stayed up while the guest waited in its walk-in trigger (it comes back on 2 s into the 8 s trip). On the lift
 		// we stand at its edge for it (the coolant elevator's trigger 130 is the landing in front of it): back to the
-		// middle before the lift goes (130 sets it off 1 s after the touch), and once more if it did not go
-		botRide.press = -1;
-		botRide.pressUntil = level.time + ( botRide.pressOnLift ? 2500 + t->delay : 10000 );
+		// middle before the lift goes (130 sets it off 1 s after the touch), and once more if it did not go.
+		// A use one switched off: it went
+		botRide.pressUntil = level.time + ( c->use ? 3000 : onLift ? 2500 + t->delay : 10000 );
+		Bot_RideSetPress( -1, qfalse );
 		return qfalse;
-	}
-	if ( c->use && ( t->svFlags & SVF_INACTIVE ) ) {
-		botRide.press = -1;							// it went: its script switched it off
-		botRide.pressUntil = level.time + 3000;
-		return qfalse;
-	}
-	if ( level.time - botRide.pressSince > 4000 ) {
+	case COOP_PRESS_GIVE_UP:
 		Bot_Event( "the lift %d did not answer trigger %d", botRide.mover, c->num );
-		botRide.press = -1;
+		c->misses++;
 		botRide.pressUntil = level.time + 3000;
+		Bot_RideSetPress( -1, qfalse );
+		return qfalse;
+	default:
 		return qfalse;
 	}
-	if ( c->use && level.time - botRide.pressSince >= 300 && level.time >= botRide.nextUse ) {
-		botRide.nextUse = level.time + 800;
-		bot.tapButtons[3] = BUTTON_USE;
-		bot.tapUntil[3] = level.time + 250;
-	}
-	return qfalse;
 }
 
 // where to go on a ride; qfalse: stand still. Ends the ride when it fails or (bot_ride) when we are off.
@@ -1541,9 +1615,16 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 		Bot_RideFailed( self, "the lift is gone" );
 		return qfalse;
 	}
+	if ( level.time - botRide.rideSince > BOT_RIDE_MAX_MS ) {
+		Bot_RideFailed( self, va( "no ride in %d s, %s", BOT_RIDE_MAX_MS / 1000, botRideWords[botRide.phase & 3] ) );
+		return qfalse;
+	}
 	if ( Distance( m->currentOrigin, botRide.lastOrigin ) > 0.5f ) {
 		botRide.stillSince = botRide.comeSince = level.time;
 		VectorCopy( m->currentOrigin, botRide.lastOrigin );
+		for ( int k = 0; k < botRide.numControls; k++ ) {
+			botRide.control[k].misses = 0;			// it goes: its controls answer
+		}
 	}
 	const qboolean resting = (qboolean)( level.time - botRide.stillSince >= 500 );
 	vec3_t top;
@@ -1582,10 +1663,13 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 		bot.strafeUntil = 0;
 	}
 	if ( botRide.press >= 0 && !resting ) {
-		botRide.press = -1;								// it goes: the control did it
+		Bot_RideSetPress( -1, qfalse );					// it goes: the control did it
 		botRide.pressUntil = level.time + 3000;
 	}
-	if ( botRide.usePress && !botRide.numControls && botRide.phase != 3 && !yield && level.time >= botRide.nextUse
+	// a lift that goes on use: use by it, when it has no controls or none we can set off from here (all switched off,
+	// out of reach, not answering)
+	if ( botRide.usePress && ( !botRide.numControls || botRide.pickFailed ) && botRide.press < 0 && botRide.phase != 3 && !yield
+		&& level.time >= botRide.nextUse
 		&& DistanceSquared( self->currentOrigin, top ) < 160 * 160 ) {
 		botRide.nextUse = level.time + 1500;			// a lift that goes on use
 		bot.tapButtons[3] = BUTTON_USE;
@@ -1600,7 +1684,7 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 			Bot_Event( "at the level of %.0f %.0f %.0f already: walking there", botRide.off[0], botRide.off[1], botRide.off[2] );
 			botRide.phase = 3;
 			botRide.phaseSince = level.time;
-			botRide.press = -1;
+			Bot_RideSetPress( -1, qfalse );
 		}
 	}
 	switch ( botRide.phase ) {
@@ -1610,13 +1694,15 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 			&& self->currentOrigin[0] + playerMaxs[0] > m->absmin[0] && self->currentOrigin[0] + playerMins[0] < m->absmax[0]
 			&& self->currentOrigin[1] + playerMaxs[1] > m->absmin[1] && self->currentOrigin[1] + playerMins[1] < m->absmax[1] );
 		// and out of a walk-in trigger of it (it would send the lift off as it comes, or start its trip over)
-		if ( ( ( yield && meAboard ) || under || ( botRide.press < 0 && Bot_InWalkInControl( self->currentOrigin ) ) ) && !botRide.stepOffSet ) {
+		// (only off a lift at rest: a step off one that moves lands in the shaft)
+		if ( ( ( yield && meAboard && resting ) || under || ( botRide.press < 0 && Bot_InWalkInControl( self->currentOrigin ) ) )
+			&& !botRide.stepOffSet && level.time >= botRide.nextStepOffLook ) {
 			Bot_RideStepOffSpot( self, m );
 		}
 		if ( atStop && resting && !yield ) {
 			botRide.phase = 1;
 			botRide.phaseSince = level.time;
-			botRide.press = -1;
+			Bot_RideSetPress( -1, qfalse );
 			return qfalse;
 		}
 		if ( yield ? in > 40000 : level.time - botRide.comeSince > 20000 ) {
@@ -1629,14 +1715,14 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 			&& botRide.numControls ) {
 			if ( botRide.press < 0 ) {
 				qboolean switchedOff = qfalse;
-				botRide.press = Bot_RidePickControl( m, feet, qfalse, self->currentOrigin, botRide.pressAt, &switchedOff );
+				Bot_RideSetPress( Bot_RidePickControl( self, m, feet, qfalse, self->currentOrigin, botRide.pressAt, &switchedOff ), qfalse );
+				botRide.pickFailed = (qboolean)( botRide.press < 0 );
 				if ( switchedOff ) {
-					botRide.comeSince = level.time;		// its script still runs: it comes when it is done
+					botRide.comeSince = level.time;		// its script still runs: it comes when it is done (BOT_RIDE_MAX_MS)
 				}
 				if ( botRide.press < 0 ) {
 					botRide.pressUntil = level.time + 500;	// none to press from here: look again in a while
 				} else {
-					botRide.pressOnLift = qfalse;
 					Bot_Event( "calling the lift %d back with trigger %d from %.0f %.0f", botRide.mover,
 						botRide.control[botRide.press].num, botRide.pressAt[0], botRide.pressAt[1] );
 				}
@@ -1645,7 +1731,10 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 				return Bot_RidePress( self, out );
 			}
 		} else if ( botRide.press >= 0 && ( yield || atStop ) ) {
-			botRide.press = -1;
+			Bot_RideSetPress( -1, qfalse );
+		}
+		if ( meAboard && !resting ) {
+			return qfalse;								// it moves: on it until it stops
 		}
 		const float *stand = botRide.stepOffSet ? botRide.stepOff : botRide.wait;
 		if ( DistanceHorizontalSquared( self->currentOrigin, stand ) > ( botRide.stepOffSet ? 12 * 12 : 32 * 32 ) ) {
@@ -1685,7 +1774,7 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 		if ( moved >= 32 && resting ) {
 			botRide.phase = 3;
 			botRide.phaseSince = level.time;
-			botRide.press = -1;
+			Bot_RideSetPress( -1, qfalse );
 			if ( !botRide.hop ) {
 				Bot_Event( "rode the lift %d %+.0f, off to %.0f %.0f %.0f", botRide.mover, m->currentOrigin[2] - botRide.boardZ,
 					botRide.off[0], botRide.off[1], botRide.off[2] );
@@ -1693,12 +1782,12 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 		} else if ( moved < 32 && !meAboard && in > 1000 ) {
 			botRide.phase = 1;						// slid off before it went
 			botRide.phaseSince = level.time;
-			botRide.press = -1;
+			Bot_RideSetPress( -1, qfalse );
 			return qfalse;
-		} else if ( moved < 32 && yield ) {
+		} else if ( moved < 32 && yield && resting ) {
 			botRide.phase = 0;						// both on it: the partner's trip first, we get off
 			botRide.phaseSince = level.time;
-			botRide.press = -1;
+			Bot_RideSetPress( -1, qfalse );
 			return qfalse;
 		} else if ( in > ( botRide.numControls ? 45000 : 25000 ) ) {
 			Bot_RideFailed( self, "the lift did not move" );
@@ -1709,11 +1798,11 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 		if ( moved < 8 && resting && in > 600 && botRide.numControls && level.time >= botRide.pressUntil ) {
 			if ( botRide.press < 0 ) {
 				qboolean switchedOff = qfalse;
-				botRide.press = Bot_RidePickControl( m, m->absmax[2] - 1, qtrue, top, botRide.pressAt, &switchedOff );
+				Bot_RideSetPress( Bot_RidePickControl( self, m, m->absmax[2] - 1, qtrue, top, botRide.pressAt, &switchedOff ), qtrue );
+				botRide.pickFailed = (qboolean)( botRide.press < 0 );
 				if ( botRide.press < 0 ) {
 					botRide.pressUntil = level.time + 500;
 				} else {
-					botRide.pressOnLift = qtrue;
 					Bot_Event( "on the lift %d: setting it off with trigger %d (%s) at %.0f %.0f", botRide.mover,
 						botRide.control[botRide.press].num, botRide.control[botRide.press].use ? "use" : "walk in",
 						botRide.pressAt[0], botRide.pressAt[1] );
@@ -2642,7 +2731,8 @@ static void Bot_Think( void ) {
 		} else if ( bot.lookSet && level.time >= bot.faceMoveUntil ) {
 			Bot_AnglesTo( eye, bot.look, angles );
 			aimed = qtrue;
-		} else if ( botRide.active && botRide.press >= 0 && botRide.pressSince && !moving ) {
+		} else if ( botRide.active && botRide.press >= 0 && botRide.pressState.since && !moving
+			&& g_entities[botRide.control[botRide.press].num].inuse ) {
 			// in a lift's control: a FACING one wants the view its way (level), else face its middle
 			const botRideControl_t *c = &botRide.control[botRide.press];
 			const gentity_t *t = &g_entities[c->num];
@@ -3116,13 +3206,37 @@ void G_CoopBotRide_f( void ) {
 		off[0], off[1], off[2], botRide.numControls, botRide.numControls == 1 ? "" : "s",
 		botRide.numControls ? ( botRide.wired ? " wired to it" : " by it" ) : "" );
 	// a ride waits by the lift where the bot stands: far from it, nothing comes (a route walks the bot there first)
+	// (to the nearer of its stops, where it rests now or may come: pos1/pos2, and the ref_tags named after it that its
+	// script moves it to, cairn_bay's main_el2_up/_down; a tall shaft's far stop is no measure)
 	const gentity_t *m = &g_entities[mover];
-	float dx = (float)fabs( self->currentOrigin[0] - ( m->absmin[0] + m->absmax[0] ) * 0.5f ) - ( m->absmax[0] - m->absmin[0] ) * 0.5f;
-	float dy = (float)fabs( self->currentOrigin[1] - ( m->absmin[1] + m->absmax[1] ) * 0.5f ) - ( m->absmax[1] - m->absmin[1] ) * 0.5f;
-	dx = dx > 0 ? dx : 0;
-	dy = dy > 0 ? dy : 0;
-	if ( dx * dx + dy * dy > 640 * 640 ) {
-		Bot_RideFailed( self, va( "the bot is %.0f units from the lift: a route walks it there first", sqrt( dx * dx + dy * dy ) ) );
+	vec3_t stops[8];
+	int numStops = 0;
+	VectorCopy( m->currentOrigin, stops[numStops++] );
+	VectorCopy( m->pos1, stops[numStops++] );
+	VectorCopy( m->pos2, stops[numStops++] );
+	const char *liftNames[2] = { m->script_targetname, m->targetname };
+	static const char *stopWords[] = { "up", "down", "top", "bottom", "dn" };
+	for ( int k = 0; k < 2; k++ ) {
+		for ( int w = 0; w < 5 && liftNames[k] && liftNames[k][0] && numStops < 8; w++ ) {
+			if ( TAG_GetOrigin( NULL, va( "%s_%s", liftNames[k], stopWords[w] ), stops[numStops] ) ) {
+				numStops++;
+			}
+		}
+	}
+	float nearest = -1;
+	for ( int k = 0; k < numStops; k++ ) {
+		const float shiftX = stops[k][0] - m->currentOrigin[0], shiftY = stops[k][1] - m->currentOrigin[1];
+		float dx = (float)fabs( self->currentOrigin[0] - ( m->absmin[0] + m->absmax[0] ) * 0.5f - shiftX ) - ( m->absmax[0] - m->absmin[0] ) * 0.5f;
+		float dy = (float)fabs( self->currentOrigin[1] - ( m->absmin[1] + m->absmax[1] ) * 0.5f - shiftY ) - ( m->absmax[1] - m->absmin[1] ) * 0.5f;
+		dx = dx > 0 ? dx : 0;
+		dy = dy > 0 ? dy : 0;
+		const float d = (float)sqrt( dx * dx + dy * dy );
+		if ( nearest < 0 || d < nearest ) {
+			nearest = d;
+		}
+	}
+	if ( nearest > 640 ) {
+		Bot_RideFailed( self, va( "the bot is %.0f units from the lift's nearest stop: a route walks it there first", nearest ) );
 	}
 }
 

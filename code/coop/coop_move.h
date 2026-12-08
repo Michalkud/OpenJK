@@ -143,5 +143,29 @@ int   CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], 
 // 1: a player at p (x y) stands where CoopMove_RidePressSpot looks (in the trigger's box, on or beside the lift). A
 // trigger's brushes may fill only part of its box (kejim_base's coolant elevator: trigger 130 rings the shaft at the
 // top floor, not the lift's top), so the bot tries such points against the brushes themselves.
+// One press of a lift's control (Bot_RidePress) as a small state machine: Begin starts its clock over, so a second
+// press from the same spot taps use again (a press used to keep the first one's clock and gave up at once).
+typedef struct {
+	int	pressing;
+	int	since;			// at the spot since (0: not there yet)
+} coopRidePress_t;
+enum {
+	COOP_PRESS_IDLE,	// no press
+	COOP_PRESS_WALK,	// to the spot
+	COOP_PRESS_WAIT,	// there: wait
+	COOP_PRESS_TAP,		// there: tap use now
+	COOP_PRESS_WENT,	// its script switched it off: it went (the press is over)
+	COOP_PRESS_OUT,		// a walk-in one had its chance: out of it (over)
+	COOP_PRESS_GIVE_UP	// a use one did not answer in 4 s (over)
+};
+#define COOP_PRESS_TAP_AFTER	300
+#define COOP_PRESS_GIVE_UP_MS	4000
+#define COOP_PRESS_ON_LIFT_MS	400
+#define COOP_PRESS_WALK_IN_MS	1500
+void  CoopMove_RidePressBegin( coopRidePress_t *p, int pressing );
+// now: the time; atSpot: within reach of the spot; use: a use-button control; inactive: a script switched it off;
+// onLift: set off from the lift's top (a walk-in one: out after 400 ms); delayMs: the trigger's delay; useDue: a use
+// tap may go now
+int   CoopMove_RidePressStep( coopRidePress_t *p, int now, int atSpot, int use, int inactive, int onLift, int delayMs, int useDue );
 int   CoopMove_RideSpotOk( const float liftMins[2], const float liftMaxs[2], const float trigMins[3], const float trigMaxs[3],
 	float feet, int onLift, const float p[2] );

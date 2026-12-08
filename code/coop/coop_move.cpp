@@ -310,3 +310,36 @@ int CoopMove_RideSpotOk( const float liftMins[2], const float liftMaxs[2], const
 	const float away = COOP_RIDE_HALF + COOP_RIDE_OFF_GAP;
 	return p[0] <= liftMins[0] - away || p[0] >= liftMaxs[0] + away || p[1] <= liftMins[1] - away || p[1] >= liftMaxs[1] + away;
 }
+
+void CoopMove_RidePressBegin( coopRidePress_t *p, int pressing ) {
+	p->pressing = pressing ? 1 : 0;
+	p->since = 0;
+}
+
+int CoopMove_RidePressStep( coopRidePress_t *p, int now, int atSpot, int use, int inactive, int onLift, int delayMs, int useDue ) {
+	if ( !p->pressing ) {
+		return COOP_PRESS_IDLE;
+	}
+	if ( !atSpot ) {
+		p->since = 0;
+		return COOP_PRESS_WALK;
+	}
+	if ( !p->since ) {
+		p->since = now ? now : 1;
+	}
+	const int in = now - p->since;
+	int r = COOP_PRESS_WAIT;
+	if ( inactive ) {
+		r = COOP_PRESS_WENT;
+	} else if ( !use && in > ( onLift ? COOP_PRESS_ON_LIFT_MS : COOP_PRESS_WALK_IN_MS + delayMs ) ) {
+		r = COOP_PRESS_OUT;
+	} else if ( in > COOP_PRESS_GIVE_UP_MS ) {
+		r = COOP_PRESS_GIVE_UP;
+	} else if ( use && in >= COOP_PRESS_TAP_AFTER && useDue ) {
+		r = COOP_PRESS_TAP;
+	}
+	if ( r == COOP_PRESS_WENT || r == COOP_PRESS_OUT || r == COOP_PRESS_GIVE_UP ) {
+		CoopMove_RidePressBegin( p, 0 );
+	}
+	return r;
+}
