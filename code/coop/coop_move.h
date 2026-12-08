@@ -118,3 +118,25 @@ int CoopMove_UnstickNudge( float depth );
 // a move changed our overlap on axis (the one we were inside least) from before to after: it went in too far
 // (a before just short of touching counts as 0)
 int CoopMove_UnstickDeeper( int axis, float before, float after );
+
+// ---- riding lifts (bot_ride and RIDE links)
+// One rider at a time: two players on one lift are pushed as one stuck body and the lift reverses on them. Who waits
+// is fixed, so the two never both wait: the host goes first and waits only while the guest is aboard and it is not.
+// The guest waits while the host is aboard (and gets off when both are), and, off the lift itself, while the host
+// stands at the lift resting at their stop, about to get on, for at most COOP_RIDE_AT_LIFT_MS (a host that is not
+// riding does not hold it longer). 1: this player waits off the lift for the partner's trip.
+#define COOP_RIDE_AT_LIFT_MS	6000
+int   CoopMove_RideYield( int isHost, int meAboard, int partnerAboard, int partnerAtLift, int atLiftMs );
+
+// Where a player stands to set off a lift's trigger (a call panel, a use button, a walk-in trigger): its box inside
+// the trigger's box by COOP_RIDE_IN_TRIGGER at least, and onLift 1: on the lift's top (its middle COOP_RIDE_ON_EDGE
+// or more in from the top's edge), 0: beside the lift (its box COOP_RIDE_OFF_GAP clear of the lift's footprint).
+// lift: the footprint's x y; trig: the trigger's box; feet: the floor the player stands on there (the top, or the
+// floor by the lift). The point nearest prefer (x y) is out. 0: no such place (the trigger is not at that height,
+// or not reachable that way).
+#define COOP_RIDE_HALF			16.0f	// a player's box, half its width
+#define COOP_RIDE_IN_TRIGGER	4.0f
+#define COOP_RIDE_ON_EDGE		4.0f
+#define COOP_RIDE_OFF_GAP		1.0f
+int   CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], const float trigMins[3], const float trigMaxs[3],
+	float feet, int onLift, const float prefer[2], float out[2] );

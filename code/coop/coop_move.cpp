@@ -226,3 +226,64 @@ int CoopMove_UnstickDeeper( int axis, float before, float after ) {
 	const float allowed = axis == 2 && before < COOP_UNSTICK_UNDER ? COOP_UNSTICK_UNDER : before;
 	return after > allowed + COOP_UNSTICK_SLACK;
 }
+
+int CoopMove_RideYield( int isHost, int meAboard, int partnerAboard, int partnerAtLift, int atLiftMs ) {
+	if ( isHost ) {
+		return partnerAboard && !meAboard;
+	}
+	return partnerAboard || ( !meAboard && partnerAtLift && atLiftMs < COOP_RIDE_AT_LIFT_MS );
+}
+
+static float Clampf( float v, float lo, float hi ) {
+	return v < lo ? lo : v > hi ? hi : v;
+}
+
+int CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], const float trigMins[3], const float trigMaxs[3],
+	float feet, int onLift, const float prefer[2], float out[2] ) {
+	// the player's box (feet .. feet + 64) and the trigger's must overlap in height too
+	if ( trigMins[2] > feet + 64 - COOP_RIDE_IN_TRIGGER || trigMaxs[2] < feet + COOP_RIDE_IN_TRIGGER ) {
+		return 0;
+	}
+	// where the player's middle may be: inside the trigger's box grown by a half box (less the overlap asked)
+	const float grow = COOP_RIDE_HALF - COOP_RIDE_IN_TRIGGER;
+	float lo[2], hi[2];
+	for ( int i = 0; i < 2; i++ ) {
+		lo[i] = trigMins[i] - grow;
+		hi[i] = trigMaxs[i] + grow;
+	}
+	if ( onLift ) {
+		for ( int i = 0; i < 2; i++ ) {
+			lo[i] = lo[i] > liftMins[i] + COOP_RIDE_ON_EDGE ? lo[i] : liftMins[i] + COOP_RIDE_ON_EDGE;
+			hi[i] = hi[i] < liftMaxs[i] - COOP_RIDE_ON_EDGE ? hi[i] : liftMaxs[i] - COOP_RIDE_ON_EDGE;
+			if ( lo[i] > hi[i] ) {
+				return 0;
+			}
+		}
+		out[0] = Clampf( prefer[0], lo[0], hi[0] );
+		out[1] = Clampf( prefer[1], lo[1], hi[1] );
+		return 1;
+	}
+	// beside: out of the footprint grown by a half box and the gap, on one of its four sides
+	const float away = COOP_RIDE_HALF + COOP_RIDE_OFF_GAP;
+	float best = -1;
+	for ( int side = 0; side < 4; side++ ) {
+		const int axis = side >> 1;
+		float slo[2] = { lo[0], lo[1] }, shi[2] = { hi[0], hi[1] };
+		if ( side & 1 ) {
+			slo[axis] = slo[axis] > liftMaxs[axis] + away ? slo[axis] : liftMaxs[axis] + away;
+		} else {
+			shi[axis] = shi[axis] < liftMins[axis] - away ? shi[axis] : liftMins[axis] - away;
+		}
+		if ( slo[0] > shi[0] || slo[1] > shi[1] ) {
+			continue;
+		}
+		const float p[2] = { Clampf( prefer[0], slo[0], shi[0] ), Clampf( prefer[1], slo[1], shi[1] ) };
+		const float d = ( p[0] - prefer[0] ) * ( p[0] - prefer[0] ) + ( p[1] - prefer[1] ) * ( p[1] - prefer[1] );
+		if ( best < 0 || d < best ) {
+			best = d;
+			out[0] = p[0];
+			out[1] = p[1];
+		}
+	}
+	return best >= 0;
+}
