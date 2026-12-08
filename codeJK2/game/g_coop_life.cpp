@@ -6,6 +6,7 @@
 #include "g_coop.h"
 #include "objectives.h"
 #include "wp_saber.h"
+#include "../../code/coop/coop_revive.h"
 
 // Death and respawn, player 2's carried state, skipping levels (design 10, 13, 22-24).
 
@@ -45,8 +46,6 @@ static int		g_coopNoSpotSince;		// the respawn has been waiting for a free spot 
 static qboolean	g_coopOnto;				// G_CoopRevive: onto the partner, not next to it
 static qboolean	g_coopRevivedOnto;		// our last revive was onto the partner (until the next one)
 static int		g_coopLastReviveAt;		// level.time of our last revive, 0 none (kept after the judgement)
-
-#define COOP_NO_SPOT_MS		3000		// then onto the partner: a scripted ride or a tight corridor may never free a spot
 
 qboolean G_CoopOntoPartner( void ) {
 	return g_coopOnto;
@@ -207,6 +206,12 @@ void G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const 
 		|| G_CoopIsCharacter( attacker ) || G_CoopIsCharacter( inflictor ) ) {
 		return;
 	}
+	if ( targ->health <= 0 ) {
+		// our body, hit where it lies (the hit that killed us came while we lived): it says nothing of where a
+		// living player gets hurt, and a body next to the partner, hit again and again, kept a danger spot fresh
+		// by the partner and our revive waiting for good (artus_topside: 84 hits, dead 76 s)
+		return;
+	}
 	g_coopWorldHitTime = level.time;
 	if ( mod == MOD_FALLING ) {
 		// a hard landing is no place to avoid; a pit's falling trigger_hurt is, at the edge we fell over: the first
@@ -224,7 +229,11 @@ void G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const 
 		}
 		return;
 	}
-	G_CoopAddDanger( targ->currentOrigin, qfalse );
+	if ( G_CoopAddDanger( targ->currentOrigin, qfalse ) ) {
+		gi.Printf( "COOP: the world hurt us at (%.0f %.0f %.0f) (mod %d, %s by %s), placing us keeps away from there\n",
+			targ->currentOrigin[0], targ->currentOrigin[1], targ->currentOrigin[2], mod,
+			inflictor && inflictor->classname ? inflictor->classname : "-", attacker && attacker->classname ? attacker->classname : "-" );
+	}
 }
 
 // G_CoopLifeFrame: where our player last stood, and when it died
@@ -577,20 +586,31 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 		}
 		// a partner in a fire lane waits for it to move; one at a pit's edge we fell over stands there safely; where
 		// a revive onto the partner was just killed, we wait for the partner to move (or the bar to run out)
+		// ...each of those for COOP_REVIVE_WAIT_MAX_MS at most: a partner may stand where it is for good
 		vec3_t onto;
 		G_CoopPartnerGround( partner->currentOrigin, onto );
 		const qboolean ontoBad = G_CoopOntoHold( partner, onto );
-		if ( level.time - g_coopNoSpotSince < COOP_NO_SPOT_MS || G_CoopNearDangerOf( partner->currentOrigin, qfalse ) || ontoBad ) {
-			if ( g_coopLastCountdown != ( ontoBad ? -2 : 0 ) ) {
-				g_coopLastCountdown = ontoBad ? -2 : 0;
+		const qboolean inDanger = G_CoopNearDangerOf( partner->currentOrigin, qfalse );
+		const coopReviveWait_t wait = CoopRevive_NoSpot( level.time - g_coopNoSpotSince, inDanger, ontoBad );
+		if ( wait == COOP_REVIVE_WAIT_SPOT || wait == COOP_REVIVE_WAIT_DANGER || wait == COOP_REVIVE_WAIT_ONTO ) {
+			const int code = -2 - (int)wait;		// the countdown's numbers are > 0, -1 none
+			if ( g_coopLastCountdown != code ) {
+				g_coopLastCountdown = code;
 				G_CoopCenterPrint( "Ceka se, az bude partner na bezpecnem miste" );
 				gi.Printf( "COOP: respawn waits: no free spot next to the partner (%.0f %.0f %.0f)%s\n",
 					partner->currentOrigin[0], partner->currentOrigin[1], partner->currentOrigin[2],
-					ontoBad ? ", and a revive onto it just died there: until it moves (20 s at most)" : "" );
+					wait == COOP_REVIVE_WAIT_ONTO ? ", and a revive onto it just died there: until it moves (20 s at most)"
+					: wait == COOP_REVIVE_WAIT_DANGER ? ", and it stands where the world hurt us lately: until it moves (20 s at most)" : "" );
 			}
 			return qtrue;
 		}
-		gi.Printf( "COOP: still no free spot next to the partner, respawning onto it\n" );
+		if ( wait == COOP_REVIVE_WAITED_ENOUGH ) {
+			gi.Printf( "COOP: waited %d s for the partner (%.0f %.0f %.0f) to leave %s, respawning onto it anyway\n",
+				( level.time - g_coopNoSpotSince ) / 1000, partner->currentOrigin[0], partner->currentOrigin[1], partner->currentOrigin[2],
+				ontoBad ? "where a revive onto it died" : "where the world hurt us" );
+		} else {
+			gi.Printf( "COOP: still no free spot next to the partner, respawning onto it\n" );
+		}
 		g_coopOnto = qtrue;
 	}
 	g_coopNoSpotSince = 0;
