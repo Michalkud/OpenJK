@@ -101,6 +101,7 @@ static vec3_t		g_coopPartnerGround;	// where the partner last stood on the groun
 static qboolean		g_coopPartnerGroundSet;
 static qboolean		g_coopPartnerOnGround;	// it stands on the ground this frame
 static int			g_coopTeleportBit;		// our EF_TELEPORT_BIT last frame: a change with a jump in place is a teleport
+static int		g_coopCrusherAwakeAt[MAX_GENTITIES];	// level.time a crusher last had an enemy or walked, 0 never
 
 // A level change asked while our player lies dead and the partner lives (G_ChangeMap): SP drops it, a death there
 // ends the game. In coop we are back in seconds, but what asked is gone (a used trigger_once, a script that went
@@ -152,6 +153,7 @@ void G_CoopLifeInit( void ) {
 	g_coopWasAlive = qfalse;
 	g_coopLastGroundSet = qfalse;
 	g_coopFallTime = 0;
+	memset( g_coopCrusherAwakeAt, 0, sizeof( g_coopCrusherAwakeAt ) );
 	g_coopHeldChange = qfalse;
 	char s[16];
 	gi.Cvar_VariableStringBuffer( "playersave", s, sizeof( s ) );
@@ -399,6 +401,56 @@ qboolean G_CoopNearDanger( const vec3_t spot ) {
 	return G_CoopNearDangerOf( spot, qtrue );
 }
 
+// ---------------------------------------------------------------- crushers (coop_revive.h)
+
+
+// an NPC (a player may be an AT-ST too: bg_pmove), hostile to the players, alive, in the world, not held by a script.
+// On a replica too: class and team come from its npcs.cfg entry, health, flags and linking with every snapshot.
+static qboolean G_CoopIsCrusher( const gentity_t *ent ) {
+	return (qboolean)( ent->inuse && ent->client && ent->s.number >= MAX_CLIENTS && ent->health > 0 && ent->linked
+		&& ( ent->client->NPC_class == CLASS_ATST || ent->client->NPC_class == CLASS_GALAKMECH )
+		&& ent->client->playerTeam != TEAM_PLAYER && ent->client->enemyTeam == TEAM_PLAYER
+		&& !( ent->svFlags & SVF_ICARUS_FREEZE ) );
+}
+
+// G_CoopLifeFrame: which crushers are awake (the owner's enemy and move come with every snapshot to a replica)
+static void G_CoopTrackCrushers( void ) {
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( !G_CoopIsCrusher( ent ) ) {
+			g_coopCrusherAwakeAt[i] = 0;
+			continue;
+		}
+		if ( ( ent->enemy && ent->enemy->inuse ) || ent->client->ps.velocity[0] || ent->client->ps.velocity[1] ) {
+			g_coopCrusherAwakeAt[i] = level.time;
+		}
+	}
+}
+
+// the awake crusher nearest to spot sideways (NULL none) and whether spot is within its reach
+static const gentity_t *G_CoopNearestCrusher( const vec3_t spot, float *dist, qboolean *near ) {
+	const gentity_t *best = NULL;
+	*near = qfalse;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( !G_CoopIsCrusher( ent ) || !CoopRevive_CrusherAwake( level.time, g_coopCrusherAwakeAt[i] ) ) {
+			continue;
+		}
+		const float d = DistanceHorizontal( spot, ent->currentOrigin );
+		const qboolean in = (qboolean)CoopRevive_NearCrusher( spot, ent->currentOrigin, ent->currentOrigin[2] + ent->mins[2],
+			ent->currentOrigin[2] + ent->maxs[2] );
+		if ( in && !*near ) {
+			best = NULL;	// one in reach comes before any out of it
+		}
+		if ( ( in || !*near ) && ( !best || d < *dist ) ) {
+			best = ent;
+			*dist = d;
+			*near = in;
+		}
+	}
+	return best;
+}
+
 // the partner lives, so our death only waits for a respawn: no SP mission failed screen, scripts go on
 qboolean G_CoopPartnerAlive( void ) {
 	const gentity_t *partner = G_PlayerNum( 1 );
@@ -583,6 +635,13 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	g_coopDiedAt = 0;
 	G_CoopCenterPrint( "" );
 	gi.Printf( "COOP: respawned next to the partner\n" );
+	float crusherDist;
+	qboolean crusherNear;
+	const gentity_t *crusher = G_CoopNearestCrusher( ent->currentOrigin, &crusherDist, &crusherNear );
+	if ( crusher ) {
+		gi.Printf( "COOP: the revive is %.0f from %s %d (%s, run %s)\n", crusherDist, crusher->NPC_type, crusher->s.number,
+			crusherNear ? "within its reach" : "out of its reach", G_CoopOwnsEnt( crusher ) ? "here" : "by the partner" );
+	}
 }
 
 // ClientThink, our player is dead: qtrue when coop takes care of it (no SP "press fire to reload")
@@ -1021,6 +1080,9 @@ static void G_CoopCmd_Objectives( void ) {		// guest
 
 void G_CoopLifeFrame( void ) {
 	gentity_t *self = &g_entities[0];
+	if ( g_coopMode != COOP_MODE_SOLO ) {
+		G_CoopTrackCrushers();
+	}
 	G_CoopTrackGround( self );
 	G_CoopTrackPartnerGround();
 	G_CoopHeldChangeFrame( self );
