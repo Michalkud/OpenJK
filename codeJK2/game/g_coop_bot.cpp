@@ -2771,3 +2771,4 @@ void G_CoopBotDump_f( void ) {
 	fclose( f );
 	gi.Printf( "BOT: dumped %d entities and %d waypoints to %s\n", count, nodes, gi.argv( 1 ) );
 }
+// unstick self-test: a comment only (autopilot merge, refresh and revert check)
