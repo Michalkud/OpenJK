@@ -291,6 +291,59 @@ static void G_CoopCmd_Pickup( void ) {
 	}
 }
 
+// ---------------------------------------------------------------- keys: the team's (design 19)
+// Every key either player takes is the team's: each machine's player (entity 0) holds all of them, and a
+// lock either player opens takes the key from both. The partner's puppet holds none, so a lock the
+// partner's use reaches here (panels and goodie doors are map entities: the host's) checks our player's.
+
+gentity_t *G_CoopKeyHolder( gentity_t *activator ) {
+	if ( g_coopMode != COOP_MODE_SOLO && G_IsPlayer( activator ) && g_entities[0].inuse && g_entities[0].client ) {
+		return &g_entities[0];
+	}
+	return activator;
+}
+
+void G_CoopKeyTaken( const char *keyname ) {		// our player got this key from a body ("goodie": a supply key)
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	gi.Printf( "COOP: our player holds key %s now, the partner's too\n", keyname );
+	G_CoopSend( "keygive \"%s\"", keyname );
+}
+
+void G_CoopKeyUsed( const char *keyname ) {		// a lock took it from our player
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	gi.Printf( "COOP: key %s used, gone for both players\n", keyname );
+	G_CoopSend( "keytake \"%s\"", keyname );
+}
+
+static void G_CoopCmd_Key( void ) {
+	extern qboolean INV_GoodieKeyGive( gentity_t *target );
+	extern qboolean INV_GoodieKeyTake( gentity_t *target );
+	extern qboolean INV_SecurityKeyGive( gentity_t *target, const char *keyname );
+	extern void INV_SecurityKeyTake( gentity_t *target, const char *keyname );
+	gentity_t *player = &g_entities[0];
+	const char *keyname = gi.argv( 2 );
+	if ( !player->inuse || !player->client || !keyname[0] ) {
+		return;
+	}
+	const qboolean goodie = (qboolean)( Q_stricmp( keyname, "goodie" ) == 0 );
+	if ( !Q_stricmp( gi.argv( 1 ), "keygive" ) ) {
+		const qboolean given = goodie ? INV_GoodieKeyGive( player ) : INV_SecurityKeyGive( player, keyname );
+		gi.Printf( "COOP: the partner took key %s, %s\n", keyname, given ? "our player holds it too" : "no room for it here" );
+	} else {
+		if ( goodie ) {
+			INV_GoodieKeyTake( player );
+		} else {
+			INV_SecurityKeyTake( player, keyname );
+		}
+		gi.Printf( "COOP: the partner used key %s, gone here too (%d left)\n", keyname,
+			player->client->ps.inventory[goodie ? INV_GOODIE_KEY : INV_SECURITY_KEY] );
+	}
+}
+
 int G_CoopLastDroppedItem( void ) {
 	return g_coopLastDropped;
 }
@@ -694,6 +747,8 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "hit",	G_CoopCmd_Hit },
 	{ "use",	G_CoopCmd_Use },
 	{ "pickup",	G_CoopCmd_Pickup },
+	{ "keygive",	G_CoopCmd_Key },
+	{ "keytake",	G_CoopCmd_Key },
 	{ "drop",	G_CoopCmd_Drop },
 	{ "dropgone",	G_CoopCmd_DropGone },
 	{ "fthrow",	G_CoopCmd_Throw },
