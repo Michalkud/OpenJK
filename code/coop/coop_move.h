@@ -173,6 +173,8 @@ typedef struct {
 	float	best;			// the nearest it has been (3D) to what it heads for
 	int		bestAt;
 	int		waitSince;		// the partner in the line since (0: not)
+	int		keepWait;		// set: the partner out of the line does not end the wait (a gap's walk back to its run-up
+							// for the partner: the 3 s run on, and BLOCKED comes on time)
 	float	startDz;		// the takeoff's z less the landing's (a jump up starts more than 48 below it)
 } coopStraight_t;
 enum {
@@ -188,10 +190,11 @@ const char *CoopMove_StraightModeWord( int mode );
 int   CoopMove_StraightMode( const char *word );			// -1: not a mode
 // bot_straight's words after the command: <x> <y> <z> [<mode> [seconds] [<runup x> <y> <z>]]. Strict: numbers
 // must be whole numbers in the text (no trailing letters), the word after z a mode, then exactly 0, 1, 3 or 4 numbers;
-// a run-up only for a gap; seconds above 0, 15 at most (more is cut to 15); the landing within 400 of here (a leg
+// a run-up only for a gap, within 200 of here; seconds above 0, 15 at most (more is cut to 15); the landing within 400 of here (a leg
 // starts within 48 of its takeoff and is 136 across at most). 0 and *out filled, or the reason it is refused.
 #define COOP_STRAIGHT_MAX_SECONDS	15
 #define COOP_STRAIGHT_MAX_REACH		400.0f
+#define COOP_STRAIGHT_MAX_RUNUP		200.0f	// a run-up point within this of the bot (a gap's is 64 back at most)
 typedef struct {
 	float	target[3];
 	int		mode;
@@ -218,6 +221,11 @@ int   CoopMove_StraightJump( int mode, int onGround, int edgeAhead, int stuckMs,
 // second) at the landing, so a drop is a step off the edge, not a flight past the ledge below, and a box-wide hole is
 // not stepped over; in the air full again
 int   CoopMove_StraightSpeed( int mode, int onGround, float flat );
+// on the ground, stopping for the partner: the push (0..127) against the run (speed: across, now) that with the
+// floor's friction (6 x the speed, 100 at least, a second) takes the speed to about 0 in one 50 ms frame and not
+// past it: the game adds at most 12 x the push's speed a second (about 0.6 of it a frame). A full push at 250 flipped
+// the run around, the bot ran back and turned again.
+int   CoopMove_StraightBrake( float speed );
 // in the air: the push (0..127) and its direction (dir, flat, unit) that turn the flight's velocity (vel, flat) toward
 // the one that comes to rest at the landing (toPoint: from us to it, flat): 4 times the way left a second, 250 at most,
 // in about one frame.

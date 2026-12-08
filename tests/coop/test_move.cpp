@@ -507,10 +507,61 @@ COOP_TEST( move_straight_parse ) {
 	  CHECK_EQ( CoopMove_StraightParse( 3, w, here, &a ) != 0, 1 ); }
 	{ const char *w[] = { "100", "0" };
 	  CHECK_EQ( CoopMove_StraightParse( 2, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "gap", "-201", "0", "0" };			// a run-up 201 away
+	  CHECK_EQ( CoopMove_StraightParse( 7, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "gap", "5", "-120", "-160", "0" };	// 200 away: fine
+	  CHECK_EQ( CoopMove_StraightParse( 8, w, here, &a ) == 0, 1 ); }
 	{ const char *w[] = { "400", "0", "10" };										// 400.1 away
 	  CHECK_EQ( CoopMove_StraightParse( 3, w, here, &a ) != 0, 1 ); }
 	{ const char *w[] = { "300", "0", "-264" };										// 399.6
 	  CHECK_EQ( CoopMove_StraightParse( 3, w, here, &a ) == 0, 1 ); }
+}
+
+COOP_TEST( move_straight_brake ) {
+	// a run braked frame by frame as the game does it (friction, then the push against the run): it stops, and never
+	// turns round
+	const float speeds[] = { 250, 160, 100, 60 };
+	for ( int i = 0; i < 4; i++ ) {
+		float v = speeds[i];
+		int frames = 0;
+		while ( v > 0.5f && frames < 20 ) {
+			const int push = CoopMove_StraightBrake( v );
+			const float w = push * 250.0f / 127;
+			v -= 0.3f * ( v > 100 ? v : 100 );				// friction
+			if ( v < 0 ) {
+				v = 0;
+			}
+			float add = 0.6f * w;							// the push, against the run: never past standing still
+			if ( add > w + v ) {
+				add = w + v;
+			}
+			v -= add;
+			CHECK_EQ( v > -1.0f, 1 );						// not turned round
+			if ( v < 0 ) {
+				v = 0;
+			}
+			frames++;
+		}
+		CHECK_EQ( frames <= 3, 1 );
+	}
+	CHECK_EQ( CoopMove_StraightBrake( 250 ), 127 );
+	CHECK_EQ( CoopMove_StraightBrake( 25 ), 0 );			// friction alone
+}
+
+COOP_TEST( move_straight_wait_kept_on_the_walk_back ) {
+	coopStraight_t s;
+	CoopMove_StraightBegin( &s, 1000, 300, 0, 10000 );
+	CHECK_EQ( CoopMove_StraightStep( &s, 1100, 300, 0, 300, 1, 1, 0 ), COOP_STRAIGHT_WAIT );
+	s.keepWait = 1;												// back to the run-up for the partner
+	CHECK_EQ( CoopMove_StraightStep( &s, 2000, 300, 0, 60, 1, 0, 0 ), COOP_STRAIGHT_GO );
+	CHECK_EQ( CoopMove_StraightStep( &s, 3000, 300, 0, 30, 1, 0, 0 ), COOP_STRAIGHT_GO );
+	s.keepWait = 0;												// at the run-up: the partner still there
+	CHECK_EQ( CoopMove_StraightStep( &s, 3500, 300, 0, 300, 1, 1, 0 ), COOP_STRAIGHT_WAIT );
+	CHECK_EQ( CoopMove_StraightStep( &s, 4101, 300, 0, 300, 1, 1, 0 ), COOP_STRAIGHT_BLOCKED );	// 3 s from 1100
+	CoopMove_StraightBegin( &s, 1000, 300, 0, 10000 );
+	CHECK_EQ( CoopMove_StraightStep( &s, 1100, 300, 0, 300, 1, 1, 0 ), COOP_STRAIGHT_WAIT );
+	s.keepWait = 1;
+	CHECK_EQ( CoopMove_StraightStep( &s, 4101, 300, 0, 30, 1, 0, 0 ), COOP_STRAIGHT_BLOCKED );	// on the walk back too
 }
 
 COOP_TEST( move_straight_partner_in_the_line ) {
