@@ -212,6 +212,9 @@ COOP_TEST( unstick_never_goes_deeper ) {
 	CHECK( CoopMove_UnstickDeeper( 0, 4, 10 ) );		// in
 	CHECK( !CoopMove_UnstickDeeper( 1, 4, 4 + COOP_UNSTICK_SLACK ) );
 	CHECK( CoopMove_UnstickDeeper( 0, 1, 1.5f ) );		// half a unit a frame would creep 18 deep in 2 s
+	// just short of touching counts as touching: noise, not in; a real step in is taken back
+	CHECK( !CoopMove_UnstickDeeper( 0, -0.005f, 0.008f ) );
+	CHECK( CoopMove_UnstickDeeper( 0, -0.005f, 0.5f ) );
 	// under the AT-ST's foot (inside it least in height): up a slope a little, not up into it
 	CHECK( !CoopMove_UnstickDeeper( 2, 1, 2.4f ) );
 	CHECK( CoopMove_UnstickDeeper( 2, 1, COOP_UNSTICK_UNDER + 1 ) );
@@ -222,9 +225,12 @@ COOP_TEST( unstick_stands_on_a_body_under_it ) {
 	const float pMins[3] = { 2949 - 17, 1385 - 17, 98 - 24 }, pMaxs[3] = { 2949 + 17, 1385 + 17, 98 + 40 };
 	const float aMins[3] = { 2890 - 81, 1463 - 81, 136 }, aMaxs[3] = { 2890 + 81, 1463 + 81, 408 };
 	CHECK_EQ( CoopMove_BoxDepthAxis( aMins, aMaxs, pMins, pMaxs ), 2 );
-	CHECK( CoopMove_UnstickStandsOn( 2, 160 + 112, 98 + 8 ) );		// the AT-ST's move: the player stays solid
-	CHECK( !CoopMove_UnstickStandsOn( 2, 98 + 8, 160 + 112 ) );	// the player's move: the AT-ST is opened
-	CHECK( !CoopMove_UnstickStandsOn( 0, 160 + 112, 98 + 8 ) );	// side by side: no standing on
+	// 2 in him: the AT-ST steps up off him (G_CoopNudgeOut); when it cannot, it is opened, not held all-solid
+	CHECK( !CoopMove_UnstickStandsOn( 2, 160 + 112, 98 + 8, CoopMove_BoxDepth( aMins, aMaxs, pMins, pMaxs ) ) );
+	CHECK( !CoopMove_UnstickStandsOn( 2, 160 + 112, 98 + 8, 10 ) );
+	CHECK( CoopMove_UnstickStandsOn( 2, 160 + 112, 98 + 8, -0.005f ) );		// just on him: he stays solid, it stands
+	CHECK( !CoopMove_UnstickStandsOn( 2, 98 + 8, 160 + 112, -0.005f ) );	// the player's move: the AT-ST is opened
+	CHECK( !CoopMove_UnstickStandsOn( 0, 160 + 112, 98 + 8, -0.005f ) );	// side by side: no standing on
 }
 COOP_TEST( unstick_just_inside_on_top ) {
 	// an AT-ST's feet on or a little inside a player's top (a late copy placed it so): a trace from there is stuck
