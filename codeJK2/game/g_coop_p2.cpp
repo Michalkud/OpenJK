@@ -59,6 +59,33 @@ void G_CoopNoteScriptNavGoal( const gentity_t *ent, int taskID ) {
 	g_coopNavGoal[n] = ( taskID >= 0 && ent->NPC && ent->NPC->goalEntity ) ? ent->NPC->goalEntity->s.number : -1;
 }
 
+// the notes sleep in the save (g_savegame.cpp, chunk COP2 after player 2's state): a load in the middle of such a
+// move (kejim_post: Jan on her way to control_booth3) must still end it, or the stall the notes fixed comes back
+int G_CoopNavNotesSize( void ) {
+	return (int)( 2 * MAX_GENTITIES * sizeof( int32_t ) );
+}
+
+void G_CoopNavNotesWrite( void *dst ) {
+	int32_t *out = (int32_t *)dst;
+	for ( int i = 0; i < MAX_GENTITIES; i++ ) {
+		out[i] = g_coopNavTask[i];
+		out[MAX_GENTITIES + i] = g_coopNavGoal[i];
+	}
+}
+
+void G_CoopNavNotesRead( const void *src ) {
+	const int32_t *in = (const int32_t *)src;
+	int kept = 0;
+	for ( int i = 0; i < MAX_GENTITIES; i++ ) {
+		g_coopNavTask[i] = in[i];
+		g_coopNavGoal[i] = in[MAX_GENTITIES + i];
+		kept += g_coopNavTask[i] >= 0;
+	}
+	if ( kept ) {
+		gi.Printf( "COOP: %d script moves to a navgoal kept from the save\n", kept );
+	}
+}
+
 // the stand-in's script waits on the move to the goal its own SET_NAVGOAL set
 static qboolean G_CoopStandInScriptMove( const gentity_t *ent ) {
 	const int n = ent->s.number;
