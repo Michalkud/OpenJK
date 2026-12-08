@@ -114,6 +114,8 @@ qboolean	G_CoopP2SendChar( void );								// host: p2char now, qfalse while unde
 void		G_CoopP2Restrict( gentity_t *ent );						// guest as Jan: no saber, no Force
 qboolean	G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out );
 void		G_CoopTeleportNear( gentity_t *ent, const vec3_t org );	// next to org, never telefragging
+qboolean	G_CoopPlacedOnto( void );								// the last G_CoopTeleportNear put us onto the partner's ground itself
+void		G_CoopHoldWeapon( gclient_t *cl );						// a weapon in hand when the held one is none or not owned
 qboolean	G_CoopOntoPartner( void );								// the respawn going on puts us onto the partner (no free spot)
 // cutscenes (g_coop_cam.cpp, M9, design 14, 21)
 struct interface_export_s;

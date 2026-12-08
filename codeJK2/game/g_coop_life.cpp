@@ -6,6 +6,7 @@
 #include "g_coop.h"
 #include "objectives.h"
 #include "wp_saber.h"
+#include "../../code/coop/coop_revive.h"
 
 // Death and respawn, player 2's carried state, skipping levels (design 10, 13, 22-24).
 
@@ -43,10 +44,10 @@ static qboolean	g_coopObjectivesSent;	// host: the guest in the world has our ob
 static byte		g_coopDeathFailed[MAX_MISSION_OBJ];	// pending objectives our player's death failed (a revive undoes it)
 static int		g_coopNoSpotSince;		// the respawn has been waiting for a free spot next to the partner since
 static qboolean	g_coopOnto;				// G_CoopRevive: onto the partner, not next to it
+static int		g_coopPartnerGoneSince;	// dead, the partner is in the world but its character is not here yet, since
+#define COOP_PARTNER_COMING_MS	15000	// that long at most: then a missing partner counts as dead
 static qboolean	g_coopRevivedOnto;		// our last revive was onto the partner (until the next one)
 static int		g_coopLastReviveAt;		// level.time of our last revive, 0 none (kept after the judgement)
-
-#define COOP_NO_SPOT_MS		3000		// then onto the partner: a scripted ride or a tight corridor may never free a spot
 
 qboolean G_CoopOntoPartner( void ) {
 	return g_coopOnto;
@@ -77,8 +78,10 @@ static int			g_coopDangerNext;
 #define COOP_BAD_SPOT_HEIGHT	48.0f	// and this close in height (a partner mid-jump looks from higher up)
 #define COOP_BAD_SPOT_LIFE		120000	// then the spot may be tried again: the world changes (a ramp, a fire that went out)
 #define COOP_WORLD_DEATH_MS		500		// the world hurt us this close to the death: the world killed us
-#define COOP_ONTO_HOLD_MS		20000	// a revive onto the partner died there: the next one waits this long at most for it to
-										// move (the supervisor calls a player dead for 60 s a bug, a bot at its goal never moves)
+#define COOP_ONTO_HOLD_MS		COOP_REVIVE_WAIT_MAX_MS	// a revive onto the partner died there: the next one waits this
+										// long at most for it to move (the supervisor calls a player dead for 60 s a bug, a bot
+										// at its goal never moves). The no-spot wait's cap: the bar is older than the wait, so
+										// the hold always ends first and the cap never cuts it short
 typedef struct {
 	vec3_t		org;
 	int			time;					// level.time it was barred
@@ -132,6 +135,7 @@ void G_CoopLifeInit( void ) {
 	memset( g_coopDeathFailed, 0, sizeof( g_coopDeathFailed ) );
 	g_coopNoSpotSince = 0;
 	g_coopOnto = qfalse;
+	g_coopPartnerGoneSince = 0;
 	g_coopRevivedOnto = qfalse;
 	g_coopLastReviveAt = 0;
 	g_coopPartnerOnGround = qfalse;
@@ -207,6 +211,12 @@ void G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const 
 		|| G_CoopIsCharacter( attacker ) || G_CoopIsCharacter( inflictor ) ) {
 		return;
 	}
+	if ( targ->health <= 0 ) {
+		// our body, hit where it lies (the hit that killed us came while we lived): it says nothing of where a
+		// living player gets hurt, and a body next to the partner, hit again and again, kept a danger spot fresh
+		// by the partner and our revive waiting for good (artus_topside: 84 hits, dead 76 s)
+		return;
+	}
 	g_coopWorldHitTime = level.time;
 	if ( mod == MOD_FALLING ) {
 		// a hard landing is no place to avoid; a pit's falling trigger_hurt is, at the edge we fell over: the first
@@ -224,7 +234,11 @@ void G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const 
 		}
 		return;
 	}
-	G_CoopAddDanger( targ->currentOrigin, qfalse );
+	if ( G_CoopAddDanger( targ->currentOrigin, qfalse ) ) {
+		gi.Printf( "COOP: the world hurt us at (%.0f %.0f %.0f) (mod %d, %s by %s), placing us keeps away from there\n",
+			targ->currentOrigin[0], targ->currentOrigin[1], targ->currentOrigin[2], mod,
+			inflictor && inflictor->classname ? inflictor->classname : "-", attacker && attacker->classname ? attacker->classname : "-" );
+	}
 }
 
 // G_CoopLifeFrame: where our player last stood, and when it died
@@ -472,6 +486,29 @@ static void G_CoopUndoDeathObjectives( gentity_t *ent ) {
 	}
 }
 
+// a weapon in hand when the held one is none or not owned (the dead hold none: a revive, a level change while dead):
+// a gun before the saber (Jan has no saber, G_CoopP2Restrict takes Kyle's), else the first one owned
+void G_CoopHoldWeapon( gclient_t *cl ) {
+	const int owned = cl->ps.stats[STAT_WEAPONS] & ~( 1 << WP_NONE );
+	if ( !owned || ( cl->ps.weapon > WP_NONE && cl->ps.weapon < WP_NUM_WEAPONS && ( owned & ( 1 << cl->ps.weapon ) ) ) ) {
+		return;
+	}
+	static const int prefer[] = { WP_BLASTER, WP_BRYAR_PISTOL, WP_SABER };
+	int pick = WP_NONE;
+	for ( size_t p = 0; p < ARRAY_LEN( prefer ) && pick == WP_NONE; p++ ) {
+		if ( owned & ( 1 << prefer[p] ) ) {
+			pick = prefer[p];
+		}
+	}
+	for ( int w = WP_NONE + 1; w < WP_NUM_WEAPONS && pick == WP_NONE; w++ ) {
+		if ( owned & ( 1 << w ) ) {
+			pick = w;
+		}
+	}
+	cl->ps.weapon = pick;
+	cl->ps.weaponstate = WEAPON_READY;
+}
+
 static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	gclient_t *cl = ent->client;
 	G_CoopUndoDeathObjectives( ent );
@@ -519,6 +556,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 		cl->ps.forcePowersKnown = ( cl->ps.forcePowersKnown & ~( 1 << FP_SABERTHROW ) ) | g_coopThrowKnown;
 		cl->ps.forcePowerLevel[FP_SABERTHROW] = g_coopThrowLevel;
 	}
+	G_CoopHoldWeapon( cl );		// the dead hold none (pmove zeroes a dead player's weapon)
 	if ( ent->weaponModel == -1 && cl->ps.weapon == WP_SABER && cl->ps.saberModel ) {
 		G_CreateG2AttachedWeaponModel( ent, cl->ps.saberModel );
 	} else if ( ent->weaponModel == -1 && cl->ps.weapon > WP_NONE && cl->ps.weapon < WP_NUM_WEAPONS && weaponData[cl->ps.weapon].weaponMdl[0] ) {
@@ -535,7 +573,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	g_coopShieldUntil = level.time + COOP_RESPAWN_SHIELD_MS;
 	g_coopReviveTime = level.time;		// onto the partner too: a revive there that dies at once must not repeat
 	g_coopLastReviveAt = level.time;
-	g_coopRevivedOnto = g_coopOnto;
+	g_coopRevivedOnto = G_CoopPlacedOnto();	// onto the partner's ground itself; a spot beside it is an ordinary spot
 	g_coopTeleportBit = cl->ps.eFlags & EF_TELEPORT_BIT;	// the revive's own teleport is not one since
 	VectorCopy( ent->currentOrigin, g_coopLastOrigin );
 	VectorCopy( ent->currentOrigin, g_coopReviveSpot );
@@ -551,6 +589,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 qboolean G_CoopRespawnThink( gentity_t *ent ) {
 	if ( ent->s.number != 0 || !G_CoopPartnerInWorld() ) {
 		g_coopDeathTime = 0;
+		g_coopNoSpotSince = 0;		// a wait for a spot starts again with the next coop death
 		return qfalse;
 	}
 	gentity_t *partner = G_PlayerNum( 1 );
@@ -558,14 +597,30 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 	if ( !g_coopDeathTime ) {
 		g_coopDeathTime = level.time;
 		g_coopLastCountdown = -1;
-		gi.Printf( "COOP: our player died, the partner %s (health %d)\n", partnerAlive ? "lives" : "is dead or missing",
+		g_coopPartnerGoneSince = 0;
+		gi.Printf( "COOP: our player died, the partner %s (health %d)\n", partnerAlive ? "lives" : partner ? "is dead" : "is coming in",
 			partner ? partner->health : -1 );
 		G_CoopNoteReviveDeath();
+	}
+	if ( !partner ) {
+		// in the world, but its character is not here yet (it is just coming in: the first snapshot): not dead, a
+		// join must not restart the level. A partner that never shows up counts as dead after a while.
+		if ( !g_coopPartnerGoneSince ) {
+			g_coopPartnerGoneSince = level.time;
+		}
+		if ( level.time - g_coopPartnerGoneSince < COOP_PARTNER_COMING_MS ) {
+			g_coopBothDeadTime = 0;
+			return qtrue;
+		}
+	} else {
+		g_coopPartnerGoneSince = 0;
 	}
 	if ( !partnerAlive ) {
 		// both dead (design 10): the host reloads the autosave, the guest follows the host's map
 		if ( !g_coopBothDeadTime ) {
 			g_coopBothDeadTime = level.time;
+			gi.Printf( "COOP: both players are dead (the partner %s)%s\n", partner ? "too" : "never came in",
+				g_coopMode == COOP_MODE_HOST ? ", reloading" : "" );
 		}
 		if ( g_coopMode == COOP_MODE_HOST && level.time - g_coopBothDeadTime > COOP_BOTH_DEAD_MS ) {
 			g_coopBothDeadTime = 0;
@@ -574,8 +629,10 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 		return qtrue;
 	}
 	g_coopBothDeadTime = 0;
+	// the delay runs from the death itself: a player that died before the partner came in has waited already
+	const int diedAt = ( g_coopDiedAt && g_coopDiedAt <= level.time && g_coopDiedAt < g_coopDeathTime ) ? g_coopDiedAt : g_coopDeathTime;
 	const int delay = coop_respawnDelay->integer * 1000;
-	const int left = ( g_coopDeathTime + delay - level.time + 999 ) / 1000;
+	const int left = ( diedAt + delay - level.time + 999 ) / 1000;
 	if ( left > 0 ) {
 		if ( left != g_coopLastCountdown ) {
 			g_coopLastCountdown = left;
@@ -598,20 +655,31 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 		}
 		// a partner in a fire lane waits for it to move; one at a pit's edge we fell over stands there safely; where
 		// a revive onto the partner was just killed, we wait for the partner to move (or the bar to run out)
+		// ...each of those for COOP_REVIVE_WAIT_MAX_MS at most: a partner may stand where it is for good
 		vec3_t onto;
 		G_CoopPartnerGround( partner->currentOrigin, onto );
 		const qboolean ontoBad = G_CoopOntoHold( partner, onto );
-		if ( level.time - g_coopNoSpotSince < COOP_NO_SPOT_MS || G_CoopNearDangerOf( partner->currentOrigin, qfalse ) || ontoBad ) {
-			if ( g_coopLastCountdown != ( ontoBad ? -2 : 0 ) ) {
-				g_coopLastCountdown = ontoBad ? -2 : 0;
+		const qboolean inDanger = G_CoopNearDangerOf( partner->currentOrigin, qfalse );
+		const coopReviveWait_t wait = CoopRevive_NoSpot( level.time - g_coopNoSpotSince, inDanger, ontoBad );
+		if ( wait == COOP_REVIVE_WAIT_SPOT || wait == COOP_REVIVE_WAIT_DANGER || wait == COOP_REVIVE_WAIT_ONTO ) {
+			const int code = -2 - (int)wait;		// the countdown's numbers are > 0, -1 none
+			if ( g_coopLastCountdown != code ) {
+				g_coopLastCountdown = code;
 				G_CoopCenterPrint( "Ceka se, az bude partner na bezpecnem miste" );
 				gi.Printf( "COOP: respawn waits: no free spot next to the partner (%.0f %.0f %.0f)%s\n",
 					partner->currentOrigin[0], partner->currentOrigin[1], partner->currentOrigin[2],
-					ontoBad ? ", and a revive onto it just died there: until it moves (20 s at most)" : "" );
+					wait == COOP_REVIVE_WAIT_ONTO ? ", and a revive onto it just died there: until it moves (20 s at most)"
+					: wait == COOP_REVIVE_WAIT_DANGER ? ", and it stands where the world hurt us lately: until it moves (20 s at most)" : "" );
 			}
 			return qtrue;
 		}
-		gi.Printf( "COOP: still no free spot next to the partner, respawning onto it\n" );
+		if ( wait == COOP_REVIVE_WAITED_ENOUGH ) {
+			gi.Printf( "COOP: waited %d s for the partner (%.0f %.0f %.0f) to leave %s, respawning onto it anyway\n",
+				( level.time - g_coopNoSpotSince ) / 1000, partner->currentOrigin[0], partner->currentOrigin[1], partner->currentOrigin[2],
+				ontoBad ? "where a revive onto it died" : "where the world hurt us" );
+		} else {
+			gi.Printf( "COOP: still no free spot next to the partner, respawning onto it\n" );
+		}
 		g_coopOnto = qtrue;
 	}
 	g_coopNoSpotSince = 0;
@@ -872,6 +940,19 @@ static void G_CoopNearFrame( gentity_t *self ) {
 	if ( in_camera ) {
 		g_coopNearPending = qfalse;		// the cutscene's end places us (design 21)
 		gi.Printf( "COOP: joined in a cutscene, its end places us\n" );
+		return;
+	}
+	if ( kyle->health <= 0 ) {
+		// Kyle lies dead: next to him only on a free spot (never onto his body, where whatever killed him is:
+		// artus_detention, a pit's hurt); with none we stay where we are, and his revive comes next to us
+		vec3_t deadSpot;
+		g_coopNearPending = qfalse;
+		if ( G_CoopFindSpotNear( self, kyle->currentOrigin, deadSpot ) ) {
+			G_CoopTeleportNear( self, kyle->currentOrigin );
+		} else {
+			gi.Printf( "COOP: joined while the partner is dead (%.0f %.0f %.0f) with no free spot next to it, staying here: its revive comes to us\n",
+				kyle->currentOrigin[0], kyle->currentOrigin[1], kyle->currentOrigin[2] );
+		}
 		return;
 	}
 	if ( !g_coopNearUntil ) {
