@@ -18,3 +18,15 @@ typedef enum {
 // No free spot next to the partner for noSpotMs: what to do. partnerInDanger: it stands near a live danger spot;
 // ontoHold: a revive onto it was killed by the world right there lately.
 coopReviveWait_t CoopRevive_NoSpot( int noSpotMs, int partnerInDanger, int ontoHold );
+
+// A crusher: an NPC that kills a player by standing on it (the AT-ST steps 66 units up onto anyone in its way, 100 damage
+// a frame, g_active.cpp) or by blows that count as a crush (Galak's mech). A revive is not put near an awake hostile one.
+#define COOP_CRUSHER_RADIUS			300.0f	// sideways from its middle: the AT-ST is 160 wide and walks 150 a second
+#define COOP_CRUSHER_BELOW			128.0f	// a spot lower than this under its feet is out of its reach (a floor below)
+#define COOP_CRUSHER_AWAKE_MS		10000	// awake: it had an enemy or walked this lately (after a kill it stands on the
+											// body a moment with none)
+
+// spot (a player box's origin) is near a crusher at org whose box spans bottom..top in height
+int CoopRevive_NearCrusher( const float spot[3], const float org[3], float bottom, float top );
+// a crusher last seen with an enemy or walking at awakeAt (0 never) is awake at now
+int CoopRevive_CrusherAwake( int now, int awakeAt );

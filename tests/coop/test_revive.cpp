@@ -28,3 +28,24 @@ COOP_TEST( revive_wait_boundaries ) {
 	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_WAIT_MAX_MS - 1, 0, 1 ), COOP_REVIVE_WAIT_ONTO );
 	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_WAIT_MAX_MS - 1, 0, 0 ), COOP_REVIVE_NOW );
 }
+COOP_TEST( revive_keeps_away_from_a_crusher ) {
+	// artus_topside: atst 171 at 2524 1814 160 (box 136..408) stood on Kyle at 2503 1899 96, 2 s after his revive
+	const float atst[3] = { 2524, 1814, 160 };
+	const float kyle[3] = { 2503, 1899, 96 };
+	CHECK( CoopRevive_NearCrusher( kyle, atst, 136, 408 ) );
+	const float side[3] = { 2524 + COOP_CRUSHER_RADIUS - 1, 1814, 96 };
+	CHECK( CoopRevive_NearCrusher( side, atst, 136, 408 ) );
+	const float far[3] = { 2524 + COOP_CRUSHER_RADIUS, 1814, 96 };
+	CHECK( !CoopRevive_NearCrusher( far, atst, 136, 408 ) );
+	const float below[3] = { 2503, 1899, 136 - COOP_CRUSHER_BELOW };
+	CHECK( !CoopRevive_NearCrusher( below, atst, 136, 408 ) );
+	const float above[3] = { 2503, 1899, 408 };
+	CHECK( !CoopRevive_NearCrusher( above, atst, 136, 408 ) );
+}
+COOP_TEST( revive_crusher_awake_for_a_while ) {
+	CHECK( !CoopRevive_CrusherAwake( 5000, 0 ) );
+	CHECK( CoopRevive_CrusherAwake( 5000, 5000 ) );
+	CHECK( CoopRevive_CrusherAwake( 5000 + COOP_CRUSHER_AWAKE_MS - 1, 5000 ) );
+	CHECK( !CoopRevive_CrusherAwake( 5000 + COOP_CRUSHER_AWAKE_MS, 5000 ) );
+	CHECK( !CoopRevive_CrusherAwake( 4000, 5000 ) );
+}

@@ -649,8 +649,46 @@ static void G_CoopReclaimAll( void ) {
 	}
 }
 
+// who an entity is, for the logs: our player, the partner, or an entity number
+static const char *G_CoopWho( const gentity_t *ent ) {
+	if ( !ent ) {
+		return "none";
+	}
+	if ( ent->s.number == 0 ) {
+		return va( "our player (health %d)", ent->health );
+	}
+	if ( ent->s.number == 1 ) {
+		return va( "the partner (health %d)", ent->health );
+	}
+	return va( "%d", ent->s.number );
+}
+
+// where it runs, a crusher's (the AT-ST's, Galak's mech's) enemy changes: who it goes after decides who runs it
+static void G_CoopLogCrusherEnemies( void ) {
+	static int lastEnemy[MAX_GENTITIES];	// the enemy's number + 1, 0 none
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( !ent->inuse || !ent->client || !ent->NPC || !G_CoopOwnsEnt( ent )
+			|| ( ent->client->NPC_class != CLASS_ATST && ent->client->NPC_class != CLASS_GALAKMECH ) ) {
+			lastEnemy[i] = 0;
+			continue;
+		}
+		const int e = ent->enemy ? ent->enemy->s.number + 1 : 0;
+		if ( e != lastEnemy[i] ) {
+			const gentity_t *was = lastEnemy[i] ? &g_entities[lastEnemy[i] - 1] : NULL;
+			char wasText[64];
+			Q_strncpyz( wasText, G_CoopWho( was ), sizeof( wasText ) );
+			gi.Printf( "COOP: npc %d (%s) enemy %s -> %s, run here\n", i, ent->NPC_type, wasText, G_CoopWho( ent->enemy ) );
+			lastEnemy[i] = e;
+		}
+	}
+}
+
 void G_CoopNpcFrame( void ) {
 	G_CoopNpcRepair();	// a takeover whose snapshot apply returned early
+	if ( g_coopMode != COOP_MODE_SOLO ) {
+		G_CoopLogCrusherEnemies();
+	}
 	if ( g_coopMode != COOP_MODE_HOST ) {
 		return;
 	}
@@ -716,6 +754,11 @@ void G_CoopNpcFrame( void ) {
 		if ( want == in.currentOwner ) {
 			continue;
 		}
+		gi.Printf( "COOP: npc %d (%s) goes to the %s: enemy %s%s%s%s, %d ms since its last hand-over, players %.0f / %.0f away\n",
+			i, ent->NPC_type, want == COOP_MODE_HOST ? "host" : "guest", G_CoopWho( ent->enemy ), in.scripted ? ", scripted" : "",
+			in.dead ? ", dead" : "", in.forcedPlayer >= 0 ? ", locked" : "", level.time - g_coopMigTime[i],
+			Distance( ent->currentOrigin, g_entities[0].currentOrigin ),
+			g_entities[1].inuse ? Distance( ent->currentOrigin, g_entities[1].currentOrigin ) : -1.0f );
 		if ( in.currentOwner == COOP_MODE_HOST ) {
 			G_CoopGiveNpc( ent );
 		} else {
