@@ -1936,7 +1936,7 @@ Q3_SetNavGoal
 Sets the navigational goal of an entity
 =============
 */
-static void Q3_SetNavGoal( int entID, const char *name )
+static qboolean Q3_SetNavGoal( int entID, const char *name )	// coop: qtrue = a goal was set
 {
 	gentity_t	*ent  = &g_entities[ entID ];
 	vec3_t		goalPos;
@@ -1944,27 +1944,28 @@ static void Q3_SetNavGoal( int entID, const char *name )
 	if ( !ent->health )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a corpse! \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a non-NPC: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC->tempGoal )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a dead NPC: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC->tempGoal->inuse )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: NPC's (\"%s\") navgoal is freed: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if( Q_stricmp( "null", name) == 0 )
 	{
 		ent->NPC->goalEntity = NULL;
 		Q3_TaskIDComplete( ent, TID_MOVE_NAV );
+		return qfalse;
 	}
 	else
 	{
@@ -1975,7 +1976,7 @@ static void Q3_SetNavGoal( int entID, const char *name )
 			if ( !targ )
 			{
 				Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: can't find NAVGOAL \"%s\"\n", name );
-				return;
+				return qfalse;
 			}
 			else
 			{
@@ -1997,6 +1998,7 @@ static void Q3_SetNavGoal( int entID, const char *name )
 	#endif// _DEBUG
 		}
 	}
+	return qtrue;
 }
 
 //-----------------------------------------------
@@ -6716,8 +6718,11 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		break;
 
 	case SET_NAVGOAL:
-		Q3_SetNavGoal( entID, (char *) data );
-		Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+		{
+			const qboolean set = Q3_SetNavGoal( entID, (char *) data );
+			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, set ? taskID : -1 );	// the hidden stand-in may go straight there
+		}
 		return;	//Don't call it back
 		break;
 
