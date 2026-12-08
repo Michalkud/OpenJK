@@ -526,7 +526,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	g_coopShieldUntil = level.time + COOP_RESPAWN_SHIELD_MS;
 	g_coopReviveTime = level.time;		// onto the partner too: a revive there that dies at once must not repeat
 	g_coopLastReviveAt = level.time;
-	g_coopRevivedOnto = g_coopOnto;
+	g_coopRevivedOnto = G_CoopPlacedOnto();	// onto the partner's ground itself; a spot beside it is an ordinary spot
 	g_coopTeleportBit = cl->ps.eFlags & EF_TELEPORT_BIT;	// the revive's own teleport is not one since
 	VectorCopy( ent->currentOrigin, g_coopLastOrigin );
 	VectorCopy( ent->currentOrigin, g_coopReviveSpot );
