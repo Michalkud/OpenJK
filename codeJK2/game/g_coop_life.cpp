@@ -425,10 +425,12 @@ static void G_CoopHeldChangeFrame( gentity_t *self ) {
 		}
 		gi.Printf( "COOP: a cutscene holds our respawn, reviving now for the held level change to %s\n", g_coopHeldMap );
 		G_CoopRevive( self, partner->currentOrigin );
+		g_coopNoSpotSince = 0;		// as G_CoopRespawnThink after its revive: this death is over
+		g_coopDeathTime = 0;
 	}
 	if ( G_ChangeMap( g_coopHeldMap, g_coopHeldSpawn, g_coopHeldHub ) ) {
 		g_coopHeldChange = qfalse;	// only once the game took it (G_ChangeMap still says no while the allies turn on us)
-		gi.Printf( "COOP: respawned, the held level change to %s goes on\n", g_coopHeldMap );
+		gi.Printf( "COOP: we live, the held level change to %s goes on\n", g_coopHeldMap );
 	}
 }
 
