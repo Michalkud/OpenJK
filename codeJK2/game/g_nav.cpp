@@ -81,8 +81,11 @@ void NPC_Blocked( gentity_t *self, gentity_t *blocker )
 		if ( huntingEnemy && !self->NPC->goalEntity && self->enemy == blocker )
 		{
 			self->NPC->goalEntity = blocker;
-			if ( g_coopMode != COOP_MODE_SOLO )
+			static int lastPrint[MAX_GENTITIES];	// the enemy can flip between two overlapping players every frame
+			int *last = &lastPrint[self->s.number];
+			if ( g_coopMode != COOP_MODE_SOLO && ( level.time >= *last + 5000 || level.time < *last ) )
 			{
+				*last = level.time;
 				gi.Printf( "COOP: npc %d (%s) blocked at its goal by %d, its new enemy: hunts that one\n", self->s.number,
 					self->NPC_type ? self->NPC_type : "?", blocker->s.number );
 			}
