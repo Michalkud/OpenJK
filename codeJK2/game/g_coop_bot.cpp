@@ -786,10 +786,11 @@ static struct {
 	qboolean		active;
 	vec3_t			target;
 	vec3_t			start;
-	qboolean		jump;			// jump at the edge (the last ground contact), or 40 on if no edge comes
+	qboolean		jump;			// jump at the edge (the last ground contact); no edge: 40 on, or 40 from the point
 	qboolean		crouch;			// crouched all the way
 	qboolean		jumped;
 	qboolean		waitTold;
+	int				speed;			// this frame's move (0..127): a jump runs, else slow near the point
 	coopStraight_t	s;
 } botStraight;
 
@@ -2472,14 +2473,18 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 	if ( VectorNormalize( moveDir ) < 0.5f ) {
 		return qfalse;									// right above it: down we come
 	}
+	// a jump runs at it; anything else slows near the point (CoopMove_StraightSpeed): a drop off a ledge is a step off
+	// its edge (kejim_base's walk-map leg 177-73 drops 148 to a point 18 out: at a run the bot flew 95 past
+	// it and on down to the floor below)
+	botStraight.speed = CoopMove_StraightSpeed( botStraight.jump, onGround, flat );
 	if ( botStraight.jump ) {
 		const qboolean edge = (qboolean)( onGround && Bot_StraightEdge( self, moveDir ) );
 		const float run = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, botStraight.start ) );
-		if ( CoopMove_StraightJump( botStraight.jump, botStraight.jumped, onGround, edge, run ) ) {
+		if ( CoopMove_StraightJump( botStraight.jump, botStraight.jumped, onGround, edge, run, flat ) ) {
 			botStraight.jumped = qtrue;
 			bot.jumpUntil = level.time + 200;
-			Bot_Event( "straight: jump at %.0f %.0f %.0f (%s, %.0f run)", self->currentOrigin[0], self->currentOrigin[1],
-				self->currentOrigin[2], edge ? "the edge" : "no edge", run );
+			Bot_Event( "straight: jump at %.0f %.0f %.0f (%s, %.0f run, %.0f to go)", self->currentOrigin[0], self->currentOrigin[1],
+				self->currentOrigin[2], edge ? "the edge" : "no edge", run, flat );
 		}
 	}
 	return qtrue;
@@ -2881,6 +2886,8 @@ static void Bot_Think( void ) {
 			float speed = 127.0f;
 			if ( botRide.active && botRide.speed > 0 ) {
 				speed = (float)botRide.speed;
+			} else if ( botStraight.active && botStraight.speed > 0 ) {
+				speed = (float)botStraight.speed;
 			} else if ( bot.goalStatus == BOT_GOAL_MOVING && bot.pathAt >= bot.pathLen && bot.blockDoor == ENTITYNUM_NONE && !botRide.active
 				&& bot.enemy == ENTITYNUM_NONE && !botStraight.active ) {
 				speed = (float)CoopMove_ApproachSpeed( (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, bot.goal ) ), bot.goalRadius );
