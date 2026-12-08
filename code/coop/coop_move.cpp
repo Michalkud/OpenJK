@@ -1,5 +1,7 @@
 #include "coop_move.h"
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 static const float jumpStrength[COOP_MOVE_MAX_FORCE + 1] = { 225, 420, 590, 840 };	// wp_saber.cpp forceJumpStrength
 static const float jumpHeight[COOP_MOVE_MAX_FORCE + 1] = { 32, 96, 192, 384 };		// wp_saber.cpp forceJumpHeight
@@ -362,6 +364,78 @@ int CoopMove_StraightMode( const char *word ) {
 		}
 	}
 	return -1;
+}
+
+// a whole word that is a finite number
+static int CoopMove_Number( const char *word, float *out ) {
+	char *end;
+	const double v = strtod( word, &end );
+	if ( end == word || *end || !( v == v ) || v > 1e9 || v < -1e9 ) {
+		return 0;
+	}
+	*out = (float)v;
+	return 1;
+}
+
+const char *CoopMove_StraightParse( int count, const char *const *words, const float here[3], coopStraightArgs_t *out ) {
+	static char why[96];
+	out->mode = COOP_STRAIGHT_MODE_WALK;
+	out->timeMs = COOP_STRAIGHT_TIME_MS;
+	out->hasRunup = 0;
+	if ( count < 3 ) {
+		return "no landing point";
+	}
+	for ( int i = 0; i < 3; i++ ) {
+		if ( !CoopMove_Number( words[i], &out->target[i] ) ) {
+			return "the landing point is not three numbers";
+		}
+	}
+	int at = 3;
+	if ( at < count ) {
+		out->mode = CoopMove_StraightMode( words[at] );
+		if ( out->mode < 0 ) {
+			out->mode = COOP_STRAIGHT_MODE_WALK;
+			float ignored;
+			if ( CoopMove_Number( words[at], &ignored ) ) {
+				return "a number where the mode goes (walk, crouch, drop, jump or gap)";
+			}
+			why[0] = 0;
+			strncat( why, "not a mode: ", sizeof( why ) - 1 );
+			strncat( why, words[at], sizeof( why ) - 1 - strlen( why ) );
+			return why;
+		}
+		at++;
+	}
+	float n[4];
+	const int left = count - at;
+	if ( left == 2 || left > 4 ) {
+		return "after the mode: seconds, a run-up point, or both";
+	}
+	for ( int i = 0; i < left; i++ ) {
+		if ( !CoopMove_Number( words[at + i], &n[i] ) ) {
+			return "after the mode: numbers only";
+		}
+	}
+	if ( left == 1 || left == 4 ) {
+		if ( n[0] <= 0 ) {
+			return "the seconds are not above 0";
+		}
+		out->timeMs = (int)( ( n[0] > COOP_STRAIGHT_MAX_SECONDS ? COOP_STRAIGHT_MAX_SECONDS : n[0] ) * 1000 );
+	}
+	if ( left >= 3 ) {
+		if ( out->mode != COOP_STRAIGHT_MODE_GAP ) {
+			return "a run-up point is for a gap only";
+		}
+		out->hasRunup = 1;
+		for ( int i = 0; i < 3; i++ ) {
+			out->runup[i] = n[left - 3 + i];
+		}
+	}
+	const float dx = out->target[0] - here[0], dy = out->target[1] - here[1], dz = out->target[2] - here[2];
+	if ( dx * dx + dy * dy + dz * dz > COOP_STRAIGHT_MAX_REACH * COOP_STRAIGHT_MAX_REACH ) {
+		return "the landing is more than 400 from the bot";
+	}
+	return 0;
 }
 
 void CoopMove_StraightBegin( coopStraight_t *s, int now, float dist, float startDz, int timeMs ) {

@@ -186,6 +186,20 @@ enum {
 };
 const char *CoopMove_StraightModeWord( int mode );
 int   CoopMove_StraightMode( const char *word );			// -1: not a mode
+// bot_straight's words after the command: <x> <y> <z> [<mode> [seconds] [<runup x> <y> <z>]]. Strict: numbers
+// must be whole numbers in the text (no trailing letters), the word after z a mode, then exactly 0, 1, 3 or 4 numbers;
+// a run-up only for a gap; seconds above 0, 15 at most (more is cut to 15); the landing within 400 of here (a leg
+// starts within 48 of its takeoff and is 136 across at most). 0 and *out filled, or the reason it is refused.
+#define COOP_STRAIGHT_MAX_SECONDS	15
+#define COOP_STRAIGHT_MAX_REACH		400.0f
+typedef struct {
+	float	target[3];
+	int		mode;
+	int		timeMs;
+	int		hasRunup;
+	float	runup[3];
+} coopStraightArgs_t;
+const char *CoopMove_StraightParse( int count, const char *const *words, const float here[3], coopStraightArgs_t *out );
 void  CoopMove_StraightBegin( coopStraight_t *s, int now, float dist, float startDz, int timeMs );
 // a new thing to head for (gap: from the run-up point on to the landing): the stall clock starts over
 void  CoopMove_StraightHeadFor( coopStraight_t *s, int now, float dist );
