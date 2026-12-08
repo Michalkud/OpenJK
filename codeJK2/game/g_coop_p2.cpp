@@ -100,6 +100,32 @@ static qboolean G_CoopSpotOffRim( const gentity_t *ent, const vec3_t org, const 
 	return qtrue;
 }
 
+// standing at floor (a box origin resting on the ground), we would be inside or right above a hazard that hurts a
+// player and is on (an off trigger_hurt is unlinked or inactive)
+static qboolean G_CoopSpotHurts( const gentity_t *ent, const vec3_t floor ) {
+	vec3_t mins, maxs;
+	VectorAdd( floor, ent->mins, mins );
+	VectorAdd( floor, ent->maxs, maxs );
+	mins[0] -= COOP_SPOT_RIM - ent->maxs[0];
+	mins[1] -= COOP_SPOT_RIM - ent->maxs[1];
+	maxs[0] += COOP_SPOT_RIM - ent->maxs[0];
+	maxs[1] += COOP_SPOT_RIM - ent->maxs[1];
+	mins[2] -= COOP_SPOT_HURT_NEAR;
+	gentity_t *touch[MAX_GENTITIES];
+	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
+	for ( int i = 0; i < num; i++ ) {
+		const gentity_t *hurt = touch[i];
+		// as hurt_touch: on, hurts players, not used up (a wait < 0 trigger clears its touch after the first hit);
+		// and its brush, not its bounding box (a pit's trigger under a whole room boxes in the walkways above it)
+		if ( hurt->classname && !Q_stricmp( hurt->classname, "trigger_hurt" ) && !( hurt->svFlags & SVF_INACTIVE )
+			&& hurt->e_TouchFunc == touchF_hurt_touch && hurt->damage > 0 && !( hurt->NPC_targetname && hurt->NPC_targetname[0] )
+			&& gi.EntityContact( mins, maxs, hurt ) ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
 static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, const vec3_t spot, float lowest ) {
 	trace_t tr;
 	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) ) ) {
@@ -134,30 +160,147 @@ static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, c
 	if ( !G_CoopSpotOffRim( ent, tr.endpos, tr.plane.normal ) ) {
 		return qfalse;		// at a drop edge: the box catches the rim, the first step falls
 	}
-	// where we land, not inside or right above a hazard that hurts a player and is on (an off trigger_hurt is
-	// unlinked or inactive)
-	vec3_t mins, maxs;
-	VectorAdd( tr.endpos, ent->mins, mins );
-	VectorAdd( tr.endpos, ent->maxs, maxs );
-	mins[0] -= COOP_SPOT_RIM - ent->maxs[0];
-	mins[1] -= COOP_SPOT_RIM - ent->maxs[1];
-	maxs[0] += COOP_SPOT_RIM - ent->maxs[0];
-	maxs[1] += COOP_SPOT_RIM - ent->maxs[1];
-	mins[2] -= COOP_SPOT_HURT_NEAR;
-	gentity_t *touch[MAX_GENTITIES];
-	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
-	for ( int i = 0; i < num; i++ ) {
-		const gentity_t *hurt = touch[i];
-		// as hurt_touch: on, hurts players, not used up (a wait < 0 trigger clears its touch after the first hit);
-		// and its brush, not its bounding box (a pit's trigger under a whole room boxes in the walkways above it)
-		if ( hurt->classname && !Q_stricmp( hurt->classname, "trigger_hurt" ) && !( hurt->svFlags & SVF_INACTIVE )
-			&& hurt->e_TouchFunc == touchF_hurt_touch && hurt->damage > 0 && !( hurt->NPC_targetname && hurt->NPC_targetname[0] )
-			&& gi.EntityContact( mins, maxs, hurt ) ) {
-			return qfalse;
-		}
+	if ( G_CoopSpotHurts( ent, tr.endpos ) ) {
+		return qfalse;
 	}
 	g_coopSpotFloor = tr;
 	return qtrue;
+}
+
+// placing next to org: the body standing there (the partner, entity 1, or after a cutscene the stand-in, solid on
+// the guest) and the lowest floor we may stand on (the partner's, in the air where it will land, a step or two lower)
+static void G_CoopSpotBase( gentity_t *ent, const vec3_t org, const vec3_t from, int *inside, float *lowest ) {
+	*inside = 1;
+	gentity_t *touch[MAX_GENTITIES];
+	const int num = gi.EntitiesInBox( from, from, touch, MAX_GENTITIES );
+	for ( int i = 0; i < num; i++ ) {
+		if ( touch[i]->contents & CONTENTS_BODY ) {
+			*inside = touch[i]->s.number;
+			break;
+		}
+	}
+	trace_t tr;
+	vec3_t down;
+	VectorSet( down, org[0], org[1], org[2] - 512 );
+	gi.trace( &tr, org, ent->mins, ent->maxs, down, *inside, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+	*lowest = ( tr.startsolid || tr.allsolid || tr.fraction >= 1.0f ? org[2] : tr.endpos[2] ) - COOP_SPOT_BELOW;
+}
+
+// The close-in spot (G_CoopTeleportNear when the usual search found none): right beside org, a box that is clear of
+// the partner and everything else, reached from org without a wall between, resting on walkable floor that is under
+// its middle and all four corners (no box hanging over a drop), no hurt, lava or slime, no barred spot, no danger.
+// Unlike G_CoopSpotFree it lets the box stand nearer a rim than COOP_SPOT_RIM: still better than inside the partner.
+#define COOP_CLEAR_LEDGE	18.0f	// a corner's floor lower than this under the box's: a drop (a stair step is 16)
+typedef enum { COOP_CLEAR_OK, COOP_CLEAR_DANGER, COOP_CLEAR_BLOCKED, COOP_CLEAR_WALL, COOP_CLEAR_FLOOR, COOP_CLEAR_EDGE, COOP_CLEAR_HURT, COOP_CLEAR_NUM } coopClear_t;
+static coopClear_t G_CoopClearSpot( gentity_t *ent, const vec3_t from, qboolean pointWay, int inside, const vec3_t spot, float lowest, vec3_t out ) {
+	trace_t tr;
+	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) ) ) {
+		return COOP_CLEAR_DANGER;
+	}
+	// the box itself, the partner's body included (only our own is left out): no two boxes inside each other
+	gi.trace( &tr, spot, ent->mins, ent->maxs, spot, ent->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+	if ( tr.startsolid || tr.allsolid ) {
+		return COOP_CLEAR_BLOCKED;
+	}
+	// the way from the partner's middle, past its body: no wall or railing between. A line only (pointWay) when the
+	// partner's box is inside the world (a wall's edge, a crouch in a vent); none at all when its very middle is: from NULL
+	if ( from ) {
+		gi.trace( &tr, from, pointWay ? vec3_origin : ent->mins, pointWay ? vec3_origin : ent->maxs, spot, inside, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+		if ( tr.startsolid || tr.allsolid || tr.fraction < 1.0f ) {
+			return COOP_CLEAR_WALL;
+		}
+	}
+	vec3_t down;
+	VectorSet( down, spot[0], spot[1], spot[2] - 64 );
+	gi.trace( &tr, spot, ent->mins, ent->maxs, down, ent->s.number, MASK_PLAYERSOLID | CONTENTS_LAVA | CONTENTS_SLIME, G2_NOCOLLIDE, 0 );
+	if ( tr.startsolid || tr.fraction >= 1.0f || tr.plane.normal[2] < MIN_WALK_NORMAL || tr.endpos[2] < lowest
+		|| ( tr.contents & ( CONTENTS_LAVA | CONTENTS_SLIME ) )
+		|| ( gi.pointcontents( tr.endpos, ent->s.number ) & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) ) {
+		return COOP_CLEAR_FLOOR;
+	}
+	if ( tr.entityNum < ENTITYNUM_WORLD && ( g_entities[tr.entityNum].client || g_entities[tr.entityNum].s.eType == ET_PLAYER ) ) {
+		return COOP_CLEAR_FLOOR;		// on someone's head
+	}
+	vec3_t floor;
+	VectorCopy( tr.endpos, floor );
+	const float floorZ = floor[2] + ent->mins[2];
+	const int mask = ( MASK_PLAYERSOLID & ~CONTENTS_BODY ) | CONTENTS_LAVA | CONTENTS_SLIME;
+	for ( int c = 0; c < 5; c++ ) {
+		const float inset = 2.0f;
+		const float x = c == 0 ? 0.0f : ( ( c & 1 ) ? ent->maxs[0] - inset : ent->mins[0] + inset );
+		const float y = c == 0 ? 0.0f : ( ( c & 2 ) ? ent->maxs[1] - inset : ent->mins[1] + inset );
+		trace_t g;
+		vec3_t a = { floor[0] + x, floor[1] + y, floorZ + 1.0f };
+		vec3_t b = { a[0], a[1], floorZ - COOP_CLEAR_LEDGE };
+		gi.trace( &g, a, vec3_origin, vec3_origin, b, ent->s.number, mask, G2_NOCOLLIDE, 0 );
+		if ( g.startsolid ) {
+			continue;		// a step rises under this corner: floor
+		}
+		if ( g.fraction >= 1.0f || ( g.contents & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) ) {
+			return COOP_CLEAR_EDGE;
+		}
+	}
+	if ( G_CoopSpotHurts( ent, floor ) ) {
+		return COOP_CLEAR_HURT;
+	}
+	g_coopSpotFloor = tr;
+	VectorCopy( floor, out );
+	return COOP_CLEAR_OK;
+}
+
+// the nearest close-in spot around org, qfalse when there is none
+static qboolean G_CoopFindClearSpotNear( gentity_t *ent, const vec3_t org, vec3_t out ) {
+	static const float dists[] = { 32, 40, 48, 64, 80, 96 };
+	vec3_t from;
+	VectorCopy( org, from );
+	from[2] += 8;
+	const qboolean linked = ent->linked;
+	gi.unlinkentity( ent );
+	int inside;
+	float lowest;
+	G_CoopSpotBase( ent, org, from, &inside, &lowest );
+	// the partner's box may be inside the world (a teleport put it into a wall's edge, kejim_post's core ledge; a
+	// crouch in a vent): no box-wide way out of it to trace, and onto it we would be stuck in the wall as well. Then
+	// the way is a line from its middle, and with its very middle in the wall, none.
+	const float *way = from;
+	qboolean pointWay = qfalse;
+	trace_t at;
+	gi.trace( &at, from, ent->mins, ent->maxs, from, inside, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+	if ( at.startsolid || at.allsolid ) {
+		gi.trace( &at, org, ent->mins, ent->maxs, org, inside, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+		way = at.startsolid || at.allsolid ? NULL : org;
+		if ( !way ) {
+			const int in = at.entityNum;
+			gi.trace( &at, org, vec3_origin, vec3_origin, org, inside, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+			if ( !at.startsolid && !at.allsolid ) {
+				way = org;
+				pointWay = qtrue;
+			}
+			gi.Printf( "COOP: the partner's place (%.0f %.0f %.0f) is inside %s (entity %d): a clear box near it, %s\n",
+				org[0], org[1], org[2], in < ENTITYNUM_WORLD && g_entities[in].classname ? g_entities[in].classname : "the world",
+				in, pointWay ? "in sight of its middle" : "its middle too, no way traced" );
+		}
+	}
+	qboolean found = qfalse;
+	int why[COOP_CLEAR_NUM] = { 0 };
+	for ( size_t d = 0; d < ARRAY_LEN( dists ) && !found; d++ ) {
+		for ( int a = 0; a < 16 && !found; a++ ) {
+			const float yaw = DEG2RAD( a * 22.5f );
+			vec3_t spot = { from[0] + cosf( yaw ) * dists[d], from[1] + sinf( yaw ) * dists[d], from[2] };
+			const coopClear_t verdict = G_CoopClearSpot( ent, way, pointWay, inside, spot, lowest, out );
+			why[verdict]++;
+			found = (qboolean)( verdict == COOP_CLEAR_OK );
+		}
+	}
+	if ( linked ) {
+		gi.linkentity( ent );
+	}
+	if ( !found ) {
+		gi.Printf( "COOP: nothing clear right beside (%.0f %.0f %.0f): %d near danger, %d inside a body or wall, %d behind a wall, "
+			"%d no floor, %d over an edge, %d at a hurt\n", org[0], org[1], org[2], why[COOP_CLEAR_DANGER], why[COOP_CLEAR_BLOCKED],
+			why[COOP_CLEAR_WALL], why[COOP_CLEAR_FLOOR], why[COOP_CLEAR_EDGE], why[COOP_CLEAR_HURT] );
+	}
+	return found;
 }
 
 // a free spot near org, qfalse when there is none
@@ -169,22 +312,9 @@ qboolean G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out ) {
 	from[2] += 8;
 	const qboolean linked = ent->linked;
 	gi.unlinkentity( ent );
-	// the partner (entity 1) stands at org, or after a cutscene the stand-in, solid on the guest
-	int inside = 1;
-	gentity_t *touch[MAX_GENTITIES];
-	const int num = gi.EntitiesInBox( from, from, touch, MAX_GENTITIES );
-	for ( int i = 0; i < num; i++ ) {
-		if ( touch[i]->contents & CONTENTS_BODY ) {
-			inside = touch[i]->s.number;
-			break;
-		}
-	}
-	// the partner's floor (in the air: where it will land); ours may be a step or two lower, no more
-	trace_t tr;
-	vec3_t down;
-	VectorSet( down, org[0], org[1], org[2] - 512 );
-	gi.trace( &tr, org, ent->mins, ent->maxs, down, inside, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
-	const float lowest = ( tr.startsolid || tr.allsolid || tr.fraction >= 1.0f ? org[2] : tr.endpos[2] ) - COOP_SPOT_BELOW;
+	int inside;
+	float lowest;
+	G_CoopSpotBase( ent, org, from, &inside, &lowest );
 	qboolean found = qfalse;
 	for ( size_t d = 0; d < ARRAY_LEN( dists ) && !found; d++ ) {
 		for ( int a = 0; a < 8; a++ ) {
@@ -210,16 +340,25 @@ void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 	if ( !ent->client ) {
 		return;
 	}
-	if ( ent->s.number == 0 && G_CoopOntoPartner() ) {
-		G_CoopPartnerGround( org, spot );	// a respawn that found no free spot: onto the partner's ground, bodies inside each other do not block
-	} else if ( G_CoopFindSpotNear( ent, org, spot ) ) {
+	if ( !( ent->s.number == 0 && G_CoopOntoPartner() ) && G_CoopFindSpotNear( ent, org, spot ) ) {
 		free = qtrue;
 	} else {
-		// a script's teleport, a cutscene's end, the join: staying behind could leave us behind a door; onto the
-		// partner's ground instead (onto org itself when it is no partner's place), as the respawn does
-		G_CoopPartnerGround( org, spot );
-		gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f), onto it (%.0f %.0f %.0f)\n", org[0], org[1], org[2],
-			spot[0], spot[1], spot[2] );
+		// a respawn that found no free spot, a script's teleport, a cutscene's end, the join: staying behind could
+		// leave us behind a door. Onto the partner's ground (onto org itself when it is no partner's place), but
+		// beside the partner's box there, not inside it, nor inside the wall the partner may stand in (kejim_post's
+		// core ledge, the bot "stuck, nothing seen"). With no room even for that, onto it: a player walks out of
+		// another one (artus_detention's start, run 20261208-013717-44101), not out of a wall.
+		vec3_t onto;
+		G_CoopPartnerGround( org, onto );
+		if ( G_CoopFindClearSpotNear( ent, onto, spot ) ) {
+			free = qtrue;
+			gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f), right beside its ground (%.0f %.0f %.0f) at %.0f\n",
+				org[0], org[1], org[2], onto[0], onto[1], onto[2], DistanceHorizontal( onto, spot ) );
+		} else {
+			VectorCopy( onto, spot );
+			gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f) nor right beside it, onto it (%.0f %.0f %.0f)\n",
+				org[0], org[1], org[2], spot[0], spot[1], spot[2] );
+		}
 	}
 	gi.unlinkentity( ent );
 	VectorCopy( spot, ent->client->ps.origin );
