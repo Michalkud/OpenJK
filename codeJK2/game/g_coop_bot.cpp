@@ -1427,14 +1427,15 @@ static qboolean Bot_Aboard( const gentity_t *p, const gentity_t *m ) {
 }
 
 // a player standing at p would be in one of the lift's walk-in controls (it would set the lift off)
-// (its brushes, as G_TouchTriggers tests them; a switched-off one or a trigger_once that went off sets off nothing)
+// (its brushes, as G_TouchTriggers tests them. A switched-off one counts: its script switches it back on 2 s into the
+// cell elevator's 8 s trip, and a bot waiting in it then starts the trip over. A trigger_once that went off does not)
 static qboolean Bot_InWalkInControl( const vec3_t p ) {
 	vec3_t mins, maxs;
 	VectorAdd( p, playerMins, mins );
 	VectorAdd( p, playerMaxs, maxs );
 	for ( int k = 0; k < botRide.numControls; k++ ) {
 		const gentity_t *t = &g_entities[botRide.control[k].num];
-		if ( botRide.control[k].use || !t->inuse || !( t->contents & CONTENTS_TRIGGER ) || ( t->svFlags & SVF_INACTIVE ) ) {
+		if ( botRide.control[k].use || !t->inuse || !( t->contents & CONTENTS_TRIGGER ) ) {
 			continue;
 		}
 		if ( gi.EntityContact( mins, maxs, t ) ) {
@@ -1484,8 +1485,6 @@ static void Bot_RideStepOffSpot( gentity_t *self, const gentity_t *m ) {
 	Bot_Event( "off the lift %d to wait: at %.0f %.0f %.0f", botRide.mover, botRide.stepOff[0], botRide.stepOff[1], botRide.stepOff[2] );
 }
 
-// the control to set off from here (onLift: standing on the lift's top, else beside it), standing on feet, and where:
-// the switched-on one whose spot is nearest prefer. -1: none (*switchedOff: one is there, but a script switched it off)
 // a player standing at x y (feet on `feet`) meets the trigger's brushes, as G_TouchTriggers tests it. The box is 5
 // narrower each side: Bot_RidePress stops within 4 of the spot
 static qboolean Bot_SpotTouches( const gentity_t *t, float x, float y, float feet ) {
@@ -1494,12 +1493,15 @@ static qboolean Bot_SpotTouches( const gentity_t *t, float x, float y, float fee
 	return gi.EntityContact( mins, maxs, t );
 }
 
+// the control to set off from here (onLift: standing on the lift's top, else beside it), standing on feet, and where:
+// the switched-on one whose spot is nearest prefer. -1: none (*switchedOff: one is there, but a script switched it off)
 static int Bot_RidePickControl( gentity_t *self, const gentity_t *m, float feet, qboolean onLift, const vec3_t prefer, vec3_t at,
 	qboolean *switchedOff ) {
 	const float lmin[2] = { m->absmin[0] + 1, m->absmin[1] + 1 }, lmax[2] = { m->absmax[0] - 1, m->absmax[1] - 1 };
 	int best = -1;
 	float bestD = 0;
 	int contacts = 0;
+	qboolean capTold = qfalse;
 	for ( int k = 0; k < botRide.numControls; k++ ) {
 		const gentity_t *t = &g_entities[botRide.control[k].num];
 		if ( !t->inuse || !( t->contents & CONTENTS_TRIGGER ) || botRide.control[k].misses >= BOT_RIDE_MISSES ) {
@@ -1522,8 +1524,15 @@ static int Bot_RidePickControl( gentity_t *self, const gentity_t *m, float feet,
 			const float grow = COOP_RIDE_HALF - COOP_RIDE_IN_TRIGGER;
 			qboolean found = qfalse;
 			float foundD = 0;
-			for ( float x = tmin[0] - grow; x <= tmax[0] + grow && contacts < BOT_RIDE_CONTACTS; x += 4 ) {
-				for ( float y = tmin[1] - grow; y <= tmax[1] + grow && contacts < BOT_RIDE_CONTACTS; y += 4 ) {
+			// from the side nearest the bot (where the cap stops it, the nearer points are done)
+			const float x0 = tmin[0] - grow, x1 = tmax[0] + grow, y0 = tmin[1] - grow, y1 = tmax[1] + grow;
+			const qboolean xDown = (qboolean)( fabs( self->currentOrigin[0] - x1 ) < fabs( self->currentOrigin[0] - x0 ) );
+			const qboolean yDown = (qboolean)( fabs( self->currentOrigin[1] - y1 ) < fabs( self->currentOrigin[1] - y0 ) );
+			const int nx = (int)( ( x1 - x0 ) / 4 ), ny = (int)( ( y1 - y0 ) / 4 );
+			for ( int ix = 0; ix <= nx && contacts < BOT_RIDE_CONTACTS; ix++ ) {
+				const float x = xDown ? x1 - ix * 4 : x0 + ix * 4;
+				for ( int iy = 0; iy <= ny && contacts < BOT_RIDE_CONTACTS; iy++ ) {
+					const float y = yDown ? y1 - iy * 4 : y0 + iy * 4;
 					const float p[2] = { x, y };
 					if ( !CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, feet, onLift, p ) ) {
 						continue;
@@ -1540,6 +1549,11 @@ static int Bot_RidePickControl( gentity_t *self, const gentity_t *m, float feet,
 						spot[1] = y;
 					}
 				}
+			}
+			if ( contacts >= BOT_RIDE_CONTACTS && !capTold ) {
+				capTold = qtrue;
+				Bot_Event( "the search for a place to set off trigger %d stopped at %d brush tests%s", t->s.number, BOT_RIDE_CONTACTS,
+					found ? "" : ": none found" );
 			}
 			if ( !found ) {
 				continue;
@@ -1695,6 +1709,10 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 			&& self->currentOrigin[1] + playerMaxs[1] > m->absmin[1] && self->currentOrigin[1] + playerMins[1] < m->absmax[1] );
 		// and out of a walk-in trigger of it (it would send the lift off as it comes, or start its trip over)
 		// (only off a lift at rest: a step off one that moves lands in the shaft)
+		if ( botRide.stepOffSet && botRide.press < 0 && level.time >= botRide.nextStepOffLook && Bot_InWalkInControl( botRide.stepOff ) ) {
+			botRide.stepOffSet = qfalse;				// our place to wait is in a walk-in trigger of it: another one
+			botRide.nextStepOffLook = level.time + 1000;
+		}
 		if ( ( ( yield && meAboard && resting ) || under || ( botRide.press < 0 && Bot_InWalkInControl( self->currentOrigin ) ) )
 			&& !botRide.stepOffSet && level.time >= botRide.nextStepOffLook ) {
 			Bot_RideStepOffSpot( self, m );
