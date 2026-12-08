@@ -431,6 +431,12 @@ const char *CoopMove_StraightParse( int count, const char *const *words, const f
 			out->runup[i] = n[left - 3 + i];
 		}
 	}
+	if ( out->hasRunup ) {
+		const float rx = out->runup[0] - here[0], ry = out->runup[1] - here[1], rz = out->runup[2] - here[2];
+		if ( rx * rx + ry * ry + rz * rz > COOP_STRAIGHT_MAX_RUNUP * COOP_STRAIGHT_MAX_RUNUP ) {
+			return "the run-up point is more than 200 from the bot";
+		}
+	}
 	const float dx = out->target[0] - here[0], dy = out->target[1] - here[1], dz = out->target[2] - here[2];
 	if ( dx * dx + dy * dy + dz * dz > COOP_STRAIGHT_MAX_REACH * COOP_STRAIGHT_MAX_REACH ) {
 		return "the landing is more than 400 from the bot";
@@ -444,6 +450,7 @@ void CoopMove_StraightBegin( coopStraight_t *s, int now, float dist, float start
 	s->timeMs = timeMs > 0 ? timeMs : COOP_STRAIGHT_TIME_MS;
 	s->best = dist;
 	s->waitSince = 0;
+	s->keepWait = 0;
 }
 
 void CoopMove_StraightHeadFor( coopStraight_t *s, int now, float dist ) {
@@ -469,7 +476,11 @@ int CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, flo
 		s->bestAt = now;						// waiting is not stalling
 		return now - s->waitSince > COOP_STRAIGHT_PARTNER_MS ? COOP_STRAIGHT_BLOCKED : COOP_STRAIGHT_WAIT;
 	}
-	s->waitSince = 0;
+	if ( !s->keepWait ) {
+		s->waitSince = 0;
+	} else if ( s->waitSince && now - s->waitSince > COOP_STRAIGHT_PARTNER_MS ) {
+		return COOP_STRAIGHT_BLOCKED;
+	}
 	if ( dist < s->best - COOP_STRAIGHT_GAIN ) {
 		s->best = dist;
 		s->bestAt = now;
@@ -502,6 +513,15 @@ int CoopMove_StraightSpeed( int mode, int onGround, float flat ) {
 	}
 	const float f = flat <= COOP_STRAIGHT_REACH ? 0 : ( flat - COOP_STRAIGHT_REACH ) / ( 96 - COOP_STRAIGHT_REACH );
 	return (int)( COOP_STRAIGHT_SLOW + ( 127 - COOP_STRAIGHT_SLOW ) * f );
+}
+
+int CoopMove_StraightBrake( float speed ) {
+	const float left = speed - 0.3f * ( speed > 100 ? speed : 100 );		// after the floor's friction this frame
+	if ( left <= 0 ) {
+		return 0;
+	}
+	const float push = left / 0.6f * 127 / 250;
+	return push >= 127 ? 127 : (int)push;
 }
 
 int CoopMove_StraightAirSteer( const float toPoint[2], const float vel[2], float dir[2] ) {

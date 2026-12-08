@@ -793,6 +793,7 @@ static struct {
 	vec3_t			runup;			// gap: back here first
 	qboolean		hasRunup;		// gap: a run-up point given
 	qboolean		toRunup;		// gap: on the way back to the run-up point
+	qboolean		backForPartner;	// gap: that way back is for the partner in the line (their wait goes on)
 	int				lastJump;		// level.time of the last jump (0: none)
 	float			nearest;		// pressing on and getting no nearer across (jump mode: against the ledge): the
 	int				movedAt;		// nearest it has been across since it last got 2 nearer, and when that was
@@ -2464,6 +2465,10 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 	VectorCopy( self->currentOrigin, bot.progressFrom );
 	const float hspeed = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
 		+ self->client->ps.velocity[1] * self->client->ps.velocity[1] );
+	botStraight.s.keepWait = botStraight.toRunup && botStraight.backForPartner;	// (the walk back keeps the 3 s clock)
+	if ( !botStraight.toRunup ) {
+		botStraight.backForPartner = qfalse;
+	}
 	const int verdict = CoopMove_StraightStep( &botStraight.s, level.time, flat, dz, dist, onGround, inWay, hspeed );
 	if ( verdict == COOP_STRAIGHT_REACHED && !botStraight.toRunup ) {
 		botStraight.active = qfalse;
@@ -2495,16 +2500,24 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 			// a gap's run stopped for the partner: back to the run-up point (away from the edge, braking), and the run
 			// again from there once the way is clear (from a stand at the edge the jump falls short)
 			botStraight.toRunup = qtrue;
+			botStraight.backForPartner = qtrue;
 			CoopMove_StraightHeadFor( &botStraight.s, level.time, Distance( self->currentOrigin, botStraight.runup ) );
 			Bot_Event( "straight: back to the run-up point %.0f %.0f %.0f till the partner is out of the way", botStraight.runup[0],
 				botStraight.runup[1], botStraight.runup[2] );
 		}
 		const float hs = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
 			+ self->client->ps.velocity[1] * self->client->ps.velocity[1] );
-		if ( onGround && hs > 20 ) {
-			// still running: brake (push against the run), not coast on toward the edge on the floor's friction alone
+		const int brake = onGround && hs > 1 ? CoopMove_StraightBrake( hs ) : 0;
+		if ( bot_straightTrace->integer ) {
+			gi.Printf( "STRACE %d %.0f %.0f %.0f vel %.0f %.0f %.0f %s flat %.0f dz %.0f wait brake %d\n", level.time - botStraight.s.start,
+				self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], self->client->ps.velocity[0],
+				self->client->ps.velocity[1], self->client->ps.velocity[2], onGround ? "ground" : "air", flat, dz, brake );
+		}
+		if ( brake > 0 ) {
+			// still running: brake against the run, sized to stop it and not turn it round (CoopMove_StraightBrake),
+			// not coast on toward the edge on the floor's friction alone
 			VectorSet( moveDir, -self->client->ps.velocity[0] / hs, -self->client->ps.velocity[1] / hs, 0 );
-			botStraight.speed = 127;
+			botStraight.speed = brake;
 			return qtrue;
 		}
 		return qfalse;
@@ -3353,7 +3366,8 @@ void G_CoopBotGoto_f( void ) {
 
 // bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap [seconds] [<runup x> <y> <z>]]: one walk-map leg, straight
 // from here (the takeoff) to the landing x y z; ends "straight reached" or "straight failed (why)". A gap goes back
-// to the run-up point first. Words CoopMove_StraightParse refuses: "straight failed (refused: why)", nothing moves.
+// to the run-up point first. Words CoopMove_StraightParse refuses: "straight failed (refused: why)", and nothing else
+// changes (a ride or a leg already running goes on).
 void G_CoopBotStraight_f( void ) {
 	gentity_t *self = &g_entities[0];
 	const char *words[16];
@@ -3364,10 +3378,7 @@ void G_CoopBotStraight_f( void ) {
 	coopStraightArgs_t args;
 	const char *refused = gi.argc() - 1 > 16 ? "too many words" : CoopMove_StraightParse( count, words, self->currentOrigin, &args );
 	if ( refused ) {
-		if ( botStraight.active ) {
-			botStraight.active = qfalse;		// (a refused leg ends the one before: the supervisor sent a new one)
-		}
-		bot.goalStatus = BOT_GOAL_STUCK;
+		// only said: the goal running (a ride, a walk, a leg) goes on as it was
 		Bot_Event( "straight failed (refused: %s)", refused );
 		gi.Printf( "usage: bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap [seconds] [<runup x> <y> <z>]]\n" );
 		return;
