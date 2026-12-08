@@ -459,6 +459,23 @@ COOP_TEST( move_straight_off_the_edge ) {
 	CHECK_EQ( CoopMove_StraightOverEdge( 1, -40, 1, 45, 44 ), 0 );		// below it (a jump up)
 }
 
+COOP_TEST( move_straight_air_steer ) {
+	float dir[2];
+	const float far[2] = { 0, 140 }, fast[2] = { 0, 200 };				// a gap: 140 to go at 200
+	CHECK_EQ( CoopMove_StraightAirSteer( far, fast, dir ), 127 );			// on at it: 50 more (250 along it)
+	CHECK_EQ( dir[1] > 0.99f, 1 );
+	const float past[2] = { 0, -4 }, flying[2] = { 0, 107 };				// over the claw's step at 107, 4 past it
+	CHECK_EQ( CoopMove_StraightAirSteer( past, flying, dir ), 127 );		// back against the flight, hard (5 x 123)
+	CHECK_EQ( dir[1] < -0.99f, 1 );
+	const float aside[2] = { 20, 0 }, still[2] = { 0, 0 };
+	CHECK_EQ( CoopMove_StraightAirSteer( aside, still, dir ), 127 );		// 80 wanted: 400 (a fifth of it a frame), 250 at most
+	CHECK_EQ( dir[0] > 0.99f, 1 );
+	const float near[2] = { 0, 2 }, slow[2] = { 0, 4 };
+	CHECK_EQ( CoopMove_StraightAirSteer( near, slow, dir ), 10 );			// 8 wanted, 4 more: 20 (4 a frame)
+	const float there[2] = { 0, 0 };
+	CHECK_EQ( CoopMove_StraightAirSteer( there, still, dir ), 0 );		// at rest over it
+}
+
 COOP_TEST( move_straight_partner_in_the_line ) {
 	const float from[3] = { 1040, -1536, 24 }, to[3] = { 1040, -1700, -100 };		// a drop off a ledge
 	const float onEdge[3] = { 1050, -1580, 24 }, below[3] = { 1040, -1690, -100 }, beside[3] = { 1100, -1600, 24 };

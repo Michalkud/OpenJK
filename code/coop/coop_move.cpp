@@ -430,6 +430,34 @@ int CoopMove_StraightSpeed( int mode, int onGround, float flat ) {
 	return (int)( COOP_STRAIGHT_SLOW + ( 127 - COOP_STRAIGHT_SLOW ) * f );
 }
 
+int CoopMove_StraightAirSteer( const float toPoint[2], const float vel[2], float dir[2] ) {
+	float want[2] = { toPoint[0] * 4, toPoint[1] * 4 };
+	const float len = (float)sqrt( want[0] * want[0] + want[1] * want[1] );
+	if ( len > 250 ) {
+		want[0] *= 250 / len;
+		want[1] *= 250 / len;
+	}
+	const float wx = want[0] - vel[0], wy = want[1] - vel[1];
+	const float miss = (float)sqrt( wx * wx + wy * wy );
+	if ( miss < 1 ) {
+		dir[0] = dir[1] = 0;
+		return 0;
+	}
+	dir[0] = wx / miss;
+	dir[1] = wy / miss;
+	// the game's air move adds at most (the push's speed less the velocity along it), and 4 x the push's speed a
+	// second (about a fifth of it in a 50 ms frame): a speed of the wanted one along it, and at least 5 x the miss
+	float speed = want[0] * dir[0] + want[1] * dir[1];
+	if ( speed < miss * 5 ) {
+		speed = miss * 5;
+	}
+	if ( speed > 250 ) {
+		speed = 250;
+	}
+	const int push = (int)( speed * 127 / 250 + 0.5f );
+	return push < 1 ? 1 : push;
+}
+
 int CoopMove_StraightOverEdge( int onGround, float dz, float flat, float lineLen, float past ) {
 	return onGround && dz > COOP_STRAIGHT_REACH_Z && lineLen > 1 && ( flat < 2 || past >= lineLen - 2 )
 		&& past < lineLen + COOP_STRAIGHT_OVER_EDGE;
