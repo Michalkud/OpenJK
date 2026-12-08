@@ -137,7 +137,8 @@ qboolean	G_CoopKeepsDeathWeapon( const gentity_t *self );		// TossClientItems: a
 qboolean	G_CoopRespawnShield( const gentity_t *targ, int dflags, int mod );	// G_Damage: our just revived player is not hurt yet
 void		G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const gentity_t *attacker, int mod );	// G_Damage: the world hurt our player here
 qboolean	G_CoopNearDanger( const vec3_t spot );					// placing our player: the world hurt it near spot lately
-qboolean	G_CoopNearCrusher( const vec3_t spot );					// placing our player: an awake hostile AT-ST could stand on it there
+qboolean	G_CoopNearCrusher( const vec3_t spot );
+const gentity_t	*G_CoopCrusherReaching( const vec3_t spot );			// that crusher (the nearest in reach), NULL none					// placing our player: an awake hostile AT-ST could stand on it there
 void		G_CoopPartnerGround( const vec3_t org, vec3_t out );		// where to put our player onto the partner: its last ground near org
 qboolean	G_CoopBadSpot( const vec3_t spot );						// placing our player: the world killed a revive right there lately
 qboolean	G_CoopDiedFalling( void );								// our dead player fell into a pit (the test bot counts the fall)

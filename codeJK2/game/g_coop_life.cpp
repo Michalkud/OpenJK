@@ -457,6 +457,13 @@ qboolean G_CoopNearCrusher( const vec3_t spot ) {
 	return (qboolean)( G_CoopNearestCrusher( spot, &dist, &near ) && near );
 }
 
+const gentity_t *G_CoopCrusherReaching( const vec3_t spot ) {
+	float dist;
+	qboolean near;
+	const gentity_t *crusher = G_CoopNearestCrusher( spot, &dist, &near );
+	return near ? crusher : NULL;
+}
+
 // the partner lives, so our death only waits for a respawn: no SP mission failed screen, scripts go on
 qboolean G_CoopPartnerAlive( void ) {
 	const gentity_t *partner = G_PlayerNum( 1 );
