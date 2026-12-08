@@ -342,3 +342,35 @@ COOP_TEST( move_ride_spot_ok_matches_press_spot ) {
 	const float far[2] = { -600, -1740 };
 	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, 128, 0, far ), 0 );		// out of the trigger's box
 }
+COOP_TEST( move_ride_press_second_press_from_the_same_spot_taps_again ) {
+	// the bug: a second press kept the first one's clock, gave up at once and never tapped use
+	coopRidePress_t p;
+	CoopMove_RidePressBegin( &p, 1 );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 1000, 0, 1, 0, 0, 0, 1 ), COOP_PRESS_WALK );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 1100, 1, 1, 0, 0, 0, 1 ), COOP_PRESS_WAIT );	// there: waits 300 ms
+	CHECK_EQ( CoopMove_RidePressStep( &p, 1400, 1, 1, 0, 0, 0, 1 ), COOP_PRESS_TAP );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 5101, 1, 1, 0, 0, 0, 0 ), COOP_PRESS_GIVE_UP );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 5200, 1, 1, 0, 0, 0, 1 ), COOP_PRESS_IDLE );	// over
+	CoopMove_RidePressBegin( &p, 1 );													// again, standing there
+	CHECK_EQ( CoopMove_RidePressStep( &p, 8000, 1, 1, 0, 0, 0, 1 ), COOP_PRESS_WAIT );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 8300, 1, 1, 0, 0, 0, 1 ), COOP_PRESS_TAP );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 9000, 1, 1, 1, 0, 0, 1 ), COOP_PRESS_WENT );	// switched off: it went
+}
+
+COOP_TEST( move_ride_press_walk_in ) {
+	coopRidePress_t p;
+	CoopMove_RidePressBegin( &p, 1 );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 1000, 1, 0, 0, 1, 1000, 1 ), COOP_PRESS_WAIT );	// from the lift's edge
+	CHECK_EQ( CoopMove_RidePressStep( &p, 1400, 1, 0, 0, 1, 1000, 1 ), COOP_PRESS_WAIT );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 1401, 1, 0, 0, 1, 1000, 1 ), COOP_PRESS_OUT );	// out after 400 ms
+	CoopMove_RidePressBegin( &p, 1 );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 2000, 1, 0, 0, 0, 1000, 1 ), COOP_PRESS_WAIT );	// beside it: 1500 + delay
+	CHECK_EQ( CoopMove_RidePressStep( &p, 4500, 1, 0, 0, 0, 1000, 1 ), COOP_PRESS_WAIT );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 4501, 1, 0, 0, 0, 1000, 1 ), COOP_PRESS_OUT );
+	CoopMove_RidePressBegin( &p, 1 );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 6000, 1, 0, 0, 0, 0, 1 ), COOP_PRESS_WAIT );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 6100, 0, 0, 0, 0, 0, 1 ), COOP_PRESS_WALK );		// pushed off: the clock starts over
+	CHECK_EQ( CoopMove_RidePressStep( &p, 6200, 1, 0, 0, 0, 0, 1 ), COOP_PRESS_WAIT );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 7600, 1, 0, 0, 0, 0, 1 ), COOP_PRESS_WAIT );
+	CHECK_EQ( CoopMove_RidePressStep( &p, 7701, 1, 0, 0, 0, 0, 1 ), COOP_PRESS_OUT );
+}
