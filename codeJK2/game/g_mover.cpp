@@ -264,6 +264,51 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 
 /*
 ============
+G_CoopBodiesOff / G_CoopBodiesOn
+
+Coop: the partner's bodies (its player, the NPCs it runs) are placed by its snapshots, never pushed by
+our movers (G_MoverPush skips them). With the delay one can stand inside our player or NPC: a rider of
+ours pushed while inside one tests as stuck at both spots, so the mover would count as blocked by our
+own rider and crush him (a crusher lift kills him) or reverse. As in our pmove (G_CoopUnstickBegin),
+they are not solid while a mover pushes. Returns how many it switched off; G_CoopBodiesOn puts them back.
+============
+*/
+typedef struct {
+	gentity_t	*ent[32];
+	int			contents[32];
+	int			num;
+} coopBodies_t;
+
+static void G_CoopBodiesOff( const gentity_t *part, const vec3_t move, coopBodies_t *bodies ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	gentity_t	*touch[MAX_GENTITIES];
+	vec3_t		mins, maxs;
+	for ( int i = 0; i < 3; i++ ) {
+		mins[i] = part->absmin[i] - fabs( move[i] ) - 64;
+		maxs[i] = part->absmax[i] + fabs( move[i] ) + 64;
+	}
+	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
+	for ( int i = 0; i < num && bodies->num < (int)ARRAY_LEN( bodies->ent ); i++ ) {
+		gentity_t *hit = touch[i];
+		if ( hit->client && ( hit->contents & CONTENTS_BODY ) && !G_CoopRunsLocally( hit ) ) {
+			bodies->ent[bodies->num] = hit;
+			bodies->contents[bodies->num++] = hit->contents;
+			hit->contents &= ~CONTENTS_BODY;
+		}
+	}
+}
+
+static void G_CoopBodiesOn( coopBodies_t *bodies ) {
+	while ( bodies->num > 0 ) {
+		bodies->num--;
+		bodies->ent[bodies->num]->contents = bodies->contents[bodies->num];
+	}
+}
+
+/*
+============
 G_MoverPush
 
 Objects need to be moved back on a failed push,
@@ -508,6 +553,8 @@ void G_MoverTeam( gentity_t *ent ) {
 	// any moves or calling any think functions
 	// if the move is blocked, all moved objects will be backed out
 	pushed_p = pushed;
+	coopBodies_t	bodies;
+	bodies.num = 0;
 	for (part = ent ; part ; part=part->teamchain)
 	{
 		// get current position
@@ -516,11 +563,13 @@ void G_MoverTeam( gentity_t *ent ) {
 		EvaluateTrajectory( &part->s.apos, level.time, angles );
 		VectorSubtract( origin, part->currentOrigin, move );
 		VectorSubtract( angles, part->currentAngles, amove );
+		G_CoopBodiesOff( part, move, &bodies );	// coop: the partner's bodies never block our mover
 		if ( !G_MoverPush( part, move, amove, &obstacle ) )
 		{
 			break;	// move was blocked
 		}
 	}
+	G_CoopBodiesOn( &bodies );
 
 	if (part)
 	{
@@ -612,31 +661,15 @@ void G_CoopRunReplicaMover( gentity_t *ent ) {
 		VectorSubtract( origin, part->currentOrigin, move );
 		VectorSubtract( angles, part->currentAngles, amove );
 		// the partner's bodies (its player, the NPCs the host runs) are placed by snapshots, not pushed here:
-		// our player pushed into one of them must not count as blocked (and crushed) - as in our pmove
-		// (G_CoopUnstickBegin), they are not solid for this push
-		gentity_t	*touch[MAX_GENTITIES], *bodies[32];
-		int			bodyContents[32], numBodies = 0;
-		vec3_t		mins, maxs;
-		for ( int i = 0; i < 3; i++ ) {
-			mins[i] = part->absmin[i] - fabs( move[i] ) - 64;
-			maxs[i] = part->absmax[i] + fabs( move[i] ) + 64;
-		}
-		const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
-		for ( int i = 0; i < num && numBodies < (int)ARRAY_LEN( bodies ); i++ ) {
-			gentity_t *hit = touch[i];
-			if ( hit->client && ( hit->contents & CONTENTS_BODY ) && !G_CoopRunsLocally( hit ) ) {
-				bodies[numBodies] = hit;
-				bodyContents[numBodies++] = hit->contents;
-				hit->contents &= ~CONTENTS_BODY;
-			}
-		}
+		// our player pushed into one of them must not count as blocked (and crushed)
+		coopBodies_t	bodies;
+		bodies.num = 0;
+		G_CoopBodiesOff( part, move, &bodies );
 		pushed_p = pushed;
 		g_coopReplicaPush = qtrue;
 		G_MoverPush( part, move, amove, &obstacle );	// moves part even when blocked
 		g_coopReplicaPush = qfalse;
-		while ( numBodies-- ) {
-			bodies[numBodies]->contents = bodyContents[numBodies];
-		}
+		G_CoopBodiesOn( &bodies );
 	}
 }
 
