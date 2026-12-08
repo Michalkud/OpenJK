@@ -215,11 +215,14 @@ int CoopMove_UnstickNudge( float depth ) {
 	return depth > COOP_UNSTICK_INSIDE && depth <= COOP_UNSTICK_NUDGE;
 }
 
-int CoopMove_UnstickStandsOn( int axis, float ourMiddleZ, float itsMiddleZ ) {
-	return axis == 2 && ourMiddleZ > itsMiddleZ;
+int CoopMove_UnstickStandsOn( int axis, float ourMiddleZ, float itsMiddleZ, float depth ) {
+	return axis == 2 && ourMiddleZ > itsMiddleZ && depth < 0;
 }
 
 int CoopMove_UnstickDeeper( int axis, float before, float after ) {
+	if ( before < 0 ) {
+		before = 0;
+	}
 	const float allowed = axis == 2 && before < COOP_UNSTICK_UNDER ? COOP_UNSTICK_UNDER : before;
 	return after > allowed + COOP_UNSTICK_SLACK;
 }

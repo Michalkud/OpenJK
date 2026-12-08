@@ -110,9 +110,11 @@ int CoopMove_BoxDepthAxis( const float amins[3], const float amaxs[3], const flo
 float CoopMove_BoxDepth( const float amins[3], const float amaxs[3], const float bmins[3], const float bmaxs[3] );
 // a body we are this deep inside does not hold our move
 int CoopMove_UnstickFrom( float depth );
-// a body we are inside least in height and stand above (its top in our feet): it stays solid, we stand on it (as SP)
-int CoopMove_UnstickStandsOn( int axis, float ourMiddleZ, float itsMiddleZ );
+// a body we are inside least in height and stand above, just on its top (depth < 0: a trace from there is not stuck):
+// it stays solid, we stand on it (as SP). Deeper in it would hold us all-solid with no ground: it is opened
+int CoopMove_UnstickStandsOn( int axis, float ourMiddleZ, float itsMiddleZ, float depth );
 // so little inside that we step out of it instead of opening it
 int CoopMove_UnstickNudge( float depth );
 // a move changed our overlap on axis (the one we were inside least) from before to after: it went in too far
+// (a before just short of touching counts as 0)
 int CoopMove_UnstickDeeper( int axis, float before, float after );
