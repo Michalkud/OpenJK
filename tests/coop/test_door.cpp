@@ -164,6 +164,39 @@ COOP_TEST( door_pick_switch ) {
 	up.mins[2] = 640; up.maxs[2] = 760;			// the same switch on the door's floor
 	CHECK_EQ( CoopDoor_PickSwitch( t4Mins, t4Maxs, &up, 1 ), 0 );
 }
+COOP_TEST( door_rank_switches ) {
+	const float doorMins[3] = { -2698, 190, 510 }, doorMaxs[3] = { -2614, 210, 642 };		// cairn_bay door 215
+	coopDoorSwitch_t s[4] = {};
+	// 0 and 1: one switch each side of the door, at the same gap (cairn_bay t400's kind: one side's spot may be out
+	// of reach, so the bot needs both)
+	s[0].mins[0] = -2690; s[0].mins[1] = 214; s[0].mins[2] = 510;
+	s[0].maxs[0] = -2660; s[0].maxs[1] = 240; s[0].maxs[2] = 600;
+	s[0].spawnflags = 5;
+	s[1] = s[0];
+	s[1].mins[1] = 160; s[1].maxs[1] = 186;
+	int order[4] = { -1, -1, -1, -1 };
+	CHECK_EQ( (int)CoopDoor_BoxGap( s[0].mins, s[0].maxs, doorMins, doorMaxs ), 4 );
+	CHECK_EQ( (int)CoopDoor_BoxGap( s[1].mins, s[1].maxs, doorMins, doorMaxs ), 4 );
+	CHECK_EQ( CoopDoor_RankSwitches( doorMins, doorMaxs, s, 2, order ), 2 );
+	CHECK_EQ( order[0], 0 );
+	CHECK_EQ( order[1], 1 );
+	// a relayed one first in entity order, at the same gap: after the direct one
+	s[0].viaRelay = 1;
+	CHECK_EQ( CoopDoor_RankSwitches( doorMins, doorMaxs, s, 2, order ), 2 );
+	CHECK_EQ( order[0], 1 );
+	CHECK_EQ( order[1], 0 );
+	// a nearer one (overlapping the door) first; an unusable one and a far one left out
+	s[2] = s[1];
+	s[2].mins[1] = 200; s[2].maxs[1] = 230;
+	s[3] = s[1];
+	s[3].spawnflags = 4 | 16;
+	CHECK_EQ( CoopDoor_RankSwitches( doorMins, doorMaxs, s, 4, order ), 3 );
+	CHECK_EQ( order[0], 2 );
+	CHECK_EQ( order[1], 1 );
+	CHECK_EQ( order[2], 0 );
+	CHECK_EQ( CoopDoor_PickSwitch( doorMins, doorMaxs, s, 4 ), 2 );
+	CHECK_EQ( CoopDoor_RankSwitches( doorMins, doorMaxs, s + 3, 1, order ), 0 );
+}
 COOP_TEST( door_press_spots ) {
 	const float tMins[3] = { -2628, 142, 510 }, tMaxs[3] = { -2586, 260, 642 };		// t399_trig
 	const float from[3] = { -2656, 300, 536 };										// north of door 215

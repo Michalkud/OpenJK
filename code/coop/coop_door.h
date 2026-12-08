@@ -66,8 +66,12 @@ typedef struct {
 int CoopDoor_SwitchUsable( int spawnflags, int inactive );
 // the distance between two boxes (0 when they touch or overlap)
 float CoopDoor_BoxGap( const float aMins[3], const float aMaxs[3], const float bMins[3], const float bMaxs[3] );
-// the switch to press for the door: a usable one within COOP_DOOR_SWITCH_REACH whose box takes in a player near the
-// door's floor (COOP_DOOR_SWITCH_CLIMB), the nearest (a direct one before a relayed one at the same distance); -1: none
+// the switches the bot may press for the door: the usable ones within COOP_DOOR_SWITCH_REACH whose box takes in a
+// player near the door's floor (COOP_DOOR_SWITCH_CLIMB), nearest first (at the same distance a direct one before a
+// relayed one, else as given). Writes their indexes to order (room for n); returns how many. The caller tries them in
+// this order and keeps the first it finds a spot in to press from.
+int CoopDoor_RankSwitches( const float doorMins[3], const float doorMaxs[3], const coopDoorSwitch_t *s, int n, int *order );
+// the first of CoopDoor_RankSwitches; -1: none
 int CoopDoor_PickSwitch( const float doorMins[3], const float doorMaxs[3], const coopDoorSwitch_t *s, int n );
 // Where a player may stand to press the switch: points inside the trigger's box (4 in from its sides, on an 8 unit
 // grid, at from's height), nearest to `from` first. The caller keeps the first a player fits at and walks to.
