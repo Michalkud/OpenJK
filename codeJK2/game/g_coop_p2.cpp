@@ -25,6 +25,11 @@ static int			g_coopStandInContents;
 static qboolean		g_coopStandInHidden;
 static qboolean		g_coopStandInGod;
 static int			g_coopStandInScanTime;		// a cutscene actor stands in: look for the companion once a frame
+// per entity, the move its script waits on from a SET_NAVGOAL that found its goal: that task and that goal, -1 none.
+// Only that move is the hidden stand-in's to end: TID_MOVE_NAV is also a blocked teleport, a ROFF, or a SET_NAVGOAL
+// whose goal was not found (the old goal still set)
+static int			g_coopNavTask[MAX_GENTITIES];
+static int			g_coopNavGoal[MAX_GENTITIES];
 
 const char *G_CoopP2Name( void ) {
 	return g_coopP2Char == COOP_P2_LUKE ? "luke" : "jan";
@@ -44,6 +49,48 @@ void G_CoopP2Init( void ) {
 	g_coopStandInHidden = qfalse;
 	g_coopStandInGod = qfalse;
 	g_coopStandInScanTime = -1;
+	memset( g_coopNavTask, -1, sizeof( g_coopNavTask ) );
+	memset( g_coopNavGoal, -1, sizeof( g_coopNavGoal ) );
+}
+
+void G_CoopNoteScriptNavGoal( const gentity_t *ent, int taskID ) {
+	const int n = ent->s.number;
+	g_coopNavTask[n] = taskID;
+	g_coopNavGoal[n] = ( taskID >= 0 && ent->NPC && ent->NPC->goalEntity ) ? ent->NPC->goalEntity->s.number : -1;
+}
+
+// the notes sleep in the save (g_savegame.cpp, chunk COP2 after player 2's state): a load in the middle of such a
+// move (kejim_post: Jan on her way to control_booth3) must still end it, or the stall the notes fixed comes back
+int G_CoopNavNotesSize( void ) {
+	return (int)( 2 * MAX_GENTITIES * sizeof( int32_t ) );
+}
+
+void G_CoopNavNotesWrite( void *dst ) {
+	int32_t *out = (int32_t *)dst;
+	for ( int i = 0; i < MAX_GENTITIES; i++ ) {
+		out[i] = g_coopNavTask[i];
+		out[MAX_GENTITIES + i] = g_coopNavGoal[i];
+	}
+}
+
+void G_CoopNavNotesRead( const void *src ) {
+	const int32_t *in = (const int32_t *)src;
+	int kept = 0;
+	for ( int i = 0; i < MAX_GENTITIES; i++ ) {
+		g_coopNavTask[i] = in[i];
+		g_coopNavGoal[i] = in[MAX_GENTITIES + i];
+		kept += g_coopNavTask[i] >= 0;
+	}
+	if ( kept ) {
+		gi.Printf( "COOP: %d script moves to a navgoal kept from the save\n", kept );
+	}
+}
+
+// the stand-in's script waits on the move to the goal its own SET_NAVGOAL set
+static qboolean G_CoopStandInScriptMove( const gentity_t *ent ) {
+	const int n = ent->s.number;
+	return (qboolean)( ent->NPC->goalEntity && g_coopNavTask[n] >= 0 && Q3_TaskIDPending( (gentity_t *)ent, TID_MOVE_NAV )
+		&& ent->taskID[TID_MOVE_NAV] == g_coopNavTask[n] && ent->NPC->goalEntity->s.number == g_coopNavGoal[n] );
 }
 
 // ---------------------------------------------------------------- placing player 2 next to Kyle
@@ -582,7 +629,7 @@ static void G_CoopStandInFrame( void ) {
 		for ( int t = 0; t < NUM_TIDS && !busy; t++ ) {
 			busy = Q3_TaskIDPending( ent, (taskID_t)t );	// a script waits for it (IsRunning is false meanwhile)
 		}
-		if ( ent->NPC->goalEntity && Q3_TaskIDPending( ent, TID_MOVE_NAV ) ) {
+		if ( G_CoopStandInScriptMove( ent ) ) {
 			G_CoopStandInToGoal( ent, ent->NPC->goalEntity->currentOrigin );
 		} else if ( p2 && !busy && G_CoopStandInNamed( ent ) ) {
 			// player 2 is this character: it stands where player 2 is, so a script that takes it
