@@ -41,6 +41,11 @@ COOP_TEST( revive_keeps_away_from_a_crusher ) {
 	CHECK( !CoopRevive_NearCrusher( below, atst, 136, 408 ) );
 	const float above[3] = { 2503, 1899, 408 };
 	CHECK( !CoopRevive_NearCrusher( above, atst, 136, 408 ) );
+	// just inside its height range, at both ends
+	const float justAbove[3] = { 2503, 1899, 136 - COOP_CRUSHER_BELOW + 1 };
+	CHECK( CoopRevive_NearCrusher( justAbove, atst, 136, 408 ) );
+	const float justUnder[3] = { 2503, 1899, 407 };
+	CHECK( CoopRevive_NearCrusher( justUnder, atst, 136, 408 ) );
 }
 COOP_TEST( revive_crusher_awake_for_a_while ) {
 	CHECK( !CoopRevive_CrusherAwake( 5000, 0 ) );
