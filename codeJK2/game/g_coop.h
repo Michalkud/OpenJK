@@ -189,6 +189,6 @@ void		G_CoopBotStop_f( void );								// console: bot_stop
 void		G_CoopBotWeapon_f( void );								// console: bot_weapon <n>
 void		G_CoopBotLinks_f( void );								// console: bot_links <file>
 void		G_CoopBotLink_f( void );								// console: bot_link <from> <to> <kind> <need> <ok> <fail> | none
-void		G_CoopBotStraight_f( void );							// console: bot_straight <x> <y> <z> [jump] [crouch]
+void		G_CoopBotStraight_f( void );							// console: bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap [seconds] [<runup x> <y> <z>]]
 void		G_CoopBotRide_f( void );								// console: bot_ride <entity|targetname> <x> <y> <z>
 void		G_CoopBotDump_f( void );								// console: bot_dump <file>						// the entity of the last coop_dropitem, -1: none

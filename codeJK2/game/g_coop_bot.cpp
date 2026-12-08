@@ -791,6 +791,7 @@ static struct {
 	vec3_t			target;			// the landing
 	vec3_t			start;			// the takeoff
 	vec3_t			runup;			// gap: back here first
+	qboolean		hasRunup;		// gap: a run-up point given
 	qboolean		toRunup;		// gap: on the way back to the run-up point
 	int				lastJump;		// level.time of the last jump (0: none)
 	float			nearest;		// pressing on and getting no nearer across (jump mode: against the ledge): the
@@ -2457,8 +2458,8 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 	const float *headFor = botStraight.toRunup ? botStraight.runup : botStraight.target;
 	const float dist = Distance( self->currentOrigin, headFor );
 	const gentity_t *partner = G_PlayerNum( 1 );
-	const qboolean inWay = (qboolean)( !botStraight.toRunup && partner && partner->health > 0 && partner != self
-		&& CoopMove_StraightInWay( self->currentOrigin, botStraight.target, partner->currentOrigin ) );
+	const qboolean inWay = (qboolean)( partner && partner->health > 0 && partner != self
+		&& CoopMove_StraightInWay( self->currentOrigin, headFor, partner->currentOrigin ) );	// (the way back to the run-up too)
 	bot.stallSince = bot.progressTime = level.time;		// (its own clocks: CoopMove_StraightStep)
 	VectorCopy( self->currentOrigin, bot.progressFrom );
 	const float hspeed = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
@@ -2489,6 +2490,23 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 				partner->currentOrigin[1], partner->currentOrigin[2] );
 		}
 		botStraight.movedAt = level.time;
+		if ( botStraight.mode == COOP_STRAIGHT_MODE_GAP && !botStraight.lastJump && botStraight.hasRunup && !botStraight.toRunup
+			&& DistanceHorizontalSquared( self->currentOrigin, botStraight.runup ) > 8 * 8 ) {	// (at it: stand there)
+			// a gap's run stopped for the partner: back to the run-up point (away from the edge, braking), and the run
+			// again from there once the way is clear (from a stand at the edge the jump falls short)
+			botStraight.toRunup = qtrue;
+			CoopMove_StraightHeadFor( &botStraight.s, level.time, Distance( self->currentOrigin, botStraight.runup ) );
+			Bot_Event( "straight: back to the run-up point %.0f %.0f %.0f till the partner is out of the way", botStraight.runup[0],
+				botStraight.runup[1], botStraight.runup[2] );
+		}
+		const float hs = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
+			+ self->client->ps.velocity[1] * self->client->ps.velocity[1] );
+		if ( onGround && hs > 20 ) {
+			// still running: brake (push against the run), not coast on toward the edge on the floor's friction alone
+			VectorSet( moveDir, -self->client->ps.velocity[0] / hs, -self->client->ps.velocity[1] / hs, 0 );
+			botStraight.speed = 127;
+			return qtrue;
+		}
 		return qfalse;
 	}
 	VectorSubtract( headFor, self->currentOrigin, moveDir );
@@ -3333,32 +3351,38 @@ void G_CoopBotGoto_f( void ) {
 	Bot_Event( "goto %.0f %.0f %.0f radius %.0f (goal node %d)", point[0], point[1], point[2], bot.goalRadius, bot.goalNode );
 }
 
-// bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap] [seconds] [<runup x> <y> <z>]: one walk-map leg, straight
+// bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap [seconds] [<runup x> <y> <z>]]: one walk-map leg, straight
 // from here (the takeoff) to the landing x y z; ends "straight reached" or "straight failed (why)". A gap goes back
-// to the run-up point first.
+// to the run-up point first. Words CoopMove_StraightParse refuses: "straight failed (refused: why)", nothing moves.
 void G_CoopBotStraight_f( void ) {
-	if ( gi.argc() < 4 ) {
-		gi.Printf( "usage: bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap] [seconds] [<runup x> <y> <z>]\n" );
+	gentity_t *self = &g_entities[0];
+	const char *words[16];
+	const int count = gi.argc() - 1 < 16 ? gi.argc() - 1 : 16;
+	for ( int i = 0; i < count; i++ ) {
+		words[i] = gi.argv( i + 1 );
+	}
+	coopStraightArgs_t args;
+	const char *refused = gi.argc() - 1 > 16 ? "too many words" : CoopMove_StraightParse( count, words, self->currentOrigin, &args );
+	if ( refused ) {
+		if ( botStraight.active ) {
+			botStraight.active = qfalse;		// (a refused leg ends the one before: the supervisor sent a new one)
+		}
+		bot.goalStatus = BOT_GOAL_STUCK;
+		Bot_Event( "straight failed (refused: %s)", refused );
+		gi.Printf( "usage: bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap [seconds] [<runup x> <y> <z>]]\n" );
 		return;
 	}
-	gentity_t *self = &g_entities[0];
-	const vec3_t point = { (float)atof( gi.argv( 1 ) ), (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ) };
-	int mode = COOP_STRAIGHT_MODE_WALK, arg = 4;
-	if ( arg < gi.argc() && CoopMove_StraightMode( gi.argv( arg ) ) >= 0 ) {
-		mode = CoopMove_StraightMode( gi.argv( arg++ ) );
-	}
-	int timeMs = COOP_STRAIGHT_TIME_MS;
-	if ( arg < gi.argc() && gi.argc() - arg != 3 ) {		// (three left: a run-up point, no seconds)
-		timeMs = (int)( atof( gi.argv( arg++ ) ) * 1000 );
-	}
+	const int mode = args.mode, timeMs = args.timeMs;
+	const float *point = args.target;
 	botRide.active = qfalse;
 	Bot_StraightClear();
 	botStraight.active = qtrue;
 	botStraight.mode = mode;
 	VectorCopy( point, botStraight.target );
 	VectorCopy( self->currentOrigin, botStraight.start );
-	if ( mode == COOP_STRAIGHT_MODE_GAP && arg + 2 < gi.argc() ) {
-		VectorSet( botStraight.runup, (float)atof( gi.argv( arg ) ), (float)atof( gi.argv( arg + 1 ) ), (float)atof( gi.argv( arg + 2 ) ) );
+	if ( args.hasRunup ) {
+		VectorCopy( args.runup, botStraight.runup );
+		botStraight.hasRunup = qtrue;
 		botStraight.toRunup = (qboolean)( DistanceHorizontalSquared( self->currentOrigin, botStraight.runup ) >= 4 * 4 );
 	}
 	botStraight.nearest = 1e6f;
@@ -3376,6 +3400,7 @@ void G_CoopBotStraight_f( void ) {
 	bot.hops = 0;
 	bot.blockNum = ENTITYNUM_NONE;
 	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
+	bot.fallCount = 0;					// a new leg, as a ride is a new walk
 	Q_strncpyz( bot.how, "straight", sizeof( bot.how ) );
 	Bot_Event( "straight %s to %.0f %.0f %.0f from %.0f %.0f %.0f within %.1f s%s", CoopMove_StraightModeWord( mode ), point[0], point[1],
 		point[2], self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], botStraight.s.timeMs / 1000.0f,

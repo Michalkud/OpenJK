@@ -476,6 +476,43 @@ COOP_TEST( move_straight_air_steer ) {
 	CHECK_EQ( CoopMove_StraightAirSteer( there, still, dir ), 0 );		// at rest over it
 }
 
+COOP_TEST( move_straight_parse ) {
+	const float here[3] = { 0, 0, 0 };
+	coopStraightArgs_t a;
+	{ const char *w[] = { "100", "0", "-50" };
+	  CHECK_EQ( CoopMove_StraightParse( 3, w, here, &a ) == 0, 1 );
+	  CHECK_EQ( a.mode, COOP_STRAIGHT_MODE_WALK ); CHECK_EQ( a.timeMs, 5000 ); CHECK_EQ( a.hasRunup, 0 ); }
+	{ const char *w[] = { "100", "0", "-50", "drop", "8" };
+	  CHECK_EQ( CoopMove_StraightParse( 5, w, here, &a ) == 0, 1 ); CHECK_EQ( a.mode, COOP_STRAIGHT_MODE_DROP ); CHECK_EQ( a.timeMs, 8000 ); }
+	{ const char *w[] = { "100", "0", "-50", "gap", "-20", "0", "0" };				// a run-up, no seconds
+	  CHECK_EQ( CoopMove_StraightParse( 7, w, here, &a ) == 0, 1 ); CHECK_EQ( a.hasRunup, 1 ); CHECK_EQ( a.timeMs, 5000 );
+	  CHECK_EQ( (int)a.runup[0], -20 ); }
+	{ const char *w[] = { "100", "0", "-50", "gap", "60", "-20", "0", "0" };		// seconds cut to 15
+	  CHECK_EQ( CoopMove_StraightParse( 8, w, here, &a ) == 0, 1 ); CHECK_EQ( a.timeMs, 15000 ); CHECK_EQ( a.hasRunup, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "jumps" };								// not a mode
+	  CHECK_EQ( CoopMove_StraightParse( 4, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "7" };									// a number where the mode goes
+	  CHECK_EQ( CoopMove_StraightParse( 4, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "gap", "5", "1" };					// two after the mode
+	  CHECK_EQ( CoopMove_StraightParse( 6, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "gap", "5", "1", "2", "3", "4" };		// five
+	  CHECK_EQ( CoopMove_StraightParse( 9, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "drop", "-20", "0", "0" };			// a run-up for a drop
+	  CHECK_EQ( CoopMove_StraightParse( 7, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "walk", "5s" };						// trailing letters
+	  CHECK_EQ( CoopMove_StraightParse( 5, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0", "-50", "walk", "0" };							// no time
+	  CHECK_EQ( CoopMove_StraightParse( 5, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "1x", "0", "-50" };
+	  CHECK_EQ( CoopMove_StraightParse( 3, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "100", "0" };
+	  CHECK_EQ( CoopMove_StraightParse( 2, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "400", "0", "10" };										// 400.1 away
+	  CHECK_EQ( CoopMove_StraightParse( 3, w, here, &a ) != 0, 1 ); }
+	{ const char *w[] = { "300", "0", "-264" };										// 399.6
+	  CHECK_EQ( CoopMove_StraightParse( 3, w, here, &a ) == 0, 1 ); }
+}
+
 COOP_TEST( move_straight_partner_in_the_line ) {
 	const float from[3] = { 1040, -1536, 24 }, to[3] = { 1040, -1700, -100 };		// a drop off a ledge
 	const float onEdge[3] = { 1050, -1580, 24 }, below[3] = { 1040, -1690, -100 }, beside[3] = { 1100, -1600, 24 };
