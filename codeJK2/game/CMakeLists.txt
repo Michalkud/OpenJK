@@ -94,6 +94,7 @@ set(JK2SPGameGameFiles
 	"${SPDir}/coop/coop_door.cpp"
 	"${SPDir}/coop/coop_move.cpp"
 	"${SPDir}/coop/coop_revive.cpp"
+	"${SPDir}/coop/coop_script.cpp"
 	"${JK2SPDir}/game/g_functions.cpp"
 	"${JK2SPDir}/game/g_fx.cpp"
 	"${JK2SPDir}/game/g_inventory.cpp"

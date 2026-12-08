@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_icarus.h"
 #include "g_coop.h"
 #include "Q3_Interface.h"
+#include "../../code/coop/coop_script.h"
 //#include "Q3_Interface.h"
 extern void Q3_DebugPrint( int level, const char *format, ... );
 extern void G_SetEnemy( gentity_t *self, gentity_t *enemy );
@@ -806,29 +807,61 @@ void scriptrunner_run (gentity_t *self)
 // coop: two players can start the same script again before it ends (kejim_post: the partner presses
 // another floor while the lift moves). The new run flushes the old one's commands on the entities it
 // affects, so the old one never ends (the lift buttons it hid stay hidden). A script runs once at a time:
-// it still runs while an entity that had nothing to do when it started (no NPC) has a task a script waits for.
+// it still runs while an entity that had nothing to do when it started (no NPC) has a task a script waits for,
+// and while an entity carries out what the run handed it (coop_script.h): kejim_base's cell elevator script ends
+// 2 s into the lift's trip and switches its walk-in trigger back on, so a player waiting in it set the script off
+// every 4 s and the FLUSH of each new run dropped the lift's 'wait 4000; move down': it never came back.
 #define COOP_SCRIPT_RUNS		8
-#define COOP_SCRIPT_RUN_MS		30000
 static struct {
 	char	script[MAX_QPATH];
 	int		time;
+	int		owner;					// the entity whose sequencer runs it (the runner, or its activator: runonactivator)
 	byte	idle[MAX_GENTITIES / 8];
 } coopScriptRuns[COOP_SCRIPT_RUNS];
+static int coopScriptRunBy[MAX_GENTITIES];	// 1 + the entity whose script run gave this one its commands; 0: none
+static int coopScriptRunAt[MAX_GENTITIES];	// level time it got them
 
-static qboolean G_CoopScriptBusy( int ent ) {
-	gentity_t *e = &g_entities[ent];
-	if ( !e->inuse || e->client || !e->taskManager ) {
-		return qfalse;
+void G_CoopScriptInit( void ) {
+	memset( coopScriptRuns, 0, sizeof( coopScriptRuns ) );
+	memset( coopScriptRunBy, 0, sizeof( coopScriptRunBy ) );
+	memset( coopScriptRunAt, 0, sizeof( coopScriptRunAt ) );
+}
+
+void G_CoopScriptAffect( int owner, int target ) {
+	if ( g_coopMode == COOP_MODE_SOLO || owner < 0 || owner >= MAX_GENTITIES || target < 0 || target >= MAX_GENTITIES ) {
+		return;
 	}
+	// (an affect inside an affect block counts for the run that handed out the outer block)
+	coopScriptRunBy[target] = 1 + CoopScript_AffectRoot( level.time, owner, coopScriptRunBy[owner] - 1, coopScriptRunAt[owner] );
+	coopScriptRunAt[target] = level.time;
+}
+
+void G_CoopScriptRunOn( int ent ) {
+	if ( g_coopMode == COOP_MODE_SOLO || ent < 0 || ent >= MAX_GENTITIES ) {
+		return;
+	}
+	coopScriptRunBy[ent] = 1 + ent;		// its own script: what it does now is no other run's
+	coopScriptRunAt[ent] = level.time;
+}
+
+static qboolean G_CoopScriptTaskPending( const gentity_t *e ) {
 	for ( int t = 0; t < NUM_TIDS; t++ ) {
-		if ( Q3_TaskIDPending( e, (taskID_t)t ) ) {
+		if ( Q3_TaskIDPending( (gentity_t *)e, (taskID_t)t ) ) {
 			return qtrue;	// a script waits for it (a move: TID_MOVE_NAV)
 		}
 	}
 	return qfalse;
 }
 
-static qboolean G_CoopScriptStillRuns( const gentity_t *self ) {
+static qboolean G_CoopScriptBusy( int ent ) {
+	const gentity_t *e = &g_entities[ent];
+	if ( !e->inuse || e->client || !e->taskManager ) {
+		return qfalse;
+	}
+	return G_CoopScriptTaskPending( e );
+}
+
+static qboolean G_CoopScriptStillRuns( const gentity_t *self, const gentity_t *activator ) {
 	const char *script = self->behaviorSet[BSET_USE];
 	if ( g_coopMode == COOP_MODE_SOLO || !script || !script[0] ) {
 		return qfalse;
@@ -843,10 +876,21 @@ static qboolean G_CoopScriptStillRuns( const gentity_t *self ) {
 			oldest = i;
 		}
 	}
-	if ( slot >= 0 && level.time >= coopScriptRuns[slot].time && level.time - coopScriptRuns[slot].time < COOP_SCRIPT_RUN_MS ) {
+	if ( slot >= 0 ) {
 		for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
-			if ( ( coopScriptRuns[slot].idle[i >> 3] & ( 1 << ( i & 7 ) ) ) && G_CoopScriptBusy( i ) ) {
-				gi.Printf( "COOP: %s not run, its last run still works on %d (%s)\n", script, i, g_entities[i].classname );
+			const gentity_t *e = &g_entities[i];
+			if ( !e->inuse || e->client || !e->taskManager ) {
+				continue;		// players and NPCs: their own behaviour scripts keep them busy
+			}
+			coopScriptEnt_t s;
+			s.idleAtStart = ( coopScriptRuns[slot].idle[i >> 3] & ( 1 << ( i & 7 ) ) ) != 0;
+			s.taskPending = G_CoopScriptTaskPending( e );
+			s.sequenceRuns = e->taskManager->IsRunning() ? 1 : 0;
+			s.runBy = coopScriptRunBy[i] - 1;
+			s.runAt = coopScriptRunAt[i];
+			if ( CoopScript_StillWorks( level.time, coopScriptRuns[slot].time, coopScriptRuns[slot].owner, &s ) ) {
+				gi.Printf( "COOP: %s not run, its last run still works on %d (%s%s)\n", script, i, e->classname,
+					s.idleAtStart && s.taskPending ? "" : s.sequenceRuns ? ": still carries out the block the run gave it" : ": its move for the run" );
 				return qtrue;
 			}
 		}
@@ -856,6 +900,7 @@ static qboolean G_CoopScriptStillRuns( const gentity_t *self ) {
 	}
 	Q_strncpyz( coopScriptRuns[slot].script, script, sizeof( coopScriptRuns[slot].script ) );
 	coopScriptRuns[slot].time = level.time;
+	coopScriptRuns[slot].owner = ( self->spawnflags & 1 ) ? ( activator ? activator->s.number : -1 ) : self->s.number;
 	memset( coopScriptRuns[slot].idle, 0, sizeof( coopScriptRuns[slot].idle ) );
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		if ( !G_CoopScriptBusy( i ) ) {
@@ -871,7 +916,7 @@ void target_scriptrunner_use(gentity_t *self, gentity_t *other, gentity_t *activ
 	{
 		return;
 	}
-	if ( G_CoopScriptStillRuns( self ) )
+	if ( G_CoopScriptStillRuns( self, activator ) )
 	{
 		return;
 	}
