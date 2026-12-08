@@ -451,7 +451,7 @@ void G_CoopRunPuppet( gentity_t *ent ) {
 // NPC that was inside us, a revive onto the partner next to one): SP never has that, and nothing else parts them,
 // so the same goes for them.
 // The two players, two NPCs, and a corpse's move (not judged): a partner body found is not solid, as before.
-// No guest in the world: nothing is opened, as in SP.
+// No guest in the world: a player and an NPC are left alone, as in SP.
 static gentity_t	*g_coopUnstuck[16];
 static int			g_coopUnstuckContents[16];
 static qboolean		g_coopUnstuckJudged[16];	// a player and an NPC: the move may not take us deeper
@@ -557,9 +557,10 @@ static qboolean G_CoopNudgeOut( gentity_t *ent, gentity_t *hit, int axis, float 
 void G_CoopUnstickBegin( gentity_t *ent ) {
 	g_coopNumUnstuck = 0;
 	g_coopUnstickEnt = NULL;
-	if ( g_coopMode == COOP_MODE_SOLO || !ent->client || !ent->linked || !G_CoopPartnerInWorld() ) {
+	if ( g_coopMode == COOP_MODE_SOLO || !ent->client || !ent->linked ) {
 		return;
 	}
+	const qboolean partnerIn = G_CoopPartnerInWorld();
 	if ( !( ent->clipmask & CONTENTS_BODY ) || ent->client->ps.pm_type == PM_NOCLIP ) {
 		return;		// bodies are no obstacle to this move anyway (a script's walk-through, noclip)
 	}
@@ -579,8 +580,8 @@ void G_CoopUnstickBegin( gentity_t *ent ) {
 				continue;
 			}
 		} else {
-			if ( G_CoopRunsLocally( hit ) && ent->s.number != 0 && hit->s.number != 0 ) {
-				continue;		// both run here and neither is our player: as in SP
+			if ( !partnerIn || ( G_CoopRunsLocally( hit ) && ent->s.number != 0 && hit->s.number != 0 ) ) {
+				continue;		// no guest in the world, or both run here and neither is our player: as in SP
 			}
 			axis = G_CoopBodyAxis( ent, ent->client->ps.origin, hit );
 			depth = G_CoopBodyOverlap( ent, ent->client->ps.origin, hit, axis );
