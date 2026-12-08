@@ -1345,18 +1345,18 @@ void TryUse( gentity_t *ent )
 }
 
 extern int killPlayerTimer;
-void G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub)
+qboolean G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub)
 {
 //	gi.Printf("Loading...");
 	//ignore if player is dead
 	if (g_entities[0].client->ps.pm_type == PM_DEAD)
 	{
 		G_CoopHoldLevelChange( mapname, spawntarget, hub );	// coop, the partner lives: after our respawn
-		return;
+		return qfalse;
 	}
 	if ( killPlayerTimer )
 	{//can't go to next map if your allies have turned on you
-		return;
+		return qfalse;
 	}
 
 	if ( spawntarget == NULL ) {
@@ -1370,6 +1370,7 @@ void G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub)
 	{
 		gi.SendConsoleCommand( va("maptransition %s %s\n", mapname, spawntarget) );
 	}
+	return qtrue;
 }
 
 qboolean G_PointInBounds( const vec3_t point, const vec3_t mins, const vec3_t maxs )
