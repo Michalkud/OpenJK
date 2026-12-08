@@ -343,3 +343,65 @@ int CoopMove_RidePressStep( coopRidePress_t *p, int now, int atSpot, int use, in
 	}
 	return r;
 }
+
+void CoopMove_StraightBegin( coopStraight_t *s, int now, float dist ) {
+	s->start = s->bestAt = now;
+	s->best = dist;
+	s->waitSince = 0;
+}
+
+int CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, float dist, int onGround, int partnerInWay ) {
+	if ( onGround && flat <= COOP_STRAIGHT_REACH && dz <= COOP_STRAIGHT_REACH_Z && dz >= -COOP_STRAIGHT_REACH_Z ) {
+		return COOP_STRAIGHT_REACHED;
+	}
+	if ( dz < -COOP_STRAIGHT_FALL ) {
+		return COOP_STRAIGHT_FELL;
+	}
+	if ( now - s->start > COOP_STRAIGHT_MAX_MS ) {
+		return COOP_STRAIGHT_TIMEOUT;
+	}
+	if ( partnerInWay && onGround ) {
+		if ( !s->waitSince ) {
+			s->waitSince = now;
+		}
+		s->bestAt = now;						// waiting is not stalling
+		return now - s->waitSince > COOP_STRAIGHT_PARTNER_MS ? COOP_STRAIGHT_BLOCKED : COOP_STRAIGHT_WAIT;
+	}
+	s->waitSince = 0;
+	if ( dist < s->best - COOP_STRAIGHT_GAIN ) {
+		s->best = dist;
+		s->bestAt = now;
+	} else if ( now - s->bestAt > COOP_STRAIGHT_STALL_MS ) {
+		return COOP_STRAIGHT_STALLED;
+	}
+	return COOP_STRAIGHT_GO;
+}
+
+int CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run ) {
+	return want && !jumped && onGround && ( edgeAhead || run >= COOP_STRAIGHT_JUMP_RUN );
+}
+
+int CoopMove_StraightInWay( const float from[3], const float to[3], const float p[3] ) {
+	float dx = to[0] - from[0], dy = to[1] - from[1];
+	const float len = (float)sqrt( dx * dx + dy * dy );
+	if ( len < 1 ) {
+		return 0;
+	}
+	dx /= len;
+	dy /= len;
+	const float along = ( p[0] - from[0] ) * dx + ( p[1] - from[1] ) * dy;
+	const float across = (float)fabs( ( p[0] - from[0] ) * -dy + ( p[1] - from[1] ) * dx );
+	const float ahead = len + 32 < COOP_STRAIGHT_WAY_AHEAD ? len + 32 : COOP_STRAIGHT_WAY_AHEAD;
+	const float lo = ( from[2] < to[2] ? from[2] : to[2] ) - 64, hi = ( from[2] > to[2] ? from[2] : to[2] ) + 64;
+	return along > 0 && along <= ahead && across < COOP_STRAIGHT_WAY_SIDE && p[2] >= lo && p[2] <= hi;
+}
+
+const char *CoopMove_StraightWords( int verdict ) {
+	switch ( verdict ) {
+	case COOP_STRAIGHT_STALLED:	return "no nearer in 3 s";
+	case COOP_STRAIGHT_FELL:	return "fell more than 64 below the point";
+	case COOP_STRAIGHT_TIMEOUT:	return "10 s";
+	case COOP_STRAIGHT_BLOCKED:	return "the partner stayed in the way for 3 s";
+	default:					return "";
+	}
+}

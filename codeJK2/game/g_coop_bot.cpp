@@ -228,6 +228,7 @@ static void Bot_Event( const char *fmt, ... ) {
 }
 
 static void Bot_RideClear( void );
+static void Bot_StraightClear( void );
 
 void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
@@ -244,6 +245,7 @@ void G_CoopBotInit( void ) {
 	bot_pitGuard = gi.cvar( "bot_pitGuard", "1", 0 );
 	memset( &bot, 0, sizeof( bot ) );
 	Bot_RideClear();
+	Bot_StraightClear();
 	bot.hopAt = -1;
 	bot.enemy = ENTITYNUM_NONE;
 	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
@@ -776,6 +778,25 @@ static void Bot_RideSetPress( int k, qboolean onLift ) {
 	CoopMove_RidePressBegin( &botRide.pressState, k >= 0 );
 }
 
+// ---------------------------------------------------------------- bot_straight
+// Straight at a point off the waypoint graph (the supervisor's walk-map legs: a drop off a ledge too tall for a walk,
+// a run and a jump across a gap, a crouch through a vent): face it and run at it, with no pit guard. CoopMove_Straight*
+// says when it ends; the partner in the line holds it (no pushing them off a ledge).
+static struct {
+	qboolean		active;
+	vec3_t			target;
+	vec3_t			start;
+	qboolean		jump;			// jump at the edge (the last ground contact), or 40 on if no edge comes
+	qboolean		crouch;			// crouched all the way
+	qboolean		jumped;
+	qboolean		waitTold;
+	coopStraight_t	s;
+} botStraight;
+
+static void Bot_StraightClear( void ) {
+	memset( &botStraight, 0, sizeof( botStraight ) );
+}
+
 // Bot_ScriptNames answers, kept for the ride being set up (Bot_RideStart reads each script once)
 #define BOT_SCRIPT_CACHE	32
 static struct {
@@ -857,6 +878,7 @@ static qboolean Bot_TargetMovesLift( const char *target, const gentity_t *m, int
 static void Bot_RideStart( int mover, const vec3_t wait, const vec3_t off, int boardStop, qboolean hop ) {
 	Bot_RideClear();
 	botScriptCached = 0;
+	botStraight.active = qfalse;
 	botRide.active = qtrue;
 	botRide.hop = hop;
 	botRide.mover = mover;
@@ -1156,6 +1178,7 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 		Bot_DeathSeen( self );			// a goto between the death and our first dead frame: the fall was the old goal's
 	}
 	botRide.active = qfalse;			// a new goal ends any ride
+	botStraight.active = qfalse;		// and a straight run
 	VectorCopy( point, bot.goal );
 	bot.goalRadius = CoopMove_ArriveRadius( radius );		// the route's own (at least 8; none given: 48)
 	bot.goalStatus = BOT_GOAL_MOVING;
@@ -1308,8 +1331,8 @@ static void Bot_ReplanIfMoved( gentity_t *self, qboolean revived ) {
 		return;
 	}
 	bot.replan = qfalse;
-	if ( botRide.active && !botRide.hop ) {
-		return;		// a route's ride carries us: its own steps say where to go
+	if ( ( botRide.active && !botRide.hop ) || botStraight.active ) {
+		return;		// a route's ride carries us, or a straight run: its own steps say where to go
 	}
 	if ( ( bot.goalStatus != BOT_GOAL_MOVING && bot.goalStatus != BOT_GOAL_BLOCKED && bot.goalStatus != BOT_GOAL_NOPATH )
 		|| Bot_GoalFellTooOften() ) {
@@ -2393,6 +2416,75 @@ static void Bot_PitHeld( gentity_t *self ) {
 	Bot_Plan( self );
 }
 
+// the floor falls away before the next frame (50 ms on): no floor within 24 below the feet under the whole player box
+// there. This frame is the last ground contact: a jump goes now.
+static qboolean Bot_StraightEdge( gentity_t *self, const vec3_t dir ) {
+	const float speed = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
+		+ self->client->ps.velocity[1] * self->client->ps.velocity[1] );
+	vec3_t ahead, down;
+	VectorMA( self->currentOrigin, speed * 0.05f + 4, dir, ahead );
+	VectorCopy( ahead, down );
+	down[2] += playerMins[2] - 24;
+	const vec3_t fmins = { playerMins[0] + 1, playerMins[1] + 1, 0 }, fmaxs = { playerMaxs[0] - 1, playerMaxs[1] - 1, 1 };
+	trace_t tr;
+	gi.trace( &tr, ahead, fmins, fmaxs, down, self->s.number, MASK_PLAYERSOLID | MASK_WATER, G2_NOCOLLIDE, 0 );
+	return (qboolean)( !tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f );
+}
+
+// bot_straight's frame: qtrue and moveDir to run along, qfalse to stand (waiting for the partner, or over)
+static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t moveDir ) {
+	const float flat = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, botStraight.target ) );
+	const float dz = self->currentOrigin[2] - botStraight.target[2];
+	const float dist = Distance( self->currentOrigin, botStraight.target );
+	const gentity_t *partner = G_PlayerNum( 1 );
+	const qboolean inWay = (qboolean)( partner && partner->health > 0 && partner != self
+		&& CoopMove_StraightInWay( self->currentOrigin, botStraight.target, partner->currentOrigin ) );
+	bot.stallSince = bot.progressTime = level.time;		// (its own clocks: CoopMove_StraightStep)
+	VectorCopy( self->currentOrigin, bot.progressFrom );
+	const int verdict = CoopMove_StraightStep( &botStraight.s, level.time, flat, dz, dist, onGround, inWay );
+	if ( verdict == COOP_STRAIGHT_REACHED ) {
+		botStraight.active = qfalse;
+		bot.goalStatus = BOT_GOAL_ARRIVED;
+		Bot_Event( "straight reached %.0f %.0f %.0f after %d ms (at %.0f %.0f %.0f)", botStraight.target[0], botStraight.target[1],
+			botStraight.target[2], level.time - botStraight.s.start, self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] );
+		return qfalse;
+	}
+	if ( verdict != COOP_STRAIGHT_GO && verdict != COOP_STRAIGHT_WAIT ) {
+		botStraight.active = qfalse;
+		bot.goalStatus = BOT_GOAL_STUCK;
+		Bot_Event( "straight failed (%s, at %.0f %.0f %.0f)", CoopMove_StraightWords( verdict ), self->currentOrigin[0],
+			self->currentOrigin[1], self->currentOrigin[2] );
+		return qfalse;
+	}
+	if ( botStraight.crouch ) {
+		bot.crouchUntil = level.time + 100;
+	}
+	if ( verdict == COOP_STRAIGHT_WAIT ) {
+		if ( !botStraight.waitTold ) {
+			botStraight.waitTold = qtrue;
+			Bot_Event( "straight: waiting for the partner at %.0f %.0f %.0f to get out of the way", partner->currentOrigin[0],
+				partner->currentOrigin[1], partner->currentOrigin[2] );
+		}
+		return qfalse;
+	}
+	VectorSubtract( botStraight.target, self->currentOrigin, moveDir );
+	moveDir[2] = 0;
+	if ( VectorNormalize( moveDir ) < 0.5f ) {
+		return qfalse;									// right above it: down we come
+	}
+	if ( botStraight.jump ) {
+		const qboolean edge = (qboolean)( onGround && Bot_StraightEdge( self, moveDir ) );
+		const float run = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, botStraight.start ) );
+		if ( CoopMove_StraightJump( botStraight.jump, botStraight.jumped, onGround, edge, run ) ) {
+			botStraight.jumped = qtrue;
+			bot.jumpUntil = level.time + 200;
+			Bot_Event( "straight: jump at %.0f %.0f %.0f (%s, %.0f run)", self->currentOrigin[0], self->currentOrigin[1],
+				self->currentOrigin[2], edge ? "the edge" : "no edge", run );
+		}
+	}
+	return qtrue;
+}
+
 static void Bot_Think( void ) {
 	gentity_t *self = &g_entities[0];
 	gclient_t *client = self->client;
@@ -2418,6 +2510,11 @@ static void Bot_Think( void ) {
 	} else if ( self->health <= 0 ) {
 		if ( !bot.deadSeen ) {
 			Bot_DeathSeen( self );
+		}
+		if ( botStraight.active ) {
+			botStraight.active = qfalse;
+			bot.goalStatus = BOT_GOAL_STUCK;
+			Bot_Event( "straight failed (died at %.0f %.0f %.0f)", self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] );
 		}
 		if ( bot_deadPress->integer && ( level.time / 400 ) % 2 ) {
 			buttons |= BUTTON_ATTACK;		// respawn / continue
@@ -2465,16 +2562,17 @@ static void Bot_Think( void ) {
 		// moving
 		vec3_t moveDir = { 0, 0, 0 };
 		qboolean moving = qfalse;
-		if ( bot.goalStatus == BOT_GOAL_BLOCKED && level.time >= bot.nextPlan ) {
+		const qboolean straight = botStraight.active;
+		if ( bot.goalStatus == BOT_GOAL_BLOCKED && level.time >= bot.nextPlan && !straight ) {
 			Bot_Plan( self );			// has the door opened?
 		}
-		if ( bot.goalStatus == BOT_GOAL_MOVING && bot.blockDoor != ENTITYNUM_NONE && bot.pathAt >= bot.pathLen
+		if ( bot.goalStatus == BOT_GOAL_MOVING && !straight && bot.blockDoor != ENTITYNUM_NONE && bot.pathAt >= bot.pathLen
 			&& DistanceHorizontalSquared( self->currentOrigin, bot.blockStop ) < 48 * 48 ) {
 			bot.goalStatus = BOT_GOAL_BLOCKED;		// at the door that closes the way: wait, do not push
 			bot.stallSince = bot.progressTime = level.time;
 		}
 		// the route's next waypoints (or the straight walk) come into an awake crusher's reach: another way, if any
-		if ( bot_crusherAway->integer && bot.goalStatus == BOT_GOAL_MOVING && !inHop && !botRide.active
+		if ( bot_crusherAway->integer && bot.goalStatus == BOT_GOAL_MOVING && !straight && !inHop && !botRide.active
 			&& ( level.time >= bot.nextCrusherCheck || bot.nextCrusherCheck - level.time > 3000 ) && level.time >= bot.nextPlan ) {
 			bot.nextCrusherCheck = level.time + 1000;
 			const gentity_t *ahead = NULL;
@@ -2504,7 +2602,9 @@ static void Bot_Think( void ) {
 				bot.nextCrusherCheck = level.time + 3000;	// no other way: on along this one for a while
 			}
 		}
-		if ( bot.goalStatus == BOT_GOAL_MOVING ) {
+		if ( straight ) {
+			moving = Bot_StraightSteer( self, onGround, moveDir );
+		} else if ( bot.goalStatus == BOT_GOAL_MOVING ) {
 			const float flat = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, bot.goal ) );
 			const float dz = (float)fabs( self->currentOrigin[2] - bot.goal[2] );
 			const qboolean riding = (qboolean)( botRide.active && !botRide.hop );
@@ -2631,7 +2731,7 @@ static void Bot_Think( void ) {
 		// walking in an awake crusher's reach towards it, to a goal out of its reach: turn away first (a route round it
 		// follows); at most 3 s, then on along the route for 6 s (no way round)
 		qboolean yielding = qfalse;
-		if ( crusher && moving && !inHop && !botRide.active && bot.goalStatus == BOT_GOAL_MOVING && !G_CoopNearCrusher( bot.goal ) ) {
+		if ( crusher && moving && !inHop && !botRide.active && !straight && bot.goalStatus == BOT_GOAL_MOVING && !G_CoopNearCrusher( bot.goal ) ) {
 			vec3_t toward;
 			VectorSubtract( crusher->currentOrigin, self->currentOrigin, toward );
 			toward[2] = 0;
@@ -2654,7 +2754,7 @@ static void Bot_Think( void ) {
 		}
 		// standing (arrived, waiting, stuck) in an awake crusher's reach: step out of it, away from it or to a side. Not
 		// from a goal we arrived at in its reach: the supervisor would see us pushed off it and send us back
-		if ( crusher && !moving && !inHop && !botRide.active
+		if ( crusher && !moving && !inHop && !botRide.active && !straight
 			&& !( bot.goalStatus == BOT_GOAL_ARRIVED && G_CoopNearCrusher( bot.goal ) ) ) {
 			vec3_t away;
 			VectorSubtract( self->currentOrigin, crusher->currentOrigin, away );
@@ -2688,8 +2788,11 @@ static void Bot_Think( void ) {
 			}
 		}
 
-		// looking: an enemy, else the look point, else where we walk
-		if ( bot.enemy != ENTITYNUM_NONE && level.time >= bot.faceMoveUntil ) {
+		// looking: a straight run's point, else an enemy, else the look point, else where we walk
+		if ( botStraight.active ) {
+			Bot_AnglesTo( eye, botStraight.target, angles );
+			aimed = qtrue;
+		} else if ( bot.enemy != ENTITYNUM_NONE && level.time >= bot.faceMoveUntil ) {
 			gentity_t *enemy = &g_entities[bot.enemy];
 			vec3_t chest;
 			qboolean onTarget;
@@ -2779,7 +2882,7 @@ static void Bot_Think( void ) {
 			if ( botRide.active && botRide.speed > 0 ) {
 				speed = (float)botRide.speed;
 			} else if ( bot.goalStatus == BOT_GOAL_MOVING && bot.pathAt >= bot.pathLen && bot.blockDoor == ENTITYNUM_NONE && !botRide.active
-				&& bot.enemy == ENTITYNUM_NONE ) {
+				&& bot.enemy == ENTITYNUM_NONE && !botStraight.active ) {
 				speed = (float)CoopMove_ApproachSpeed( (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, bot.goal ) ), bot.goalRadius );
 			}
 			forward = (int)( speed * cos( rel ) );
@@ -2804,7 +2907,8 @@ static void Bot_Think( void ) {
 			}
 		}
 		// the pit guard: last, on the move as it goes out (a walk, a strafe, the fight's sidestep, the saber's chase)
-		const qboolean guarded = (qboolean)( bot_pitGuard->integer && !Bot_Leaping() && !botRide.active );
+		// (not on a straight run: it is asked to go off the ledge)
+		const qboolean guarded = (qboolean)( bot_pitGuard->integer && !Bot_Leaping() && !botRide.active && !botStraight.active );
 		vec3_t wish = { 0, 0, 0 };
 		if ( forward || right ) {
 			Bot_WishDir( angles[YAW], forward, right, wish );
@@ -3150,6 +3254,47 @@ void G_CoopBotGoto_f( void ) {
 	Bot_Event( "goto %.0f %.0f %.0f radius %.0f (goal node %d)", point[0], point[1], point[2], bot.goalRadius, bot.goalNode );
 }
 
+// bot_straight <x> <y> <z> [jump] [crouch]: straight at the point, off the waypoint graph and with no pit guard;
+// ends "straight reached" or "straight failed (why)" (CoopMove_StraightStep)
+void G_CoopBotStraight_f( void ) {
+	if ( gi.argc() < 4 ) {
+		gi.Printf( "usage: bot_straight <x> <y> <z> [jump] [crouch]\n" );
+		return;
+	}
+	gentity_t *self = &g_entities[0];
+	const vec3_t point = { (float)atof( gi.argv( 1 ) ), (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ) };
+	qboolean jump = qfalse, crouch = qfalse;
+	for ( int i = 4; i < gi.argc(); i++ ) {
+		if ( !Q_stricmp( gi.argv( i ), "jump" ) ) {
+			jump = qtrue;
+		} else if ( !Q_stricmp( gi.argv( i ), "crouch" ) ) {
+			crouch = qtrue;
+		}
+	}
+	botRide.active = qfalse;
+	memset( &botStraight, 0, sizeof( botStraight ) );
+	botStraight.active = qtrue;
+	VectorCopy( point, botStraight.target );
+	VectorCopy( self->currentOrigin, botStraight.start );
+	botStraight.jump = jump;
+	botStraight.crouch = crouch;
+	CoopMove_StraightBegin( &botStraight.s, level.time, Distance( self->currentOrigin, point ) );
+	VectorCopy( point, bot.goal );
+	bot.goalRadius = COOP_STRAIGHT_REACH;
+	bot.goalStatus = BOT_GOAL_MOVING;
+	bot.goalSetTime = bot.progressTime = bot.stallSince = level.time;
+	bot.stallStep = 0;
+	bot.strafeUntil = 0;
+	bot.pathLen = bot.pathAt = 0;
+	bot.hopAt = -1;
+	bot.hops = 0;
+	bot.blockNum = ENTITYNUM_NONE;
+	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
+	Q_strncpyz( bot.how, "straight", sizeof( bot.how ) );
+	Bot_Event( "straight to %.0f %.0f %.0f from %.0f %.0f %.0f%s%s", point[0], point[1], point[2], self->currentOrigin[0],
+		self->currentOrigin[1], self->currentOrigin[2], jump ? ", jumping" : "", crouch ? ", crouched" : "" );
+}
+
 // bot_link <from> <to> <kind> <need> <ok> <fail>: an extra link the fleet remembers for this level (source 2), or
 // the walks across a measured one; bot_link none: nothing remembered
 void G_CoopBotLink_f( void ) {
@@ -3309,6 +3454,7 @@ void G_CoopBotTap_f( void ) {
 
 // bot_stop: no goal, no look point
 void G_CoopBotStop_f( void ) {
+	botStraight.active = qfalse;
 	bot.goalStatus = BOT_GOAL_NONE;
 	bot.lookSet = qfalse;
 }

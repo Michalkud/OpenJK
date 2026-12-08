@@ -374,3 +374,55 @@ COOP_TEST( move_ride_press_walk_in ) {
 	CHECK_EQ( CoopMove_RidePressStep( &p, 7600, 1, 0, 0, 0, 0, 1 ), COOP_PRESS_WAIT );
 	CHECK_EQ( CoopMove_RidePressStep( &p, 7701, 1, 0, 0, 0, 0, 1 ), COOP_PRESS_OUT );
 }
+COOP_TEST( move_straight_reached_and_failures ) {
+	coopStraight_t s;
+	CoopMove_StraightBegin( &s, 1000, 300 );
+	CHECK_EQ( CoopMove_StraightStep( &s, 1050, 250, 100, 270, 1, 0 ), COOP_STRAIGHT_GO );
+	CHECK_EQ( CoopMove_StraightStep( &s, 1500, 30, 0, 30, 1, 0 ), COOP_STRAIGHT_GO );			// 30 across: not yet
+	CHECK_EQ( CoopMove_StraightStep( &s, 1550, 20, 0, 20, 0, 0 ), COOP_STRAIGHT_GO );			// in the air: not yet
+	CHECK_EQ( CoopMove_StraightStep( &s, 1600, 20, 40, 45, 1, 0 ), COOP_STRAIGHT_REACHED );
+	CoopMove_StraightBegin( &s, 1000, 300 );
+	CHECK_EQ( CoopMove_StraightStep( &s, 1200, 50, -70, 86, 0, 0 ), COOP_STRAIGHT_FELL );		// in the air too
+	CoopMove_StraightBegin( &s, 1000, 300 );
+	CHECK_EQ( CoopMove_StraightStep( &s, 2000, 296, 0, 296, 1, 0 ), COOP_STRAIGHT_GO );		// 4 nearer is no gain
+	CHECK_EQ( CoopMove_StraightStep( &s, 4001, 296, 0, 296, 1, 0 ), COOP_STRAIGHT_STALLED );	// 3 s since the start
+	CoopMove_StraightBegin( &s, 1000, 3000 );
+	for ( int t = 1050; t <= 11000; t += 50 ) {
+		CHECK_EQ( CoopMove_StraightStep( &s, t, 3000 - ( t - 1000 ) * 0.2f, 0, 3000 - ( t - 1000 ) * 0.2f, 1, 0 ), COOP_STRAIGHT_GO );
+	}
+	CHECK_EQ( CoopMove_StraightStep( &s, 11001, 900, 0, 900, 1, 0 ), COOP_STRAIGHT_TIMEOUT );
+}
+
+COOP_TEST( move_straight_waits_for_the_partner ) {
+	coopStraight_t s;
+	CoopMove_StraightBegin( &s, 1000, 300 );
+	CHECK_EQ( CoopMove_StraightStep( &s, 1100, 300, 0, 300, 1, 1 ), COOP_STRAIGHT_WAIT );
+	CHECK_EQ( CoopMove_StraightStep( &s, 3900, 300, 0, 300, 1, 1 ), COOP_STRAIGHT_WAIT );		// waiting is not stalling
+	CHECK_EQ( CoopMove_StraightStep( &s, 4000, 300, 0, 300, 1, 0 ), COOP_STRAIGHT_GO );		// gone: on
+	CHECK_EQ( CoopMove_StraightStep( &s, 4100, 280, 0, 280, 1, 1 ), COOP_STRAIGHT_WAIT );		// back: a new wait
+	CHECK_EQ( CoopMove_StraightStep( &s, 7100, 280, 0, 280, 1, 1 ), COOP_STRAIGHT_WAIT );
+	CHECK_EQ( CoopMove_StraightStep( &s, 7101, 280, 0, 280, 1, 1 ), COOP_STRAIGHT_BLOCKED );
+	CHECK_EQ( CoopMove_StraightStep( &s, 7200, 280, 0, 280, 0, 1 ), COOP_STRAIGHT_GO );		// in the air: no stopping
+}
+
+COOP_TEST( move_straight_jump_at_the_edge ) {
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 0, 10 ), 0 );
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 1, 10 ), 1 );		// the last ground contact
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 0, 40 ), 1 );		// no edge by 40 from the takeoff
+	CHECK_EQ( CoopMove_StraightJump( 1, 1, 1, 1, 50 ), 0 );		// once
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 0, 1, 50 ), 0 );		// from the ground only
+	CHECK_EQ( CoopMove_StraightJump( 0, 0, 1, 1, 50 ), 0 );		// not asked
+}
+
+COOP_TEST( move_straight_partner_in_the_line ) {
+	const float from[3] = { 1040, -1536, 24 }, to[3] = { 1040, -1700, -100 };		// a drop off a ledge
+	const float onEdge[3] = { 1050, -1580, 24 }, below[3] = { 1040, -1690, -100 }, beside[3] = { 1100, -1600, 24 };
+	const float behind[3] = { 1040, -1500, 24 }, farBelow[3] = { 1040, -1690, -300 };
+	CHECK_EQ( CoopMove_StraightInWay( from, to, onEdge ), 1 );
+	CHECK_EQ( CoopMove_StraightInWay( from, to, below ), 1 );			// where we land
+	CHECK_EQ( CoopMove_StraightInWay( from, to, beside ), 0 );
+	CHECK_EQ( CoopMove_StraightInWay( from, to, behind ), 0 );
+	CHECK_EQ( CoopMove_StraightInWay( from, to, farBelow ), 0 );
+	const float longTo[3] = { 1040, -2400, 24 }, farAhead[3] = { 1040, -1800, 24 };
+	CHECK_EQ( CoopMove_StraightInWay( from, longTo, farAhead ), 0 );	// 264 ahead (on a long run): not yet
+}
