@@ -910,19 +910,48 @@ static void G_CoopCmd_Secret( void ) {		// secrets are shared
 	level.clients[0].sess.missionStats.secretsFound++;
 }
 
-// ---------------------------------------------------------------- physical triggers (design 17)
+// ---------------------------------------------------------------- triggers on / off (design 17)
 // The guest runs trigger_push / trigger_teleport / trigger_hurt for its own player from its own map
 // copy; whether one is switched on or off is the host's (scripts), so the host sends the changes.
 // A trigger_hurt also switches by linking (hurt_use), and a removed trigger (REMOVE) is off.
+// The other triggers (trigger_multiple, trigger_once...) run on the host only (the guest's player
+// touches them there as the puppet), but they are SVF_NOCLIENT, never in a snapshot: the guest's copy
+// kept the state the map spawned it with, whatever target_activate / target_deactivate / SET_INACTIVE
+// did on the host since (the guest's bot pressed switches the host had turned off, cairn_bay). Their
+// SVF_INACTIVE goes to the guest the same way; the host still decides every touch and use by its own.
 
-static signed char g_coopTrigSpawn[MAX_GENTITIES];	// -1 no physical trigger here, else on/off as the map spawns it
+static signed char g_coopTrigSpawn[MAX_GENTITIES];	// -1 no trigger here at the map's spawn, else on/off as the map spawns it
 static signed char g_coopTrigSent[MAX_GENTITIES];	// -1 nothing sent: the guest's copy is as spawned, 0 off, 1 on
 static qboolean		g_coopTrigChanged[MAX_GENTITIES];	// a trig went out for it since the guest came: the re-send covers it
 static int			g_coopTrigResendTime;			// level.time of the next re-send of the changed triggers
 static int			g_coopTrigResendNext;			// where that re-send goes on
+static char			g_coopTrigBuf[512];				// "trig <entity> <on> [<entity> <on>...]": one command for many
+static int			g_coopTrigBufLen;
 
 #define COOP_TRIG_RESEND_MS		2000
-#define COOP_TRIG_RESEND_MAX	16		// per re-send: a longer list goes out over the next ones
+#define COOP_TRIG_RESEND_MAX	32		// per re-send: a longer list goes out over the next ones
+
+// every trigger_* the map has: the physical ones run on both machines, the rest on the host only
+static qboolean G_CoopMirroredTrigger( const gentity_t *ent ) {
+	return (qboolean)( ent->classname && !ent->client && !Q_stricmpn( ent->classname, "trigger_", 8 ) );
+}
+
+static void G_CoopTrigFlush( void ) {
+	if ( g_coopTrigBufLen ) {
+		G_CoopSend( "%s", g_coopTrigBuf );
+	}
+	g_coopTrigBufLen = 0;
+}
+
+static void G_CoopTrigQueue( int num, int active ) {
+	if ( g_coopTrigBufLen > (int)sizeof( g_coopTrigBuf ) - 32 ) {
+		G_CoopTrigFlush();
+	}
+	if ( !g_coopTrigBufLen ) {
+		g_coopTrigBufLen = Com_sprintf( g_coopTrigBuf, sizeof( g_coopTrigBuf ), "trig" );
+	}
+	g_coopTrigBufLen += Com_sprintf( g_coopTrigBuf + g_coopTrigBufLen, sizeof( g_coopTrigBuf ) - g_coopTrigBufLen, " %d %d", num, active );
+}
 
 void G_CoopTriggerInit( void ) {
 	memset( g_coopTrigSpawn, -1, sizeof( g_coopTrigSpawn ) );
@@ -930,6 +959,7 @@ void G_CoopTriggerInit( void ) {
 	memset( g_coopTrigChanged, 0, sizeof( g_coopTrigChanged ) );
 	g_coopTrigResendTime = 0;
 	g_coopTrigResendNext = MAX_CLIENTS;
+	g_coopTrigBufLen = 0;
 }
 
 static signed char G_CoopTriggerSpawnState( const gentity_t *ent ) {	// InitTrigger, SP_trigger_hurt START_OFF
@@ -937,7 +967,9 @@ static signed char G_CoopTriggerSpawnState( const gentity_t *ent ) {	// InitTrig
 }
 
 // InitGame, after G_SpawnEntitiesFromString: a loaded save replaces the entities later, a trigger the
-// save no longer has (REMOVEd before the save) is known all the same and the frame sends it off
+// save no longer has (REMOVEd before the save) is known all the same and the frame sends it off.
+// The rest of the triggers: their SVF_INACTIVE right after the spawn (the guest spawns the same map),
+// not a rule from the spawnflags (not every trigger_* spawns through InitTrigger)
 void G_CoopTriggerRecordSpawn( void ) {
 	if ( g_coopMode != COOP_MODE_HOST ) {
 		return;
@@ -946,6 +978,8 @@ void G_CoopTriggerRecordSpawn( void ) {
 		const gentity_t *ent = &g_entities[i];
 		if ( ent->inuse && G_CoopIsPhysicalTrigger( ent ) ) {
 			g_coopTrigSpawn[i] = G_CoopTriggerSpawnState( ent );
+		} else if ( ent->inuse && G_CoopMirroredTrigger( ent ) ) {
+			g_coopTrigSpawn[i] = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
 		}
 	}
 }
@@ -972,7 +1006,9 @@ void G_CoopTriggerFrame( void ) {
 			}
 			active = ( !( ent->svFlags & SVF_INACTIVE ) && ( ent->linked || !hurt ) ) ? 1 : 0;
 		} else if ( g_coopTrigSpawn[i] == -1 ) {
-			continue;
+			continue;	// no trigger at the map's spawn (one a script spawns later the guest does not have)
+		} else if ( ent->inuse && G_CoopMirroredTrigger( ent ) ) {
+			active = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
 		}
 		if ( !partner ) {
 			continue;
@@ -980,10 +1016,11 @@ void G_CoopTriggerFrame( void ) {
 		const signed char guest = g_coopTrigSent[i] == -1 ? g_coopTrigSpawn[i] : g_coopTrigSent[i];
 		g_coopTrigSent[i] = active;
 		if ( active != guest ) {
-			G_CoopSend( "trig %d %d", i, active );
+			G_CoopTrigQueue( i, active );
 			g_coopTrigChanged[i] = qtrue;
 		}
 	}
+	G_CoopTrigFlush();	// a guest that just came can get dozens at once: a few commands, not one each
 	// G_CoopSend can't tell when a full reliable queue dropped a trig (a one-shot REMOVE would stay
 	// wrong for the level): now and then each trigger we switched goes out again, also one back as spawned
 	if ( !partner || ( level.time < g_coopTrigResendTime && g_coopTrigResendTime - level.time <= COOP_TRIG_RESEND_MS ) ) {
@@ -996,29 +1033,52 @@ void G_CoopTriggerFrame( void ) {
 	for ( int n = 0; n < count && sent < COOP_TRIG_RESEND_MAX; n++ ) {
 		const int i = MAX_CLIENTS + ( start + n ) % count;
 		if ( g_coopTrigChanged[i] && g_coopTrigSent[i] != -1 ) {
-			G_CoopSend( "trig %d %d", i, g_coopTrigSent[i] );
+			G_CoopTrigQueue( i, g_coopTrigSent[i] );
 			g_coopTrigResendNext = i + 1;
 			sent++;
 		}
 	}
+	G_CoopTrigFlush();
 }
 
+// "trig <entity> <on> [<entity> <on>...]"
 static void G_CoopCmd_Trigger( void ) {		// guest
-	gentity_t *ent = G_CoopLocalEnt( gi.argv( 2 ), qfalse );
-	if ( g_coopMode != COOP_MODE_GUEST || !ent || !G_CoopIsPhysicalTrigger( ent ) ) {
+	if ( g_coopMode != COOP_MODE_GUEST ) {
 		return;
 	}
-	const qboolean active = (qboolean)( atoi( gi.argv( 3 ) ) != 0 );
-	const qboolean hurt = (qboolean)!Q_stricmp( ent->classname, "trigger_hurt" );
-	if ( active ) {
-		ent->svFlags &= ~SVF_INACTIVE;
-		if ( hurt ) {
-			gi.linkentity( ent );
+	for ( int a = 2; a + 1 < gi.argc(); a += 2 ) {
+		gentity_t *ent = G_CoopLocalEnt( gi.argv( a ), qfalse );
+		// the slot may hold something else here by now (a replica of what the host put there): only our copy
+		// of the host's trigger
+		if ( !ent || G_CoopOwnsEnt( ent ) || !G_CoopMirroredTrigger( ent ) ) {
+			continue;
 		}
-	} else {
-		ent->svFlags |= SVF_INACTIVE;
-		if ( hurt ) {
-			gi.unlinkentity( ent );
+		const qboolean active = (qboolean)( atoi( gi.argv( a + 1 ) ) != 0 );
+		if ( !G_CoopIsPhysicalTrigger( ent ) ) {
+			const qboolean was = (qboolean)!( ent->svFlags & SVF_INACTIVE );
+			if ( active == was ) {
+				continue;	// a re-send
+			}
+			if ( active ) {
+				ent->svFlags &= ~SVF_INACTIVE;
+			} else {
+				ent->svFlags |= SVF_INACTIVE;
+			}
+			gi.Printf( "COOP: trigger %d %s (%s) switched %s by the host\n", ent->s.number, ent->classname,
+				ent->targetname ? ent->targetname : "-", active ? "on" : "off" );
+			continue;
+		}
+		const qboolean hurt = (qboolean)!Q_stricmp( ent->classname, "trigger_hurt" );
+		if ( active ) {
+			ent->svFlags &= ~SVF_INACTIVE;
+			if ( hurt ) {
+				gi.linkentity( ent );
+			}
+		} else {
+			ent->svFlags |= SVF_INACTIVE;
+			if ( hurt ) {
+				gi.unlinkentity( ent );
+			}
 		}
 	}
 }
