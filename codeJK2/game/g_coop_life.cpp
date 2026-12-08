@@ -12,7 +12,7 @@
 extern vec3_t	playerMins, playerMaxs;
 extern qboolean	stop_icarus;
 extern int		killPlayerTimer;
-extern void	G_ChangeMap( const char *mapname, const char *spawntarget, qboolean hub );	// g_utils
+extern qboolean	G_ChangeMap( const char *mapname, const char *spawntarget, qboolean hub );	// g_utils: qtrue = the change goes
 extern void		PM_SetLegsAnimTimer( gentity_t *ent, int *legsAnimTimer, int time );
 extern void		PM_SetTorsoAnimTimer( gentity_t *ent, int *torsoAnimTimer, int time );
 extern void		Player_RestoreFromPrevLevel( gentity_t *ent );
@@ -395,22 +395,41 @@ qboolean G_CoopHoldLevelChange( const char *mapname, const char *spawntarget, qb
 	if ( g_coopMode != COOP_MODE_HOST || !mapname || !G_CoopPartnerAlive() ) {
 		return qfalse;
 	}
+	if ( !spawntarget ) {
+		spawntarget = "";
+	}
+	if ( g_coopHeldChange && !Q_stricmp( g_coopHeldMap, mapname ) && !Q_stricmp( g_coopHeldSpawn, spawntarget ) ) {
+		return qtrue;	// a trigger touched again while we lie dead: held already, said already
+	}
 	Q_strncpyz( g_coopHeldMap, mapname, sizeof( g_coopHeldMap ) );
-	Q_strncpyz( g_coopHeldSpawn, spawntarget ? spawntarget : "", sizeof( g_coopHeldSpawn ) );
+	Q_strncpyz( g_coopHeldSpawn, spawntarget, sizeof( g_coopHeldSpawn ) );
 	g_coopHeldHub = hub;
 	g_coopHeldChange = qtrue;
 	gi.Printf( "COOP: level change to %s waits for our player's respawn\n", mapname );
 	return qtrue;
 }
 
-// G_CoopLifeFrame: we live again, the held level change goes on
-static void G_CoopHeldChangeFrame( const gentity_t *self ) {
-	if ( !g_coopHeldChange || !self->client || self->health <= 0 || self->client->ps.pm_type == PM_DEAD ) {
+static void G_CoopRevive( gentity_t *ent, const vec3_t near );
+
+// G_CoopLifeFrame: we live again, the held level change goes on. In a cutscene nobody is revived (ClientThink_real
+// returns for us in a camera before the dead branch), and a change asked inside one (an end-of-level cutscene) would
+// wait for good: the revive is done here, next to the partner, and the change goes on at once
+static void G_CoopHeldChangeFrame( gentity_t *self ) {
+	if ( !g_coopHeldChange || !self->client ) {
 		return;
 	}
-	g_coopHeldChange = qfalse;
-	gi.Printf( "COOP: respawned, the held level change to %s goes on\n", g_coopHeldMap );
-	G_ChangeMap( g_coopHeldMap, g_coopHeldSpawn, g_coopHeldHub );
+	if ( self->health <= 0 || self->client->ps.pm_type == PM_DEAD ) {
+		const gentity_t *partner = G_PlayerNum( 1 );
+		if ( !in_camera || !G_CoopPartnerAlive() || !partner ) {
+			return;		// the respawn comes (or both are dead: the reload drops the change)
+		}
+		gi.Printf( "COOP: a cutscene holds our respawn, reviving now for the held level change to %s\n", g_coopHeldMap );
+		G_CoopRevive( self, partner->currentOrigin );
+	}
+	if ( G_ChangeMap( g_coopHeldMap, g_coopHeldSpawn, g_coopHeldHub ) ) {
+		g_coopHeldChange = qfalse;	// only once the game took it (G_ChangeMap still says no while the allies turn on us)
+		gi.Printf( "COOP: respawned, the held level change to %s goes on\n", g_coopHeldMap );
+	}
 }
 
 // Whether the partner lives is decided again every frame after our death (G_CoopRespawnThink): a player that

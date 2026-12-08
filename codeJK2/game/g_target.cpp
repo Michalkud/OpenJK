@@ -991,7 +991,7 @@ void SP_target_friction_change( gentity_t *self )
 }
 
 
-extern void G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub);	//g_utils
+extern qboolean G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub);	//g_utils
 void target_level_change_use(gentity_t *self, gentity_t *other, gentity_t *activator)
 {
 	G_ActivateBehavior(self,BSET_USE);
