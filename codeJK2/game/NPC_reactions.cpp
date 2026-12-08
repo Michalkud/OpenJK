@@ -531,8 +531,9 @@ void NPC_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 	SaveNPCGlobals();
 	SetNPCGlobals( self );
 
-	if ( self->message && self->health <= 0 )
-	{//I am dead and carrying a key
+	if ( self->message && self->health <= 0 && g_coopMode != COOP_MODE_GUEST )
+	{//I am dead and carrying a key (coop: the host gives it, once: a body the guest still runs, a death it ran while
+	 //the host was away, keeps its key until it is back on the host; the host's "keygive" empties our copy)
 		if ( other && G_IsPlayer( other ) && other->health > 0 )
 		{//player touched me (coop: either player, the partner's puppet touches me here)
 			char *text;
