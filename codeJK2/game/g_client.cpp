@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "anims.h"
 #include "g_icarus.h"
 #include "wp_saber.h"
+#include "g_coop.h"
 
 extern void Q3_DebugPrint( int level, const char *format, ... );
 extern void WP_SaberInitBladeData( gentity_t *ent );
@@ -721,6 +722,33 @@ void Player_RestoreFromPrevLevel(gentity_t *ent)
 								&client->ps.saberLockTime
 					);
 			client->ps.saberActive = (saberActive ? qtrue : qfalse);
+			if ( g_coopMode != COOP_MODE_SOLO && client->ps.stats[STAT_HEALTH] <= 0 )
+			{//coop: the partner changed the level while our player was dead (SP never does): it comes in alive,
+			 // as a revive would make it, not dead in the new level waiting for one (valley after artus_topside)
+				client->ps.stats[STAT_HEALTH] = 100;
+				client->ps.stats[STAT_ARMOR] = 0;
+				if ( client->ps.weapon <= WP_NONE || client->ps.weapon >= WP_NUM_WEAPONS
+					|| !( client->ps.stats[STAT_WEAPONS] & ( 1 << client->ps.weapon ) ) )
+				{// the dead put their weapon away (weapon 0): one in hand again, a gun before the saber (Jan has none)
+					static const int prefer[] = { WP_BLASTER, WP_BRYAR_PISTOL, WP_SABER };
+					client->ps.weapon = WP_NONE;
+					for ( size_t i = 0; i < ARRAY_LEN( prefer ) && client->ps.weapon == WP_NONE; i++ )
+					{
+						if ( client->ps.stats[STAT_WEAPONS] & ( 1 << prefer[i] ) )
+						{
+							client->ps.weapon = prefer[i];
+						}
+					}
+					for ( int w = WP_NONE + 1; w < WP_NUM_WEAPONS && client->ps.weapon == WP_NONE; w++ )
+					{
+						if ( client->ps.stats[STAT_WEAPONS] & ( 1 << w ) )
+						{
+							client->ps.weapon = w;
+						}
+					}
+					client->ps.weaponstate = WEAPON_READY;
+				}
+			}
 			ent->health = client->ps.stats[STAT_HEALTH];
 
 // slight issue with ths for the moment in that although it'll correctly restore angles it doesn't take into account
