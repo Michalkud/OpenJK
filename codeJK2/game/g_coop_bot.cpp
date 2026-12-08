@@ -27,7 +27,7 @@ extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
 static cvar_t	*bot_pitGuard;		// test only: 0 lets the bot walk into pits (to test what a fall does)
-static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange;
+static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange, *bot_crusherAway;
 
 #define BOT_GOAL_NONE		0
 #define BOT_GOAL_MOVING		1
@@ -92,6 +92,9 @@ static struct {
 	int			blockDoorTold;		// the door we last reported, so it is said once
 	vec3_t		blockStop;			// the last waypoint before that door: where we wait
 	int			nextProbe;
+	int			nextCrusherCheck;	// the route's next waypoints in an awake crusher's reach: plan again (not before)
+	int			crusherTold, crusherToldAt;	// the crusher we last said we keep away from, and when (said once in 5 s)
+	int			yieldFrom, yieldOffUntil;	// turning away from a crusher in our way since; not again before (no way round)
 	int			fightSince, fightEnemy;	// how long we have stood fighting this one
 	// look
 	qboolean	lookSet;
@@ -243,6 +246,7 @@ void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
 	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );
 	bot_navCosts = gi.cvar( "bot_navCosts", "1", 0 );
+	bot_crusherAway = gi.cvar( "bot_crusherAway", "1", 0 );
 	bot_aim = gi.cvar( "bot_aim", "1", 0 );		// 0: the first aim (eye to belt, fire within 5 degrees), to compare
 	bot_stateFile = gi.cvar( "bot_stateFile", "", 0 );
 	bot_stateMsec = gi.cvar( "bot_stateMsec", "250", 0 );
@@ -679,7 +683,9 @@ static int Bot_NearestNode( gentity_t *self, const vec3_t point, qboolean needCl
 	return ( best != NODE_NONE || needClear ) ? best : bestAny;
 }
 
-// A waypoint in harm's way: inside an active trigger_hurt, or where the world hurt our player lately.
+// A waypoint in harm's way: inside an active trigger_hurt, where the world hurt our player lately, or in the reach of
+// an awake hostile crusher (the AT-ST, Galak's mech: it steps onto a player in its way and crushes him; the one the
+// revive keeps away from, g_coop_life.cpp)
 #define BOT_DANGER_COST		1500.0f
 #define BOT_FAILED_COST		800.0f		// a link the game marked as failed for its NPCs
 static void Bot_MarkDanger( byte *danger, int count ) {
@@ -695,7 +701,7 @@ static void Bot_MarkDanger( byte *danger, int count ) {
 	for ( int n = 0; n < count; n++ ) {
 		vec3_t pos;
 		navigator.GetNodePosition( n, pos );
-		danger[n] = (byte)G_CoopNearDanger( pos );
+		danger[n] = (byte)( G_CoopNearDanger( pos ) || ( bot_crusherAway->integer && G_CoopNearCrusher( pos ) ) );
 		for ( int h = 0; h < numHurts && !danger[n]; h++ ) {
 			const gentity_t *hurt = hurts[h];
 			danger[n] = (byte)( pos[0] > hurt->absmin[0] - 16 && pos[0] < hurt->absmax[0] + 16
@@ -703,6 +709,36 @@ static void Bot_MarkDanger( byte *danger, int count ) {
 				&& pos[2] > hurt->absmin[2] - 64 && pos[2] < hurt->absmax[2] + 24 );
 		}
 	}
+}
+
+// the awake crusher whose reach a walk from a to b passes through (looked at every 64 units), NULL none
+static const gentity_t *Bot_CrusherOnWay( const vec3_t a, const vec3_t b ) {
+	static int seenAt = -1;
+	static qboolean any;
+	if ( !bot_crusherAway->integer ) {
+		return NULL;
+	}
+	if ( seenAt != level.time ) {		// a plan looks at every link: once a frame whether there is any crusher to look for
+		seenAt = level.time;
+		any = G_CoopAnyCrusherAwake();
+	}
+	if ( !any ) {
+		return NULL;
+	}
+	const float len = Distance( a, b );
+	const int steps = (int)( len / 64.0f ) + 1;
+	for ( int k = 0; k <= steps; k++ ) {
+		vec3_t p;
+		const float f = (float)k / steps;
+		for ( int i = 0; i < 3; i++ ) {
+			p[i] = a[i] + f * ( b[i] - a[i] );
+		}
+		const gentity_t *c = G_CoopCrusherReaching( p );
+		if ( c ) {
+			return c;
+		}
+	}
+	return NULL;
 }
 
 // What a link costs: its length, more for climbing and long drops, harm's way, links the game or our own
@@ -718,8 +754,8 @@ static float Bot_LinkCost( int from, int to, const vec3_t a, const vec3_t b, con
 	} else if ( rise < -200 ) {
 		c += 3.0f * ( -rise - 200 );	// a long drop hurts, and there is no way back
 	}
-	if ( danger[to] ) {
-		c += BOT_DANGER_COST;
+	if ( danger[to] || Bot_CrusherOnWay( a, b ) ) {
+		c += BOT_DANGER_COST;		// into harm's way, or past an awake crusher on the way (its ends out of its reach)
 	}
 	if ( navigator.EdgeFailed( from, to ) != -1 ) {
 		c += BOT_FAILED_COST;
@@ -971,7 +1007,8 @@ static void Bot_Plan( gentity_t *self ) {
 	BotLinks_Build( self );				// once per level: the extra links between the graph's pieces
 	bot.pathLen = bot.pathAt = 0;
 	bot.nextPlan = level.time + 1500;
-	if ( Bot_ClearWalk( self, self->currentOrigin, bot.goal ) ) {
+	const qboolean clearWalk = Bot_ClearWalk( self, self->currentOrigin, bot.goal );	// straight there, unless by a crusher
+	if ( clearWalk && !Bot_CrusherOnWay( self->currentOrigin, bot.goal ) ) {
 		Q_strncpyz( bot.how, "direct", sizeof( bot.how ) );
 		if ( bot.blockDoor != ENTITYNUM_NONE ) {
 			bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
@@ -1041,6 +1078,11 @@ static void Bot_Plan( gentity_t *self ) {
 		if ( bot.pathLen || !Q_stricmp( bot.how, "direct" ) ) {
 			Bot_Event( "the only way on is over a link we fell off: walking it again" );
 		}
+		return;
+	}
+	if ( ( start == NODE_NONE || bot.goalNode == NODE_NONE || !bot.pathLen ) && clearWalk ) {
+		bot.pathLen = bot.pathAt = 0;
+		Q_strncpyz( bot.how, "direct", sizeof( bot.how ) );		// past the crusher after all: no other way
 		return;
 	}
 	if ( start == NODE_NONE || bot.goalNode == NODE_NONE || !bot.pathLen ) {
@@ -2293,8 +2335,10 @@ static void Bot_Think( void ) {
 		// a link hop under way (at the takeoff, in the air, dropping) is not stopped for a fight
 		const qboolean inHop = (qboolean)( bot.goalStatus == BOT_GOAL_MOVING && bot.hopAt >= 0 && bot.hopAt == bot.pathAt
 			&& bot.hopPhase >= 1 );
+		// an awake crusher (the AT-ST) whose reach we stand in: no standing to fight, it steps onto us
+		const gentity_t *crusher = bot_crusherAway->integer ? G_CoopCrusherReaching( self->currentOrigin ) : NULL;
 		const qboolean holdGround = (qboolean)( bot.enemy != ENTITYNUM_NONE && !saber && enemyDist < 900
-			&& level.time - bot.fightSince < 7000 && !inHop );
+			&& level.time - bot.fightSince < 7000 && !inHop && !crusher );
 		if ( holdGround && bot.hopAt >= 0 ) {
 			bot.hopStart += level.time - bot.hopStart > 0 ? 50 : 0;		// fighting stops the hop's clock (frames are 50 ms)
 		}
@@ -2309,6 +2353,37 @@ static void Bot_Think( void ) {
 			&& DistanceHorizontalSquared( self->currentOrigin, bot.blockStop ) < 48 * 48 ) {
 			bot.goalStatus = BOT_GOAL_BLOCKED;		// at the door that closes the way: wait, do not push
 			bot.stallSince = bot.progressTime = level.time;
+		}
+		// the route's next waypoints (or the straight walk) come into an awake crusher's reach: another way, if any
+		if ( bot_crusherAway->integer && bot.goalStatus == BOT_GOAL_MOVING && !inHop && !botRide.active
+			&& ( level.time >= bot.nextCrusherCheck || bot.nextCrusherCheck - level.time > 3000 ) && level.time >= bot.nextPlan ) {
+			bot.nextCrusherCheck = level.time + 1000;
+			const gentity_t *ahead = NULL;
+			vec3_t prevPos;
+			VectorCopy( self->currentOrigin, prevPos );
+			for ( int k = bot.pathAt; k < bot.pathLen && k < bot.pathAt + 2 && !ahead; k++ ) {
+				vec3_t pos;
+				navigator.GetNodePosition( bot.path[k], pos );
+				ahead = G_CoopCrusherReaching( pos );
+				if ( !ahead && ( k > bot.pathAt || !crusher ) ) {
+					ahead = Bot_CrusherOnWay( prevPos, pos );		// the way there passes it (from in its reach: the turn below)
+				}
+				VectorCopy( pos, prevPos );
+			}
+			if ( !ahead && bot.pathAt >= bot.pathLen ) {
+				ahead = Bot_CrusherOnWay( self->currentOrigin, bot.goal );
+			}
+			if ( ahead || ( crusher && bot.pathAt >= bot.pathLen ) ) {
+				const gentity_t *c = ahead ? ahead : crusher;
+				if ( c && ( c->s.number != bot.crusherTold || level.time - bot.crusherToldAt >= 5000 || level.time < bot.crusherToldAt ) ) {
+					bot.crusherTold = c->s.number;
+					bot.crusherToldAt = level.time;
+					Bot_Event( "keeping away from %s %d at %.0f %.0f %.0f", c->NPC_type ? c->NPC_type : "crusher", c->s.number,
+						c->currentOrigin[0], c->currentOrigin[1], c->currentOrigin[2] );
+				}
+				Bot_Plan( self );
+				bot.nextCrusherCheck = level.time + 3000;	// no other way: on along this one for a while
+			}
 		}
 		if ( bot.goalStatus == BOT_GOAL_MOVING ) {
 			const float flat = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, bot.goal ) );
@@ -2439,6 +2514,66 @@ static void Bot_Think( void ) {
 					bot.progressTime = level.time;
 					VectorCopy( self->currentOrigin, bot.progressFrom );
 				}
+			}
+		}
+
+		// walking in an awake crusher's reach towards it, to a goal out of its reach: turn away first (a route round it
+		// follows); at most 3 s, then on along the route for 6 s (no way round)
+		qboolean yielding = qfalse;
+		if ( crusher && moving && !inHop && !botRide.active && bot.goalStatus == BOT_GOAL_MOVING && !G_CoopNearCrusher( bot.goal ) ) {
+			vec3_t toward;
+			VectorSubtract( crusher->currentOrigin, self->currentOrigin, toward );
+			toward[2] = 0;
+			VectorNormalize( toward );
+			if ( DotProduct( moveDir, toward ) > 0.3f && level.time >= bot.yieldOffUntil ) {
+				if ( !bot.yieldFrom || level.time < bot.yieldFrom ) {
+					bot.yieldFrom = level.time;
+				}
+				if ( level.time - bot.yieldFrom > 3000 ) {
+					bot.yieldFrom = 0;
+					bot.yieldOffUntil = level.time + 6000;
+				} else {
+					yielding = qtrue;
+					moving = qfalse;		// the step-out below picks the way
+					bot.nextCrusherCheck = 0;
+				}
+			} else if ( DotProduct( moveDir, toward ) <= 0.3f ) {
+				bot.yieldFrom = 0;
+			}
+		}
+		// standing (arrived, waiting, stuck) in an awake crusher's reach: step out of it, away from it or to a side. Not
+		// from a goal we arrived at in its reach: the supervisor would see us pushed off it and send us back
+		if ( crusher && !moving && !inHop && !botRide.active
+			&& !( bot.goalStatus == BOT_GOAL_ARRIVED && G_CoopNearCrusher( bot.goal ) ) ) {
+			vec3_t away;
+			VectorSubtract( self->currentOrigin, crusher->currentOrigin, away );
+			away[2] = 0;
+			if ( VectorNormalize( away ) < 1.0f ) {
+				VectorSet( away, 1, 0, 0 );
+			}
+			const vec3_t tries[3] = { { away[0], away[1], 0 }, { -away[1], away[0], 0 }, { away[1], -away[0], 0 } };
+			for ( int t = 0; t < 3 && !moving; t++ ) {
+				vec3_t to;
+				VectorMA( self->currentOrigin, 96.0f, tries[t], to );
+				if ( Bot_ClearWalk( self, self->currentOrigin, to ) ) {
+					VectorCopy( tries[t], moveDir );
+					VectorCopy( moveDir, bot.steerDir );
+					moving = qtrue;
+				}
+			}
+			if ( moving && ( crusher->s.number != bot.crusherTold || level.time - bot.crusherToldAt >= 5000 || level.time < bot.crusherToldAt ) ) {
+				bot.crusherTold = crusher->s.number;
+				bot.crusherToldAt = level.time;
+				Bot_Event( "%s %s %d", yielding ? "turning away from" : "stepping out of the reach of",
+					crusher->NPC_type ? crusher->NPC_type : "crusher", crusher->s.number );
+			}
+			if ( yielding && !moving ) {
+				moving = qtrue;			// no clear way out: on along the route
+				vec3_t steer;
+				Bot_SteerPoint( self, steer );
+				VectorSubtract( steer, self->currentOrigin, moveDir );
+				moveDir[2] = 0;
+				VectorNormalize( moveDir );
 			}
 		}
 
