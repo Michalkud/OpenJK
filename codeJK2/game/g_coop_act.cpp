@@ -2,6 +2,7 @@
 #include "g_local.h"
 #include "g_functions.h"
 #include "g_coop.h"
+#include "../../code/coop/coop_move.h"
 
 // Interactions across the ownership boundary (design 7, 16-19). The machine where something happens
 // to an entity it does not own sends it to the owner as a game command (g_coop.cpp G_CoopSend);
@@ -440,34 +441,180 @@ void G_CoopRunPuppet( gentity_t *ent ) {
 
 // The partner moves its bodies (its player, the NPCs it runs) without our collision: with the delay one
 // can end up inside ours. A full overlap blocks every move of both (each trace starts and ends inside),
-// so for our own pmove a partner body we already overlap is not solid until we are apart.
+// so for our own pmove a partner body we already are inside is not solid until we are apart. Inside, not
+// touching: absmin/absmax are a unit larger than the body, so EntitiesInBox also finds a body right beside
+// ours, and one that was walked into (the AT-ST into a player it stood beside, artus_topside). And never
+// deeper along the axis we are inside it least (up a slope under the AT-ST's foot a little): a move that takes us
+// further in is taken back. A body under our feet stays solid: we stand on it (the AT-ST crushes a player it stands
+// on, as in SP), not hover above it with no ground. A hair inside (a few units) we step out instead, and it stays
+// solid. Our player and an NPC that both run here can be
+// inside each other too (a hand-over of an NPC that was inside us, a revive onto the partner next to one):
+// SP never has that, and nothing else parts them, so the same goes for them.
 static gentity_t	*g_coopUnstuck[16];
 static int			g_coopUnstuckContents[16];
+static float		g_coopUnstuckDepth[16];		// our overlap on its axis before the move, < 0 not judged (the players)
+static int			g_coopUnstuckAxis[16];
 static int			g_coopNumUnstuck;
+static gentity_t	*g_coopUnstickEnt;
+static vec3_t		g_coopUnstickFrom;
+
+// ent standing at org and hit: the axis ent is inside hit least on, and the overlap on an axis
+static void G_CoopBodyBoxes( const gentity_t *ent, const vec3_t org, const gentity_t *hit, vec3_t amins, vec3_t amaxs, vec3_t bmins, vec3_t bmaxs ) {
+	VectorAdd( org, ent->mins, amins );
+	VectorAdd( org, ent->maxs, amaxs );
+	VectorAdd( hit->currentOrigin, hit->mins, bmins );
+	VectorAdd( hit->currentOrigin, hit->maxs, bmaxs );
+}
+
+static int G_CoopBodyAxis( const gentity_t *ent, const vec3_t org, const gentity_t *hit ) {
+	vec3_t amins, amaxs, bmins, bmaxs;
+	G_CoopBodyBoxes( ent, org, hit, amins, amaxs, bmins, bmaxs );
+	return CoopMove_BoxDepthAxis( amins, amaxs, bmins, bmaxs );
+}
+
+static float G_CoopBodyOverlap( const gentity_t *ent, const vec3_t org, const gentity_t *hit, int axis ) {
+	vec3_t amins, amaxs, bmins, bmaxs;
+	G_CoopBodyBoxes( ent, org, hit, amins, amaxs, bmins, bmaxs );
+	return CoopMove_BoxOverlap( amins, amaxs, bmins, bmaxs, axis );
+}
+
+static const char *G_CoopBodyName( const gentity_t *ent ) {
+	if ( ent->s.number == 0 ) {
+		return "our player";
+	}
+	if ( ent->s.number == 1 ) {
+		return "the partner";
+	}
+	return va( "npc %d (%s)", ent->s.number, ent->NPC_type ? ent->NPC_type : ent->classname );
+}
+
+// a player and an NPC inside each other (inside), or touching where the partner runs one of them (the body that was
+// walked into before): said once every 5 s per NPC
+static void G_CoopLogInside( const gentity_t *ent, const gentity_t *hit, float depth, qboolean inside ) {
+	static int lastLog[2][MAX_GENTITIES];
+	const gentity_t *npc = ent->s.number < MAX_CLIENTS ? hit : ent;
+	if ( ( ent->s.number < MAX_CLIENTS ) == ( hit->s.number < MAX_CLIENTS ) || ent->health <= 0 || hit->health <= 0
+		|| !( ent->contents & CONTENTS_BODY ) ) {
+		return;		// two NPCs, or a body that is dead (a corpse the AT-ST stands in after a crush): not logged
+	}
+	if ( !inside && ( depth < -1.0f || G_CoopRunsLocally( hit ) ) ) {
+		return;		// apart, or the old rule would not have opened it either
+	}
+	const int n = npc->s.number;
+	int *last = &lastLog[inside][n];
+	if ( *last && level.time >= *last && level.time - *last < 5000 ) {
+		return;
+	}
+	*last = level.time;
+	char who[64];
+	Q_strncpyz( who, G_CoopBodyName( ent ), sizeof( who ) );
+	if ( !inside ) {
+		gi.Printf( "COOP: %s touches %s (by %.1f): solid to it\n", who, G_CoopBodyName( hit ), depth );
+		return;
+	}
+	gi.Printf( "COOP: %s at %.0f %.0f %.0f is inside %s at %.0f %.0f %.0f by %.0f (the NPC runs %s): it may move out, not in\n",
+		who, ent->client->ps.origin[0], ent->client->ps.origin[1], ent->client->ps.origin[2], G_CoopBodyName( hit ),
+		hit->currentOrigin[0], hit->currentOrigin[1], hit->currentOrigin[2], depth, G_CoopRunsLocally( npc ) ? "here" : "on the partner" );
+}
+
+// ent a hair inside hit: step it out along axis, away from hit's middle, when the way there is clear
+static qboolean G_CoopNudgeOut( gentity_t *ent, gentity_t *hit, int axis, float depth ) {
+	vec3_t to;
+	VectorCopy( ent->client->ps.origin, to );
+	const float ours = ent->client->ps.origin[axis] + ( ent->mins[axis] + ent->maxs[axis] ) * 0.5f;
+	const float its = hit->currentOrigin[axis] + ( hit->mins[axis] + hit->maxs[axis] ) * 0.5f;
+	to[axis] += ( ours >= its ? 1.0f : -1.0f ) * ( depth + COOP_UNSTICK_NUDGE_GAP );
+	const int contents = hit->contents;
+	hit->contents &= ~CONTENTS_BODY;
+	trace_t tr;
+	gi.trace( &tr, ent->client->ps.origin, ent->mins, ent->maxs, to, ent->s.number, ent->clipmask, G2_NOCOLLIDE, 0 );
+	hit->contents = contents;
+	if ( tr.startsolid || tr.allsolid || tr.fraction < 1.0f ) {
+		return qfalse;
+	}
+	gi.trace( &tr, to, ent->mins, ent->maxs, to, ent->s.number, ent->clipmask, G2_NOCOLLIDE, 0 );
+	if ( tr.startsolid || tr.allsolid ) {
+		return qfalse;
+	}
+	static int lastLog;
+	if ( ( ent->s.number < MAX_CLIENTS ) != ( hit->s.number < MAX_CLIENTS ) && ( !lastLog || level.time < lastLog || level.time - lastLog >= 5000 ) ) {
+		lastLog = level.time;
+		char who[64];
+		Q_strncpyz( who, G_CoopBodyName( ent ), sizeof( who ) );
+		gi.Printf( "COOP: %s was %.1f inside %s, stepped out\n", who, depth, G_CoopBodyName( hit ) );
+	}
+	VectorCopy( to, ent->client->ps.origin );
+	return qtrue;
+}
 
 void G_CoopUnstickBegin( gentity_t *ent ) {
 	g_coopNumUnstuck = 0;
+	g_coopUnstickEnt = NULL;
 	if ( g_coopMode == COOP_MODE_SOLO || !ent->client || !ent->linked ) {
 		return;
+	}
+	if ( !( ent->clipmask & CONTENTS_BODY ) || ent->client->ps.pm_type == PM_NOCLIP || ent->health <= 0 ) {
+		return;		// bodies are no obstacle to this move anyway (a script's walk-through, noclip), or a corpse: as in SP
 	}
 	gentity_t *touch[MAX_GENTITIES];
 	const int num = gi.EntitiesInBox( ent->absmin, ent->absmax, touch, MAX_GENTITIES );
 	for ( int i = 0; i < num && g_coopNumUnstuck < (int)ARRAY_LEN( g_coopUnstuck ); i++ ) {
 		gentity_t *hit = touch[i];
-		if ( hit == ent || !hit->client || !( hit->contents & CONTENTS_BODY ) || G_CoopRunsLocally( hit ) ) {
+		if ( hit == ent || !hit->client || !( hit->contents & CONTENTS_BODY ) ) {
 			continue;
 		}
+		float depth;
+		int axis = 0;
+		if ( ent->s.number < MAX_CLIENTS && hit->s.number < MAX_CLIENTS ) {
+			// the two players: the partner's body is not solid as soon as we touch it, and never taken back (as
+			// before: the bots share waypoints, lifts and narrow ways)
+			depth = -1.0f;
+		} else {
+			if ( G_CoopRunsLocally( hit ) && ent->s.number != 0 && hit->s.number != 0 ) {
+				continue;		// both run here and neither is our player: as in SP
+			}
+			axis = G_CoopBodyAxis( ent, ent->client->ps.origin, hit );
+			depth = G_CoopBodyOverlap( ent, ent->client->ps.origin, hit, axis );
+			if ( !CoopMove_UnstickFrom( depth ) ) {
+				G_CoopLogInside( ent, hit, depth, qfalse );
+				continue;		// beside it, touching: solid
+			}
+			if ( CoopMove_UnstickNudge( depth ) && G_CoopNudgeOut( ent, hit, axis, depth ) ) {
+				continue;		// it stays solid: the AT-ST steps onto a player, a player walks round it, as in SP
+			}
+			if ( CoopMove_UnstickStandsOn( axis, ent->client->ps.origin[2] + ( ent->mins[2] + ent->maxs[2] ) * 0.5f,
+				hit->currentOrigin[2] + ( hit->mins[2] + hit->maxs[2] ) * 0.5f ) ) {
+				continue;		// it is under our feet: we stand on it (the AT-ST crushes it, as in SP), not fall into it
+			}
+			G_CoopLogInside( ent, hit, depth, qtrue );
+		}
 		g_coopUnstuck[g_coopNumUnstuck] = hit;
+		g_coopUnstuckDepth[g_coopNumUnstuck] = depth;
+		g_coopUnstuckAxis[g_coopNumUnstuck] = axis;
 		g_coopUnstuckContents[g_coopNumUnstuck++] = hit->contents;
 		hit->contents &= ~CONTENTS_BODY;
+	}
+	if ( g_coopNumUnstuck ) {
+		g_coopUnstickEnt = ent;
+		VectorCopy( ent->client->ps.origin, g_coopUnstickFrom );
 	}
 }
 
 void G_CoopUnstickEnd( void ) {
+	qboolean deeper = qfalse;
 	for ( int i = 0; i < g_coopNumUnstuck; i++ ) {
 		g_coopUnstuck[i]->contents = g_coopUnstuckContents[i];
+		if ( g_coopUnstickEnt && g_coopUnstuckDepth[i] >= 0 && CoopMove_UnstickDeeper( g_coopUnstuckAxis[i], g_coopUnstuckDepth[i],
+			G_CoopBodyOverlap( g_coopUnstickEnt, g_coopUnstickEnt->client->ps.origin, g_coopUnstuck[i], g_coopUnstuckAxis[i] ) ) ) {
+			deeper = qtrue;
+		}
+	}
+	if ( deeper ) {
+		VectorCopy( g_coopUnstickFrom, g_coopUnstickEnt->client->ps.origin );	// it stays solid to this move
+		VectorClear( g_coopUnstickEnt->client->ps.velocity );
 	}
 	g_coopNumUnstuck = 0;
+	g_coopUnstickEnt = NULL;
 }
 
 // ---------------------------------------------------------------- dispatcher
