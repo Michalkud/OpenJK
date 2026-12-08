@@ -577,12 +577,17 @@ void Q3_TaskIDComplete( gentity_t *ent, taskID_t taskType )
 
 		//See if any other tasks have the name number and clear them so we don't complete more than once
 		int	clearTask = ent->taskID[taskType];
+		const qboolean navMove = (qboolean)( ent->taskID[TID_MOVE_NAV] == clearTask );
 		for ( int tid = 0; tid < NUM_TIDS; tid++ )
 		{
 			if ( ent->taskID[tid] == clearTask )
 			{
 				Q3_TaskIDClear( &ent->taskID[tid] );
 			}
+		}
+		if ( navMove )
+		{
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: the script's move is over, the stand-in's note with it
 		}
 
 		//clear it - should be cleared in for loop above
@@ -6675,6 +6680,7 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		if ( !Q3_SetTeleportDest( entID, vector_data ) )
 		{
 			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: a teleport waits on this task, no navgoal move
 			return;
 		}
 		break;
@@ -9323,6 +9329,7 @@ static void Q3_Play( int taskID, int entID, const char *type, const char *name )
 
 			//Save this off for later
 			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: a ROFF waits on this task, no navgoal move
 
 			// Let the ROFF playing start.
 			ent->next_roff_time = level.time;
