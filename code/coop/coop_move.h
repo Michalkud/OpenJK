@@ -154,7 +154,7 @@ int   CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], 
 #define COOP_STRAIGHT_STALL_MS		3000
 #define COOP_STRAIGHT_MAX_MS		10000
 #define COOP_STRAIGHT_PARTNER_MS	3000
-#define COOP_STRAIGHT_JUMP_RUN		40.0f	// no edge on the way by then: jump there (onto something higher)
+#define COOP_STRAIGHT_JUMP_RUN		40.0f	// no edge: jump 40 from the start, or 40 from the point (a jump up)
 #define COOP_STRAIGHT_WAY_SIDE		40.0f	// the partner this near the line (two half boxes and 10)
 #define COOP_STRAIGHT_WAY_AHEAD		256.0f	// and at most this far ahead (past the point by 32 at most): where we land too
 typedef struct {
@@ -176,10 +176,14 @@ void  CoopMove_StraightBegin( coopStraight_t *s, int now, float dist );
 // flat: across to the point; dz: our z less the point's; dist: 3D; partnerInWay: CoopMove_StraightInWay (on the
 // ground only: in the air there is no stopping)
 int   CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, float dist, int onGround, int partnerInWay );
-// 1: jump now. edgeAhead: the floor falls away before the next frame (this is the last ground contact); run: how far
-// it has come from where it began
-int   CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run );
+// 1: jump now. edgeAhead: the floor falls away before the next frame (this is the last ground contact). No edge (a
+// jump up onto a ledge, or an edge the probe misses): once 40 from where it began (run), or within 40 of the point
+// across (toGo)
+int   CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run, float toGo );
 // 1: a partner at p stands in the line from `from` to `to` (ahead of us, near it across, at a height on the way)
+// the move (0..127) toward the point: a jump runs; else full until 96 out, then down to 24 (about 47 a second) at the
+// point, so a drop is a step off the edge, not a flight past the ledge below; in the air full again (steering back)
+int   CoopMove_StraightSpeed( int jump, int onGround, float flat );
 int   CoopMove_StraightInWay( const float from[3], const float to[3], const float p[3] );
 const char *CoopMove_StraightWords( int verdict );
 

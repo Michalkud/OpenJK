@@ -406,12 +406,13 @@ COOP_TEST( move_straight_waits_for_the_partner ) {
 }
 
 COOP_TEST( move_straight_jump_at_the_edge ) {
-	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 0, 10 ), 0 );
-	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 1, 10 ), 1 );		// the last ground contact
-	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 0, 40 ), 1 );		// no edge by 40 from the takeoff
-	CHECK_EQ( CoopMove_StraightJump( 1, 1, 1, 1, 50 ), 0 );		// once
-	CHECK_EQ( CoopMove_StraightJump( 1, 0, 0, 1, 50 ), 0 );		// from the ground only
-	CHECK_EQ( CoopMove_StraightJump( 0, 0, 1, 1, 50 ), 0 );		// not asked
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 0, 10, 100 ), 0 );
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 1, 10, 100 ), 1 );		// the last ground contact
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 0, 40, 100 ), 1 );		// no edge by 40 from the takeoff
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 1, 0, 0, 32 ), 1 );		// a jump up onto a ledge 32 on: at once
+	CHECK_EQ( CoopMove_StraightJump( 1, 1, 1, 1, 50, 100 ), 0 );		// once
+	CHECK_EQ( CoopMove_StraightJump( 1, 0, 0, 1, 50, 100 ), 0 );		// from the ground only
+	CHECK_EQ( CoopMove_StraightJump( 0, 0, 1, 1, 50, 100 ), 0 );		// not asked
 }
 
 COOP_TEST( move_straight_partner_in_the_line ) {
@@ -425,4 +426,11 @@ COOP_TEST( move_straight_partner_in_the_line ) {
 	CHECK_EQ( CoopMove_StraightInWay( from, to, farBelow ), 0 );
 	const float longTo[3] = { 1040, -2400, 24 }, farAhead[3] = { 1040, -1800, 24 };
 	CHECK_EQ( CoopMove_StraightInWay( from, longTo, farAhead ), 0 );	// 264 ahead (on a long run): not yet
+}
+COOP_TEST( move_straight_speed ) {
+	CHECK_EQ( CoopMove_StraightSpeed( 1, 1, 18 ), 127 );		// a jump runs
+	CHECK_EQ( CoopMove_StraightSpeed( 0, 1, 200 ), 127 );
+	CHECK_EQ( CoopMove_StraightSpeed( 0, 1, 18 ), 24 );		// a drop 18 out: a step off the edge
+	CHECK_EQ( CoopMove_StraightSpeed( 0, 1, 60 ), 75 );
+	CHECK_EQ( CoopMove_StraightSpeed( 0, 0, 18 ), 127 );		// in the air: steer back hard
 }

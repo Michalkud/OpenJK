@@ -377,8 +377,8 @@ int CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, flo
 	return COOP_STRAIGHT_GO;
 }
 
-int CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run ) {
-	return want && !jumped && onGround && ( edgeAhead || run >= COOP_STRAIGHT_JUMP_RUN );
+int CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run, float toGo ) {
+	return want && !jumped && onGround && ( edgeAhead || run >= COOP_STRAIGHT_JUMP_RUN || toGo <= COOP_STRAIGHT_JUMP_RUN );
 }
 
 int CoopMove_StraightInWay( const float from[3], const float to[3], const float p[3] ) {
@@ -404,4 +404,12 @@ const char *CoopMove_StraightWords( int verdict ) {
 	case COOP_STRAIGHT_BLOCKED:	return "the partner stayed in the way for 3 s";
 	default:					return "";
 	}
+}
+
+int CoopMove_StraightSpeed( int jump, int onGround, float flat ) {
+	if ( jump || !onGround || flat >= 96 ) {
+		return 127;
+	}
+	const float f = flat <= COOP_STRAIGHT_REACH ? 0 : ( flat - COOP_STRAIGHT_REACH ) / ( 96 - COOP_STRAIGHT_REACH );
+	return (int)( 24 + ( 127 - 24 ) * f );
 }
