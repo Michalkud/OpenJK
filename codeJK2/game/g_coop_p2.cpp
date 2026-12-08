@@ -175,8 +175,9 @@ static qboolean G_CoopSpotHurts( const gentity_t *ent, const vec3_t floor ) {
 
 static qboolean G_CoopSpotFree( gentity_t *ent, const vec3_t from, int inside, const vec3_t spot, float lowest ) {
 	trace_t tr;
-	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) ) ) {
-		return qfalse;		// the world hurt us here lately (a fire lane, an explosion, a pit's edge), or a revive here died at once
+	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) || G_CoopNearCrusher( spot ) ) ) {
+		return qfalse;		// the world hurt us here lately (a fire lane, an explosion, a pit's edge), or a revive here died at
+							// once, or an awake AT-ST would stand on us
 	}
 	// from is inside the body standing at it (inside): that body must not block the way out; ours is unlinked
 	gi.trace( &tr, from, ent->mins, ent->maxs, spot, inside, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
@@ -241,7 +242,7 @@ static void G_CoopSpotBase( gentity_t *ent, const vec3_t org, const vec3_t from,
 typedef enum { COOP_CLEAR_OK, COOP_CLEAR_DANGER, COOP_CLEAR_BLOCKED, COOP_CLEAR_WALL, COOP_CLEAR_FLOOR, COOP_CLEAR_EDGE, COOP_CLEAR_HURT, COOP_CLEAR_RIM, COOP_CLEAR_NUM } coopClear_t;
 static coopClear_t G_CoopClearSpot( gentity_t *ent, const vec3_t from, qboolean pointWay, int inside, const vec3_t spot, float lowest, qboolean rim, vec3_t out ) {
 	trace_t tr;
-	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) ) ) {
+	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) || G_CoopNearCrusher( spot ) ) ) {
 		return COOP_CLEAR_DANGER;
 	}
 	// the box itself, the partner's body included (only our own is left out): no two boxes inside each other
