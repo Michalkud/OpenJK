@@ -1018,6 +1018,8 @@ static void G_CoopCmd_Secret( void ) {		// secrets are shared
 static signed char g_coopTrigSpawn[MAX_GENTITIES];	// -1 no trigger here at the map's spawn, else on/off as the map spawns it
 static signed char g_coopTrigSent[MAX_GENTITIES];	// -1 nothing sent: the guest's copy is as spawned, 0 off, 1 on
 static qboolean		g_coopTrigChanged[MAX_GENTITIES];	// a trig went out for it since the guest came: the re-send covers it
+static char			g_coopTrigClass[MAX_GENTITIES][32];	// the classname of the trigger the slot had (spawn, or adopted)
+static qboolean		g_coopTrigGone[MAX_GENTITIES];	// that trigger was seen freed or replaced: the slot is off for good
 static int			g_coopTrigResendTime;			// level.time of the next re-send of the changed triggers
 static int			g_coopTrigResendNext;			// where that re-send goes on
 static char			g_coopTrigBuf[512];				// "trig <entity> <on> [<entity> <on>...]": one command for many
@@ -1052,6 +1054,8 @@ void G_CoopTriggerInit( void ) {
 	memset( g_coopTrigSpawn, -1, sizeof( g_coopTrigSpawn ) );
 	memset( g_coopTrigSent, -1, sizeof( g_coopTrigSent ) );
 	memset( g_coopTrigChanged, 0, sizeof( g_coopTrigChanged ) );
+	memset( g_coopTrigClass, 0, sizeof( g_coopTrigClass ) );
+	memset( g_coopTrigGone, 0, sizeof( g_coopTrigGone ) );
 	g_coopTrigResendTime = 0;
 	g_coopTrigResendNext = MAX_CLIENTS;
 	g_coopTrigBufLen = 0;
@@ -1075,7 +1079,10 @@ void G_CoopTriggerRecordSpawn( void ) {
 			g_coopTrigSpawn[i] = G_CoopTriggerSpawnState( ent );
 		} else if ( ent->inuse && G_CoopMirroredTrigger( ent ) ) {
 			g_coopTrigSpawn[i] = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
+		} else {
+			continue;
 		}
+		Q_strncpyz( g_coopTrigClass[i], ent->classname, sizeof( g_coopTrigClass[i] ) );
 	}
 }
 
@@ -1094,10 +1101,17 @@ void G_CoopTriggerFrame( void ) {
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		const gentity_t *ent = &g_entities[i];
 		signed char active = 0;		// removed, or its slot reused by something else
-		if ( ent->inuse && G_CoopIsPhysicalTrigger( ent ) ) {
+		if ( g_coopTrigSpawn[i] != -1 && !g_coopTrigGone[i]
+			&& ( !ent->inuse || Q_stricmp( ent->classname ? ent->classname : "", g_coopTrigClass[i] ) ) ) {
+			g_coopTrigGone[i] = qtrue;	// once gone, gone: whatever takes the slot later is not the guest's copy
+		}
+		if ( g_coopTrigGone[i] ) {
+			// off for good (the guest's copy of the removed one stays unseen in its slot)
+		} else if ( ent->inuse && G_CoopIsPhysicalTrigger( ent ) ) {
 			const qboolean hurt = (qboolean)!Q_stricmp( ent->classname, "trigger_hurt" );
 			if ( g_coopTrigSpawn[i] == -1 ) {	// spawned after the map
 				g_coopTrigSpawn[i] = G_CoopTriggerSpawnState( ent );
+				Q_strncpyz( g_coopTrigClass[i], ent->classname, sizeof( g_coopTrigClass[i] ) );
 			}
 			active = ( !( ent->svFlags & SVF_INACTIVE ) && ( ent->linked || !hurt ) ) ? 1 : 0;
 		} else if ( g_coopTrigSpawn[i] == -1 ) {
