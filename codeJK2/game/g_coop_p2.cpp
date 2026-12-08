@@ -514,7 +514,10 @@ gentity_t *G_CoopHiddenStandIn( const char *npcTargetname ) {
 }
 
 // a script sends the hidden stand-in somewhere (kejim_post: Jan into the lift, its NPC trigger starts
-// the lift): nobody sees it walk, so it is there at once and the script goes on
+// the lift): nobody sees it walk, so it is there at once and the script goes on. The move is done right
+// there: where the floor under a navgoal is not where the mapper put it (kejim_post control_booth3, Jan's box
+// rests 33 above the navgoal's origin), its own check never hits the goal, it walked off and was put back
+// every frame, and its script (jan_control_booth1) waited on go_control_booth3 for the rest of the level
 static void G_CoopStandInToGoal( gentity_t *ent, const vec3_t goal ) {
 	trace_t	tr;
 	vec3_t	start, end;
@@ -522,7 +525,7 @@ static void G_CoopStandInToGoal( gentity_t *ent, const vec3_t goal ) {
 	VectorSet( end, goal[0], goal[1], goal[2] - 64 );
 	for ( size_t i = 0; ; i++ ) {
 		if ( i == ARRAY_LEN( ups ) ) {
-			return;
+			return;		// no room there: it walks, as in SP
 		}
 		VectorSet( start, goal[0], goal[1], goal[2] + ups[i] - ent->mins[2] );
 		// bodies do not count: it is not solid, and a player on the navgoal would leave it standing on his head
@@ -531,14 +534,18 @@ static void G_CoopStandInToGoal( gentity_t *ent, const vec3_t goal ) {
 			break;
 		}
 	}
-	if ( Distance( tr.endpos, ent->currentOrigin ) < 1.0f ) {
-		return;
+	if ( Distance( tr.endpos, ent->currentOrigin ) >= 1.0f ) {
+		gi.Printf( "COOP: hidden %s goes straight to its navgoal (%.0f %.0f %.0f)\n", ent->NPC_type, tr.endpos[0], tr.endpos[1], tr.endpos[2] );
+		G_SetOrigin( ent, tr.endpos );
+		VectorCopy( tr.endpos, ent->client->ps.origin );
+		VectorClear( ent->client->ps.velocity );
+		gi.linkentity( ent );
 	}
-	gi.Printf( "COOP: hidden %s goes straight to its navgoal (%.0f %.0f %.0f)\n", ent->NPC_type, tr.endpos[0], tr.endpos[1], tr.endpos[2] );
-	G_SetOrigin( ent, tr.endpos );
-	VectorCopy( tr.endpos, ent->client->ps.origin );
-	VectorClear( ent->client->ps.velocity );
-	gi.linkentity( ent );
+	// as NPC_ReachedGoal in its own think: the goal cleared, the script's move task done
+	SaveNPCGlobals();
+	SetNPCGlobals( ent );
+	NPC_ReachedGoal();
+	RestoreNPCGlobals();
 }
 
 static void G_CoopStandInFrame( void ) {
