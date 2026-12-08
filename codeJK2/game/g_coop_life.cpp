@@ -78,8 +78,10 @@ static int			g_coopDangerNext;
 #define COOP_BAD_SPOT_HEIGHT	48.0f	// and this close in height (a partner mid-jump looks from higher up)
 #define COOP_BAD_SPOT_LIFE		120000	// then the spot may be tried again: the world changes (a ramp, a fire that went out)
 #define COOP_WORLD_DEATH_MS		500		// the world hurt us this close to the death: the world killed us
-#define COOP_ONTO_HOLD_MS		20000	// a revive onto the partner died there: the next one waits this long at most for it to
-										// move (the supervisor calls a player dead for 60 s a bug, a bot at its goal never moves)
+#define COOP_ONTO_HOLD_MS		COOP_REVIVE_WAIT_MAX_MS	// a revive onto the partner died there: the next one waits this
+										// long at most for it to move (the supervisor calls a player dead for 60 s a bug, a bot
+										// at its goal never moves). The no-spot wait's cap: the bar is older than the wait, so
+										// the hold always ends first and the cap never cuts it short
 typedef struct {
 	vec3_t		org;
 	int			time;					// level.time it was barred
@@ -566,6 +568,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 qboolean G_CoopRespawnThink( gentity_t *ent ) {
 	if ( ent->s.number != 0 || !G_CoopPartnerInWorld() ) {
 		g_coopDeathTime = 0;
+		g_coopNoSpotSince = 0;		// a wait for a spot starts again with the next coop death
 		return qfalse;
 	}
 	gentity_t *partner = G_PlayerNum( 1 );
