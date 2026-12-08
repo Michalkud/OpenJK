@@ -291,12 +291,15 @@ static qboolean Bot_HasDoorTrigger( const gentity_t *master, const vec3_t mins, 
 		if ( t->owner == master && !Q_stricmp( t->classname, "trigger_door" ) ) {
 			return qtrue;
 		}
-		// a walk-in trigger next to the door that fires it (G_FindDoorTrigger accepts any trigger targeting it)
+		// a walk-in trigger next to the door that fires it (G_FindDoorTrigger accepts any trigger targeting it); a
+		// use-button one only where a player pressed against the door stands in it (not a switch beside the door)
 		if ( master->targetname && ( t->contents & CONTENTS_TRIGGER )
 			&& ( !Q_stricmp( t->classname, "trigger_multiple" ) || !Q_stricmp( t->classname, "trigger_once" ) )
-			&& ( ( t->target && !Q_stricmp( t->target, master->targetname ) ) || ( t->target2 && !Q_stricmp( t->target2, master->targetname ) ) )
-			&& CoopDoor_WalkInTrigger( t->spawnflags, ( t->svFlags & SVF_INACTIVE ) ? 1 : 0, Bot_BoxGap( t->absmin, t->absmax, mins, maxs ) ) ) {
-			return qtrue;
+			&& ( ( t->target && !Q_stricmp( t->target, master->targetname ) ) || ( t->target2 && !Q_stricmp( t->target2, master->targetname ) ) ) ) {
+			const int pressedAtDoor = ( t->spawnflags & 4 ) ? CoopDoor_TriggerAtDoorFace( mins, maxs, t->absmin, t->absmax ) : 1;
+			if ( CoopDoor_WalkInTrigger( t->spawnflags, ( t->svFlags & SVF_INACTIVE ) ? 1 : 0, Bot_BoxGap( t->absmin, t->absmax, mins, maxs ), pressedAtDoor ) ) {
+				return qtrue;
+			}
 		}
 	}
 	// the rule SP_func_door spawns the trigger by (a replica may not have spawned its own)

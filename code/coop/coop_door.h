@@ -39,7 +39,14 @@ int CoopDoor_Passable( coopDoorVerdict_t v );
 const char *CoopDoor_Words( coopDoorVerdict_t v );
 
 // A trigger_multiple / trigger_once that targets a door opens it for a player walking up when it fires on touch
-// (not NPCONLY 16, not FIRE_BUTTON 8; USE_BUTTON 4 is fine, the bot presses use at doors), is active, and lies
-// within `reach` of the door (gap: the distance between their boxes, 0 when they overlap).
+// (not NPCONLY 16, not FIRE_BUTTON 8), is active, and lies within `reach` of the door (gap: the distance between
+// their boxes, 0 when they overlap). A USE_BUTTON (4) one counts only when a press of use up against the door
+// fires it: `pressedAtDoor` (the trigger takes in a player standing at the middle of either face of the door).
+// Otherwise it is a switch beside the door (cairn_bay t399's panel), and the door is one "a switch, trigger or
+// script elsewhere opens".
 #define COOP_DOOR_TRIGGER_REACH		64.0f
-int CoopDoor_WalkInTrigger( int triggerSpawnflags, int triggerInactive, float gap );
+int CoopDoor_WalkInTrigger( int triggerSpawnflags, int triggerInactive, float gap, int pressedAtDoor );
+
+// 1: a player standing up against the middle of either face of the door (its thin side across, on its floor) is
+// inside the trigger's box; that is where the bot stands when a door holds it up
+int CoopDoor_TriggerAtDoorFace( const float doorMins[3], const float doorMaxs[3], const float trigMins[3], const float trigMaxs[3] );

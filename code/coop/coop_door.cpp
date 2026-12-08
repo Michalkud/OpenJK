@@ -58,9 +58,46 @@ const char *CoopDoor_Words( coopDoorVerdict_t v ) {
 	return "unknown";
 }
 
-int CoopDoor_WalkInTrigger( int triggerSpawnflags, int triggerInactive, float gap ) {
+int CoopDoor_WalkInTrigger( int triggerSpawnflags, int triggerInactive, float gap, int pressedAtDoor ) {
 	if ( triggerInactive || ( triggerSpawnflags & ( 8 | 16 ) ) ) {
 		return 0;			// fires only on attack, only for NPCs, or switched off
 	}
+	if ( ( triggerSpawnflags & 4 ) && !pressedAtDoor ) {
+		return 0;			// a use switch the bot does not press where the door stops it
+	}
 	return gap <= COOP_DOOR_TRIGGER_REACH;
+}
+
+// a standing player's box (bg_public playerMins/playerMaxs)
+#define COOP_DOOR_PLAYER_HALF	15.0f
+#define COOP_DOOR_PLAYER_HIGH	64.0f
+
+int CoopDoor_TriggerAtDoorFace( const float doorMins[3], const float doorMaxs[3], const float trigMins[3], const float trigMaxs[3] ) {
+	const int thin = ( doorMaxs[0] - doorMins[0] ) < ( doorMaxs[1] - doorMins[1] ) ? 0 : 1;
+	const int wide = 1 - thin;
+	const float mid = ( doorMins[wide] + doorMaxs[wide] ) * 0.5f;
+	for ( int side = 0; side < 2; side++ ) {
+		float mins[3], maxs[3];
+		mins[wide] = mid - COOP_DOOR_PLAYER_HALF;
+		maxs[wide] = mid + COOP_DOOR_PLAYER_HALF;
+		if ( side == 0 ) {
+			mins[thin] = doorMaxs[thin];
+			maxs[thin] = doorMaxs[thin] + 2 * COOP_DOOR_PLAYER_HALF;
+		} else {
+			mins[thin] = doorMins[thin] - 2 * COOP_DOOR_PLAYER_HALF;
+			maxs[thin] = doorMins[thin];
+		}
+		mins[2] = doorMins[2];
+		maxs[2] = doorMins[2] + COOP_DOOR_PLAYER_HIGH;
+		int in = 1;
+		for ( int k = 0; k < 3; k++ ) {
+			if ( mins[k] >= trigMaxs[k] || trigMins[k] >= maxs[k] ) {
+				in = 0;
+			}
+		}
+		if ( in ) {
+			return 1;
+		}
+	}
+	return 0;
 }
