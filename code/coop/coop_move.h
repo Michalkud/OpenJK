@@ -143,47 +143,72 @@ int   CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], 
 // 1: a player at p (x y) stands where CoopMove_RidePressSpot looks (in the trigger's box, on or beside the lift). A
 // trigger's brushes may fill only part of its box (kejim_base's coolant elevator: trigger 130 rings the shaft at the
 // top floor, not the lift's top), so the bot tries such points against the brushes themselves.
-// bot_straight: straight at a point off the waypoint graph, with no pit guard (a drop off a ledge too tall for a walk,
-// a run and a jump across a gap, a crouch through a vent). Ends reached (within 24 across, 64 up or down, on the
-// ground) or failed: 3 s without getting 8 nearer, more than 64 below the point, 10 s in all, or the partner in the
-// line for 3 s (the bot does not push the partner off a ledge: it waits).
+// bot_straight: one leg of the supervisor's walk map, straight from where the bot stands (the takeoff) to a landing
+// point, off the waypoint graph and with no pit guard. Modes: walk; crouch (held all the leg); drop (walk off the
+// edge, up to 150 down); jump (a step up of 48 at most, no run-up: jump at the edge or on a stall, holding forward);
+// gap (back to a run-up point first, then full speed through the takeoff, jump where the floor ends: 48-96 across,
+// 136 diagonal, landing 24 higher to 96 lower). Done: within 24 across and 28 up or down, on the ground. Failed:
+// more than 48 below the landing, 1.5 s without getting 8 nearer, or out of time (5 s unless asked). The partner in
+// the line holds it (no pushing them off a ledge): it waits, the stall clock stopped, for 3 s at most.
+enum { COOP_STRAIGHT_MODE_WALK, COOP_STRAIGHT_MODE_CROUCH, COOP_STRAIGHT_MODE_DROP, COOP_STRAIGHT_MODE_JUMP, COOP_STRAIGHT_MODE_GAP };
 #define COOP_STRAIGHT_REACH			24.0f
-#define COOP_STRAIGHT_REACH_Z		64.0f
-#define COOP_STRAIGHT_FALL			64.0f
+#define COOP_STRAIGHT_REACH_Z		28.0f
+#define COOP_STRAIGHT_FALL			48.0f
 #define COOP_STRAIGHT_GAIN			8.0f
-#define COOP_STRAIGHT_STALL_MS		3000
-#define COOP_STRAIGHT_MAX_MS		10000
+#define COOP_STRAIGHT_STALL_MS		1500
+#define COOP_STRAIGHT_TIME_MS		5000	// unless asked
 #define COOP_STRAIGHT_PARTNER_MS	3000
-#define COOP_STRAIGHT_JUMP_RUN		40.0f	// no edge: jump 40 from the start, or 40 from the point (a jump up)
+#define COOP_STRAIGHT_STUCK_MS		250		// jump mode: pressed on, no nearer for this long (against the ledge): jump
+#define COOP_STRAIGHT_PRESSED		80.0f	// and moving slower than this
+#define COOP_STRAIGHT_SETTLED		100.0f	// reached: at the landing and slower than this (else on, braking at it)
+#define COOP_STRAIGHT_JUMP_AGAIN	700		// a jump that did not get it up: again after this
+#define COOP_STRAIGHT_PAST_TAKEOFF	24.0f	// gap mode: this far past the takeoff with no edge seen: jump
+#define COOP_STRAIGHT_OVER_EDGE		48.0f	// at the point but still up on the ground: on along the line up to this far past it
+#define COOP_STRAIGHT_SLOW			40		// the slowest move (about 80 a second): less does not beat the floor's friction
 #define COOP_STRAIGHT_WAY_SIDE		40.0f	// the partner this near the line (two half boxes and 10)
 #define COOP_STRAIGHT_WAY_AHEAD		256.0f	// and at most this far ahead (past the point by 32 at most): where we land too
 typedef struct {
 	int		start;
-	float	best;			// the nearest it has been (3D)
+	int		timeMs;
+	float	best;			// the nearest it has been (3D) to what it heads for
 	int		bestAt;
 	int		waitSince;		// the partner in the line since (0: not)
+	float	startDz;		// the takeoff's z less the landing's (a jump up starts more than 48 below it)
 } coopStraight_t;
 enum {
 	COOP_STRAIGHT_GO,
 	COOP_STRAIGHT_WAIT,		// the partner in the line: stand
 	COOP_STRAIGHT_REACHED,
-	COOP_STRAIGHT_STALLED,	// 3 s without getting nearer
-	COOP_STRAIGHT_FELL,		// more than 64 below the point
-	COOP_STRAIGHT_TIMEOUT,	// 10 s
+	COOP_STRAIGHT_STALLED,	// 1.5 s without getting nearer
+	COOP_STRAIGHT_FELL,		// more than 48 below the landing (and down from the takeoff)
+	COOP_STRAIGHT_TIMEOUT,	// out of time
 	COOP_STRAIGHT_BLOCKED	// the partner stayed in the line for 3 s
 };
-void  CoopMove_StraightBegin( coopStraight_t *s, int now, float dist );
-// flat: across to the point; dz: our z less the point's; dist: 3D; partnerInWay: CoopMove_StraightInWay (on the
-// ground only: in the air there is no stopping)
-int   CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, float dist, int onGround, int partnerInWay );
-// 1: jump now. edgeAhead: the floor falls away before the next frame (this is the last ground contact). No edge (a
-// jump up onto a ledge, or an edge the probe misses): once 40 from where it began (run), or within 40 of the point
-// across (toGo)
-int   CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run, float toGo );
+const char *CoopMove_StraightModeWord( int mode );
+int   CoopMove_StraightMode( const char *word );			// -1: not a mode
+void  CoopMove_StraightBegin( coopStraight_t *s, int now, float dist, float startDz, int timeMs );
+// a new thing to head for (gap: from the run-up point on to the landing): the stall clock starts over
+void  CoopMove_StraightHeadFor( coopStraight_t *s, int now, float dist );
+// flat, dz (our z less the landing's): to the landing; dist: 3D to what it heads for now; partnerInWay:
+// CoopMove_StraightInWay (on the ground only: in the air there is no stopping); speed: across, now (reached only under
+// COOP_STRAIGHT_SETTLED: on kejim_base's claw a bot that landed at a run and was told done slid on off its narrow top)
+int   CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, float dist, int onGround, int partnerInWay, float speed );
+// 1: jump now. edgeAhead: the floor ends before the next frame (this is the last ground contact); stuckMs: pressing on
+// and getting no nearer that long, and moving at under COOP_STRAIGHT_PRESSED (against the ledge, not sliding along its
+// foot: a jump from a slide flies back off it); speed: across, now; sinceJump: ms since the last jump (-1: none yet); pastTakeoff: how far
+// along the line past the takeoff (gap). jump: at the edge or against the ledge, again if it did not get up; gap: once,
+// at the edge (24 past the takeoff when no edge is seen)
+int   CoopMove_StraightJump( int mode, int onGround, int edgeAhead, int stuckMs, float speed, int sinceJump, float pastTakeoff );
+// the move (0..127) toward the point: a gap runs; a jump runs, but from 48 out to 24 slows to half (at the ledge's
+// foot a bot at a run slides to and fro past the point); walk, crouch and drop slow from 96 out to 40 (about 80 a
+// second) at the landing, so a drop is a step off the edge, not a flight past the ledge below, and a box-wide hole is
+// not stepped over; in the air full again
+int   CoopMove_StraightSpeed( int mode, int onGround, float flat );
+// 1: on along the takeoff-to-landing line, not at the point: at the point (flat: across to it; past: how far along
+// the line from the takeoff) but still up on the ground above the landing (dz: our z less the landing's): the floor
+// holds the box until it is off the edge. At most COOP_STRAIGHT_OVER_EDGE past it
+int   CoopMove_StraightOverEdge( int onGround, float dz, float flat, float lineLen, float past );
 // 1: a partner at p stands in the line from `from` to `to` (ahead of us, near it across, at a height on the way)
-// the move (0..127) toward the point: a jump runs; else full until 96 out, then down to 24 (about 47 a second) at the
-// point, so a drop is a step off the edge, not a flight past the ledge below; in the air full again (steering back)
-int   CoopMove_StraightSpeed( int jump, int onGround, float flat );
 int   CoopMove_StraightInWay( const float from[3], const float to[3], const float p[3] );
 const char *CoopMove_StraightWords( int verdict );
 

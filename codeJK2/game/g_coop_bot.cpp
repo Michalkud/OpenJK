@@ -26,6 +26,7 @@ extern cvar_t	*g_skippingcin;
 extern vec3_t	playerMins, playerMaxs;
 extern CNavigator navigator;
 
+static cvar_t	*bot_straightTrace;	// 1: bot_straight prints its legs frame by frame (STRACE)
 static cvar_t	*bot_pitGuard;		// test only: 0 lets the bot walk into pits (to test what a fall does)
 static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange, *bot_crusherAway;
 
@@ -243,6 +244,7 @@ void G_CoopBotInit( void ) {
 	bot_fightRange = gi.cvar( "bot_fightRange", "1200", 0 );
 	bot_skipcin = gi.cvar( "bot_skipcin", "1", 0 );
 	bot_pitGuard = gi.cvar( "bot_pitGuard", "1", 0 );
+	bot_straightTrace = gi.cvar( "bot_straightTrace", "0", 0 );
 	memset( &bot, 0, sizeof( bot ) );
 	Bot_RideClear();
 	Bot_StraightClear();
@@ -779,18 +781,22 @@ static void Bot_RideSetPress( int k, qboolean onLift ) {
 }
 
 // ---------------------------------------------------------------- bot_straight
-// Straight at a point off the waypoint graph (the supervisor's walk-map legs: a drop off a ledge too tall for a walk,
-// a run and a jump across a gap, a crouch through a vent): face it and run at it, with no pit guard. CoopMove_Straight*
-// says when it ends; the partner in the line holds it (no pushing them off a ledge).
+// One leg of the supervisor's walk map, straight from where the bot stands (the takeoff) to a landing point, off the
+// waypoint graph and with no pit guard (a drop off a ledge too tall for a walk, a jump up, a run and a jump across a
+// gap, a crouch through a vent). CoopMove_Straight* says when it jumps and when it ends; the partner in the line holds
+// it (no pushing them off a ledge).
 static struct {
 	qboolean		active;
-	vec3_t			target;
-	vec3_t			start;
-	qboolean		jump;			// jump at the edge (the last ground contact); no edge: 40 on, or 40 from the point
-	qboolean		crouch;			// crouched all the way
-	qboolean		jumped;
+	int				mode;			// COOP_STRAIGHT_MODE_*
+	vec3_t			target;			// the landing
+	vec3_t			start;			// the takeoff
+	vec3_t			runup;			// gap: back here first
+	qboolean		toRunup;		// gap: on the way back to the run-up point
+	int				lastJump;		// level.time of the last jump (0: none)
+	float			nearest;		// pressing on and getting no nearer across (jump mode: against the ledge): the
+	int				movedAt;		// nearest it has been across since it last got 2 nearer, and when that was
 	qboolean		waitTold;
-	int				speed;			// this frame's move (0..127): a jump runs, else slow near the point
+	int				speed;			// this frame's move (0..127)
 	coopStraight_t	s;
 } botStraight;
 
@@ -2417,16 +2423,21 @@ static void Bot_PitHeld( gentity_t *self ) {
 	Bot_Plan( self );
 }
 
-// the floor falls away before the next frame (50 ms on): no floor within 24 below the feet under the whole player box
-// there. This frame is the last ground contact: a jump goes now.
+// the floor falls away by the next frame: no floor within 24 below the feet under the player box where it will be
+// (next frame's speed, this one's less the floor's friction plus the run's push, 50 ms on, and 3). This frame is the
+// last ground contact: a jump goes now. (kejim_base's gap leg starts at the edge: a probe at this frame's speed, 4 on,
+// still saw the floor from a stand, and the first step went off it.)
 static qboolean Bot_StraightEdge( gentity_t *self, const vec3_t dir ) {
-	const float speed = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
-		+ self->client->ps.velocity[1] * self->client->ps.velocity[1] );
+	float speed = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
+		+ self->client->ps.velocity[1] * self->client->ps.velocity[1] ) * 0.7f + 125;
+	if ( speed > 250 ) {
+		speed = 250;
+	}
 	vec3_t ahead, down;
-	VectorMA( self->currentOrigin, speed * 0.05f + 4, dir, ahead );
+	VectorMA( self->currentOrigin, speed * 0.05f + 3, dir, ahead );
 	VectorCopy( ahead, down );
 	down[2] += playerMins[2] - 24;
-	const vec3_t fmins = { playerMins[0] + 1, playerMins[1] + 1, 0 }, fmaxs = { playerMaxs[0] - 1, playerMaxs[1] - 1, 1 };
+	const vec3_t fmins = { playerMins[0], playerMins[1], 0 }, fmaxs = { playerMaxs[0], playerMaxs[1], 1 };
 	trace_t tr;
 	gi.trace( &tr, ahead, fmins, fmaxs, down, self->s.number, MASK_PLAYERSOLID | MASK_WATER, G2_NOCOLLIDE, 0 );
 	return (qboolean)( !tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f );
@@ -2436,29 +2447,40 @@ static qboolean Bot_StraightEdge( gentity_t *self, const vec3_t dir ) {
 static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t moveDir ) {
 	const float flat = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, botStraight.target ) );
 	const float dz = self->currentOrigin[2] - botStraight.target[2];
-	const float dist = Distance( self->currentOrigin, botStraight.target );
+	// gap: back to the run-up point first (within 4), then the run through the takeoff
+	if ( botStraight.toRunup && DistanceHorizontalSquared( self->currentOrigin, botStraight.runup ) < 4 * 4 ) {
+		botStraight.toRunup = qfalse;
+		CoopMove_StraightHeadFor( &botStraight.s, level.time, Distance( self->currentOrigin, botStraight.target ) );
+		botStraight.nearest = 1e6f;
+		botStraight.movedAt = level.time;
+	}
+	const float *headFor = botStraight.toRunup ? botStraight.runup : botStraight.target;
+	const float dist = Distance( self->currentOrigin, headFor );
 	const gentity_t *partner = G_PlayerNum( 1 );
-	const qboolean inWay = (qboolean)( partner && partner->health > 0 && partner != self
+	const qboolean inWay = (qboolean)( !botStraight.toRunup && partner && partner->health > 0 && partner != self
 		&& CoopMove_StraightInWay( self->currentOrigin, botStraight.target, partner->currentOrigin ) );
 	bot.stallSince = bot.progressTime = level.time;		// (its own clocks: CoopMove_StraightStep)
 	VectorCopy( self->currentOrigin, bot.progressFrom );
-	const int verdict = CoopMove_StraightStep( &botStraight.s, level.time, flat, dz, dist, onGround, inWay );
-	if ( verdict == COOP_STRAIGHT_REACHED ) {
+	const float hspeed = (float)sqrt( self->client->ps.velocity[0] * self->client->ps.velocity[0]
+		+ self->client->ps.velocity[1] * self->client->ps.velocity[1] );
+	const int verdict = CoopMove_StraightStep( &botStraight.s, level.time, flat, dz, dist, onGround, inWay, hspeed );
+	if ( verdict == COOP_STRAIGHT_REACHED && !botStraight.toRunup ) {
 		botStraight.active = qfalse;
 		bot.goalStatus = BOT_GOAL_ARRIVED;
-		Bot_Event( "straight reached %.0f %.0f %.0f after %d ms (at %.0f %.0f %.0f)", botStraight.target[0], botStraight.target[1],
-			botStraight.target[2], level.time - botStraight.s.start, self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] );
+		Bot_Event( "straight reached %.0f %.0f %.0f after %d ms (%s, at %.0f %.0f %.0f)", botStraight.target[0], botStraight.target[1],
+			botStraight.target[2], level.time - botStraight.s.start, CoopMove_StraightModeWord( botStraight.mode ),
+			self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] );
 		return qfalse;
 	}
-	if ( verdict != COOP_STRAIGHT_GO && verdict != COOP_STRAIGHT_WAIT ) {
+	if ( verdict != COOP_STRAIGHT_GO && verdict != COOP_STRAIGHT_WAIT && verdict != COOP_STRAIGHT_REACHED ) {
 		botStraight.active = qfalse;
 		bot.goalStatus = BOT_GOAL_STUCK;
-		Bot_Event( "straight failed (%s, at %.0f %.0f %.0f)", CoopMove_StraightWords( verdict ), self->currentOrigin[0],
-			self->currentOrigin[1], self->currentOrigin[2] );
+		Bot_Event( "straight failed (%s, %s, at %.0f %.0f %.0f)", CoopMove_StraightWords( verdict ),
+			CoopMove_StraightModeWord( botStraight.mode ), self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] );
 		return qfalse;
 	}
-	if ( botStraight.crouch ) {
-		bot.crouchUntil = level.time + 100;
+	if ( botStraight.mode == COOP_STRAIGHT_MODE_CROUCH ) {
+		bot.crouchUntil = level.time + 100;				// held all the leg, frame by frame
 	}
 	if ( verdict == COOP_STRAIGHT_WAIT ) {
 		if ( !botStraight.waitTold ) {
@@ -2466,25 +2488,61 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 			Bot_Event( "straight: waiting for the partner at %.0f %.0f %.0f to get out of the way", partner->currentOrigin[0],
 				partner->currentOrigin[1], partner->currentOrigin[2] );
 		}
+		botStraight.movedAt = level.time;
 		return qfalse;
 	}
-	VectorSubtract( botStraight.target, self->currentOrigin, moveDir );
+	VectorSubtract( headFor, self->currentOrigin, moveDir );
 	moveDir[2] = 0;
-	if ( VectorNormalize( moveDir ) < 0.5f ) {
+	float toGo = VectorNormalize( moveDir );
+	// still up on the takeoff's floor, above the landing: on along the line, takeoff to landing, not at the point (a
+	// drop's landing is often within the box's half width of the edge: at the point the box still stands on the
+	// ledge; kejim_base's coolant drop lands 16 out and the bot stood at the edge, 9 from it, until its stall)
+	vec3_t line;
+	VectorSubtract( botStraight.target, botStraight.start, line );
+	line[2] = 0;
+	const float lineLen = VectorNormalize( line );
+	const float past = ( self->currentOrigin[0] - botStraight.start[0] ) * line[0] + ( self->currentOrigin[1] - botStraight.start[1] ) * line[1];
+	const qboolean offTheEdge = (qboolean)( !botStraight.toRunup && CoopMove_StraightOverEdge( onGround, dz, flat, lineLen, past ) );
+	if ( offTheEdge ) {
+		VectorCopy( line, moveDir );
+		toGo = 1;
+	} else if ( toGo < 0.5f ) {
 		return qfalse;									// right above it: down we come
 	}
-	// a jump runs at it; anything else slows near the point (CoopMove_StraightSpeed): a drop off a ledge is a step off
-	// its edge (kejim_base's walk-map leg 177-73 drops 148 to a point 18 out: at a run the bot flew 95 past
-	// it and on down to the floor below)
-	botStraight.speed = CoopMove_StraightSpeed( botStraight.jump, onGround, flat );
-	if ( botStraight.jump ) {
+	if ( bot_straightTrace->integer ) {					// (a developer's trace of the leg, frame by frame)
+		gi.Printf( "STRACE %d %.0f %.0f %.0f vel %.0f %.0f %.0f %s flat %.0f dz %.0f past %.0f%s\n", level.time - botStraight.s.start,
+			self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], self->client->ps.velocity[0],
+			self->client->ps.velocity[1], self->client->ps.velocity[2], onGround ? "ground" : "air", flat, dz, past,
+			offTheEdge ? " off-the-edge" : "" );
+	}
+	// how fast: jump and gap run; walk, crouch and drop slow near the landing (a drop is a step off its edge: at a run
+	// the bot flew 95 past kejim_base leg 177-73's drop point, 18 out and 148 down); the way back to a run-up point
+	// slows near it
+	botStraight.speed = botStraight.toRunup ? CoopMove_ApproachSpeed( toGo, 4 )
+		: CoopMove_StraightSpeed( botStraight.lastJump && onGround ? COOP_STRAIGHT_MODE_WALK : botStraight.mode, onGround,
+			offTheEdge ? 0 : flat );		// (down again after its jump: as a walk, braking at the landing)
+	if ( botStraight.toRunup ) {
+		return qtrue;
+	}
+	// pressing on and getting no nearer across (against a ledge): for how long. (Not "not moving": at kejim_post leg
+	// 176-200's first jump up the bot slid to and fro along the ledge's foot, 8 to 15 from the point, for 1.5 s.)
+	if ( !onGround || flat < botStraight.nearest - 2 ) {
+		botStraight.nearest = flat;
+		botStraight.movedAt = level.time;
+	}
+	if ( botStraight.mode == COOP_STRAIGHT_MODE_JUMP || botStraight.mode == COOP_STRAIGHT_MODE_GAP ) {
 		const qboolean edge = (qboolean)( onGround && Bot_StraightEdge( self, moveDir ) );
-		const float run = (float)sqrt( DistanceHorizontalSquared( self->currentOrigin, botStraight.start ) );
-		if ( CoopMove_StraightJump( botStraight.jump, botStraight.jumped, onGround, edge, run, flat ) ) {
-			botStraight.jumped = qtrue;
-			bot.jumpUntil = level.time + 200;
-			Bot_Event( "straight: jump at %.0f %.0f %.0f (%s, %.0f run, %.0f to go)", self->currentOrigin[0], self->currentOrigin[1],
-				self->currentOrigin[2], edge ? "the edge" : "no edge", run, flat );
+		const int since = botStraight.lastJump ? level.time - botStraight.lastJump : -1;
+		const int stuck = level.time - botStraight.movedAt;
+		if ( CoopMove_StraightJump( botStraight.mode, onGround, edge, stuck, hspeed, since, past ) ) {
+			botStraight.lastJump = level.time;
+			bot.jumpUntil = level.time + ( botStraight.mode == COOP_STRAIGHT_MODE_JUMP ? 400 : 200 );	// (held: a Force jump goes higher)
+			botStraight.nearest = 1e6f;
+			botStraight.movedAt = level.time;
+			Bot_Event( "straight: jump at %.0f %.0f %.0f (%s, %.0f past the takeoff, %.0f to go, %.0f up, speed %.0f)",
+				self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
+				edge ? "the edge" : stuck >= COOP_STRAIGHT_STUCK_MS ? "against the ledge" : "no edge seen",
+				past, flat, botStraight.target[2] - self->currentOrigin[2], hspeed );
 		}
 	}
 	return qtrue;
@@ -3261,31 +3319,38 @@ void G_CoopBotGoto_f( void ) {
 	Bot_Event( "goto %.0f %.0f %.0f radius %.0f (goal node %d)", point[0], point[1], point[2], bot.goalRadius, bot.goalNode );
 }
 
-// bot_straight <x> <y> <z> [jump] [crouch]: straight at the point, off the waypoint graph and with no pit guard;
-// ends "straight reached" or "straight failed (why)" (CoopMove_StraightStep)
+// bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap] [seconds] [<runup x> <y> <z>]: one walk-map leg, straight
+// from here (the takeoff) to the landing x y z; ends "straight reached" or "straight failed (why)". A gap goes back
+// to the run-up point first.
 void G_CoopBotStraight_f( void ) {
 	if ( gi.argc() < 4 ) {
-		gi.Printf( "usage: bot_straight <x> <y> <z> [jump] [crouch]\n" );
+		gi.Printf( "usage: bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap] [seconds] [<runup x> <y> <z>]\n" );
 		return;
 	}
 	gentity_t *self = &g_entities[0];
 	const vec3_t point = { (float)atof( gi.argv( 1 ) ), (float)atof( gi.argv( 2 ) ), (float)atof( gi.argv( 3 ) ) };
-	qboolean jump = qfalse, crouch = qfalse;
-	for ( int i = 4; i < gi.argc(); i++ ) {
-		if ( !Q_stricmp( gi.argv( i ), "jump" ) ) {
-			jump = qtrue;
-		} else if ( !Q_stricmp( gi.argv( i ), "crouch" ) ) {
-			crouch = qtrue;
-		}
+	int mode = COOP_STRAIGHT_MODE_WALK, arg = 4;
+	if ( arg < gi.argc() && CoopMove_StraightMode( gi.argv( arg ) ) >= 0 ) {
+		mode = CoopMove_StraightMode( gi.argv( arg++ ) );
+	}
+	int timeMs = COOP_STRAIGHT_TIME_MS;
+	if ( arg < gi.argc() ) {
+		timeMs = (int)( atof( gi.argv( arg++ ) ) * 1000 );
 	}
 	botRide.active = qfalse;
-	memset( &botStraight, 0, sizeof( botStraight ) );
+	Bot_StraightClear();
 	botStraight.active = qtrue;
+	botStraight.mode = mode;
 	VectorCopy( point, botStraight.target );
 	VectorCopy( self->currentOrigin, botStraight.start );
-	botStraight.jump = jump;
-	botStraight.crouch = crouch;
-	CoopMove_StraightBegin( &botStraight.s, level.time, Distance( self->currentOrigin, point ) );
+	if ( mode == COOP_STRAIGHT_MODE_GAP && arg + 2 < gi.argc() ) {
+		VectorSet( botStraight.runup, (float)atof( gi.argv( arg ) ), (float)atof( gi.argv( arg + 1 ) ), (float)atof( gi.argv( arg + 2 ) ) );
+		botStraight.toRunup = (qboolean)( DistanceHorizontalSquared( self->currentOrigin, botStraight.runup ) >= 4 * 4 );
+	}
+	botStraight.nearest = 1e6f;
+	botStraight.movedAt = level.time;
+	CoopMove_StraightBegin( &botStraight.s, level.time, Distance( self->currentOrigin, botStraight.toRunup ? botStraight.runup : point ),
+		self->currentOrigin[2] - point[2], timeMs );
 	VectorCopy( point, bot.goal );
 	bot.goalRadius = COOP_STRAIGHT_REACH;
 	bot.goalStatus = BOT_GOAL_MOVING;
@@ -3298,8 +3363,9 @@ void G_CoopBotStraight_f( void ) {
 	bot.blockNum = ENTITYNUM_NONE;
 	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;
 	Q_strncpyz( bot.how, "straight", sizeof( bot.how ) );
-	Bot_Event( "straight to %.0f %.0f %.0f from %.0f %.0f %.0f%s%s", point[0], point[1], point[2], self->currentOrigin[0],
-		self->currentOrigin[1], self->currentOrigin[2], jump ? ", jumping" : "", crouch ? ", crouched" : "" );
+	Bot_Event( "straight %s to %.0f %.0f %.0f from %.0f %.0f %.0f within %.1f s%s", CoopMove_StraightModeWord( mode ), point[0], point[1],
+		point[2], self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], botStraight.s.timeMs / 1000.0f,
+		botStraight.toRunup ? va( ", back to %.0f %.0f %.0f first", botStraight.runup[0], botStraight.runup[1], botStraight.runup[2] ) : "" );
 }
 
 // bot_link <from> <to> <kind> <need> <ok> <fail>: an extra link the fleet remembers for this level (source 2), or
