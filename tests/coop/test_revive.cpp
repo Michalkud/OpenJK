@@ -19,3 +19,12 @@ COOP_TEST( revive_wait_ends_for_good ) {
 	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_WAIT_MAX_MS + 60000, 0, 1 ), COOP_REVIVE_WAITED_ENOUGH );
 	CHECK( COOP_REVIVE_WAIT_MAX_MS < 60000 );
 }
+COOP_TEST( revive_wait_boundaries ) {
+	// the moment ends at exactly COOP_REVIVE_NO_SPOT_MS: a hold applies from then on
+	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_NO_SPOT_MS, 1, 0 ), COOP_REVIVE_WAIT_DANGER );
+	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_NO_SPOT_MS, 0, 1 ), COOP_REVIVE_WAIT_ONTO );
+	// the cap ends the hold at exactly COOP_REVIVE_WAIT_MAX_MS, not a moment before
+	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_WAIT_MAX_MS - 1, 1, 0 ), COOP_REVIVE_WAIT_DANGER );
+	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_WAIT_MAX_MS - 1, 0, 1 ), COOP_REVIVE_WAIT_ONTO );
+	CHECK_EQ( CoopRevive_NoSpot( COOP_REVIVE_WAIT_MAX_MS - 1, 0, 0 ), COOP_REVIVE_NOW );
+}
