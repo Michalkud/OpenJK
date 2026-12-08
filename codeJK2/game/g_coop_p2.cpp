@@ -189,10 +189,10 @@ static void G_CoopSpotBase( gentity_t *ent, const vec3_t org, const vec3_t from,
 // The close-in spot (G_CoopTeleportNear when the usual search found none): right beside org, a box that is clear of
 // the partner and everything else, reached from org without a wall between, resting on walkable floor that is under
 // its middle and all four corners (no box hanging over a drop), no hurt, lava or slime, no barred spot, no danger.
-// Unlike G_CoopSpotFree it lets the box stand nearer a rim than COOP_SPOT_RIM: still better than inside the partner.
+// It keeps G_CoopSpotFree's rim rule (COOP_SPOT_RIM) unless no spot off a rim is clear: still better than onto the partner.
 #define COOP_CLEAR_LEDGE	18.0f	// a corner's floor lower than this under the box's: a drop (a stair step is 16)
-typedef enum { COOP_CLEAR_OK, COOP_CLEAR_DANGER, COOP_CLEAR_BLOCKED, COOP_CLEAR_WALL, COOP_CLEAR_FLOOR, COOP_CLEAR_EDGE, COOP_CLEAR_HURT, COOP_CLEAR_NUM } coopClear_t;
-static coopClear_t G_CoopClearSpot( gentity_t *ent, const vec3_t from, qboolean pointWay, int inside, const vec3_t spot, float lowest, vec3_t out ) {
+typedef enum { COOP_CLEAR_OK, COOP_CLEAR_DANGER, COOP_CLEAR_BLOCKED, COOP_CLEAR_WALL, COOP_CLEAR_FLOOR, COOP_CLEAR_EDGE, COOP_CLEAR_HURT, COOP_CLEAR_RIM, COOP_CLEAR_NUM } coopClear_t;
+static coopClear_t G_CoopClearSpot( gentity_t *ent, const vec3_t from, qboolean pointWay, int inside, const vec3_t spot, float lowest, qboolean rim, vec3_t out ) {
 	trace_t tr;
 	if ( ent->s.number == 0 && ( G_CoopNearDanger( spot ) || G_CoopBadSpot( spot ) ) ) {
 		return COOP_CLEAR_DANGER;
@@ -243,6 +243,9 @@ static coopClear_t G_CoopClearSpot( gentity_t *ent, const vec3_t from, qboolean 
 	if ( G_CoopSpotHurts( ent, floor ) ) {
 		return COOP_CLEAR_HURT;
 	}
+	if ( !rim && !G_CoopSpotOffRim( ent, floor, tr.plane.normal ) ) {
+		return COOP_CLEAR_RIM;		// a box on a rim slips off at the first step: first every spot off the rim
+	}
 	g_coopSpotFloor = tr;
 	VectorCopy( floor, out );
 	return COOP_CLEAR_OK;
@@ -283,13 +286,25 @@ static qboolean G_CoopFindClearSpotNear( gentity_t *ent, const vec3_t org, vec3_
 	}
 	qboolean found = qfalse;
 	int why[COOP_CLEAR_NUM] = { 0 };
-	for ( size_t d = 0; d < ARRAY_LEN( dists ) && !found; d++ ) {
-		for ( int a = 0; a < 16 && !found; a++ ) {
-			const float yaw = DEG2RAD( a * 22.5f );
-			vec3_t spot = { from[0] + cosf( yaw ) * dists[d], from[1] + sinf( yaw ) * dists[d], from[2] };
-			const coopClear_t verdict = G_CoopClearSpot( ent, way, pointWay, inside, spot, lowest, out );
-			why[verdict]++;
-			found = (qboolean)( verdict == COOP_CLEAR_OK );
+	// off the rim first (the rule G_CoopSpotFree keeps), then, still better than onto the partner, on one: a fall from
+	// there marks its edge a danger as from any spot (G_CoopNoteDanger), so the next placement keeps away
+	for ( int rim = 0; rim < 2 && !found; rim++ ) {
+		if ( rim && !why[COOP_CLEAR_RIM] ) {
+			break;
+		}
+		for ( size_t d = 0; d < ARRAY_LEN( dists ) && !found; d++ ) {
+			for ( int a = 0; a < 16 && !found; a++ ) {
+				const float yaw = DEG2RAD( a * 22.5f );
+				vec3_t spot = { from[0] + cosf( yaw ) * dists[d], from[1] + sinf( yaw ) * dists[d], from[2] };
+				const coopClear_t verdict = G_CoopClearSpot( ent, way, pointWay, inside, spot, lowest, (qboolean)rim, out );
+				if ( !rim ) {
+					why[verdict]++;
+				}
+				found = (qboolean)( verdict == COOP_CLEAR_OK );
+			}
+		}
+		if ( found && rim ) {
+			gi.Printf( "COOP: right beside (%.0f %.0f %.0f) only on a rim: no spot off one is clear\n", org[0], org[1], org[2] );
 		}
 	}
 	if ( linked ) {
@@ -297,8 +312,8 @@ static qboolean G_CoopFindClearSpotNear( gentity_t *ent, const vec3_t org, vec3_
 	}
 	if ( !found ) {
 		gi.Printf( "COOP: nothing clear right beside (%.0f %.0f %.0f): %d near danger, %d inside a body or wall, %d behind a wall, "
-			"%d no floor, %d over an edge, %d at a hurt\n", org[0], org[1], org[2], why[COOP_CLEAR_DANGER], why[COOP_CLEAR_BLOCKED],
-			why[COOP_CLEAR_WALL], why[COOP_CLEAR_FLOOR], why[COOP_CLEAR_EDGE], why[COOP_CLEAR_HURT] );
+			"%d no floor, %d over an edge, %d at a hurt, %d on a rim\n", org[0], org[1], org[2], why[COOP_CLEAR_DANGER], why[COOP_CLEAR_BLOCKED],
+			why[COOP_CLEAR_WALL], why[COOP_CLEAR_FLOOR], why[COOP_CLEAR_EDGE], why[COOP_CLEAR_HURT], why[COOP_CLEAR_RIM] );
 	}
 	return found;
 }
@@ -334,12 +349,18 @@ qboolean G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out ) {
 }
 
 // TeleportPlayer without G_KillBox: never telefrag the partner standing at org
+static qboolean g_coopPlacedOnto;		// the last G_CoopTeleportNear put us onto the partner's ground itself
+qboolean G_CoopPlacedOnto( void ) {
+	return g_coopPlacedOnto;
+}
+
 void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 	vec3_t spot;
 	qboolean free = qfalse;
 	if ( !ent->client ) {
 		return;
 	}
+	g_coopPlacedOnto = qfalse;
 	if ( !( ent->s.number == 0 && G_CoopOntoPartner() ) && G_CoopFindSpotNear( ent, org, spot ) ) {
 		free = qtrue;
 	} else {
@@ -356,6 +377,7 @@ void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 				org[0], org[1], org[2], onto[0], onto[1], onto[2], DistanceHorizontal( onto, spot ) );
 		} else {
 			VectorCopy( onto, spot );
+			g_coopPlacedOnto = qtrue;
 			gi.Printf( "COOP: no free spot next to (%.0f %.0f %.0f) nor right beside it, onto it (%.0f %.0f %.0f)\n",
 				org[0], org[1], org[2], spot[0], spot[1], spot[2] );
 		}
