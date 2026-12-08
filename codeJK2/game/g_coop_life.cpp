@@ -837,6 +837,7 @@ static void G_CoopAnswerNeed( void ) {		// host
 		gi.Printf( "COOP: player 2 gets a copy of Kyle's weapons\n" );	// design 22
 		G_CoopSendState( "p2restore", &g_entities[0].client->ps, 100 );
 	}
+	G_CoopSendKeys();	// the inventory has the key count, not their names: the team's keys are ours
 }
 
 static void G_CoopCmd_P2Need( void ) {		// host: the guest came in without its state
