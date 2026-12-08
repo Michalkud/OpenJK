@@ -80,9 +80,8 @@ float CoopDoor_BoxGap( const float aMins[3], const float aMaxs[3], const float b
 	return (float)sqrt( sq );
 }
 
-int CoopDoor_PickSwitch( const float doorMins[3], const float doorMaxs[3], const coopDoorSwitch_t *s, int n ) {
-	int best = -1;
-	float bestGap = 0;
+int CoopDoor_RankSwitches( const float doorMins[3], const float doorMaxs[3], const coopDoorSwitch_t *s, int n, int *order ) {
+	int m = 0;
 	for ( int i = 0; i < n; i++ ) {
 		if ( !CoopDoor_SwitchUsable( s[i].spawnflags, s[i].inactive ) ) {
 			continue;
@@ -94,12 +93,29 @@ int CoopDoor_PickSwitch( const float doorMins[3], const float doorMaxs[3], const
 		if ( s[i].mins[2] >= doorMins[2] + 64 + COOP_DOOR_SWITCH_CLIMB || s[i].maxs[2] <= doorMins[2] - COOP_DOOR_SWITCH_CLIMB ) {
 			continue;			// not where a player on the door's floor stands (artus_detention t4's is a floor up)
 		}
-		if ( best < 0 || gap < bestGap || ( gap == bestGap && s[best].viaRelay && !s[i].viaRelay ) ) {
-			best = i;
-			bestGap = gap;
+		// insertion after every one nearer, or as near and direct (or as near and relayed, as this one is)
+		int at = m;
+		while ( at > 0 ) {
+			const int o = order[at - 1];
+			const float og = CoopDoor_BoxGap( s[o].mins, s[o].maxs, doorMins, doorMaxs );
+			if ( og < gap || ( og == gap && ( !s[o].viaRelay || s[i].viaRelay ) ) ) {
+				break;
+			}
+			order[at] = o;
+			at--;
 		}
+		order[at] = i;
+		m++;
 	}
-	return best;
+	return m;
+}
+
+int CoopDoor_PickSwitch( const float doorMins[3], const float doorMaxs[3], const coopDoorSwitch_t *s, int n ) {
+	int order[64];
+	if ( n > 64 ) {
+		n = 64;
+	}
+	return CoopDoor_RankSwitches( doorMins, doorMaxs, s, n, order ) ? order[0] : -1;
 }
 
 int CoopDoor_PressSpots( const float trigMins[3], const float trigMaxs[3], const float from[3], float out[][3], int max ) {
