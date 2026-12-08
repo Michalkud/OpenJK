@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "b_local.h"
 #include "g_nav.h"
 #include "g_navigator.h"
+#include "g_coop.h"
 
 //Global navigator
 CNavigator		navigator;
@@ -72,7 +73,20 @@ void NPC_Blocked( gentity_t *self, gentity_t *blocker )
 	//If this is one of our enemies, then just attack him
 	if ( blocker->client && ( blocker->client->playerTeam == self->client->enemyTeam ) )
 	{
+		// coop: the blocker stands at our goal (NAV_TestForBlocked), the enemy we hunt: in coop the other player,
+		// often inside it (the partner moves without our collision). G_SetEnemy's G_ClearEnemy drops a goal that
+		// was the old enemy, and NAVNEW_MoveToGoal goes on using it: hunt the one in the way instead.
+		const qboolean huntingEnemy = (qboolean)( self->enemy && self->NPC->goalEntity == self->enemy );
 		G_SetEnemy( self, blocker );
+		if ( huntingEnemy && !self->NPC->goalEntity && self->enemy == blocker )
+		{
+			self->NPC->goalEntity = blocker;
+			if ( g_coopMode != COOP_MODE_SOLO )
+			{
+				gi.Printf( "COOP: npc %d (%s) blocked at its goal by %d, its new enemy: hunts that one\n", self->s.number,
+					self->NPC_type ? self->NPC_type : "?", blocker->s.number );
+			}
+		}
 		return;
 	}
 
