@@ -463,6 +463,29 @@ static void G_CoopUndoDeathObjectives( gentity_t *ent ) {
 	}
 }
 
+// a weapon in hand when the held one is none or not owned (the dead hold none: a revive, a level change while dead):
+// a gun before the saber (Jan has no saber, G_CoopP2Restrict takes Kyle's), else the first one owned
+void G_CoopHoldWeapon( gclient_t *cl ) {
+	const int owned = cl->ps.stats[STAT_WEAPONS] & ~( 1 << WP_NONE );
+	if ( !owned || ( cl->ps.weapon > WP_NONE && cl->ps.weapon < WP_NUM_WEAPONS && ( owned & ( 1 << cl->ps.weapon ) ) ) ) {
+		return;
+	}
+	static const int prefer[] = { WP_BLASTER, WP_BRYAR_PISTOL, WP_SABER };
+	int pick = WP_NONE;
+	for ( size_t p = 0; p < ARRAY_LEN( prefer ) && pick == WP_NONE; p++ ) {
+		if ( owned & ( 1 << prefer[p] ) ) {
+			pick = prefer[p];
+		}
+	}
+	for ( int w = WP_NONE + 1; w < WP_NUM_WEAPONS && pick == WP_NONE; w++ ) {
+		if ( owned & ( 1 << w ) ) {
+			pick = w;
+		}
+	}
+	cl->ps.weapon = pick;
+	cl->ps.weaponstate = WEAPON_READY;
+}
+
 static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	gclient_t *cl = ent->client;
 	G_CoopUndoDeathObjectives( ent );
@@ -510,6 +533,7 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 		cl->ps.forcePowersKnown = ( cl->ps.forcePowersKnown & ~( 1 << FP_SABERTHROW ) ) | g_coopThrowKnown;
 		cl->ps.forcePowerLevel[FP_SABERTHROW] = g_coopThrowLevel;
 	}
+	G_CoopHoldWeapon( cl );		// the dead hold none (pmove zeroes a dead player's weapon)
 	if ( ent->weaponModel == -1 && cl->ps.weapon == WP_SABER && cl->ps.saberModel ) {
 		G_CreateG2AttachedWeaponModel( ent, cl->ps.saberModel );
 	} else if ( ent->weaponModel == -1 && cl->ps.weapon > WP_NONE && cl->ps.weapon < WP_NUM_WEAPONS && weaponData[cl->ps.weapon].weaponMdl[0] ) {
