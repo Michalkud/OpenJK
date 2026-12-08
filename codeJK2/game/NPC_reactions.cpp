@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "anims.h"
 #include "g_functions.h"
 #include "wp_saber.h"
+#include "g_coop.h"
 
 extern qboolean G_CheckForStrongAttackMomentum( gentity_t *self );
 extern void G_AddVoiceEvent( gentity_t *self, int event, int speakDebounceTime );
@@ -532,14 +533,15 @@ void NPC_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 
 	if ( self->message && self->health <= 0 )
 	{//I am dead and carrying a key
-		if ( other && player && player->health > 0 && other == player )
-		{//player touched me
+		if ( other && G_IsPlayer( other ) && other->health > 0 )
+		{//player touched me (coop: either player, the partner's puppet touches me here)
 			char *text;
 			qboolean	keyTaken;
+			gentity_t	*holder = G_CoopKeyHolder( other );	//coop: our player holds the team's keys
 			//give him my key
 			if ( Q_stricmp( "goodie", self->message ) == 0 )
 			{//a goodie key
-				if ( (keyTaken = INV_GoodieKeyGive( other )) == qtrue )
+				if ( (keyTaken = INV_GoodieKeyGive( holder )) == qtrue )
 				{
 					text = "cp @INGAME_TOOK_IMPERIAL_GOODIE_KEY";
 					G_AddEvent( other, EV_ITEM_PICKUP, (FindItemForInventory( INV_GOODIE_KEY )-bg_itemlist) );
@@ -551,7 +553,7 @@ void NPC_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 			}
 			else
 			{//a named security key
-				if ( (keyTaken = INV_SecurityKeyGive( player, self->message )) == qtrue )
+				if ( (keyTaken = INV_SecurityKeyGive( holder, self->message )) == qtrue )
 				{
 					text = "cp @INGAME_TOOK_IMPERIAL_SECURITY_KEY";
 					G_AddEvent( other, EV_ITEM_PICKUP, (FindItemForInventory( INV_SECURITY_KEY )-bg_itemlist) );
@@ -563,10 +565,11 @@ void NPC_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 			}
 			if ( keyTaken )
 			{//remove my key
+				G_CoopKeyTaken( self->message );	//coop: the partner's player holds it too
 				gi.G2API_SetSurfaceOnOff( &self->ghoul2[self->playerModel], "l_arm_key", 0x00000002 );
 				self->message = NULL;
 				//FIXME: temp pickup sound
-				G_Sound( player, G_SoundIndex( "sound/weapons/key_pkup.wav" ) );
+				G_Sound( other, G_SoundIndex( "sound/weapons/key_pkup.wav" ) );
 				//FIXME: need some event to pass to cgame for sound/graphic/message?
 			}
 			gi.SendServerCommand( 0, text );

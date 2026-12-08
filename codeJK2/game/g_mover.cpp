@@ -1080,10 +1080,12 @@ void Use_BinaryMover( gentity_t *ent, gentity_t *other, gentity_t *activator )
 		}
 		else
 		{
-			key = INV_GoodieKeyCheck( activator );
+			gentity_t *holder = G_CoopKeyHolder( activator );	//coop: either player opens it with the team's key
+			key = INV_GoodieKeyCheck( holder );
 			if (key)
 			{//activator has a goodie key, remove it
-				activator->client->ps.inventory[key]--;
+				holder->client->ps.inventory[key]--;
+				G_CoopKeyUsed( "goodie" );	//coop: from the partner's player too
 				G_Sound( activator, G_SoundIndex( "sound/movers/goodie_pass.wav" ) );
 				// once the goodie mover has been used, it no longer requires a goodie key
 				ent->spawnflags &= ~MOVER_GOODIE;
@@ -2660,13 +2662,15 @@ void security_panel_use( gentity_t *self, gentity_t *other, gentity_t *activator
 	{
 		return;
 	}
-	if ( INV_SecurityKeyCheck( activator, self->message ) )
+	gentity_t *holder = G_CoopKeyHolder( activator );	//coop: either player opens it with the team's key
+	if ( INV_SecurityKeyCheck( holder, self->message ) )
 	{//congrats!
 		gi.SendServerCommand( 0, "cp @INGAME_SECURITY_KEY_UNLOCKEDDOOR" );
 		//use targets
 		G_UseTargets( self, activator );
 		//take key
-		INV_SecurityKeyTake( activator, self->message );
+		INV_SecurityKeyTake( holder, self->message );
+		G_CoopKeyUsed( self->message );	//coop: from the partner's player too
 		if ( activator->ghoul2.size() )
 		{
 			gi.G2API_SetSurfaceOnOff( &activator->ghoul2[activator->playerModel], "l_arm_key", 0x00000002 );
