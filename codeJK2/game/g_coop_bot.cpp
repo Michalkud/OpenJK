@@ -1449,6 +1449,10 @@ static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift,
 		if ( !CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, feet, onLift, prefer, spot ) ) {
 			continue;
 		}
+		if ( t->svFlags & SVF_INACTIVE ) {
+			*switchedOff = qtrue;
+			continue;
+		}
 		if ( !Bot_SpotTouches( t, spot[0], spot[1], feet ) ) {
 			// its brushes fill only part of its box (kejim_base's coolant elevator: trigger 130 covers the landing in
 			// front of the lift, not the lift's top): the nearest point of the region, on a grid, that meets them
@@ -1473,10 +1477,6 @@ static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift,
 			if ( !found ) {
 				continue;
 			}
-		}
-		if ( t->svFlags & SVF_INACTIVE ) {
-			*switchedOff = qtrue;
-			continue;
 		}
 		const float d = ( spot[0] - prefer[0] ) * ( spot[0] - prefer[0] ) + ( spot[1] - prefer[1] ) * ( spot[1] - prefer[1] );
 		if ( best < 0 || d < bestD ) {
@@ -1633,7 +1633,9 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 				if ( switchedOff ) {
 					botRide.comeSince = level.time;		// its script still runs: it comes when it is done
 				}
-				if ( botRide.press >= 0 ) {
+				if ( botRide.press < 0 ) {
+					botRide.pressUntil = level.time + 500;	// none to press from here: look again in a while
+				} else {
 					botRide.pressOnLift = qfalse;
 					Bot_Event( "calling the lift %d back with trigger %d from %.0f %.0f", botRide.mover,
 						botRide.control[botRide.press].num, botRide.pressAt[0], botRide.pressAt[1] );
@@ -1708,7 +1710,9 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 			if ( botRide.press < 0 ) {
 				qboolean switchedOff = qfalse;
 				botRide.press = Bot_RidePickControl( m, m->absmax[2] - 1, qtrue, top, botRide.pressAt, &switchedOff );
-				if ( botRide.press >= 0 ) {
+				if ( botRide.press < 0 ) {
+					botRide.pressUntil = level.time + 500;
+				} else {
 					botRide.pressOnLift = qtrue;
 					Bot_Event( "on the lift %d: setting it off with trigger %d (%s) at %.0f %.0f", botRide.mover,
 						botRide.control[botRide.press].num, botRide.control[botRide.press].use ? "use" : "walk in",
