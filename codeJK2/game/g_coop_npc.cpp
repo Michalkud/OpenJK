@@ -663,9 +663,14 @@ static const char *G_CoopWho( const gentity_t *ent ) {
 	return va( "%d", ent->s.number );
 }
 
-// where it runs, a crusher's (the AT-ST's, Galak's mech's) enemy changes: who it goes after decides who runs it
+// where it runs, a crusher's (the AT-ST's, Galak's mech's) enemy changes: who it goes after decides who runs it.
+// Only with the partner in the world, at most once a second per NPC (a flip back and forth within it is not said).
 static void G_CoopLogCrusherEnemies( void ) {
 	static int lastEnemy[MAX_GENTITIES];	// the enemy's number + 1, 0 none
+	static int lastSaid[MAX_GENTITIES];		// level.time of the last line, 0 none
+	if ( !G_CoopPartnerInWorld() ) {
+		return;
+	}
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		const gentity_t *ent = &g_entities[i];
 		if ( !ent->inuse || !ent->client || !ent->NPC || !G_CoopOwnsEnt( ent )
@@ -674,7 +679,8 @@ static void G_CoopLogCrusherEnemies( void ) {
 			continue;
 		}
 		const int e = ent->enemy ? ent->enemy->s.number + 1 : 0;
-		if ( e != lastEnemy[i] ) {
+		if ( e != lastEnemy[i] && ( !lastSaid[i] || level.time < lastSaid[i] || level.time - lastSaid[i] >= 1000 ) ) {
+			lastSaid[i] = level.time;
 			const gentity_t *was = lastEnemy[i] ? &g_entities[lastEnemy[i] - 1] : NULL;
 			char wasText[64];
 			Q_strncpyz( wasText, G_CoopWho( was ), sizeof( wasText ) );
@@ -751,14 +757,21 @@ void G_CoopNpcFrame( void ) {
 			|| ent->client->ps.saberInFlight;
 		in.dead = ent->health <= 0;
 		const int want = CoopOwner_Decide( &in );
+		static int said[MAX_GENTITIES];		// the hand-over last said for this NPC (want, owner, reasons), 0 none
 		if ( want == in.currentOwner ) {
+			said[i] = 0;
 			continue;
 		}
-		gi.Printf( "COOP: npc %d (%s) goes to the %s: enemy %s%s%s%s, %d ms since its last hand-over, players %.0f / %.0f away\n",
-			i, ent->NPC_type, want == COOP_MODE_HOST ? "host" : "guest", G_CoopWho( ent->enemy ), in.scripted ? ", scripted" : "",
-			in.dead ? ", dead" : "", in.forcedPlayer >= 0 ? ", locked" : "", level.time - g_coopMigTime[i],
-			Distance( ent->currentOrigin, g_entities[0].currentOrigin ),
-			g_entities[1].inuse ? Distance( ent->currentOrigin, g_entities[1].currentOrigin ) : -1.0f );
+		const int state = 1 + ( want | ( in.currentOwner << 2 ) | ( in.scripted << 4 ) | ( in.dead << 5 ) | ( in.pullAll << 6 )
+			| ( ( in.forcedPlayer >= 0 ) << 7 ) | ( ( in.enemyPlayer + 1 ) << 8 ) );
+		if ( said[i] != state ) {	// the request path asks again every decision (pullAll, scripted, dead): said once
+			said[i] = state;
+			gi.Printf( "COOP: npc %d (%s) goes to the %s: enemy %s%s%s%s, %d ms since its last hand-over, players %.0f / %.0f away\n",
+				i, ent->NPC_type, want == COOP_MODE_HOST ? "host" : "guest", G_CoopWho( ent->enemy ), in.scripted ? ", scripted" : "",
+				in.dead ? ", dead" : "", in.forcedPlayer >= 0 ? ", locked" : "", level.time - g_coopMigTime[i],
+				Distance( ent->currentOrigin, g_entities[0].currentOrigin ),
+				g_entities[1].inuse ? Distance( ent->currentOrigin, g_entities[1].currentOrigin ) : -1.0f );
+		}
 		if ( in.currentOwner == COOP_MODE_HOST ) {
 			G_CoopGiveNpc( ent );
 		} else {
