@@ -362,7 +362,10 @@ static void G_CoopCmd_Key( void ) {
 	if ( !Q_stricmp( gi.argv( 1 ), "keygive" ) ) {
 		const qboolean given = goodie ? INV_GoodieKeyGive( player ) : INV_SecurityKeyGive( player, keyname );
 		gentity_t *body = G_CoopLocalEnt( gi.argv( 3 ), qfalse );	// our copy of the body it came from
-		const qboolean hand = (qboolean)( body && body->client && body->ghoul2.size() && body->playerModel >= 0 );
+		// only a dead NPC holding no other key (no argv 3 is atoi( "" ) = 0: our own player). A replica built here
+		// (G_CoopSpawnReplica) has no message: it never had the key sleeve on, turning it off does nothing
+		const qboolean hand = (qboolean)( body && body->NPC && body->client && body->s.number >= MAX_CLIENTS && body->health <= 0
+			&& ( !body->message || !Q_stricmp( body->message, keyname ) ) && body->ghoul2.size() && body->playerModel >= 0 );
 		if ( hand ) {
 			gi.G2API_SetSurfaceOnOff( &body->ghoul2[body->playerModel], "l_arm_key", 0x00000002 );	// as NPC_Touch
 			body->message = NULL;
