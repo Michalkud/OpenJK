@@ -186,3 +186,43 @@ const char *CoopMove_LinkWords( coopLinkKind_t k ) {
 	default:				return "no link";
 	}
 }
+
+float CoopMove_BoxOverlap( const float amins[3], const float amaxs[3], const float bmins[3], const float bmaxs[3], int axis ) {
+	const float hi = amaxs[axis] < bmaxs[axis] ? amaxs[axis] : bmaxs[axis];
+	const float lo = amins[axis] > bmins[axis] ? amins[axis] : bmins[axis];
+	return hi - lo;
+}
+
+int CoopMove_BoxDepthAxis( const float amins[3], const float amaxs[3], const float bmins[3], const float bmaxs[3] ) {
+	int axis = 0;
+	for ( int i = 1; i < 3; i++ ) {
+		if ( CoopMove_BoxOverlap( amins, amaxs, bmins, bmaxs, i ) < CoopMove_BoxOverlap( amins, amaxs, bmins, bmaxs, axis ) ) {
+			axis = i;
+		}
+	}
+	return axis;
+}
+
+float CoopMove_BoxDepth( const float amins[3], const float amaxs[3], const float bmins[3], const float bmaxs[3] ) {
+	return CoopMove_BoxOverlap( amins, amaxs, bmins, bmaxs, CoopMove_BoxDepthAxis( amins, amaxs, bmins, bmaxs ) );
+}
+
+int CoopMove_UnstickFrom( float depth ) {
+	return depth > COOP_UNSTICK_INSIDE;
+}
+
+int CoopMove_UnstickNudge( float depth ) {
+	return depth > COOP_UNSTICK_INSIDE && depth <= COOP_UNSTICK_NUDGE;
+}
+
+int CoopMove_UnstickStandsOn( int axis, float ourMiddleZ, float itsMiddleZ, float depth ) {
+	return axis == 2 && ourMiddleZ > itsMiddleZ && depth < 0;
+}
+
+int CoopMove_UnstickDeeper( int axis, float before, float after ) {
+	if ( before < 0 ) {
+		before = 0;
+	}
+	const float allowed = axis == 2 && before < COOP_UNSTICK_UNDER ? COOP_UNSTICK_UNDER : before;
+	return after > allowed + COOP_UNSTICK_SLACK;
+}

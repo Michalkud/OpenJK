@@ -85,3 +85,36 @@ coopProbeKind_t CoopMove_ProbeKind( int kneeHit, int waistHit, int headHit, int 
 const char *CoopMove_ProbeWords( coopProbeKind_t k );
 // plain words, never NULL: "walk", "crouch", "drop", "jump", "ride"
 const char *CoopMove_LinkWords( coopLinkKind_t k );
+
+// Two bodies inside each other (co-op: each machine moves its own against the other's late copy; a hand-over or a revive
+// onto the partner can leave them so). A trace that starts inside a body is stuck, so such a body is not solid for our
+// move (G_CoopUnstickBegin), but only when we are really inside it, not touching it, and the move may not go deeper.
+#define COOP_UNSTICK_INSIDE		-0.01f	// inside by more than this on every axis. A trace that starts exactly on a body's
+										// side is already stuck in it (cm_trace: startout needs d1 > 0), so touching to
+										// within this counts as inside; a body at rest stops 0.125 off (SURFACE_CLIP_EPSILON).
+										// artus_topside: the AT-ST and Jan 0.2, and later 0.0-0.05, inside held both for minutes
+#define COOP_UNSTICK_SLACK		0.01f	// a move that leaves us deeper by more than float noise is taken back (any more
+										// a frame and a body creeps in: 0.5 let an AT-ST 18 deep into a player in 2 s)
+#define COOP_UNSTICK_UNDER		8.0f	// under a body's edge (inside it least in height): as deep as this in height may
+										// be walked (artus_topside's slopes raise a player under the AT-ST's foot)
+
+#define COOP_UNSTICK_NUDGE		4.0f	// a hair inside (up to this): we step out of it, and it stays solid (artus_topside:
+										// Jan 0.3 inside the AT-ST's side, both pushing in, stood for minutes)
+#define COOP_UNSTICK_NUDGE_GAP	0.25f	// and this far past its side
+
+// how far box a is inside box b on one axis (0 x, 1 y, 2 z; <= 0: apart or touching on it)
+float CoopMove_BoxOverlap( const float amins[3], const float amaxs[3], const float bmins[3], const float bmaxs[3], int axis );
+// the axis box a is inside box b least on: bodies part along it
+int CoopMove_BoxDepthAxis( const float amins[3], const float amaxs[3], const float bmins[3], const float bmaxs[3] );
+// how far box a is inside box b: the overlap on that axis (<= 0: apart or touching)
+float CoopMove_BoxDepth( const float amins[3], const float amaxs[3], const float bmins[3], const float bmaxs[3] );
+// a body we are this deep inside does not hold our move
+int CoopMove_UnstickFrom( float depth );
+// a body we are inside least in height and stand above, just on its top (depth < 0: a trace from there is not stuck):
+// it stays solid, we stand on it (as SP). Deeper in it would hold us all-solid with no ground: it is opened
+int CoopMove_UnstickStandsOn( int axis, float ourMiddleZ, float itsMiddleZ, float depth );
+// so little inside that we step out of it instead of opening it
+int CoopMove_UnstickNudge( float depth );
+// a move changed our overlap on axis (the one we were inside least) from before to after: it went in too far
+// (a before just short of touching counts as 0)
+int CoopMove_UnstickDeeper( int axis, float before, float after );
