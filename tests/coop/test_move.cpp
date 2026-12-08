@@ -189,3 +189,66 @@ COOP_TEST( move_words_never_null ) {
 		CHECK( w != 0 && w[0] != 0 );
 	}
 }
+
+COOP_TEST( unstick_only_from_a_body_we_are_inside ) {
+	// artus_topside: Jan (crouched) at 2490 1559 126 inside the AT-ST at 2501 1554 105
+	const float janMins[3] = { 2490 - 17, 1559 - 17, 126 - 25 }, janMaxs[3] = { 2490 + 17, 1559 + 17, 126 + 17 };
+	const float atMins[3] = { 2501 - 81, 1554 - 81, 80 }, atMaxs[3] = { 2501 + 81, 1554 + 81, 354 };
+	CHECK( CoopMove_BoxDepth( janMins, janMaxs, atMins, atMaxs ) == 34.0f );
+	CHECK( CoopMove_UnstickFrom( CoopMove_BoxDepth( janMins, janMaxs, atMins, atMaxs ) ) );
+	// the AT-ST standing on a player's head, at rest (0.125 off): still solid (it crushes him, stock SP)
+	const float kMins[3] = { 2467 - 17, 1543 - 17, 78 }, kMaxs[3] = { 2467 + 17, 1543 + 17, 142 };
+	const float onMins[3] = { 2501 - 81, 1554 - 81, 142.125f }, onMaxs[3] = { 2501 + 81, 1554 + 81, 416 };
+	CHECK( !CoopMove_UnstickFrom( CoopMove_BoxDepth( kMins, kMaxs, onMins, onMaxs ) ) );
+	// side by side, at rest or 1 unit apart (absmin/absmax are 1 larger: EntitiesInBox finds both)
+	const float bMins[3] = { 2467 + 17.125f, 1543 - 17, 78 }, bMaxs[3] = { 2467 + 51, 1543 + 17, 142 };
+	CHECK( !CoopMove_UnstickFrom( CoopMove_BoxDepth( kMins, kMaxs, bMins, bMaxs ) ) );
+	const float cMins[3] = { 2467 + 18, 1543 - 17, 78 }, cMaxs[3] = { 2467 + 52, 1543 + 17, 142 };
+	CHECK( CoopMove_BoxDepth( kMins, kMaxs, cMins, cMaxs ) < 0 );
+}
+COOP_TEST( unstick_never_goes_deeper ) {
+	CHECK( !CoopMove_UnstickDeeper( 0, 34, 34 ) );		// across the AT-ST's inside
+	CHECK( !CoopMove_UnstickDeeper( 1, 10, 4 ) );		// out
+	CHECK( CoopMove_UnstickDeeper( 0, 4, 10 ) );		// in
+	CHECK( !CoopMove_UnstickDeeper( 1, 4, 4 + COOP_UNSTICK_SLACK ) );
+	CHECK( CoopMove_UnstickDeeper( 0, 1, 1.5f ) );		// half a unit a frame would creep 18 deep in 2 s
+	// just short of touching counts as touching: noise, not in; a real step in is taken back
+	CHECK( !CoopMove_UnstickDeeper( 0, -0.005f, 0.008f ) );
+	CHECK( CoopMove_UnstickDeeper( 0, -0.005f, 0.5f ) );
+	// under the AT-ST's foot (inside it least in height): up a slope a little, not up into it
+	CHECK( !CoopMove_UnstickDeeper( 2, 1, 2.4f ) );
+	CHECK( CoopMove_UnstickDeeper( 2, 1, COOP_UNSTICK_UNDER + 1 ) );
+	CHECK( CoopMove_UnstickDeeper( 2, 10, 11 ) );
+}
+COOP_TEST( unstick_stands_on_a_body_under_it ) {
+	// artus_topside: the AT-ST at 2890 1463 160 (feet 136), a player at 2949 1385 98 (top 138): it stands on him
+	const float pMins[3] = { 2949 - 17, 1385 - 17, 98 - 24 }, pMaxs[3] = { 2949 + 17, 1385 + 17, 98 + 40 };
+	const float aMins[3] = { 2890 - 81, 1463 - 81, 136 }, aMaxs[3] = { 2890 + 81, 1463 + 81, 408 };
+	CHECK_EQ( CoopMove_BoxDepthAxis( aMins, aMaxs, pMins, pMaxs ), 2 );
+	// 2 in him: the AT-ST steps up off him (G_CoopNudgeOut); when it cannot, it is opened, not held all-solid
+	CHECK( !CoopMove_UnstickStandsOn( 2, 160 + 112, 98 + 8, CoopMove_BoxDepth( aMins, aMaxs, pMins, pMaxs ) ) );
+	CHECK( !CoopMove_UnstickStandsOn( 2, 160 + 112, 98 + 8, 10 ) );
+	CHECK( CoopMove_UnstickStandsOn( 2, 160 + 112, 98 + 8, -0.005f ) );		// just on him: he stays solid, it stands
+	CHECK( !CoopMove_UnstickStandsOn( 2, 98 + 8, 160 + 112, -0.005f ) );	// the player's move: the AT-ST is opened
+	CHECK( !CoopMove_UnstickStandsOn( 0, 160 + 112, 98 + 8, -0.005f ) );	// side by side: no standing on
+}
+COOP_TEST( unstick_just_inside_on_top ) {
+	// an AT-ST's feet on or a little inside a player's top (a late copy placed it so): a trace from there is stuck
+	// (artus_topside: 0.2 held both, and so did the AT-ST at z 164.5 on Jan's top at 140.6, 'by 0.0')
+	const float pMins[3] = { -17, -17, -24 }, pMaxs[3] = { 17, 17, 40 };
+	const float aMins[3] = { -81, -81, 40 - 0.2f }, aMaxs[3] = { 81, 81, 272 };
+	CHECK( CoopMove_UnstickFrom( CoopMove_BoxDepth( pMins, pMaxs, aMins, aMaxs ) ) );
+	const float bMins[3] = { -81, -81, 40 - 0.02f }, bMaxs[3] = { 81, 81, 272 };
+	CHECK( CoopMove_UnstickFrom( CoopMove_BoxDepth( pMins, pMaxs, bMins, bMaxs ) ) );
+	const float cMins[3] = { -81, -81, 40 }, cMaxs[3] = { 81, 81, 272 };		// exactly on it
+	CHECK( CoopMove_UnstickFrom( CoopMove_BoxDepth( pMins, pMaxs, cMins, cMaxs ) ) );
+	CHECK( CoopMove_UnstickNudge( CoopMove_BoxDepth( pMins, pMaxs, cMins, cMaxs ) ) );	// it steps up off him
+	const float dMins[3] = { -81, -81, 40.125f }, dMaxs[3] = { 81, 81, 272 };	// at rest on him
+	CHECK( !CoopMove_UnstickFrom( CoopMove_BoxDepth( pMins, pMaxs, dMins, dMaxs ) ) );
+}
+COOP_TEST( unstick_steps_out_of_a_hair ) {
+	CHECK( !CoopMove_UnstickNudge( -0.125f ) );					// at rest beside it: nothing to do
+	CHECK( CoopMove_UnstickNudge( 0.3f ) );						// Jan 0.3 inside the AT-ST's side
+	CHECK( CoopMove_UnstickNudge( COOP_UNSTICK_NUDGE ) );
+	CHECK( !CoopMove_UnstickNudge( 34 ) );							// well inside: opened, walked out of
+}
