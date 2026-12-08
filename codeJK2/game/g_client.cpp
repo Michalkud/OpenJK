@@ -727,27 +727,10 @@ void Player_RestoreFromPrevLevel(gentity_t *ent)
 			 // as a revive would make it, not dead in the new level waiting for one (valley after artus_topside)
 				client->ps.stats[STAT_HEALTH] = 100;
 				client->ps.stats[STAT_ARMOR] = 0;
-				if ( client->ps.weapon <= WP_NONE || client->ps.weapon >= WP_NUM_WEAPONS
-					|| !( client->ps.stats[STAT_WEAPONS] & ( 1 << client->ps.weapon ) ) )
-				{// the dead put their weapon away (weapon 0): one in hand again, a gun before the saber (Jan has none)
-					static const int prefer[] = { WP_BLASTER, WP_BRYAR_PISTOL, WP_SABER };
-					client->ps.weapon = WP_NONE;
-					for ( size_t i = 0; i < ARRAY_LEN( prefer ) && client->ps.weapon == WP_NONE; i++ )
-					{
-						if ( client->ps.stats[STAT_WEAPONS] & ( 1 << prefer[i] ) )
-						{
-							client->ps.weapon = prefer[i];
-						}
-					}
-					for ( int w = WP_NONE + 1; w < WP_NUM_WEAPONS && client->ps.weapon == WP_NONE; w++ )
-					{
-						if ( client->ps.stats[STAT_WEAPONS] & ( 1 << w ) )
-						{
-							client->ps.weapon = w;
-						}
-					}
-					client->ps.weaponstate = WEAPON_READY;
-				}
+			}
+			if ( g_coopMode != COOP_MODE_SOLO )
+			{//coop: a weapon in hand, whatever the state carried (a player dead or revived during the change holds none)
+				G_CoopHoldWeapon( client );
 			}
 			ent->health = client->ps.stats[STAT_HEALTH];
 
