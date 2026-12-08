@@ -2481,8 +2481,25 @@ static qboolean Bot_StraightSteer( gentity_t *self, qboolean onGround, vec3_t mo
 	if ( verdict != COOP_STRAIGHT_GO && verdict != COOP_STRAIGHT_WAIT && verdict != COOP_STRAIGHT_REACHED ) {
 		botStraight.active = qfalse;
 		bot.goalStatus = BOT_GOAL_STUCK;
-		Bot_Event( "straight failed (%s, %s, at %.0f %.0f %.0f)", CoopMove_StraightWords( verdict ),
-			CoopMove_StraightModeWord( botStraight.mode ), self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] );
+		// where along the leg it gave up, for the walk map: how far along the line (takeoff to landing) of how long, and
+		// for a stall what kind: held at the takeoff (something in the line the walk map does not see: a brush the box
+		// only touches, an entity), or a drop whose point the floor goes on under (the hole is beside it)
+		vec3_t along;
+		VectorSubtract( botStraight.target, botStraight.start, along );
+		along[2] = 0;
+		const float len = VectorNormalize( along );
+		const float went = ( self->currentOrigin[0] - botStraight.start[0] ) * along[0] + ( self->currentOrigin[1] - botStraight.start[1] ) * along[1];
+		const char *kind = "";
+		if ( verdict == COOP_STRAIGHT_STALLED ) {
+			if ( botStraight.mode == COOP_STRAIGHT_MODE_DROP && onGround && dz > COOP_STRAIGHT_REACH_Z && went >= len - 2 ) {
+				kind = ", the floor goes on under the drop point";
+			} else if ( went < 16 && !botStraight.lastJump ) {
+				kind = ", held within 16 of the takeoff";
+			}
+		}
+		Bot_Event( "straight failed (%s, %s, at %.0f %.0f %.0f, %.0f along the line of %.0f%s)", CoopMove_StraightWords( verdict ),
+			CoopMove_StraightModeWord( botStraight.mode ), self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], went, len,
+			kind );
 		return qfalse;
 	}
 	if ( botStraight.mode == COOP_STRAIGHT_MODE_CROUCH ) {
