@@ -252,3 +252,76 @@ COOP_TEST( unstick_steps_out_of_a_hair ) {
 	CHECK( CoopMove_UnstickNudge( COOP_UNSTICK_NUDGE ) );
 	CHECK( !CoopMove_UnstickNudge( 34 ) );							// well inside: opened, walked out of
 }
+
+// ---- riding lifts
+COOP_TEST( move_ride_yield_never_both_wait ) {
+	// every case the two can be in, seen from both sides: never both wait (the host's partner is the guest and back)
+	for ( int hostAboard = 0; hostAboard < 2; hostAboard++ ) {
+		for ( int guestAboard = 0; guestAboard < 2; guestAboard++ ) {
+			for ( int hostAt = 0; hostAt < 2; hostAt++ ) {
+				for ( int guestAt = 0; guestAt < 2; guestAt++ ) {
+					for ( int ms = 0; ms <= COOP_RIDE_AT_LIFT_MS; ms += COOP_RIDE_AT_LIFT_MS ) {
+						const int host = CoopMove_RideYield( 1, hostAboard, guestAboard, guestAt && !guestAboard, ms );
+						const int guest = CoopMove_RideYield( 0, guestAboard, hostAboard, hostAt && !hostAboard, ms );
+						CHECK( !( host && guest ) );
+					}
+				}
+			}
+		}
+	}
+}
+COOP_TEST( move_ride_yield_host_first ) {
+	// both on the lift (kejim_base's cell elevator: both dropped onto it): the host rides, the guest gets off
+	CHECK_EQ( CoopMove_RideYield( 1, 1, 1, 0, 0 ), 0 );
+	CHECK_EQ( CoopMove_RideYield( 0, 1, 1, 0, 0 ), 1 );
+	// the guest got on first: the host waits for its trip
+	CHECK_EQ( CoopMove_RideYield( 1, 0, 1, 0, 0 ), 1 );
+	CHECK_EQ( CoopMove_RideYield( 0, 1, 0, 1, 0 ), 0 );
+	// the host stands at the lift, about to get on: the guest leaves it the lift, for a while only
+	CHECK_EQ( CoopMove_RideYield( 0, 0, 0, 1, 1000 ), 1 );
+	CHECK_EQ( CoopMove_RideYield( 0, 0, 0, 1, COOP_RIDE_AT_LIFT_MS ), 0 );
+	// nobody about: nobody waits
+	CHECK_EQ( CoopMove_RideYield( 1, 0, 0, 0, 0 ), 0 );
+	CHECK_EQ( CoopMove_RideYield( 0, 0, 0, 0, 0 ), 0 );
+}
+COOP_TEST( move_ride_press_spot_walk_in_strip_from_the_lift ) {
+	// kejim_base cell elevator 396 (x -514..-382, y -802..-702, top -126) and its walk-in trigger 398 in front of it
+	const float lmin[2] = { -514, -802 }, lmax[2] = { -382, -702 };
+	const float tmin[3] = { -514, -698, -130 }, tmax[3] = { -382, -678, -62 };
+	const float mid[2] = { -448, -752 };
+	float out[2];
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, -126, 1, mid, out ), 1 );
+	CHECK( std::fabs( out[0] - -448 ) < 0.01f );
+	CHECK( out[1] <= lmax[1] - COOP_RIDE_ON_EDGE );						// on the lift
+	CHECK( out[1] + COOP_RIDE_HALF >= tmin[1] + COOP_RIDE_IN_TRIGGER );	// and in the trigger
+	// beside it, on the floor in front (the lift is up): in the strip, clear of the shaft
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, -128, 0, mid, out ), 1 );
+	CHECK( out[1] - COOP_RIDE_HALF > lmax[1] );
+	CHECK( out[1] - COOP_RIDE_HALF <= tmax[1] - COOP_RIDE_IN_TRIGGER );
+	// the panel 399 up at the top floor is not reached from the bottom
+	const float pmin[3] = { -378, -802, -2 }, pmax[3] = { -326, -766, 106 };
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, pmin, pmax, -126, 1, mid, out ), 0 );
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, pmin, pmax, -128, 0, mid, out ), 0 );
+	// at the top (the lift's top at 2) it is reached from the lift and from the floor beside it
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, pmin, pmax, 2, 1, mid, out ), 1 );
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, pmin, pmax, 2, 0, mid, out ), 1 );
+	CHECK( out[0] - COOP_RIDE_HALF > lmax[0] );
+}
+COOP_TEST( move_ride_press_spot_panel_by_the_lift ) {
+	// bespin_undercity lift1 (x 1854..1986, y -802..-670) and the bottom t219 panel over its west edge
+	const float lmin[2] = { 1854, -802 }, lmax[2] = { 1986, -670 };
+	const float tmin[3] = { 1846, -762, -546 }, tmax[3] = { 1882, -710, -510 };
+	const float mid[2] = { 1920, -736 };
+	float out[2];
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, -576, 1, mid, out ), 1 );
+	CHECK( out[0] >= lmin[0] + COOP_RIDE_ON_EDGE && out[0] - COOP_RIDE_HALF <= tmax[0] - COOP_RIDE_IN_TRIGGER );
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, -576, 0, mid, out ), 1 );
+	CHECK( out[0] + COOP_RIDE_HALF < lmin[0] );
+	// the top panel (z -162..-126) is not at the bottom floor
+	const float topMin[3] = { 1982, -842, -162 }, topMax[3] = { 2018, -790, -126 };
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, topMin, topMax, -576, 1, mid, out ), 0 );
+	// a trigger well away from the lift is not reached from its top
+	const float farMin[3] = { 2100, -762, -546 }, farMax[3] = { 2136, -710, -510 };
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, farMin, farMax, -576, 1, mid, out ), 0 );
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, farMin, farMax, -576, 0, mid, out ), 1 );
+}
