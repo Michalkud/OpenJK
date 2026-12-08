@@ -35,6 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_coop.h"
 #include "../../code/qcommon/sstring.h"
 #include "../code/qcommon/ojk_saved_game_helper.h"
+#include <vector>
 
 extern void OBJ_LoadTacticalInfo(void);
 
@@ -993,27 +994,46 @@ static void ReadGEntities(qboolean qbAutosave)
 static const char *coopP2Cvars[] = { "coop_p2save", "coop_p2ammo", "coop_p2inv", "coop_p2fplvl" };
 #define COOP_P2_CHUNK_FIELD	256
 
+// ...and after it the stand-in's notes of its script moves (g_coop_p2.cpp). A save from before them has the cvars only
 static void G_CoopWriteP2State( void )
 {
-	char buf[ARRAY_LEN( coopP2Cvars )][COOP_P2_CHUNK_FIELD];
-	memset( buf, 0, sizeof( buf ) );
+	const int cvarSize = (int)( ARRAY_LEN( coopP2Cvars ) * COOP_P2_CHUNK_FIELD );
+	std::vector<char> buf( cvarSize + G_CoopNavNotesSize(), 0 );
 	for ( size_t i = 0; i < ARRAY_LEN( coopP2Cvars ); i++ )
 	{
-		gi.Cvar_VariableStringBuffer( coopP2Cvars[i], buf[i], sizeof( buf[i] ) );
+		gi.Cvar_VariableStringBuffer( coopP2Cvars[i], &buf[i * COOP_P2_CHUNK_FIELD], COOP_P2_CHUNK_FIELD );
 	}
+	G_CoopNavNotesWrite( &buf[cvarSize] );
 	ojk::SavedGameHelper saved_game( ::gi.saved_game );
-	saved_game.write_chunk( INT_ID('C','O','P','2'), &buf[0][0], (int)sizeof( buf ) );
+	saved_game.write_chunk( INT_ID('C','O','P','2'), &buf[0], (int)buf.size() );
 }
 
 static void G_CoopReadP2State( void )
 {
-	char buf[ARRAY_LEN( coopP2Cvars )][COOP_P2_CHUNK_FIELD];
+	const int cvarSize = (int)( ARRAY_LEN( coopP2Cvars ) * COOP_P2_CHUNK_FIELD );
 	ojk::SavedGameHelper saved_game( ::gi.saved_game );
-	saved_game.read_chunk( INT_ID('C','O','P','2'), &buf[0][0], (int)sizeof( buf ) );
+	saved_game.read_chunk( INT_ID('C','O','P','2') );
+	const int size = saved_game.get_buffer_size();
+	const char *data = static_cast<const char *>( saved_game.get_buffer_data() );
+	if ( size < cvarSize )
+	{
+		gi.Printf( S_COLOR_RED "COOP: player 2's state in the save is %d bytes, not %d: not read\n", size, cvarSize );
+		return;
+	}
 	for ( size_t i = 0; i < ARRAY_LEN( coopP2Cvars ); i++ )
 	{
-		buf[i][COOP_P2_CHUNK_FIELD - 1] = 0;
-		gi.cvar_set( coopP2Cvars[i], buf[i] );
+		char field[COOP_P2_CHUNK_FIELD];
+		memcpy( field, data + i * COOP_P2_CHUNK_FIELD, COOP_P2_CHUNK_FIELD );
+		field[COOP_P2_CHUNK_FIELD - 1] = 0;
+		gi.cvar_set( coopP2Cvars[i], field );
+	}
+	if ( size == cvarSize + G_CoopNavNotesSize() )
+	{
+		G_CoopNavNotesRead( data + cvarSize );
+	}
+	else
+	{
+		gi.Printf( "COOP: a save without the stand-in's move notes (%d bytes)\n", size );
 	}
 }
 

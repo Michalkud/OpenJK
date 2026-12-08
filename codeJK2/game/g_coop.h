@@ -146,6 +146,9 @@ void		G_CoopAlliesFollow( void );								// G_RunFrame (host): allies follow pla
 gentity_t	*G_CoopStandIn( void );									// host: the NPC of player 2's character, NULL if none
 gentity_t	*G_CoopHiddenStandIn( const char *npcTargetname );		// Touch_Multi (host): a player sets off the hidden companion's trigger
 void		G_CoopNoteScriptNavGoal( const gentity_t *ent, int taskID );	// Q3_Set SET_NAVGOAL: the move a script waits on (-1: none set)
+int			G_CoopNavNotesSize( void );								// the save: those notes (g_savegame.cpp, chunk COP2)
+void		G_CoopNavNotesWrite( void *dst );
+void		G_CoopNavNotesRead( const void *src );
 void		G_CoopStandInRunFrame( void );							// G_RunFrame: hide / show the stand-in, the guest in cutscenes
 // guns, turrets, cameras owned by who uses them (g_coop_act.cpp, design 26)
 void		G_CoopClaimInit( void );
