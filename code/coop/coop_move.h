@@ -143,6 +143,46 @@ int   CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], 
 // 1: a player at p (x y) stands where CoopMove_RidePressSpot looks (in the trigger's box, on or beside the lift). A
 // trigger's brushes may fill only part of its box (kejim_base's coolant elevator: trigger 130 rings the shaft at the
 // top floor, not the lift's top), so the bot tries such points against the brushes themselves.
+// bot_straight: straight at a point off the waypoint graph, with no pit guard (a drop off a ledge too tall for a walk,
+// a run and a jump across a gap, a crouch through a vent). Ends reached (within 24 across, 64 up or down, on the
+// ground) or failed: 3 s without getting 8 nearer, more than 64 below the point, 10 s in all, or the partner in the
+// line for 3 s (the bot does not push the partner off a ledge: it waits).
+#define COOP_STRAIGHT_REACH			24.0f
+#define COOP_STRAIGHT_REACH_Z		64.0f
+#define COOP_STRAIGHT_FALL			64.0f
+#define COOP_STRAIGHT_GAIN			8.0f
+#define COOP_STRAIGHT_STALL_MS		3000
+#define COOP_STRAIGHT_MAX_MS		10000
+#define COOP_STRAIGHT_PARTNER_MS	3000
+#define COOP_STRAIGHT_JUMP_RUN		40.0f	// no edge on the way by then: jump there (onto something higher)
+#define COOP_STRAIGHT_WAY_SIDE		40.0f	// the partner this near the line (two half boxes and 10)
+#define COOP_STRAIGHT_WAY_AHEAD		256.0f	// and at most this far ahead (past the point by 32 at most): where we land too
+typedef struct {
+	int		start;
+	float	best;			// the nearest it has been (3D)
+	int		bestAt;
+	int		waitSince;		// the partner in the line since (0: not)
+} coopStraight_t;
+enum {
+	COOP_STRAIGHT_GO,
+	COOP_STRAIGHT_WAIT,		// the partner in the line: stand
+	COOP_STRAIGHT_REACHED,
+	COOP_STRAIGHT_STALLED,	// 3 s without getting nearer
+	COOP_STRAIGHT_FELL,		// more than 64 below the point
+	COOP_STRAIGHT_TIMEOUT,	// 10 s
+	COOP_STRAIGHT_BLOCKED	// the partner stayed in the line for 3 s
+};
+void  CoopMove_StraightBegin( coopStraight_t *s, int now, float dist );
+// flat: across to the point; dz: our z less the point's; dist: 3D; partnerInWay: CoopMove_StraightInWay (on the
+// ground only: in the air there is no stopping)
+int   CoopMove_StraightStep( coopStraight_t *s, int now, float flat, float dz, float dist, int onGround, int partnerInWay );
+// 1: jump now. edgeAhead: the floor falls away before the next frame (this is the last ground contact); run: how far
+// it has come from where it began
+int   CoopMove_StraightJump( int want, int jumped, int onGround, int edgeAhead, float run );
+// 1: a partner at p stands in the line from `from` to `to` (ahead of us, near it across, at a height on the way)
+int   CoopMove_StraightInWay( const float from[3], const float to[3], const float p[3] );
+const char *CoopMove_StraightWords( int verdict );
+
 // One press of a lift's control (Bot_RidePress) as a small state machine: Begin starts its clock over, so a second
 // press from the same spot taps use again (a press used to keep the first one's clock and gave up at once).
 typedef struct {
