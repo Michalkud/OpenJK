@@ -142,6 +142,21 @@ static struct {
 	int			teleportBit;
 } botWalk;
 
+#define BOT_SWITCH_RETRY_MS		60000
+#define BOT_SWITCH_START		192.0f		// the press starts when the door on the path is this close
+#define BOT_SWITCH_WALK_MS		8000		// to get into the switch's box
+#define BOT_SWITCH_SPOTS		64
+static int		botSwitchFailedAt[MAX_GENTITIES];	// by door (team master): level.time + 1 of a try that left it shut
+static struct {
+	qboolean	active;
+	int			door, trig;
+	int			phase;				// 0 walking into the switch's box, 1 pressing
+	int			since, nextPress, giveUpAt;
+	int			pressMs;			// how long to press before giving up: the trigger's own wait, and 2 s
+	vec3_t		spot, look;
+} botSwitch;
+
+
 static int Bot_BadLink( int from, int to, qboolean add ) {
 	for ( int i = 0; i < botNumBadLinks; i++ ) {
 		if ( botBadLinks[i].from == from && botBadLinks[i].to == to ) {
@@ -248,6 +263,8 @@ void G_CoopBotInit( void ) {
 	botMoveLinksLoaded = qfalse;
 	botWalk.from = -1;
 	memset( botHits, 0, sizeof( botHits ) );
+	memset( &botSwitch, 0, sizeof( botSwitch ) );
+	memset( botSwitchFailedAt, 0, sizeof( botSwitchFailedAt ) );		// level.time starts again on each level
 }
 
 static qboolean Bot_On( void ) {
@@ -292,19 +309,76 @@ static qboolean Bot_HasDoorTrigger( const gentity_t *master, const vec3_t mins, 
 			return qtrue;
 		}
 		// a walk-in trigger next to the door that fires it (G_FindDoorTrigger accepts any trigger targeting it); a
-		// use-button one only where a player pressed against the door stands in it (not a switch beside the door)
+		// use-button one is a switch (Bot_FindDoorSwitch), never a walk-in one
 		if ( master->targetname && ( t->contents & CONTENTS_TRIGGER )
 			&& ( !Q_stricmp( t->classname, "trigger_multiple" ) || !Q_stricmp( t->classname, "trigger_once" ) )
-			&& ( ( t->target && !Q_stricmp( t->target, master->targetname ) ) || ( t->target2 && !Q_stricmp( t->target2, master->targetname ) ) ) ) {
-			const int pressedAtDoor = ( t->spawnflags & 4 ) ? CoopDoor_TriggerAtDoorFace( mins, maxs, t->absmin, t->absmax ) : 1;
-			if ( CoopDoor_WalkInTrigger( t->spawnflags, ( t->svFlags & SVF_INACTIVE ) ? 1 : 0, Bot_BoxGap( t->absmin, t->absmax, mins, maxs ), pressedAtDoor ) ) {
-				return qtrue;
-			}
+			&& ( ( t->target && !Q_stricmp( t->target, master->targetname ) ) || ( t->target2 && !Q_stricmp( t->target2, master->targetname ) ) )
+			&& CoopDoor_WalkInTrigger( t->spawnflags, ( t->svFlags & SVF_INACTIVE ) ? 1 : 0, Bot_BoxGap( t->absmin, t->absmax, mins, maxs ) ) ) {
+			return qtrue;
 		}
 	}
 	// the rule SP_func_door spawns the trigger by (a replica may not have spawned its own)
 	return (qboolean)( ( master->spawnflags & COOP_MOVER_LOCKED ) || !( master->targetname || master->health
 		|| ( master->spawnflags & ( COOP_MOVER_PLAYER_USE | COOP_MOVER_FORCE_ACTIVATE ) ) ) );
+}
+
+// ---------------------------------------------------------------- door switches
+// A door only something elsewhere opens, with a use switch by it (CoopDoor_PickSwitch): the bot walks into the
+// switch's box, faces it, presses use and goes on once the door moves. A try that leaves the door shut is not made
+// again for a minute: the door is then fired-only as before.
+// the trigger (or ENTITYNUM_NONE) whose use press fires the door: targets it (target or target2), or a
+// target_relay that does
+static int Bot_FindDoorSwitch( const gentity_t *master, const vec3_t mins, const vec3_t maxs ) {
+	if ( !master->targetname || !master->targetname[0] ) {
+		return ENTITYNUM_NONE;
+	}
+	static coopDoorSwitch_t cand[32];
+	static int candNum[32];
+	int n = 0;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities && n < 32; i++ ) {
+		const gentity_t *t = &g_entities[i];
+		if ( !t->inuse || !t->classname || ( Q_stricmp( t->classname, "trigger_multiple" ) && Q_stricmp( t->classname, "trigger_once" ) )
+			|| !( t->spawnflags & 4 ) ) {
+			continue;
+		}
+		if ( t->NPC_targetname && t->NPC_targetname[0] && !( t->spawnflags & 1 ) ) {
+			continue;			// fires for one NPC only
+		}
+		int direct = 0, relay = 0;
+		const char *names[2] = { t->target, t->target2 };
+		for ( int k = 0; k < 2; k++ ) {
+			if ( !names[k] || !names[k][0] ) {
+				continue;
+			}
+			if ( !Q_stricmp( names[k], master->targetname ) ) {
+				direct = 1;
+				continue;
+			}
+			for ( gentity_t *r = G_Find( NULL, FOFS( targetname ), names[k] ); r; r = G_Find( r, FOFS( targetname ), names[k] ) ) {
+				if ( r->classname && !Q_stricmp( r->classname, "target_relay" ) && r->target && !Q_stricmp( r->target, master->targetname ) ) {
+					relay = 1;
+				}
+			}
+		}
+		if ( !direct && !relay ) {
+			continue;
+		}
+		VectorCopy( t->absmin, cand[n].mins );
+		VectorCopy( t->absmax, cand[n].maxs );
+		cand[n].spawnflags = t->spawnflags;
+		cand[n].inactive = ( ( t->svFlags & SVF_INACTIVE ) || !( t->contents & CONTENTS_TRIGGER )
+			|| ( ( t->spawnflags & 2 ) && VectorLength( t->movedir ) < 0.5f ) ) ? 1 : 0;	// FACING with no angle: never fires
+		cand[n].viaRelay = direct ? 0 : 1;
+		candNum[n] = i;
+		n++;
+	}
+	const int pick = CoopDoor_PickSwitch( mins, maxs, cand, n );
+	return pick >= 0 ? candNum[pick] : ENTITYNUM_NONE;
+}
+
+static qboolean Bot_SwitchMayTry( int door ) {
+	return (qboolean)( !botSwitchFailedAt[door] || level.time - ( botSwitchFailedAt[door] - 1 ) >= BOT_SWITCH_RETRY_MS
+		|| level.time < botSwitchFailedAt[door] - 1 );
 }
 
 static void Bot_ScanDoors( gentity_t *self ) {
@@ -332,6 +406,12 @@ static void Bot_ScanDoors( gentity_t *self ) {
 		botDoors[botNumDoors].num = i;
 		botDoors[botNumDoors].moverState = in.moverState;
 		botDoors[botNumDoors].verdict = CoopDoor_Verdict( &in );
+		if ( botDoors[botNumDoors].verdict == COOP_DOOR_FIRED_ONLY
+			&& ( ( botSwitch.active && botSwitch.door == i ) || ( Bot_SwitchMayTry( i )
+				&& Bot_FindDoorSwitch( ent, botDoors[botNumDoors].mins, botDoors[botNumDoors].maxs ) != ENTITYNUM_NONE ) ) ) {
+			in.hasSwitch = 1;
+			botDoors[botNumDoors].verdict = CoopDoor_Verdict( &in );
+		}
 		botNumDoors++;
 	}
 }
@@ -380,14 +460,15 @@ static int Bot_DoorOnLink( const vec3_t a, const vec3_t b ) {
 	return found;
 }
 
-static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t to ) {
+// mask: what stops the walk (MASK_PLAYERSOLID; without CONTENTS_BODY a player or NPC standing there does not)
+static qboolean Bot_ClearWalkMask( gentity_t *self, const vec3_t from, const vec3_t to, int mask ) {
 	trace_t tr;
 	vec3_t mins, a, b;
 	VectorCopy( playerMins, mins );
 	mins[2] += 18;		// steps
 	VectorCopy( from, a );
 	VectorCopy( to, b );
-	gi.trace( &tr, a, mins, playerMaxs, b, self->s.number, MASK_PLAYERSOLID, G2_NOCOLLIDE, 0 );
+	gi.trace( &tr, a, mins, playerMaxs, b, self->s.number, mask, G2_NOCOLLIDE, 0 );
 	if ( tr.fraction < 0.98f || tr.startsolid ) {
 		return qfalse;
 	}
@@ -410,6 +491,10 @@ static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t 
 		}
 	}
 	return qtrue;
+}
+
+static qboolean Bot_ClearWalk( gentity_t *self, const vec3_t from, const vec3_t to ) {
+	return Bot_ClearWalkMask( self, from, to, MASK_PLAYERSOLID );
 }
 
 // ---------------------------------------------------------------- the pit guard
@@ -524,16 +609,22 @@ static qboolean Bot_LandsInPit( gentity_t *self, const vec3_t vel, float fromZ )
 // func_usables: a stray press while passing turned one and the code was wrong.
 static qboolean Bot_UseOk( const gentity_t *ent ) {
 	const qboolean isDoor = (qboolean)( ent->classname && !Q_stricmp( ent->classname, "func_door" ) );
-	const qboolean hasTarget = (qboolean)( ent->target && ent->target[0] );
+	const char *names[2] = { ent->target, ent->target2 };		// both fire on a use (G_UseTargets, trigger_cleared_fire)
+	const qboolean hasTarget = (qboolean)( ( names[0] && names[0][0] ) || ( names[1] && names[1][0] ) );
 	const qboolean hasScript = (qboolean)( ent->behaviorSet[BSET_USE] && ent->behaviorSet[BSET_USE][0] );
 	qboolean onlyDoors = qfalse;
 	if ( hasTarget ) {
 		onlyDoors = qtrue;
 		qboolean any = qfalse;
-		for ( gentity_t *t = G_Find( NULL, FOFS( targetname ), ent->target ); t; t = G_Find( t, FOFS( targetname ), ent->target ) ) {
-			any = qtrue;
-			if ( !t->classname || Q_stricmp( t->classname, "func_door" ) ) {
-				onlyDoors = qfalse;
+		for ( int k = 0; k < 2; k++ ) {
+			if ( !names[k] || !names[k][0] ) {
+				continue;
+			}
+			for ( gentity_t *t = G_Find( NULL, FOFS( targetname ), names[k] ); t; t = G_Find( t, FOFS( targetname ), names[k] ) ) {
+				any = qtrue;
+				if ( !t->classname || Q_stricmp( t->classname, "func_door" ) ) {
+					onlyDoors = qfalse;
+				}
 			}
 		}
 		onlyDoors = (qboolean)( onlyDoors && any );
@@ -972,6 +1063,7 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 		Bot_DeathSeen( self );			// a goto between the death and our first dead frame: the fall was the old goal's
 	}
 	botRide.active = qfalse;			// a new goal ends any ride
+	botSwitch.active = qfalse;			// and any switch press
 	VectorCopy( point, bot.goal );
 	bot.goalRadius = CoopMove_ArriveRadius( radius );		// the route's own (at least 8; none given: 48)
 	bot.goalStatus = BOT_GOAL_MOVING;
@@ -1901,6 +1993,244 @@ static void Bot_PitHeld( gentity_t *self ) {
 	Bot_Plan( self );
 }
 
+// ---------------------------------------------------------------- pressing a door's switch
+static qboolean Bot_DoorAtClosed( const gentity_t *door ) {
+	return (qboolean)( Distance( door->currentOrigin, ( door->spawnflags & 1 ) ? door->pos2 : door->pos1 ) < 1 );
+}
+
+static void Bot_SwitchEnd( gentity_t *self, qboolean opened, const char *why ) {
+	const gentity_t *door = &g_entities[botSwitch.door];
+	const char *name = door->targetname ? door->targetname : g_entities[botSwitch.trig].target ? g_entities[botSwitch.trig].target : "";
+	botSwitch.active = qfalse;
+	if ( opened ) {
+		Bot_Event( "door %d %s: its switch %s it after %d ms", botSwitch.door, name, why, level.time - botSwitch.since );
+	} else {
+		botSwitchFailedAt[botSwitch.door] = level.time + 1;
+		Bot_Event( "door %d %s: %s; its switch is not tried again for a minute", botSwitch.door, name, why );
+	}
+	Bot_Plan( self );						// through the door now, or round it (fired-only or locked again)
+}
+
+// the switch's face: the func_usable in or by the trigger's box (its panel) nearest the spot the bot presses from,
+// else the box's middle
+static void Bot_SwitchPanel( const gentity_t *t, const vec3_t spot, vec3_t out ) {
+	VectorAdd( t->absmin, t->absmax, out );
+	VectorScale( out, 0.5f, out );
+	float best = 1e12f;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *u = &g_entities[i];
+		if ( !u->inuse || !u->classname || Q_stricmp( u->classname, "func_usable" ) ) {
+			continue;
+		}
+		vec3_t lo, hi, c;
+		VectorSet( lo, t->absmin[0] - 24, t->absmin[1] - 24, t->absmin[2] - 24 );
+		VectorSet( hi, t->absmax[0] + 24, t->absmax[1] + 24, t->absmax[2] + 24 );
+		if ( Bot_BoxGap( u->absmin, u->absmax, lo, hi ) > 0 ) {
+			continue;
+		}
+		VectorAdd( u->absmin, u->absmax, c );
+		VectorScale( c, 0.5f, c );
+		const float d = DistanceSquared( c, spot );
+		if ( d < best ) {
+			best = d;
+			VectorCopy( c, out );
+		}
+	}
+}
+
+// the door on the path's link under way is one with a switch, closed, and close: start the press. qtrue: a press
+// is under way
+static qboolean Bot_SwitchCheck( gentity_t *self ) {
+	if ( botSwitch.active ) {
+		return qtrue;
+	}
+	if ( bot.pathAt >= bot.pathLen || bot.blockDoor != ENTITYNUM_NONE || botRide.active ) {
+		return qfalse;
+	}
+	vec3_t a, b;
+	if ( bot.pathAt > 0 ) {
+		navigator.GetNodePosition( bot.path[bot.pathAt - 1], a );
+	} else {
+		VectorCopy( self->currentOrigin, a );
+	}
+	navigator.GetNodePosition( bot.path[bot.pathAt], b );
+	const int d = Bot_DoorOnLink( a, b );
+	if ( d < 0 || botDoors[d].verdict != COOP_DOOR_SWITCH ) {
+		return qfalse;
+	}
+	if ( Bot_BoxGap( self->absmin, self->absmax, botDoors[d].mins, botDoors[d].maxs ) > BOT_SWITCH_START ) {
+		return qfalse;
+	}
+	gentity_t *door = &g_entities[botDoors[d].num];
+	if ( !Bot_DoorAtClosed( door ) ) {
+		return qfalse;					// on its way already (the partner pressed it)
+	}
+	memset( &botSwitch, 0, sizeof( botSwitch ) );
+	botSwitch.door = botDoors[d].num;
+	botSwitch.since = level.time;
+	botSwitch.trig = Bot_FindDoorSwitch( door, botDoors[d].mins, botDoors[d].maxs );
+	if ( botSwitch.trig == ENTITYNUM_NONE ) {
+		return qfalse;
+	}
+	const gentity_t *t = &g_entities[botSwitch.trig];
+	// where to stand: inside its box, nearest first, where a player fits on a floor and walks to from here
+	static float spots[BOT_SWITCH_SPOTS][3];
+	const int n = CoopDoor_PressSpots( t->absmin, t->absmax, self->currentOrigin, spots, BOT_SWITCH_SPOTS );
+	// first a spot the partner does not stand on; else one it does (it is pressing the switch: wait by it)
+	qboolean found = qfalse;
+	for ( int pass = 0; pass < 2 && !found; pass++ ) {
+		for ( int i = 0; i < n && !found; i++ ) {
+			vec3_t p;
+			float floorZ;
+			VectorCopy( spots[i], p );
+			if ( !Bot_FloorUnder( self, p, &floorZ ) || p[2] + playerMins[2] - floorZ > 40 ) {
+				continue;
+			}
+			p[2] = floorZ - playerMins[2] + 1;
+			vec3_t pMins, pMaxs;
+			VectorAdd( p, playerMins, pMins );
+			VectorAdd( p, playerMaxs, pMaxs );
+			if ( !gi.EntityContact( pMins, pMaxs, t ) ) {
+				continue;				// the trigger's brushes (not only its box) do not take in a player there
+			}
+			const gentity_t *partner = G_PlayerNum( 1 );
+			if ( !pass && partner && partner->inuse && partner->health > 0 && Bot_BoxGap( partner->absmin, partner->absmax, pMins, pMaxs ) < 2 ) {
+				continue;				// the partner stands there (pressing it too): another spot
+			}
+			// a press there also fires every other use trigger the spot is in: none the bot may not press by itself
+			// (Bot_UseOk: kejim_post's code wheels); a sound-only one (cairn_bay t541, "door locked") is fine
+			gentity_t *touch[64];
+			const int nt = gi.EntitiesInBox( pMins, pMaxs, touch, 64 );
+			qboolean stray = qfalse;
+			for ( int k = 0; k < nt && !stray; k++ ) {
+				const gentity_t *o = touch[k];
+				if ( o != t && o->classname && ( o->spawnflags & 4 ) && ( o->contents & CONTENTS_TRIGGER ) && !( o->svFlags & SVF_INACTIVE )
+					&& ( !Q_stricmp( o->classname, "trigger_multiple" ) || !Q_stricmp( o->classname, "trigger_once" ) )
+					&& !( o->target && t->target && !Q_stricmp( o->target, t->target ) )		// the same switch's other half
+					&& gi.EntityContact( pMins, pMaxs, o ) && !Bot_UseOk( o ) ) {
+					stray = qtrue;
+				}
+			}
+			if ( stray ) {
+				continue;
+			}
+			// the partner or someone else standing there, or on the way, moves: only the level's own solids count
+			const int mask = MASK_PLAYERSOLID & ~CONTENTS_BODY;
+			trace_t tr;
+			gi.trace( &tr, p, playerMins, playerMaxs, p, self->s.number, mask, G2_NOCOLLIDE, 0 );
+			if ( tr.startsolid || tr.allsolid || !Bot_ClearWalkMask( self, self->currentOrigin, p, mask ) ) {
+				continue;
+			}
+			VectorCopy( p, botSwitch.spot );
+			found = qtrue;
+		}
+	}
+	if ( !found && gi.EntityContact( self->absmin, self->absmax, t ) ) {
+		VectorCopy( self->currentOrigin, botSwitch.spot );		// in it already
+		found = qtrue;
+	}
+	botSwitch.active = qtrue;
+	botSwitch.phase = 0;
+	if ( !found ) {
+		Bot_SwitchEnd( self, qfalse, va( "no spot in its switch (trigger %d) a walk from %.0f %.0f %.0f reaches",
+			botSwitch.trig, self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] ) );
+		return qfalse;
+	}
+	Bot_SwitchPanel( t, botSwitch.spot, botSwitch.look );
+	const float wait = t->wait > 0 ? t->wait * 1000 : 0;
+	botSwitch.pressMs = (int)( wait + 2000 < 3000 ? 3000 : wait + 2000 > 12000 ? 12000 : wait + 2000 );
+	Bot_Event( "door %d %s: pressing its switch at %.0f %.0f %.0f (trigger %d %s)", botSwitch.door,
+		door->targetname ? door->targetname : "", botSwitch.spot[0], botSwitch.spot[1], botSwitch.spot[2], botSwitch.trig,
+		t->targetname ? t->targetname : "-" );
+	return qtrue;
+}
+
+// one frame of the press; qtrue: it steers this frame (moveDir, moving set)
+static qboolean Bot_SwitchStep( gentity_t *self, vec3_t moveDir, qboolean *moving ) {
+	if ( !botSwitch.active ) {
+		return qfalse;
+	}
+	const gentity_t *door = &g_entities[botSwitch.door];
+	const gentity_t *t = &g_entities[botSwitch.trig];
+	if ( !door->inuse ) {
+		botSwitch.active = qfalse;
+		return qfalse;
+	}
+	if ( !Bot_DoorAtClosed( door ) ) {
+		Bot_SwitchEnd( self, qtrue, "opened" );
+		return qfalse;
+	}
+	bot.stallSince = bot.progressTime = level.time;		// walking to a switch and pressing it is not being stuck
+	VectorCopy( self->currentOrigin, bot.progressFrom );
+	if ( botSwitch.phase == 0 ) {
+		// in the trigger as the game sees it (G_TouchTriggers), and a few units into it or at the spot
+		vec3_t inMins, inMaxs;
+		VectorSet( inMins, self->absmin[0] + 4, self->absmin[1] + 4, self->absmin[2] );
+		VectorSet( inMaxs, self->absmax[0] - 4, self->absmax[1] - 4, self->absmax[2] );
+		const qboolean inside = (qboolean)( gi.EntityContact( inMins, inMaxs, t )
+			|| ( DistanceHorizontalSquared( self->currentOrigin, botSwitch.spot ) < 8 * 8 && gi.EntityContact( self->absmin, self->absmax, t ) ) );
+		const gentity_t *partner = G_PlayerNum( 1 );
+		const qboolean partnerIn = (qboolean)( partner && partner->inuse && partner->health > 0
+			&& gi.EntityContact( partner->absmin, partner->absmax, t ) );
+		if ( inside ) {
+			botSwitch.phase = 1;
+			if ( !botSwitch.giveUpAt ) {
+				botSwitch.giveUpAt = level.time + botSwitch.pressMs;		// (kept if pushed out and back in)
+			}
+			botSwitch.nextPress = level.time + 300;		// turned to it first
+		} else if ( partnerIn && level.time - botSwitch.since < BOT_SWITCH_WALK_MS + botSwitch.pressMs ) {
+			*moving = qfalse;							// the partner is at the switch: its press opens the door
+			return qtrue;
+		} else if ( level.time - botSwitch.since > BOT_SWITCH_WALK_MS + ( botSwitch.giveUpAt ? botSwitch.pressMs : 0 ) ) {
+			Bot_SwitchEnd( self, qfalse, "could not walk into its switch" );
+			return qfalse;
+		} else {
+			VectorSubtract( botSwitch.spot, self->currentOrigin, moveDir );
+			moveDir[2] = 0;
+			VectorNormalize( moveDir );
+			*moving = qtrue;
+			VectorCopy( moveDir, bot.steerDir );
+			bot.pathPit = qfalse;
+			if ( self->client->ps.groundEntityNum != ENTITYNUM_NONE ) {
+				vec3_t way[1];
+				VectorCopy( botSwitch.spot, way[0] );
+				bot.pathPit = Bot_PitAlong( self, way, 1 );
+			}
+			return qtrue;
+		}
+	}
+	// pressing: face it, use every second (a multiple trigger waits out its own `wait`) until the door goes
+	if ( !gi.EntityContact( self->absmin, self->absmax, t ) ) {
+		botSwitch.phase = 0;							// pushed out of it (the partner): walk back in
+		return Bot_SwitchStep( self, moveDir, moving );
+	}
+	*moving = qfalse;
+	bot.faceMoveUntil = level.time + 200;
+	if ( level.time >= botSwitch.nextPress ) {
+		botSwitch.nextPress = level.time + 1000;
+		bot.tapButtons[3] = BUTTON_USE;
+		bot.tapUntil[3] = level.time + 300;
+	}
+	if ( level.time > botSwitch.giveUpAt ) {
+		Bot_SwitchEnd( self, qfalse, va( "pressing its switch did not open it (at %.0f %.0f %.0f, in its trigger %d, "
+			"trigger waits %d ms more, door state %d)", self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2],
+			gi.EntityContact( self->absmin, self->absmax, t ) ? 1 : 0, t->nextthink > level.time ? t->nextthink - level.time : 0,
+			door->moverState ) );
+		return qfalse;
+	}
+	return qtrue;
+}
+
+// where the bot looks while pressing: a FACING trigger along its direction, else at the panel
+static void Bot_SwitchLook( const vec3_t eye, vec3_t out ) {
+	const gentity_t *t = &g_entities[botSwitch.trig];
+	if ( ( t->spawnflags & 2 ) && VectorLength( t->movedir ) > 0.5f ) {
+		VectorMA( eye, 64, t->movedir, out );
+	} else {
+		VectorCopy( botSwitch.look, out );
+	}
+}
+
 static void Bot_Think( void ) {
 	gentity_t *self = &g_entities[0];
 	gclient_t *client = self->client;
@@ -1924,6 +2254,7 @@ static void Bot_Think( void ) {
 		}
 		bot.stallSince = bot.progressTime = level.time;
 	} else if ( self->health <= 0 ) {
+		botSwitch.active = qfalse;
 		if ( !bot.deadSeen ) {
 			Bot_DeathSeen( self );
 		}
@@ -2004,6 +2335,14 @@ static void Bot_Think( void ) {
 			} else if ( holdGround ) {
 				bot.stallSince = bot.progressTime = level.time;		// fighting is not being stuck
 				VectorCopy( self->currentOrigin, bot.progressFrom );
+				if ( botSwitch.active ) {
+					botSwitch.since += 50;							// nor does it count against a switch press
+					botSwitch.giveUpAt += botSwitch.phase ? 50 : 0;
+				}
+			} else if ( Bot_SwitchCheck( self ) && Bot_SwitchStep( self, moveDir, &moving ) ) {
+				// walking into a door's switch, or pressing it (Bot_SwitchStep steers)
+			} else if ( bot.goalStatus != BOT_GOAL_MOVING ) {
+				// the switch press ended and its plan stopped the walk (the door stays shut: blocked)
 			} else {
 				vec3_t steer;
 				Bot_SteerPoint( self, steer );
@@ -2163,6 +2502,11 @@ static void Bot_Think( void ) {
 			}
 		} else if ( bot.lookSet && level.time >= bot.faceMoveUntil ) {
 			Bot_AnglesTo( eye, bot.look, angles );
+			aimed = qtrue;
+		} else if ( botSwitch.active && botSwitch.phase == 1 ) {
+			vec3_t at;
+			Bot_SwitchLook( eye, at );
+			Bot_AnglesTo( eye, at, angles );		// at the switch while pressing it
 			aimed = qtrue;
 		} else if ( botRide.active && botRide.hasPanel && !moving
 			&& ( botRide.panelOnLift ? botRide.phase == 2 : botRide.phase == 0 ) ) {
@@ -2380,7 +2724,7 @@ static void Bot_WriteState( void ) {
 			( g_entities[botDoors[d].num].spawnflags & COOP_MOVER_LOCKED ) ? 1 : 0 );
 	}
 	fprintf( f, "],\"doorWords\":[" );
-	for ( int v = COOP_DOOR_OPEN; v <= COOP_DOOR_FIRED_ONLY; v++ ) {
+	for ( int v = COOP_DOOR_OPEN; v <= COOP_DOOR_LAST_VERDICT; v++ ) {
 		fprintf( f, "%s", v ? "," : "" );
 		Bot_JsonString( f, CoopDoor_Words( (coopDoorVerdict_t)v ) );
 	}
@@ -2680,6 +3024,7 @@ void G_CoopBotTap_f( void ) {
 // bot_stop: no goal, no look point
 void G_CoopBotStop_f( void ) {
 	bot.goalStatus = BOT_GOAL_NONE;
+	botSwitch.active = qfalse;
 	bot.lookSet = qfalse;
 }
 
