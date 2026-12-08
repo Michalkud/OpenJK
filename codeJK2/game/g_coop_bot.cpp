@@ -744,6 +744,7 @@ static struct {
 	int			press;			// the control being set off this frame, -1: none
 	vec3_t		pressAt;		// where to stand for it
 	int			pressSince;		// standing there since (0: not there)
+	qboolean	pressOnLift;	// set off from the lift's top (a walk-in one: out of it again at once, the lift goes)
 	int			pressUntil;		// after a press: leave the controls alone until then (the lift is on its way)
 	int			comeSince;		// waiting for the lift since it last moved or a control came back on
 	int			partnerAtSince;	// the partner stands at the lift resting at our stop since (0: not)
@@ -1425,6 +1426,14 @@ static void Bot_RideStepOffSpot( gentity_t *self, const gentity_t *m ) {
 
 // the control to set off from here (onLift: standing on the lift's top, else beside it), standing on feet, and where:
 // the switched-on one whose spot is nearest prefer. -1: none (*switchedOff: one is there, but a script switched it off)
+// a player standing at x y (feet on `feet`) meets the trigger's brushes, as G_TouchTriggers tests it. The box is 5
+// narrower each side: Bot_RidePress stops within 4 of the spot
+static qboolean Bot_SpotTouches( const gentity_t *t, float x, float y, float feet ) {
+	const vec3_t mins = { x + playerMins[0] + 5, y + playerMins[1] + 5, feet + 1 };
+	const vec3_t maxs = { x + playerMaxs[0] - 5, y + playerMaxs[1] - 5, feet - playerMins[2] + playerMaxs[2] - 1 };
+	return gi.EntityContact( mins, maxs, t );
+}
+
 static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift, const vec3_t prefer, vec3_t at, qboolean *switchedOff ) {
 	const float lmin[2] = { m->absmin[0] + 1, m->absmin[1] + 1 }, lmax[2] = { m->absmax[0] - 1, m->absmax[1] - 1 };
 	int best = -1;
@@ -1439,6 +1448,31 @@ static int Bot_RidePickControl( const gentity_t *m, float feet, qboolean onLift,
 		float spot[2];
 		if ( !CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, feet, onLift, prefer, spot ) ) {
 			continue;
+		}
+		if ( !Bot_SpotTouches( t, spot[0], spot[1], feet ) ) {
+			// its brushes fill only part of its box (kejim_base's coolant elevator: trigger 130 covers the landing in
+			// front of the lift, not the lift's top): the nearest point of the region, on a grid, that meets them
+			const float grow = COOP_RIDE_HALF - COOP_RIDE_IN_TRIGGER;
+			qboolean found = qfalse;
+			float foundD = 0;
+			for ( float x = tmin[0] - grow; x <= tmax[0] + grow; x += 4 ) {
+				for ( float y = tmin[1] - grow; y <= tmax[1] + grow; y += 4 ) {
+					const float p[2] = { x, y };
+					if ( !CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, feet, onLift, p ) || !Bot_SpotTouches( t, x, y, feet ) ) {
+						continue;
+					}
+					const float d = ( x - prefer[0] ) * ( x - prefer[0] ) + ( y - prefer[1] ) * ( y - prefer[1] );
+					if ( !found || d < foundD ) {
+						found = qtrue;
+						foundD = d;
+						spot[0] = x;
+						spot[1] = y;
+					}
+				}
+			}
+			if ( !found ) {
+				continue;
+			}
 		}
 		if ( t->svFlags & SVF_INACTIVE ) {
 			*switchedOff = qtrue;
@@ -1470,12 +1504,20 @@ static qboolean Bot_RidePress( gentity_t *self, vec3_t out ) {
 		botRide.pressSince = level.time;
 	}
 	const gentity_t *t = &g_entities[c->num];
-	if ( !c->use && ( ( t->svFlags & SVF_INACTIVE ) || level.time - botRide.pressSince > 1500 + t->delay ) ) {
+	if ( !c->use && ( ( t->svFlags & SVF_INACTIVE )
+		|| level.time - botRide.pressSince > ( botRide.pressOnLift ? 400 : 1500 + t->delay ) ) ) {
 		// a walk-in trigger went off (its script switched it off), or had its chance: out of it again. Standing on in it
 		// sets the script off again and again, and each new run starts the lift's trip over: kejim_base's cell elevator
-		// stayed up while the guest waited in its walk-in trigger (it comes back on 2 s into the 8 s trip)
+		// stayed up while the guest waited in its walk-in trigger (it comes back on 2 s into the 8 s trip). On the lift
+		// we stand at its edge for it (the coolant elevator's trigger 130 is the landing in front of it): back to the
+		// middle before the lift goes (130 sets it off 1 s after the touch), and once more if it did not go
 		botRide.press = -1;
-		botRide.pressUntil = level.time + 10000;
+		botRide.pressUntil = level.time + ( botRide.pressOnLift ? 2500 + t->delay : 10000 );
+		return qfalse;
+	}
+	if ( c->use && ( t->svFlags & SVF_INACTIVE ) ) {
+		botRide.press = -1;							// it went: its script switched it off
+		botRide.pressUntil = level.time + 3000;
 		return qfalse;
 	}
 	if ( level.time - botRide.pressSince > 4000 ) {
@@ -1585,16 +1627,19 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 		// (after 6 s: a lift's script mostly brings it back by itself, and a new run started early starts its trip over)
 		if ( !yield && !atStop && !partnerAboard && level.time - botRide.stillSince >= 6000 && level.time >= botRide.pressUntil
 			&& botRide.numControls ) {
-			qboolean switchedOff = qfalse;
-			const int was = botRide.press;
-			botRide.press = Bot_RidePickControl( m, feet, qfalse, self->currentOrigin, botRide.pressAt, &switchedOff );
-			if ( switchedOff ) {
-				botRide.comeSince = level.time;			// its script still runs: it comes when it is done
+			if ( botRide.press < 0 ) {
+				qboolean switchedOff = qfalse;
+				botRide.press = Bot_RidePickControl( m, feet, qfalse, self->currentOrigin, botRide.pressAt, &switchedOff );
+				if ( switchedOff ) {
+					botRide.comeSince = level.time;		// its script still runs: it comes when it is done
+				}
+				if ( botRide.press >= 0 ) {
+					botRide.pressOnLift = qfalse;
+					Bot_Event( "calling the lift %d back with trigger %d from %.0f %.0f", botRide.mover,
+						botRide.control[botRide.press].num, botRide.pressAt[0], botRide.pressAt[1] );
+				}
 			}
 			if ( botRide.press >= 0 ) {
-				if ( was != botRide.press ) {
-					Bot_Event( "calling the lift %d back with trigger %d", botRide.mover, botRide.control[botRide.press].num );
-				}
 				return Bot_RidePress( self, out );
 			}
 		} else if ( botRide.press >= 0 && ( yield || atStop ) ) {
@@ -1660,19 +1705,22 @@ static qboolean Bot_RideSteer( gentity_t *self, vec3_t out ) {
 		// it has not gone: set off its control from its top (a walk-in trigger at its edge, a button on it or by it).
 		// A control a script switched off is the lift's last trip still running: it comes back on
 		if ( moved < 8 && resting && in > 600 && botRide.numControls && level.time >= botRide.pressUntil ) {
-			qboolean switchedOff = qfalse;
-			const int was = botRide.press;
-			botRide.press = Bot_RidePickControl( m, m->absmax[2] - 1, qtrue, top, botRide.pressAt, &switchedOff );
-			if ( botRide.press >= 0 ) {
-				if ( was != botRide.press ) {
-					Bot_Event( "on the lift %d: setting it off with trigger %d (%s)", botRide.mover, botRide.control[botRide.press].num,
-						botRide.control[botRide.press].use ? "use" : "walk in" );
+			if ( botRide.press < 0 ) {
+				qboolean switchedOff = qfalse;
+				botRide.press = Bot_RidePickControl( m, m->absmax[2] - 1, qtrue, top, botRide.pressAt, &switchedOff );
+				if ( botRide.press >= 0 ) {
+					botRide.pressOnLift = qtrue;
+					Bot_Event( "on the lift %d: setting it off with trigger %d (%s) at %.0f %.0f", botRide.mover,
+						botRide.control[botRide.press].num, botRide.control[botRide.press].use ? "use" : "walk in",
+						botRide.pressAt[0], botRide.pressAt[1] );
 				}
+			}
+			if ( botRide.press >= 0 ) {
 				return Bot_RidePress( self, out );
 			}
 		}
-		if ( DistanceHorizontalSquared( self->currentOrigin, top ) > 14 * 14 && Bot_OnMover( self, botRide.mover ) ) {
-			VectorCopy( top, out );				// keep to the middle
+		if ( DistanceHorizontalSquared( self->currentOrigin, top ) > 14 * 14 && meAboard ) {
+			VectorCopy( top, out );				// keep to the middle (from its edge too, where the floor beside holds us)
 			botRide.speed = 60;
 			return qtrue;
 		}

@@ -325,3 +325,20 @@ COOP_TEST( move_ride_press_spot_panel_by_the_lift ) {
 	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, farMin, farMax, -576, 1, mid, out ), 0 );
 	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, farMin, farMax, -576, 0, mid, out ), 1 );
 }
+COOP_TEST( move_ride_spot_ok_matches_press_spot ) {
+	// the point CoopMove_RidePressSpot gives passes CoopMove_RideSpotOk; points off the region do not
+	const float lmin[2] = { -386, -1906 }, lmax[2] = { -270, -1790 };		// kejim_base coolant elevator 388
+	const float tmin[3] = { -470, -1890, 126 }, tmax[3] = { -278, -1698, 258 };	// trigger 130's box at the top floor
+	const float mid[2] = { -328, -1848 }, landing[2] = { -344, -1740 };
+	float out[2];
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, 128, 1, mid, out ), 1 );
+	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, 128, 1, out ), 1 );
+	CHECK_EQ( CoopMove_RidePressSpot( lmin, lmax, tmin, tmax, 128, 0, mid, out ), 1 );
+	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, 128, 0, out ), 1 );
+	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, 128, 0, landing ), 1 );	// the landing in front of the lift
+	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, 128, 1, landing ), 0 );	// is not on the lift
+	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, 128, 0, mid ), 0 );		// the lift's middle is not beside it
+	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, -88, 0, landing ), 0 );	// nor at the bottom floor
+	const float far[2] = { -600, -1740 };
+	CHECK_EQ( CoopMove_RideSpotOk( lmin, lmax, tmin, tmax, 128, 0, far ), 0 );		// out of the trigger's box
+}

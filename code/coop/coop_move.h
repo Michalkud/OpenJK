@@ -140,3 +140,8 @@ int   CoopMove_RideYield( int isHost, int meAboard, int partnerAboard, int partn
 #define COOP_RIDE_OFF_GAP		1.0f
 int   CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], const float trigMins[3], const float trigMaxs[3],
 	float feet, int onLift, const float prefer[2], float out[2] );
+// 1: a player at p (x y) stands where CoopMove_RidePressSpot looks (in the trigger's box, on or beside the lift). A
+// trigger's brushes may fill only part of its box (kejim_base's coolant elevator: trigger 130 rings the shaft at the
+// top floor, not the lift's top), so the bot tries such points against the brushes themselves.
+int   CoopMove_RideSpotOk( const float liftMins[2], const float liftMaxs[2], const float trigMins[3], const float trigMaxs[3],
+	float feet, int onLift, const float p[2] );

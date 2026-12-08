@@ -287,3 +287,26 @@ int CoopMove_RidePressSpot( const float liftMins[2], const float liftMaxs[2], co
 	}
 	return best >= 0;
 }
+
+int CoopMove_RideSpotOk( const float liftMins[2], const float liftMaxs[2], const float trigMins[3], const float trigMaxs[3],
+	float feet, int onLift, const float p[2] ) {
+	if ( trigMins[2] > feet + 64 - COOP_RIDE_IN_TRIGGER || trigMaxs[2] < feet + COOP_RIDE_IN_TRIGGER ) {
+		return 0;
+	}
+	const float grow = COOP_RIDE_HALF - COOP_RIDE_IN_TRIGGER;
+	for ( int i = 0; i < 2; i++ ) {
+		if ( p[i] < trigMins[i] - grow || p[i] > trigMaxs[i] + grow ) {
+			return 0;
+		}
+	}
+	if ( onLift ) {
+		for ( int i = 0; i < 2; i++ ) {
+			if ( p[i] < liftMins[i] + COOP_RIDE_ON_EDGE || p[i] > liftMaxs[i] - COOP_RIDE_ON_EDGE ) {
+				return 0;
+			}
+		}
+		return 1;
+	}
+	const float away = COOP_RIDE_HALF + COOP_RIDE_OFF_GAP;
+	return p[0] <= liftMins[0] - away || p[0] >= liftMaxs[0] + away || p[1] <= liftMins[1] - away || p[1] >= liftMaxs[1] + away;
+}
