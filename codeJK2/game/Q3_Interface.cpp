@@ -577,12 +577,17 @@ void Q3_TaskIDComplete( gentity_t *ent, taskID_t taskType )
 
 		//See if any other tasks have the name number and clear them so we don't complete more than once
 		int	clearTask = ent->taskID[taskType];
+		const qboolean navMove = (qboolean)( ent->taskID[TID_MOVE_NAV] == clearTask );
 		for ( int tid = 0; tid < NUM_TIDS; tid++ )
 		{
 			if ( ent->taskID[tid] == clearTask )
 			{
 				Q3_TaskIDClear( &ent->taskID[tid] );
 			}
+		}
+		if ( navMove )
+		{
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: the script's move is over, the stand-in's note with it
 		}
 
 		//clear it - should be cleared in for loop above
@@ -1936,7 +1941,7 @@ Q3_SetNavGoal
 Sets the navigational goal of an entity
 =============
 */
-static void Q3_SetNavGoal( int entID, const char *name )
+static qboolean Q3_SetNavGoal( int entID, const char *name )	// coop: qtrue = a goal was set
 {
 	gentity_t	*ent  = &g_entities[ entID ];
 	vec3_t		goalPos;
@@ -1944,27 +1949,28 @@ static void Q3_SetNavGoal( int entID, const char *name )
 	if ( !ent->health )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a corpse! \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a non-NPC: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC->tempGoal )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a dead NPC: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC->tempGoal->inuse )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: NPC's (\"%s\") navgoal is freed: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if( Q_stricmp( "null", name) == 0 )
 	{
 		ent->NPC->goalEntity = NULL;
 		Q3_TaskIDComplete( ent, TID_MOVE_NAV );
+		return qfalse;
 	}
 	else
 	{
@@ -1975,7 +1981,7 @@ static void Q3_SetNavGoal( int entID, const char *name )
 			if ( !targ )
 			{
 				Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: can't find NAVGOAL \"%s\"\n", name );
-				return;
+				return qfalse;
 			}
 			else
 			{
@@ -1997,6 +2003,7 @@ static void Q3_SetNavGoal( int entID, const char *name )
 	#endif// _DEBUG
 		}
 	}
+	return qtrue;
 }
 
 //-----------------------------------------------
@@ -6673,6 +6680,7 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		if ( !Q3_SetTeleportDest( entID, vector_data ) )
 		{
 			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: a teleport waits on this task, no navgoal move
 			return;
 		}
 		break;
@@ -6716,8 +6724,11 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		break;
 
 	case SET_NAVGOAL:
-		Q3_SetNavGoal( entID, (char *) data );
-		Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+		{
+			const qboolean set = Q3_SetNavGoal( entID, (char *) data );
+			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, set ? taskID : -1 );	// the hidden stand-in may go straight there
+		}
 		return;	//Don't call it back
 		break;
 
@@ -9318,6 +9329,7 @@ static void Q3_Play( int taskID, int entID, const char *type, const char *name )
 
 			//Save this off for later
 			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: a ROFF waits on this task, no navgoal move
 
 			// Let the ROFF playing start.
 			ent->next_roff_time = level.time;
