@@ -565,7 +565,7 @@ void NPC_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 			}
 			if ( keyTaken )
 			{//remove my key
-				G_CoopKeyTaken( self->message );	//coop: the partner's player holds it too
+				G_CoopKeyTaken( self->message, self );	//coop: the partner's player holds it too, its copy of me lets go of it
 				gi.G2API_SetSurfaceOnOff( &self->ghoul2[self->playerModel], "l_arm_key", 0x00000002 );
 				self->message = NULL;
 				//FIXME: temp pickup sound
