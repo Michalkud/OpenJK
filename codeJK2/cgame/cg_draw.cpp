@@ -662,14 +662,17 @@ static qboolean CG_DrawCustomHealthHud( centity_t *cent )
 		CG_DrawPic( 14, 480 - 50, 94, 32, cgs.media.whiteShader );
 
 		// we just calc the display value from the sum of health and armor
+		// coop: the view entity's slot may have no client this frame (a replica freed or reused): no armor then
+		const gclient_t *viewClient = g_entities[cg.snap->ps.viewEntity].client;
+		const int viewArmor = viewClient ? viewClient->ps.stats[STAT_ARMOR] : 0;
 		if ( g_entities[cg.snap->ps.viewEntity].activator ) // ensure we can look back to the atst_drivable to get the max health
 		{
-			health = ( g_entities[cg.snap->ps.viewEntity].health + g_entities[cg.snap->ps.viewEntity].client->ps.stats[STAT_ARMOR] ) /
+			health = ( g_entities[cg.snap->ps.viewEntity].health + viewArmor ) /
 				(float)(g_entities[cg.snap->ps.viewEntity].max_health + g_entities[cg.snap->ps.viewEntity].activator->max_health );
 		}
 		else
 		{
-			health = ( g_entities[cg.snap->ps.viewEntity].health + g_entities[cg.snap->ps.viewEntity].client->ps.stats[STAT_ARMOR]) /
+			health = ( g_entities[cg.snap->ps.viewEntity].health + viewArmor ) /
 				(float)(g_entities[cg.snap->ps.viewEntity].max_health + 800 ); // hacked max armor since we don't have an activator...should never happen
 		}
 
