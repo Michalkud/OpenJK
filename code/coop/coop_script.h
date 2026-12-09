@@ -12,8 +12,8 @@
 // complete (yavin_trial/enddoor counts two broken pieces: a lost run leaves the exit door shut).
 //
 // Runs are known by script name, and several runners can share a script (bespin_undercity/updraft: four runners,
-// each in its own endless loop). The runner's own script body is therefore never part of the hold: only the
-// entities the run hands commands to.
+// each in its own endless loop). The runner's own script body therefore holds only a new use of that same runner;
+// for the others only the entities the run hands commands to count.
 
 #define COOP_SCRIPT_RUN_MS		30000	// a run older than this holds no new run back (scripts that loop for good)
 #define COOP_SCRIPT_SLOTS		8		// scripts remembered at once (the oldest gives way)
@@ -28,8 +28,9 @@ typedef struct {
 } coopScriptEnt_t;
 
 // 1: the last run of a script, started at runStart on runOwner's sequencer, still works on entity `num` (a non-client
-// one; the caller leaves players and NPCs out: their own behaviour scripts keep them busy), so a new run is held
-int CoopScript_StillWorks( int now, int runStart, int runOwner, int num, const coopScriptEnt_t *e );
+// one; the caller leaves players and NPCs out: their own behaviour scripts keep them busy), so a use of runner `user`
+// is held. The runner's own body holds only a use of that same runner.
+int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int num, const coopScriptEnt_t *e );
 
 // who a script run's affect from `owner` on another entity counts for: the run that gave owner its commands, when
 // owner itself carries out an affect block (an affect inside an affect), else owner

@@ -7,20 +7,24 @@ static int CoopScript_Recent( int now, int since ) {
 	return now >= since && now - since < COOP_SCRIPT_RUN_MS;
 }
 
-int CoopScript_StillWorks( int now, int runStart, int runOwner, int num, const coopScriptEnt_t *e ) {
+int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int num, const coopScriptEnt_t *e ) {
 	if ( !e || !CoopScript_Recent( now, runStart ) ) {
 		return 0;		// no run, an old one, or one from before a level change (level time starts over)
 	}
 	if ( e->idleAtStart && e->taskPending ) {
 		return 1;		// it had nothing to do when the run started and a script waits for it now
 	}
-	// it carries out what this run handed it, and is not done: its affect block waits, or waits for its move. Not the
-	// runner itself: its own script body is no hold (runners sharing a script, each in an endless loop)
-	if ( runOwner >= 0 && num != runOwner && e->runBy == runOwner && e->runAt >= runStart && e->runAt <= now
-		&& ( e->sequenceRuns || e->taskPending ) ) {
-		return 1;
+	if ( runOwner < 0 || e->runBy != runOwner || e->runAt < runStart || e->runAt > now ) {
+		return 0;		// not what this run handed it (another run's, its own script's, or older)
 	}
-	return 0;
+	if ( num != runOwner ) {
+		// it carries out what this run handed it, and is not done: its affect block waits, or waits for its move
+		return e->sequenceRuns || e->taskPending;
+	}
+	// the runner itself, its body not done: holds a use of this same runner only (a second copy would queue behind
+	// it and flush the lift mid-trip once the first ends; the run's first commands, the affect among them, have not
+	// even been carried out in the frame it starts). Other runners of the same script name go on (updraft's four loops)
+	return num == user && e->sequenceRuns;
 }
 
 int CoopScript_AffectRoot( int now, int owner, int ownerRunBy, int ownerRunAt ) {

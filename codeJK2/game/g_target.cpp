@@ -808,10 +808,10 @@ void scriptrunner_run (gentity_t *self)
 // another floor while the lift moves). The new run flushes the old one's commands on the entities it
 // affects, so the old one never ends (the lift buttons it hid stay hidden). A script runs once at a time:
 // it still runs while an entity that had nothing to do when it started (no NPC) has a task a script waits for,
-// and while an entity (not the runner) carries out what the run handed it (coop_script.h): kejim_base's cell
-// elevator script ends 2 s into the lift's trip and switches its walk-in trigger back on, so a player waiting in it
-// set the script off every 4 s and the FLUSH of each new run dropped the lift's 'wait 4000; move down': it never
-// came back. A use held back is not lost: it waits on its runner and fires once the hold is over (G_CoopScriptFrame),
+// and while an entity carries out what the run handed it, or (for a use of the same runner) the runner's own run
+// is not done (coop_script.h): kejim_base's cell elevator script ends 2 s into the lift's trip and switches its
+// walk-in trigger back on, so a player waiting in it set the script off every 4 s and the FLUSH of each new run
+// dropped the lift's 'wait 4000; move down': it never came back. A use held back is not lost: it waits on its runner and fires once the hold is over (G_CoopScriptFrame),
 // as both runs complete in single player (yavin_trial/enddoor counts two broken pieces to open the exit door).
 static coopScriptSlot_t	coopScriptRuns[COOP_SCRIPT_SLOTS];
 static byte				coopScriptIdle[COOP_SCRIPT_SLOTS][MAX_GENTITIES / 8];	// no task pending at the run's start
@@ -881,8 +881,9 @@ static int G_CoopScriptHeldBy( const gentity_t *self, const char **why ) {
 		s.sequenceRuns = e->taskManager->IsRunning() ? 1 : 0;
 		s.runBy = coopScriptRunBy[i] - 1;
 		s.runAt = coopScriptRunAt[i];
-		if ( CoopScript_StillWorks( level.time, coopScriptRuns[slot].time, coopScriptRuns[slot].owner, i, &s ) ) {
-			*why = s.idleAtStart && s.taskPending ? "" : s.sequenceRuns ? ": still carries out the block the run gave it" : ": its move for the run";
+		if ( CoopScript_StillWorks( level.time, coopScriptRuns[slot].time, coopScriptRuns[slot].owner, self->s.number, i, &s ) ) {
+			*why = s.idleAtStart && s.taskPending ? "" : i == self->s.number ? ": its own run is not done"
+				: s.sequenceRuns ? ": still carries out the block the run gave it" : ": its move for the run";
 			return i;
 		}
 	}
