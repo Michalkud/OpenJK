@@ -4720,6 +4720,7 @@ static void Q3_SetCinematicSkipScript( char *scriptname )
 	{
 		Q_strncpyz(cinematicSkipScript,scriptname,sizeof(cinematicSkipScript));
 	}
+	G_CoopSkipScriptNamed( cinematicSkipScript );	// coop: a skip that began before this runs it (coop_skip.h)
 
 }
 

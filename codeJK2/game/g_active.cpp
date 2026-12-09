@@ -1839,12 +1839,14 @@ void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd )
 // yes...   so stop skipping...
 void G_StopCinematicSkip( void )
 {
+	G_CoopSkipEnd();
 	gi.cvar_set("skippingCinematic", "0");
 	gi.cvar_set("timescale", "1");
 }
 
 void G_StartCinematicSkip( void )
 {
+	G_CoopSkipBegin( (qboolean)( cinematicSkipScript[0] != 0 ) );	// coop: a script named later still runs
 
 	if (cinematicSkipScript[0])
 	{
@@ -2114,6 +2116,7 @@ extern cvar_t	*g_skippingcin;
 		{
 			if ( g_skippingcin->integer )
 			{//We're skipping the cinematic and it's over now
+				G_CoopSkipEnd();
 				gi.cvar_set("timescale", "1");
 				gi.cvar_set("skippingCinematic", "0");
 			}

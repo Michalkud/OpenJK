@@ -174,6 +174,11 @@ void		G_CoopScriptAffect( int owner, int target );			// CSequencer::CheckAffect:
 void		G_CoopScriptRunOn( int ent );							// ICARUS_RunScript: a script of its own on ent
 void		G_CoopScriptUpdated( int ent );							// CTaskManager::Update: ent carried out its new script's first commands
 void		G_CoopScriptFrame( void );								// G_RunFrame (host): held uses of script runners fire once free
+// a cutscene skip that began before the cutscene named its skip script (g_coop_cam.cpp, coop_skip.h)
+void		G_CoopSkipBegin( qboolean hasScript );					// G_StartCinematicSkip
+void		G_CoopSkipEnd( void );									// G_StopCinematicSkip, ClientThink when the camera is off
+void		G_CoopSkipScriptNamed( const char *script );			// Q3_SetCinematicSkipScript
+void		G_CoopSkipFrame( void );								// G_RunFrame (host): run a skip script named after the skip began
 void		G_CoopCenterPrint( const char *text );					// local only: coop messages (Czech, no diacritics: the fonts lack them)
 void		G_CoopNpcInfo_f( void );								// console: coop_npcinfo
 void		G_CoopDropPuppet_f( void );								// console: coop_droppuppet (testing)
