@@ -132,6 +132,21 @@ int G_CoopPortalCount( int entNum ) {
 	return ( entNum >= 0 && entNum < MAX_GENTITIES ) ? g_coopPortal[entNum] : 0;
 }
 
+// A full save keeps the engine's areaportal reference counts (CM_WritePortalState) and a load puts them back over
+// the fresh spawn's; the counts here must come back with them. Else a door open in the save kept the spawn's 0 here,
+// its close after the load sent -1, and the guest (which never opened it) closed it below zero: Com_Error.
+int G_CoopPortalsSize( void ) {
+	return (int)sizeof( g_coopPortal );
+}
+
+void G_CoopPortalsWrite( void *dst ) {
+	memcpy( dst, g_coopPortal, sizeof( g_coopPortal ) );
+}
+
+void G_CoopPortalsRead( const void *src ) {
+	memcpy( g_coopPortal, src, sizeof( g_coopPortal ) );
+}
+
 void G_CoopHookImports( void ) {
 	g_coopEngineAdjustAreaPortalState = gi.AdjustAreaPortalState;
 	gi.AdjustAreaPortalState = G_CoopAdjustAreaPortal;
@@ -195,6 +210,12 @@ void G_CoopEntInfo_f( void ) {
 
 void G_CoopSetPortalCount( gentity_t *ent, int count ) {
 	const int n = G_CoopIndex( ent );
+	if ( count < 0 ) {
+		// the partner's count went below zero (an older save, or a close it never matched with an open):
+		// closing further here would drive the engine's area-portal count negative, a Com_Error
+		gi.Printf( "COOP: areaportal of %d asked to go to %d, kept at 0\n", n, count );
+		count = 0;
+	}
 	int diff = count - g_coopPortal[n];
 	if ( diff > COOP_MAX_PORTAL_STEPS || diff < -COOP_MAX_PORTAL_STEPS ) {
 		gi.Printf( "COOP: areaportal of %d off by %d, clamped\n", n, diff );
