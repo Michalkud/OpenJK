@@ -67,6 +67,7 @@ int			Coop_MapGen( void );						// host: running map's generation; guest: genera
 qboolean	Coop_GuestInWorld( void );					// guest: in the host's map, client in game, coop_ready sent
 qboolean	Coop_HostGuestInWorld( void );				// host: the guest confirmed the running map
 void		Coop_SessionMapLoading( void );				// Coop_MapLoadStarting
+qboolean	Coop_SessionCreditsSeen( void );			// host: the end credits ran in this map (Coop_ServerShutdown)
 
 // coop_cs.cpp
 void		CoopCS_MapLoading( void );					// host: the map's configstrings are rebuilt, versions restart

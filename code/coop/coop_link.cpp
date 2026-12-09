@@ -1,4 +1,5 @@
 #include "coop_local.h"
+#include "coop_leave.h"
 
 
 coopLink_t	coop;
@@ -611,4 +612,16 @@ void Coop_Shutdown( void ) {
 		Coop_CloseLink( "quit", qtrue );
 	}
 	NET_IP_Close();
+}
+
+// SV_Shutdown, before the game goes: the host's game stops (end of the game, the menu, an ERR_DROP). The guest's world
+// runs on the host's snapshots, so it is told as on a quit and leaves too (coop_leave.h). The host keeps listening.
+void Coop_ServerShutdown( const char *finalmsg ) {
+	if ( coop.role != COOP_ROLE_HOST || coop.state != COOP_LINK_ACTIVE ) {
+		return;		// the guest's own shutdown, or no partner
+	}
+	const char *reason = CoopLeave_Reason( finalmsg, Coop_SessionCreditsSeen() );
+	if ( reason ) {
+		Coop_CloseLink( reason, qtrue );
+	}
 }
