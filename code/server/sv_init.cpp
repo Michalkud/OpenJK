@@ -467,6 +467,8 @@ void SV_Shutdown( const char *finalmsg ) {
 
 	//Com_Printf( "----- Server Shutdown -----\n" );
 
+	Coop_ServerShutdown( finalmsg );	// coop host: the guest's world stops with ours, it leaves too (coop_leave.h)
+
 	if ( svs.clients && !com_errorEntered ) {
 		SV_FinalMessage( finalmsg );
 	}
