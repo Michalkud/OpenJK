@@ -6,7 +6,10 @@
 #include "../icarus/interface.h"
 #include "../cgame/cg_local.h"
 #include "g_roff.h"
+#include "Q3_Interface.h"
+#include "../../code/coop/coop_skip.h"
 #include <stddef.h>
+#include <string.h>
 
 extern cvar_t	*g_skippingcin;
 
@@ -384,6 +387,43 @@ static void G_CoopCmd_Cam( void ) {
 // ---------------------------------------------------------------- skipping (design 21)
 
 static int g_coopSkipHost, g_coopSkipGuest;
+static coopSkip_t g_coopSkip;		// a skip that began before the cutscene named its skip script (coop_skip.h)
+
+// G_StartCinematicSkip (host): a skip begins; hasScript: the cutscene's skip script is already named
+void G_CoopSkipBegin( qboolean hasScript ) {
+	if ( g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	CoopSkip_Begin( &g_coopSkip, hasScript );
+	if ( !hasScript ) {
+		gi.Printf( "COOP: cutscene skip began before the cutscene named its skip script: fast-forward until it does\n" );
+	}
+}
+
+// G_StopCinematicSkip, and the skip's end when the camera goes off
+void G_CoopSkipEnd( void ) {
+	CoopSkip_End( &g_coopSkip );
+}
+
+// Q3_SetCinematicSkipScript (host): the cutscene named its skip script (script: "" when it cleared it)
+void G_CoopSkipScriptNamed( const char *script ) {
+	if ( g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	CoopSkip_ScriptNamed( &g_coopSkip, g_skippingcin->integer, in_camera, script );
+}
+
+// G_RunFrame (host): the skip that began without a script runs the one the cutscene has named since, as a press
+// would have run it then (G_StartCinematicSkip). Outside the script command that named it: a frame later.
+void G_CoopSkipFrame( void ) {
+	if ( g_coopMode != COOP_MODE_HOST || !CoopSkip_TakeDue( &g_coopSkip, g_skippingcin->integer, in_camera )
+		|| !cinematicSkipScript[0] ) {
+		return;
+	}
+	gi.Printf( "COOP: cutscene skip runs %s, named after the skip began\n", cinematicSkipScript );
+	ICARUS_RunScript( &g_entities[0], va( "%s/%s", Q3_SCRIPT_DIR, cinematicSkipScript ) );
+	memset( cinematicSkipScript, 0, sizeof( cinematicSkipScript ) );
+}
 
 static void G_CoopSkipNow( void ) {
 	g_coopSkipHost = g_coopSkipGuest = 0;

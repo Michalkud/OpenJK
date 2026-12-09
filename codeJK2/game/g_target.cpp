@@ -955,7 +955,11 @@ void G_CoopScriptFrame( void ) {
 		}
 		gentity_t *self = &g_entities[i];
 		if ( !self->inuse || self->e_UseFunc != useF_target_scriptrunner_use ) {
-			p->active = 0;			// the runner is gone
+			// the runner is gone, or used up: a later use ran out its count (scriptrunner_run), as this held one
+			// would have in single player (bespin_platform's level_start1: the trigger's repeat of a count-1 runner)
+			gi.Printf( "COOP: held use of runner %d dropped (held %d ms): the runner is %s\n", i, level.time - p->since,
+				self->inuse ? "used up" : "gone" );
+			p->active = 0;
 			coopScriptPendingCount--;
 			continue;
 		}
