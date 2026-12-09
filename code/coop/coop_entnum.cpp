@@ -20,3 +20,7 @@ void Coop_DynamicRange( int role, int loading, int *first, int *lastExclusive ) 
 int Coop_SpawnTopDown( int role, int loading ) {
 	return role == 2 && !loading;
 }
+
+int Coop_ClientInfoSlot( int entityNum ) {
+	return ( entityNum >= 0 && entityNum < COOP_ENT_MAX_CLIENTS ) ? entityNum : -1;
+}
