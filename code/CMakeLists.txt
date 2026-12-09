@@ -173,6 +173,7 @@ if(BuildSPEngine OR BuildJK2SPEngine)
 		"${SPDir}/coop/coop_csrep.cpp"
 		"${SPDir}/coop/coop_delta.cpp"
 		"${SPDir}/coop/coop_entnum.cpp"
+		"${SPDir}/coop/coop_leave.cpp"
 		"${SPDir}/coop/coop_link.cpp"
 		"${SPDir}/coop/coop_netchan.cpp"
 		"${SPDir}/coop/coop_netsim.cpp"
