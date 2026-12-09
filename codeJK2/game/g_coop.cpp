@@ -210,6 +210,12 @@ void G_CoopEntInfo_f( void ) {
 
 void G_CoopSetPortalCount( gentity_t *ent, int count ) {
 	const int n = G_CoopIndex( ent );
+	if ( count < 0 ) {
+		// the partner's count went below zero (an older save, or a close it never matched with an open):
+		// closing further here would drive the engine's area-portal count negative, a Com_Error
+		gi.Printf( "COOP: areaportal of %d asked to go to %d, kept at 0\n", n, count );
+		count = 0;
+	}
 	int diff = count - g_coopPortal[n];
 	if ( diff > COOP_MAX_PORTAL_STEPS || diff < -COOP_MAX_PORTAL_STEPS ) {
 		gi.Printf( "COOP: areaportal of %d off by %d, clamped\n", n, diff );
