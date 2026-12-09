@@ -18,75 +18,84 @@ static coopScriptEnt_t Lift( void ) {
 COOP_TEST( script_lift_waiting_at_the_top_holds_a_rerun ) {
 	coopScriptEnt_t e = Lift();
 	e.sequenceRuns = 1;			// its 'wait 4000': no task ID pending (the bug: the old check let the rerun through)
-	CHECK( CoopScript_StillWorks( START + 4000, START, RUNNER, LIFT, &e ) );
+	CHECK( CoopScript_StillWorks( START + 4000, START, RUNNER, RUNNER, LIFT, &e ) );
 }
 COOP_TEST( script_lift_moving_holds_a_rerun ) {
 	coopScriptEnt_t e = Lift();
 	e.taskPending = 1;			// its move down
 	e.sequenceRuns = 1;			// and the wait for it
-	CHECK( CoopScript_StillWorks( START + 5000, START, RUNNER, LIFT, &e ) );
+	CHECK( CoopScript_StillWorks( START + 5000, START, RUNNER, RUNNER, LIFT, &e ) );
 	e.sequenceRuns = 0;			// only the move
-	CHECK( CoopScript_StillWorks( START + 5000, START, RUNNER, LIFT, &e ) );
+	CHECK( CoopScript_StillWorks( START + 5000, START, RUNNER, RUNNER, LIFT, &e ) );
 	e.idleAtStart = 0;			// busy when the run started, then handed this run's block (FLUSH): still this run's
-	CHECK( CoopScript_StillWorks( START + 5000, START, RUNNER, LIFT, &e ) );
+	CHECK( CoopScript_StillWorks( START + 5000, START, RUNNER, RUNNER, LIFT, &e ) );
 }
 COOP_TEST( script_lift_back_lets_the_rerun_go ) {
 	coopScriptEnt_t e = Lift();		// trip done: nothing left to carry out
-	CHECK( !CoopScript_StillWorks( START + 6100, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 6100, START, RUNNER, RUNNER, LIFT, &e ) );
 }
 COOP_TEST( script_unrelated_busy_entity_does_not_hold ) {
 	coopScriptEnt_t e = Lift();
 	e.sequenceRuns = 1;
 	e.runBy = 500;				// another script's runner handed it its block (office_elevator's lift)
-	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, RUNNER, LIFT, &e ) );
 	e.runBy = LIFT;				// a script of its own (G_CoopScriptRunOn)
-	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, RUNNER, LIFT, &e ) );
 	e.runBy = -1;				// never handed anything
-	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, RUNNER, LIFT, &e ) );
 	e.runBy = RUNNER;
 	e.runAt = START - 1;		// by an earlier run of this runner, before the last one started
-	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, RUNNER, LIFT, &e ) );
 }
 COOP_TEST( script_old_rule_still_holds ) {
 	coopScriptEnt_t e = {};
 	e.idleAtStart = 1;
 	e.taskPending = 1;			// kejim_post: a lift idle at the start moves for the run, nothing recorded who
 	e.runBy = -1;
-	CHECK( CoopScript_StillWorks( START + 1000, START, RUNNER, LIFT, &e ) );
+	CHECK( CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, LIFT, &e ) );
 	e.idleAtStart = 0;			// it moved already when the run started
-	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, LIFT, &e ) );
 }
-COOP_TEST( script_runner_itself_never_holds ) {
-	// the runner's own script body (its 'wait 2000', an endless loop) is no hold: runners sharing a script name
-	// would drop each other's one-shot uses (bespin_undercity/updraft, doom_detention/hangarlift_end)
+COOP_TEST( script_runner_body_holds_only_its_own_reuse ) {
+	// the runner's own script body (its 'wait 2000', an endless loop) holds no other runner of the same script name:
+	// they would lose their one-shot uses (bespin_undercity/updraft, doom_detention/hangarlift_end)
 	coopScriptEnt_t e = {};
 	e.idleAtStart = 1;
 	e.runBy = RUNNER;			// the runner runs its own script (G_CoopScriptRunOn)
 	e.runAt = START;
 	e.sequenceRuns = 1;
-	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, 1348, RUNNER, &e ) );
+	// a use of the same runner waits: a second copy queues behind the first on its sequencer and flushes the lift
+	// mid-trip when the first ends (in the frame a run starts, its affect has not been carried out yet)
+	CHECK( CoopScript_StillWorks( START, START, RUNNER, RUNNER, RUNNER, &e ) );
+	CHECK( CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, RUNNER, &e ) );
+	e.sequenceRuns = 0;			// its body is done
+	CHECK( !CoopScript_StillWorks( START + 2100, START, RUNNER, RUNNER, RUNNER, &e ) );
+	e.sequenceRuns = 1;
+	e.runAt = START - 1;		// busy with an older run of its own
+	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, RUNNER, &e ) );
 }
 COOP_TEST( script_hold_ends_after_the_cap ) {
 	coopScriptEnt_t e = Lift();
 	e.sequenceRuns = 1;			// a block that loops for good
-	CHECK( CoopScript_StillWorks( START + COOP_SCRIPT_RUN_MS - 1, START, RUNNER, LIFT, &e ) );
-	CHECK( !CoopScript_StillWorks( START + COOP_SCRIPT_RUN_MS, START, RUNNER, LIFT, &e ) );
+	CHECK( CoopScript_StillWorks( START + COOP_SCRIPT_RUN_MS - 1, START, RUNNER, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + COOP_SCRIPT_RUN_MS, START, RUNNER, RUNNER, LIFT, &e ) );
 }
 COOP_TEST( script_time_going_back_never_holds ) {
 	coopScriptEnt_t e = Lift();		// a run from before a level change or a save load (level time starts over)
 	e.sequenceRuns = 1;
 	e.taskPending = 1;
-	CHECK( !CoopScript_StillWorks( START - 1, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START - 1, START, RUNNER, RUNNER, LIFT, &e ) );
 	e.taskPending = 0;
 	e.runAt = START + 9000;			// handed its block after 'now'
-	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, LIFT, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, RUNNER, LIFT, &e ) );
 }
 COOP_TEST( script_no_owner_no_new_rule ) {
 	coopScriptEnt_t e = Lift();
 	e.runBy = -1;
 	e.sequenceRuns = 1;
-	CHECK( !CoopScript_StillWorks( START + 4000, START, -1, LIFT, &e ) );	// runonactivator with no activator
-	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, LIFT, NULL ) );
+	CHECK( !CoopScript_StillWorks( START + 4000, START, -1, RUNNER, LIFT, &e ) );	// runonactivator with no activator
+	CHECK( !CoopScript_StillWorks( START + 4000, START, RUNNER, RUNNER, LIFT, NULL ) );
 }
 COOP_TEST( script_affect_inside_affect_counts_for_the_outer_run ) {
 	// the lift's block affects its doors: they count for the runner's run while the lift's block is recent
@@ -168,7 +177,7 @@ static int W_Held( const world_t *w, int runner, int now ) {
 		s.sequenceRuns = W_Busy( w, i, now, 0 ) && !s.taskPending ? 1 : ( w->seqUntil[i] < 0 || w->seqUntil[i] > now );
 		s.runBy = w->runBy[i];
 		s.runAt = w->runAt[i];
-		if ( CoopScript_StillWorks( now, w->slots[slot].time, w->slots[slot].owner, i, &s ) ) {
+		if ( CoopScript_StillWorks( now, w->slots[slot].time, w->slots[slot].owner, runner, i, &s ) ) {
 			return 1;
 		}
 	}
@@ -305,4 +314,26 @@ COOP_TEST( script_lift_trips_are_not_restarted ) {
 	}
 	CHECK( w.runs[RUNNER] >= 5 );					// trip after trip
 	CHECK( shortest >= 6000 );						// never one started before the last came back down
+}
+
+// the held use fires at the start of a frame and the guest's touch of 398 comes in the same frame, before the
+// runner has carried out the run's first commands (the lift is not affected yet): the touch must be held too
+static void RunCellElevatorPrimed( world_t *w, int runner, int now ) {
+	w->seqUntil[runner] = now + 2000;		// primed on its sequencer; the affect comes when it thinks
+}
+
+COOP_TEST( script_same_frame_second_use_of_a_runner_is_held ) {
+	static world_t w;
+	W_Init( &w );
+	w.script[RUNNER] = "kejim_base/cell_elevator";
+	W_Use( &w, RUNNER, 36000, RunCellElevatorPrimed );
+	CHECK_EQ( w.runs[RUNNER], 1 );
+	W_Use( &w, RUNNER, 36000, RunCellElevatorPrimed );		// the touch, same frame
+	CHECK_EQ( w.runs[RUNNER], 1 );
+	CHECK( w.pending[RUNNER].active );
+	RunCellElevator( &w, RUNNER, 36000 );					// the runner thinks: lift 396 gets its block
+	W_Frame( &w, 38000, RunCellElevator );					// trigger back on 2 s in: the lift is up there
+	CHECK_EQ( w.runs[RUNNER], 1 );
+	W_Frame( &w, 42050, RunCellElevator );					// the lift is back: one more trip
+	CHECK_EQ( w.runs[RUNNER], 2 );
 }
