@@ -168,6 +168,12 @@ qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );	// ForceT
 void		G_CoopTriggerInit( void );								// G_CoopInitGame: no trigger states from the previous map
 void		G_CoopTriggerRecordSpawn( void );						// InitGame, after G_SpawnEntitiesFromString (host): the map's triggers
 void		G_CoopTriggerFrame( void );								// G_RunFrame (host): triggers on/off to the guest
+// one run of a script at a time (g_target.cpp, coop_script.h): who gave an entity the commands it carries out
+void		G_CoopScriptInit( void );								// G_CoopInitGame: no runs from the previous map
+void		G_CoopScriptAffect( int owner, int target );			// CSequencer::CheckAffect: owner's script hands target a block
+void		G_CoopScriptRunOn( int ent );							// ICARUS_RunScript: a script of its own on ent
+void		G_CoopScriptUpdated( int ent );							// CTaskManager::Update: ent carried out its new script's first commands
+void		G_CoopScriptFrame( void );								// G_RunFrame (host): held uses of script runners fire once free
 void		G_CoopCenterPrint( const char *text );					// local only: coop messages (Czech, no diacritics: the fonts lack them)
 void		G_CoopNpcInfo_f( void );								// console: coop_npcinfo
 void		G_CoopDropPuppet_f( void );								// console: coop_droppuppet (testing)

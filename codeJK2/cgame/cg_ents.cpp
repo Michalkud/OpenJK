@@ -1879,7 +1879,9 @@ void CG_DLightThink ( centity_t *cent )
 
 void CG_Limb ( centity_t *cent )
 {//first time we're drawn, remove us from the owner ent
-	if ( cent->gent && cent->gent->owner && cent->gent->owner->ghoul2.size() )
+	// coop: the owner's slot can hold a partner's non-client ghoul2 entity by now (the replica was freed and
+	// the slot reused): its model and client are not the dismembered body's. A limb's owner always has one in SP.
+	if ( cent->gent && cent->gent->owner && cent->gent->owner->client && cent->gent->owner->ghoul2.size() )
 	{
 		gentity_t	*owner = cent->gent->owner;
 		if ( cent->gent->aimDebounceTime )
