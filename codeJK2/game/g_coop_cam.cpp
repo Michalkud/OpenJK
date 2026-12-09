@@ -8,6 +8,7 @@
 #include "g_roff.h"
 #include "Q3_Interface.h"
 #include "../../code/coop/coop_skip.h"
+#include "../../code/coop/coop_standin.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -59,10 +60,17 @@ static void G_CoopCamDisable( void ) {
 		gi.Printf( "COOP: camera off\n" );
 	}
 	G_CoopPullAllToHost( qfalse );
-	// design 21: player 2 comes back where the script left its role (the stand-in), or next to Kyle
+	// design 21: player 2 comes back where the script left its role (the companion standing in), or next to Kyle.
+	// A cutscene actor standing in (cinematicNN_*) is no such spot: it stays where the map put it for its own
+	// cutscene (yavin_final: cinematic37_luke in the ending's sealed room while cinematic34 plays in Desann's arena)
 	const gentity_t *standIn = G_CoopStandIn();
-	const gentity_t *spot = standIn ? standIn : &g_entities[0];
-	G_CoopCamSend( "disable %.0f %.0f %.0f %d", spot->currentOrigin[0], spot->currentOrigin[1], spot->currentOrigin[2], standIn ? 1 : 0 );
+	const qboolean role = (qboolean)CoopStandIn_CameraOffToRole( standIn != NULL, standIn ? standIn->script_targetname : NULL, G_CoopP2Name() );
+	const gentity_t *spot = role ? standIn : &g_entities[0];
+	if ( g_coopMode == COOP_MODE_HOST && standIn && !role && G_CoopPartnerInWorld() ) {
+		gi.Printf( "COOP: player 2 comes back next to Kyle, not at %s (%d): a cutscene actor, not the companion\n",
+			standIn->script_targetname ? standIn->script_targetname : standIn->NPC_type, standIn->s.number );
+	}
+	G_CoopCamSend( "disable %.0f %.0f %.0f %d", spot->currentOrigin[0], spot->currentOrigin[1], spot->currentOrigin[2], role ? 1 : 0 );
 }
 
 static void G_CoopCamZoom( float fov, float duration ) {
