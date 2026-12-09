@@ -16,6 +16,7 @@ typedef struct {
 	char		spawnTarget[MAX_QPATH];	// guest: the host's spawn target for that transition
 	int			skill;					// guest: the host's g_spskill for that map, -1 unknown
 	qboolean	skillReloaded;			// guest: this map generation was already loaded again for it
+	qboolean	creditsSeen;			// host: cg_endcredits was set in this map (the game's end, yavin_final)
 } coopSession_t;
 
 static int				coopHostMapGen;	// bumped by every finished map load on this machine (the host uses it)
@@ -179,7 +180,12 @@ void Coop_SessionMapLoading( void ) {
 	CoopCS_MapLoading();
 }
 
+qboolean Coop_SessionCreditsSeen( void ) {
+	return sess.creditsSeen;
+}
+
 void Coop_SessionMapLoaded( void ) {
+	sess.creditsSeen = qfalse;
 	coopSpawnSkill = Coop_Skill();
 	coopHostMapGen++;
 	if ( coop.role == COOP_ROLE_HOST && coop.state == COOP_LINK_ACTIVE ) {
@@ -188,6 +194,12 @@ void Coop_SessionMapLoaded( void ) {
 }
 
 void Coop_SessionFrame( void ) {
+	if ( coop.role == COOP_ROLE_HOST && !sess.creditsSeen && Coop_LocalMapRunning()
+		&& Cvar_VariableIntegerValue( "cg_endcredits" ) ) {
+		// SET_CLOSINGCREDITS (Q3_Interface.cpp); cgame sets it back to 0 before the menu stops the game
+		sess.creditsSeen = qtrue;
+		Com_Printf( "COOP: the end credits run, the game is over\n" );
+	}
 	if ( coopCpTest[0] && Coop_HostGuestInWorld() ) {
 		SV_GameSendServerCommand( -1, "cp \"%s\"", coopCpTest );
 		coopCpTest[0] = 0;
