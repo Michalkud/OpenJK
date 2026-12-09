@@ -17,3 +17,10 @@ int		Coop_SwapEntNum( int n );
 // role: 0 solo, 1 host, 2 guest. loading: map entities are being spawned.
 void	Coop_DynamicRange( int role, int loading, int *first, int *lastExclusive );
 int		Coop_SpawnTopDown( int role, int loading );
+
+// cgame's clientinfo slot for an entity that has no client (codeJK2/cgame/cg_players.cpp CG_CustomSound):
+// cgs.clientinfo holds the players only, -1 for any other entity. On either machine Coop_Frame runs between
+// SV_Frame and CL_Frame, so cgame can play a voice event (EV_DEATH1...) of a partner's NPC whose replica the
+// next snapshot freed (a sentry is freed as it dies) or turned into a shot; clientinfo[entity] read past
+// the game module and gave S_StartSound a "handle" made of symbol-name text (kejim_base-error-b240).
+int		Coop_ClientInfoSlot( int entityNum );

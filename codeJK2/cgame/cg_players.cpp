@@ -34,6 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define	LOOK_SWING_SCALE	0.5
 
 #include "animtable.h"
+#include "../../code/coop/coop_entnum.h"
 
 
 /*
@@ -285,7 +286,21 @@ static sfxHandle_t	CG_CustomSound( int entityNum, const char *soundName, int cus
 	{
 		// No client, this should never happen, so just use kyle's sounds
 		//ci = &g_entities[0].client->clientInfo;
-		ci = &cgs.clientinfo[entityNum];
+		// coop: cgs.clientinfo has the players only. A partner's NPC that the next snapshot freed after ours was
+		// built (Coop_Frame runs between SV_Frame and CL_Frame) still has its voice event here: no sound for it,
+		// not a "handle" read past cgs (code/coop/coop_entnum.h Coop_ClientInfoSlot)
+		const int slot = Coop_ClientInfoSlot( entityNum );
+		if ( slot < 0 )
+		{
+			static int logged;
+			if ( logged++ < 20 )
+			{
+				CG_Printf( "COOP: %s of entity %d not played, it has no client here (%s)\n", soundName, entityNum,
+					g_entities[entityNum].inuse && g_entities[entityNum].classname ? g_entities[entityNum].classname : "freed" );
+			}
+			return 0;
+		}
+		ci = &cgs.clientinfo[slot];
 	}
 	else
 	{
