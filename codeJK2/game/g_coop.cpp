@@ -132,6 +132,21 @@ int G_CoopPortalCount( int entNum ) {
 	return ( entNum >= 0 && entNum < MAX_GENTITIES ) ? g_coopPortal[entNum] : 0;
 }
 
+// A full save keeps the engine's areaportal reference counts (CM_WritePortalState) and a load puts them back over
+// the fresh spawn's; the counts here must come back with them. Else a door open in the save kept the spawn's 0 here,
+// its close after the load sent -1, and the guest (which never opened it) closed it below zero: Com_Error.
+int G_CoopPortalsSize( void ) {
+	return (int)sizeof( g_coopPortal );
+}
+
+void G_CoopPortalsWrite( void *dst ) {
+	memcpy( dst, g_coopPortal, sizeof( g_coopPortal ) );
+}
+
+void G_CoopPortalsRead( const void *src ) {
+	memcpy( g_coopPortal, src, sizeof( g_coopPortal ) );
+}
+
 void G_CoopHookImports( void ) {
 	g_coopEngineAdjustAreaPortalState = gi.AdjustAreaPortalState;
 	gi.AdjustAreaPortalState = G_CoopAdjustAreaPortal;

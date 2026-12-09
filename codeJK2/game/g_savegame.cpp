@@ -994,21 +994,23 @@ static void ReadGEntities(qboolean qbAutosave)
 static const char *coopP2Cvars[] = { "coop_p2save", "coop_p2ammo", "coop_p2inv", "coop_p2fplvl" };
 #define COOP_P2_CHUNK_FIELD	256
 
-// ...and after it the stand-in's notes of its script moves (g_coop_p2.cpp). A save from before them has the cvars only
+// ...and after it the stand-in's notes of its script moves (g_coop_p2.cpp). A save from before them has the cvars only.
+// Last the areaportal open counts per entity (g_coop.cpp), which a full save's engine counts (PRTS) need
 static void G_CoopWriteP2State( void )
 {
 	const int cvarSize = (int)( ARRAY_LEN( coopP2Cvars ) * COOP_P2_CHUNK_FIELD );
-	std::vector<char> buf( cvarSize + G_CoopNavNotesSize(), 0 );
+	std::vector<char> buf( cvarSize + G_CoopNavNotesSize() + G_CoopPortalsSize(), 0 );
 	for ( size_t i = 0; i < ARRAY_LEN( coopP2Cvars ); i++ )
 	{
 		gi.Cvar_VariableStringBuffer( coopP2Cvars[i], &buf[i * COOP_P2_CHUNK_FIELD], COOP_P2_CHUNK_FIELD );
 	}
 	G_CoopNavNotesWrite( &buf[cvarSize] );
+	G_CoopPortalsWrite( &buf[cvarSize + G_CoopNavNotesSize()] );
 	ojk::SavedGameHelper saved_game( ::gi.saved_game );
 	saved_game.write_chunk( INT_ID('C','O','P','2'), &buf[0], (int)buf.size() );
 }
 
-static void G_CoopReadP2State( void )
+static void G_CoopReadP2State( qboolean qbAutosave )
 {
 	const int cvarSize = (int)( ARRAY_LEN( coopP2Cvars ) * COOP_P2_CHUNK_FIELD );
 	ojk::SavedGameHelper saved_game( ::gi.saved_game );
@@ -1027,9 +1029,18 @@ static void G_CoopReadP2State( void )
 		field[COOP_P2_CHUNK_FIELD - 1] = 0;
 		gi.cvar_set( coopP2Cvars[i], field );
 	}
-	if ( size == cvarSize + G_CoopNavNotesSize() )
+	if ( size == cvarSize + G_CoopNavNotesSize() + G_CoopPortalsSize() )
 	{
 		G_CoopNavNotesRead( data + cvarSize );
+		if ( !qbAutosave )	// as the engine's counts: an autosave keeps none, the map's spawn made both
+		{
+			G_CoopPortalsRead( data + cvarSize + G_CoopNavNotesSize() );
+		}
+	}
+	else if ( size == cvarSize + G_CoopNavNotesSize() )
+	{
+		G_CoopNavNotesRead( data + cvarSize );
+		gi.Printf( "COOP: a save without the areaportal counts: a door open in it may break the guest's areaportals\n" );
 	}
 	else
 	{
@@ -1128,7 +1139,7 @@ void ReadLevel(qboolean qbAutosave, qboolean qbLoadTransition)
 	extern void CG_ReadTheEvilCGHackStuff(void);
 	CG_ReadTheEvilCGHackStuff();
 
-	G_CoopReadP2State();
+	G_CoopReadP2State( qbAutosave );
 
 	// (Do NOT put any read-code below this line)
 	//
