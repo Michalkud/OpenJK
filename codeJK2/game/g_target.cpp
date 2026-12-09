@@ -870,6 +870,15 @@ static int G_CoopScriptHeldBy( const gentity_t *self, const char **why ) {
 	if ( slot < 0 ) {
 		return -1;
 	}
+	const gentity_t *owner = coopScriptRuns[slot].owner >= 0 && coopScriptRuns[slot].owner < MAX_GENTITIES
+		? &g_entities[coopScriptRuns[slot].owner] : NULL;
+	// (a runner with a 'delay' runs the script from its think: this run's start still to come)
+	const int delayed = owner && owner->inuse && owner->delay > 0 && owner->e_ThinkFunc == thinkF_scriptrunner_run
+		&& owner->nextthink >= level.time && owner->nextthink <= coopScriptRuns[slot].time + owner->delay;
+	if ( CoopScript_RunStarting( level.time, coopScriptRuns[slot].time, delayed ) ) {
+		*why = delayed ? ": its run waits out its delay" : ": its run started this frame";
+		return owner ? owner->s.number : self->s.number;
+	}
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		const gentity_t *e = &g_entities[i];
 		if ( !e->inuse || e->client || !e->taskManager ) {

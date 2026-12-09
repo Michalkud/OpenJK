@@ -7,9 +7,20 @@ static int CoopScript_Recent( int now, int since ) {
 	return now >= since && now - since < COOP_SCRIPT_RUN_MS;
 }
 
+int CoopScript_RunStarting( int now, int runStart, int delayedStart ) {
+	// started this frame: its runner carries out its first commands (the affects) later in the frame's entity loop,
+	// so nothing shows what it will work on yet (two held uses of different runners firing in one frame: kejim_post's
+	// tower elevator floors, both FLUSHes on the lift and its buttons toggled twice). Or its runner waits out its
+	// 'delay' before the script runs at all.
+	return now == runStart || ( delayedStart && CoopScript_Recent( now, runStart ) );
+}
+
 int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int num, const coopScriptEnt_t *e ) {
 	if ( !e || !CoopScript_Recent( now, runStart ) ) {
 		return 0;		// no run, an old one, or one from before a level change (level time starts over)
+	}
+	if ( now == runStart ) {
+		return 1;		// started this frame: any use of the script waits (CoopScript_RunStarting)
 	}
 	if ( e->idleAtStart && e->taskPending ) {
 		return 1;		// it had nothing to do when the run started and a script waits for it now
@@ -21,9 +32,9 @@ int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int nu
 		// it carries out what this run handed it, and is not done: its affect block waits, or waits for its move
 		return e->sequenceRuns || e->taskPending;
 	}
-	// the runner itself, its body not done: holds a use of this same runner only (a second copy would queue behind
-	// it and flush the lift mid-trip once the first ends; the run's first commands, the affect among them, have not
-	// even been carried out in the frame it starts). Other runners of the same script name go on (updraft's four loops)
+	// the runner itself, its body not done: holds a use of this same runner only (CSequencer::Run recalls the current
+	// command and stacks a second copy in front of the first; its affect flushes the lift's block mid-trip). Other
+	// runners of the same script name go on (updraft's four loops)
 	return num == user && e->sequenceRuns;
 }
 

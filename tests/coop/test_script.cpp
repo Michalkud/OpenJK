@@ -65,8 +65,8 @@ COOP_TEST( script_runner_body_holds_only_its_own_reuse ) {
 	e.runAt = START;
 	e.sequenceRuns = 1;
 	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, 1348, RUNNER, &e ) );
-	// a use of the same runner waits: a second copy queues behind the first on its sequencer and flushes the lift
-	// mid-trip when the first ends (in the frame a run starts, its affect has not been carried out yet)
+	// a use of the same runner waits: CSequencer::Run stacks a second copy in front of the first on its sequencer,
+	// and its affect flushes the lift mid-trip (in the frame a run starts, its affect has not been carried out yet)
 	CHECK( CoopScript_StillWorks( START, START, RUNNER, RUNNER, RUNNER, &e ) );
 	CHECK( CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, RUNNER, &e ) );
 	e.sequenceRuns = 0;			// its body is done
@@ -142,6 +142,19 @@ COOP_TEST( script_held_use_waits_once_per_runner ) {
 	CHECK( !CoopScript_TakeReady( &p, 0 ) );
 }
 
+COOP_TEST( script_run_started_this_frame_holds_every_runner ) {
+	// in the frame a run starts its affects are not carried out yet: nothing shows what it works on
+	coopScriptEnt_t e = {};
+	e.runBy = -1;
+	CHECK( CoopScript_StillWorks( START, START, RUNNER, 705, 42, &e ) );
+	CHECK( !CoopScript_StillWorks( START + 50, START, RUNNER, 705, 42, &e ) );		// the next frame: what it works on
+	CHECK( CoopScript_RunStarting( START, START, 0 ) );
+	CHECK( !CoopScript_RunStarting( START + 50, START, 0 ) );
+	CHECK( CoopScript_RunStarting( START + 50, START, 1 ) );						// its runner waits out its delay
+	CHECK( !CoopScript_RunStarting( START + COOP_SCRIPT_RUN_MS, START, 1 ) );		// not for ever
+	CHECK( !CoopScript_RunStarting( START - 50, START, 1 ) );						// level time started over
+}
+
 // ---------------------------------------------------------------- a small world: runners, the entities their runs
 // hand blocks to, and the guard with its held uses (g_target.cpp's G_CoopScriptStillRuns and G_CoopScriptFrame)
 
@@ -169,6 +182,9 @@ static int W_Held( const world_t *w, int runner, int now ) {
 	const int slot = CoopScript_FindSlot( w->slots, w->script[runner] );
 	if ( slot < 0 ) {
 		return 0;
+	}
+	if ( CoopScript_RunStarting( now, w->slots[slot].time, 0 ) ) {
+		return 1;
 	}
 	for ( int i = 0; i < W_ENTS; i++ ) {
 		coopScriptEnt_t s;
@@ -336,4 +352,85 @@ COOP_TEST( script_same_frame_second_use_of_a_runner_is_held ) {
 	CHECK_EQ( w.runs[RUNNER], 1 );
 	W_Frame( &w, 42050, RunCellElevator );					// the lift is back: one more trip
 	CHECK_EQ( w.runs[RUNNER], 2 );
+}
+
+// kejim_post/tower_elevator: runners 375, 705, 706 (one per floor button) run the same script; it toggles the
+// buttons and FLUSHes the lift with its trip. The runner carries out the affect when it thinks, later in the frame
+// than the uses (G_CoopScriptFrame runs before the entity loop).
+enum { TOWER_LIFT = 380 };
+static int towerAffectDue[W_ENTS];
+static int towerToggles;
+static void RunTower( world_t *w, int runner, int now ) {
+	(void)w;
+	towerAffectDue[runner] = now + 1;		// marks "this frame, in the entity loop"
+	towerToggles++;							// 'use towerbutt'
+}
+static void W_ThinkTower( world_t *w, int now ) {
+	for ( int i = 0; i < W_ENTS; i++ ) {
+		if ( towerAffectDue[i] == now + 1 ) {
+			towerAffectDue[i] = 0;
+			w->runBy[TOWER_LIFT] = i;
+			w->runAt[TOWER_LIFT] = now;
+			w->seqUntil[TOWER_LIFT] = now + 8000;
+			w->moveUntil[TOWER_LIFT] = now + 4000;
+		}
+	}
+}
+
+static void TowerInit( world_t *w ) {
+	W_Init( w );
+	memset( towerAffectDue, 0, sizeof( towerAffectDue ) );
+	towerToggles = 0;
+	w->script[375] = w->script[705] = w->script[706] = "kejim_post/tower_elevator";
+}
+
+COOP_TEST( script_two_held_runners_of_one_script_fire_one_at_a_time ) {
+	// during a trip player A presses floor 2 (held on 705) and player B floor 3 (held on 706): when the trip ends
+	// only one fires that frame; the other waits for that trip (bot dropped both, the old kejim_post bug if both ran)
+	static world_t w;
+	TowerInit( &w );
+	int maxPerFrame = 0;
+	for ( int t = 0; t <= 40000; t += 50 ) {
+		const int before = w.runs[375] + w.runs[705] + w.runs[706];
+		if ( t == 0 ) {
+			W_Use( &w, 375, t, RunTower );
+		}
+		if ( t == 2000 ) {
+			W_Use( &w, 705, t, RunTower );
+			W_Use( &w, 706, t, RunTower );
+			CHECK( w.pending[705].active && w.pending[706].active );
+		}
+		W_Frame( &w, t, RunTower );
+		W_ThinkTower( &w, t );
+		const int started = w.runs[375] + w.runs[705] + w.runs[706] - before;
+		if ( started > maxPerFrame ) {
+			maxPerFrame = started;
+		}
+	}
+	CHECK_EQ( maxPerFrame, 1 );
+	CHECK_EQ( w.runs[705], 1 );					// neither press lost
+	CHECK_EQ( w.runs[706], 1 );
+	CHECK_EQ( towerToggles, 3 );
+	CHECK( !w.pending[705].active && !w.pending[706].active );
+}
+
+COOP_TEST( script_held_fire_and_a_direct_use_in_one_frame ) {
+	// a held use of 705 fires at the start of the frame the trip ends; player B's press of 706 lands in the same
+	// frame (before 705 has carried out its affect): 706 is held, not run beside it
+	static world_t w;
+	TowerInit( &w );
+	W_Use( &w, 375, 0, RunTower );
+	W_ThinkTower( &w, 0 );
+	W_Use( &w, 705, 2000, RunTower );
+	CHECK( w.pending[705].active );
+	W_Frame( &w, 8000, RunTower );				// the trip is over: 705 fires
+	CHECK_EQ( w.runs[705], 1 );
+	W_Use( &w, 706, 8000, RunTower );			// the direct press, same frame
+	CHECK_EQ( w.runs[706], 0 );
+	CHECK( w.pending[706].active );
+	W_ThinkTower( &w, 8000 );					// 705's affect: the lift's next trip
+	W_Frame( &w, 12000, RunTower );
+	CHECK_EQ( w.runs[706], 0 );					// still on that trip
+	W_Frame( &w, 16000, RunTower );
+	CHECK_EQ( w.runs[706], 1 );
 }

@@ -32,6 +32,10 @@ typedef struct {
 // is held. The runner's own body holds only a use of that same runner.
 int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int num, const coopScriptEnt_t *e );
 
+// 1: the last run (started at runStart) has not begun to work on anything yet: it started this very frame, or its
+// runner still waits out its 'delay' (delayedStart). Every use of the script waits, whichever runner.
+int CoopScript_RunStarting( int now, int runStart, int delayedStart );
+
 // who a script run's affect from `owner` on another entity counts for: the run that gave owner its commands, when
 // owner itself carries out an affect block (an affect inside an affect), else owner
 int CoopScript_AffectRoot( int now, int owner, int ownerRunBy, int ownerRunAt );
