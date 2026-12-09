@@ -2890,7 +2890,8 @@ static qboolean Bot_SwitchCheck( gentity_t *self ) {
 		VectorCopy( self->currentOrigin, a );
 	}
 	navigator.GetNodePosition( bot.path[bot.pathAt], b );
-	const int d = Bot_DoorOnLink( a, b );
+	const botLink_t *link = Bot_PathLink( bot.pathAt );
+	const int d = link ? Bot_DoorOnExtraLink( a, link, b ) : Bot_DoorOnLink( a, b );	// (a ride's own lift is no door)
 	if ( d < 0 || botDoors[d].verdict != COOP_DOOR_SWITCH ) {
 		return qfalse;
 	}
@@ -3218,6 +3219,7 @@ static void Bot_Think( void ) {
 				}
 				bot.goalStatus = BOT_GOAL_ARRIVED;
 				bot.fallCount = 0;
+				Bot_SwitchDrop();				// the goal is done: so is any press on the way
 				Bot_Event( "arrived at %.0f %.0f %.0f after %d ms (%d hops)", bot.goal[0], bot.goal[1], bot.goal[2],
 					level.time - bot.goalSetTime, bot.hops );
 			} else if ( holdGround ) {
