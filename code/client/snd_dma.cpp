@@ -1995,6 +1995,23 @@ void S_AddLoopSounds (void)
 			continue;	// already merged into an earlier sound
 		}
 
+		// you cannot use MP3 files here because they offer only streaming access, not random.
+		//	Such a loop is skipped (with one warning per sound) instead of dropping the game: the stock
+		//	target_speaker puts a looped sound's configstring index on an activator, and a mover's
+		//	loopSound is read as a sound handle, so the handle can name an unrelated streamed MP3
+		//	(cairn_assembly's conveyor loop on the closedpod mover)
+		if ( loop->sfx->pMP3StreamHeader )
+		{
+			static byte warned[MAX_SFX];
+			const int sfxNum = loop->sfx - s_knownSfx;
+			if ( sfxNum >= 0 && sfxNum < MAX_SFX && !warned[sfxNum] )
+			{
+				warned[sfxNum] = 1;
+				Com_Printf( S_COLOR_YELLOW "WARNING: S_AddLoopSounds(): skipping streamed MP3 %s as a looping sound (no random access)\n", loop->sfx->sSoundName );
+			}
+			continue;
+		}
+
 		// find the total contribution of all sounds of this type
 		left_total = right_total = 0;
 
@@ -2027,17 +2044,7 @@ void S_AddLoopSounds (void)
 		ch->rightvol = right_total;
 		ch->loopSound = qtrue;	// remove next frame
 		ch->thesfx = loop->sfx;
-
-		// you cannot use MP3 files here because they offer only streaming access, not random
-		//
-		if (loop->sfx->pMP3StreamHeader)
-		{
-			Com_Error( ERR_DROP, "S_AddLoopSounds(): Cannot use streamed MP3 files here for random access (%s)\n",loop->sfx->sSoundName );
-		}
-		else
-		{
-			memset(&ch->MP3StreamHeader,0,						sizeof(ch->MP3StreamHeader));
-		}
+		memset(&ch->MP3StreamHeader,0,						sizeof(ch->MP3StreamHeader));	// never an MP3 here (skipped above)
 	}
 }
 
