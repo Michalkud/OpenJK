@@ -5,6 +5,7 @@
 #include "g_coop.h"
 #include "wp_saber.h"
 #include "Q3_Interface.h"
+#include "../../code/coop/coop_standin.h"
 
 // Player 2 (design 11, 12, 15, 22): the guest plays Jan in the missions where Kyle fights without a
 // saber and Luke once Kyle has one - decided by the host at level start from Kyle's weapons. Jan never
@@ -638,7 +639,7 @@ extern bool		in_camera;
 
 // the gameplay companion that affect("jan") / affect("luke") and NPC_targetname "jan" mean, not a cinematicNN_* actor
 static qboolean G_CoopStandInNamed( const gentity_t *ent ) {
-	return (qboolean)( ent->script_targetname && !Q_stricmp( ent->script_targetname, G_CoopP2Name() ) );
+	return (qboolean)CoopStandIn_IsCompanion( ent->script_targetname, G_CoopP2Name() );
 }
 
 // spawned and its spawnscript started (NPC_Begin ran): until then its contents and place are not its own yet
