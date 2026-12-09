@@ -32,6 +32,9 @@ qboolean	G_CoopBlockDamage( const gentity_t *targ );
 // areaportals: net count of open calls per entity (the engine keeps reference counts)
 void		G_CoopAdjustAreaPortal( gentity_t *ent, qboolean open );
 int			G_CoopPortalCount( int entNum );
+int			G_CoopPortalsSize( void );								// the save keeps the counts with the engine's (g_savegame.cpp, chunk COP2)
+void		G_CoopPortalsWrite( void *dst );
+void		G_CoopPortalsRead( const void *src );
 
 void		G_CoopEnts_f( void );									// console: coop_ents
 
