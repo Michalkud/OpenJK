@@ -7,20 +7,25 @@ static int CoopScript_Recent( int now, int since ) {
 	return now >= since && now - since < COOP_SCRIPT_RUN_MS;
 }
 
-int CoopScript_RunStarting( int now, int runStart, int delayedStart ) {
-	// started this frame: its runner carries out its first commands (the affects) later in the frame's entity loop,
-	// so nothing shows what it will work on yet (two held uses of different runners firing in one frame: kejim_post's
-	// tower elevator floors, both FLUSHes on the lift and its buttons toggled twice). Or its runner waits out its
-	// 'delay' before the script runs at all.
-	return now == runStart || ( delayedStart && CoopScript_Recent( now, runStart ) );
+int CoopScript_RunStarting( const coopScriptSlot_t *slot, int now ) {
+	// recorded, but its runner has not carried out its first commands (the affects) yet: nothing shows what it will
+	// work on. Two runners of one script both run then (kejim_post's tower elevator floors: both FLUSHes on the lift
+	// and its buttons toggled twice), whatever order the uses come in (a held use firing, a press between frames,
+	// a runner's 'delay'). Cleared by CoopScript_RunBegun; the cap is the backstop.
+	return slot && slot->starting && CoopScript_Recent( now, slot->time );
+}
+
+void CoopScript_RunBegun( coopScriptSlot_t *slots, int owner ) {
+	for ( int i = 0; i < COOP_SCRIPT_SLOTS; i++ ) {
+		if ( slots[i].owner == owner ) {
+			slots[i].starting = 0;
+		}
+	}
 }
 
 int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int num, const coopScriptEnt_t *e ) {
 	if ( !e || !CoopScript_Recent( now, runStart ) ) {
 		return 0;		// no run, an old one, or one from before a level change (level time starts over)
-	}
-	if ( now == runStart ) {
-		return 1;		// started this frame: any use of the script waits (CoopScript_RunStarting)
 	}
 	if ( e->idleAtStart && e->taskPending ) {
 		return 1;		// it had nothing to do when the run started and a script waits for it now
@@ -86,6 +91,7 @@ int CoopScript_StartRun( coopScriptSlot_t *slots, const char *script, int now, i
 	slots[slot].script[COOP_SCRIPT_NAME - 1] = 0;
 	slots[slot].time = now;
 	slots[slot].owner = owner;
+	slots[slot].starting = 1;
 	return slot;
 }
 

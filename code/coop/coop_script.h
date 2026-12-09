@@ -32,10 +32,6 @@ typedef struct {
 // is held. The runner's own body holds only a use of that same runner.
 int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int num, const coopScriptEnt_t *e );
 
-// 1: the last run (started at runStart) has not begun to work on anything yet: it started this very frame, or its
-// runner still waits out its 'delay' (delayedStart). Every use of the script waits, whichever runner.
-int CoopScript_RunStarting( int now, int runStart, int delayedStart );
-
 // who a script run's affect from `owner` on another entity counts for: the run that gave owner its commands, when
 // owner itself carries out an affect block (an affect inside an affect), else owner
 int CoopScript_AffectRoot( int now, int owner, int ownerRunBy, int ownerRunAt );
@@ -45,12 +41,18 @@ typedef struct {
 	char	script[COOP_SCRIPT_NAME];
 	int		time;			// level time it started
 	int		owner;			// the entity whose sequencer runs it (the runner, or its activator: runonactivator), -1
+	int		starting;		// recorded, and its runner has not carried out its first commands yet
 } coopScriptSlot_t;
 
 // the slot of this script's last run, or -1 (names compare without case, as the engine's do)
 int CoopScript_FindSlot( const coopScriptSlot_t *slots, const char *script );
-// a new run of the script starts now: its slot (the script's own, else the oldest), filled in
+// a new run of the script starts now: its slot (the script's own, else the oldest), filled in and marked starting
 int CoopScript_StartRun( coopScriptSlot_t *slots, const char *script, int now, int owner );
+// 1: the slot's run is marked starting (not yet carried out its first commands) and not older than the cap: every
+// use of the script waits, whichever runner, whatever order the uses come in
+int CoopScript_RunStarting( const coopScriptSlot_t *slot, int now );
+// owner's task manager has run its first update since a script was run on it: its runs are under way
+void CoopScript_RunBegun( coopScriptSlot_t *slots, int owner );
 
 // a use of a runner held back until the last run is done
 typedef struct {

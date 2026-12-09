@@ -142,17 +142,20 @@ COOP_TEST( script_held_use_waits_once_per_runner ) {
 	CHECK( !CoopScript_TakeReady( &p, 0 ) );
 }
 
-COOP_TEST( script_run_started_this_frame_holds_every_runner ) {
-	// in the frame a run starts its affects are not carried out yet: nothing shows what it works on
-	coopScriptEnt_t e = {};
-	e.runBy = -1;
-	CHECK( CoopScript_StillWorks( START, START, RUNNER, 705, 42, &e ) );
-	CHECK( !CoopScript_StillWorks( START + 50, START, RUNNER, 705, 42, &e ) );		// the next frame: what it works on
-	CHECK( CoopScript_RunStarting( START, START, 0 ) );
-	CHECK( !CoopScript_RunStarting( START + 50, START, 0 ) );
-	CHECK( CoopScript_RunStarting( START + 50, START, 1 ) );						// its runner waits out its delay
-	CHECK( !CoopScript_RunStarting( START + COOP_SCRIPT_RUN_MS, START, 1 ) );		// not for ever
-	CHECK( !CoopScript_RunStarting( START - 50, START, 1 ) );						// level time started over
+COOP_TEST( script_run_starting_mark ) {
+	// recorded, its runner not updated yet: nothing shows what the run will work on, every use of the script waits
+	coopScriptSlot_t slots[COOP_SCRIPT_SLOTS] = {};
+	const int a = CoopScript_StartRun( slots, "kejim_post/tower_elevator", START, 705 );
+	CHECK( CoopScript_RunStarting( &slots[a], START ) );
+	CHECK( CoopScript_RunStarting( &slots[a], START + 5000 ) );			// no time rule: a 'delay' runner, a frozen one
+	CHECK( !CoopScript_RunStarting( &slots[a], START + COOP_SCRIPT_RUN_MS ) );	// the cap is the backstop
+	CHECK( !CoopScript_RunStarting( &slots[a], START - 50 ) );			// level time started over
+	CoopScript_RunBegun( slots, 706 );									// another runner's update: no matter
+	CHECK( CoopScript_RunStarting( &slots[a], START + 50 ) );
+	CoopScript_RunBegun( slots, 705 );									// its runner carried out its first commands
+	CHECK( !CoopScript_RunStarting( &slots[a], START + 50 ) );
+	CHECK( !CoopScript_RunStarting( NULL, START ) );
+	CHECK( CoopScript_RunStarting( &slots[CoopScript_StartRun( slots, "kejim_post/tower_elevator", START + 9000, 706 )], START + 9000 ) );
 }
 
 // ---------------------------------------------------------------- a small world: runners, the entities their runs
@@ -168,6 +171,7 @@ typedef struct {
 	const char			*script[W_ENTS];		// a runner's script
 	coopScriptPending_t	pending[W_ENTS];
 	int					runs[W_ENTS];			// runs started per runner
+	int					primed[W_ENTS];			// a script was run on it, its task manager not updated since
 	int					counter;				// yavin_trial's 'finaldoor'
 } world_t;
 
@@ -183,7 +187,7 @@ static int W_Held( const world_t *w, int runner, int now ) {
 	if ( slot < 0 ) {
 		return 0;
 	}
-	if ( CoopScript_RunStarting( now, w->slots[slot].time, 0 ) ) {
+	if ( CoopScript_RunStarting( &w->slots[slot], now ) ) {
 		return 1;
 	}
 	for ( int i = 0; i < W_ENTS; i++ ) {
@@ -213,8 +217,19 @@ static void W_Use( world_t *w, int runner, int now, runFunc_t run ) {
 	}
 	w->runBy[runner] = runner;		// G_CoopScriptRunOn
 	w->runAt[runner] = now;
+	w->primed[runner] = 1;
 	w->runs[runner]++;
 	run( w, runner, now );
+}
+
+// the entity loop: each runner a script was run on updates its task manager (G_CoopScriptUpdated)
+static void W_Think( world_t *w ) {
+	for ( int i = 0; i < W_ENTS; i++ ) {
+		if ( w->primed[i] ) {
+			w->primed[i] = 0;
+			CoopScript_RunBegun( w->slots, i );
+		}
+	}
 }
 
 static void W_Frame( world_t *w, int now, runFunc_t run ) {
@@ -255,6 +270,7 @@ COOP_TEST( script_four_runners_sharing_a_looping_script_all_start ) {
 			}
 		}
 		W_Frame( &w, t, RunUpdraft );
+		W_Think( &w );
 	}
 	for ( int k = 0; k < 4; k++ ) {
 		CHECK_EQ( w.runs[runners[k]], 1 );			// each updraft started, at its own time
@@ -291,6 +307,7 @@ COOP_TEST( script_counter_script_counts_both_runs ) {
 			CHECK_EQ( w.counter, 1 );
 		}
 		W_Frame( &w, t, RunEnddoor );
+		W_Think( &w );
 	}
 	CHECK_EQ( w.runs[RUNNER_A], 1 );
 	CHECK_EQ( w.runs[RUNNER_B], 1 );
@@ -327,6 +344,7 @@ COOP_TEST( script_lift_trips_are_not_restarted ) {
 			if ( lastStart >= 0 && t - lastStart < shortest ) shortest = t - lastStart;
 			lastStart = t;
 		}
+		W_Think( &w );
 	}
 	CHECK( w.runs[RUNNER] >= 5 );					// trip after trip
 	CHECK( shortest >= 6000 );						// never one started before the last came back down
@@ -348,10 +366,12 @@ COOP_TEST( script_same_frame_second_use_of_a_runner_is_held ) {
 	CHECK_EQ( w.runs[RUNNER], 1 );
 	CHECK( w.pending[RUNNER].active );
 	RunCellElevator( &w, RUNNER, 36000 );					// the runner thinks: lift 396 gets its block
+	W_Think( &w );
 	W_Frame( &w, 38000, RunCellElevator );					// trigger back on 2 s in: the lift is up there
 	CHECK_EQ( w.runs[RUNNER], 1 );
 	W_Frame( &w, 42050, RunCellElevator );					// the lift is back: one more trip
 	CHECK_EQ( w.runs[RUNNER], 2 );
+	W_Think( &w );
 }
 
 // kejim_post/tower_elevator: runners 375, 705, 706 (one per floor button) run the same script; it toggles the
@@ -375,6 +395,7 @@ static void W_ThinkTower( world_t *w, int now ) {
 			w->moveUntil[TOWER_LIFT] = now + 4000;
 		}
 	}
+	W_Think( w );
 }
 
 static void TowerInit( world_t *w ) {
@@ -433,4 +454,35 @@ COOP_TEST( script_held_fire_and_a_direct_use_in_one_frame ) {
 	CHECK_EQ( w.runs[706], 0 );					// still on that trip
 	W_Frame( &w, 16000, RunTower );
 	CHECK_EQ( w.runs[706], 1 );
+}
+
+COOP_TEST( script_press_between_frames_then_held_fire ) {
+	// 705 is held while the lift's trip runs. The trip ends in frame N-1's entity loop; the host's press of 706
+	// arrives through ClientThink before frame N, at N-1's level time, and runs (nothing holds it). At the top of
+	// frame N 705's hold is checked: 706 has not carried out its affect yet (no time tells: N-1 != N), its starting
+	// mark holds 705 until 706's runner has updated and the lift carries 706's block
+	static world_t w;
+	TowerInit( &w );
+	W_Use( &w, 375, 0, RunTower );
+	W_ThinkTower( &w, 0 );
+	W_Use( &w, 705, 2000, RunTower );
+	CHECK( w.pending[705].active );
+	const int n1 = 7950, n = 8000;
+	W_Frame( &w, n1, RunTower );				// top of frame N-1: the lift still runs its block
+	CHECK( w.pending[705].active );
+	w.seqUntil[TOWER_LIFT] = 0;					// frame N-1's entity loop: the trip ends
+	w.moveUntil[TOWER_LIFT] = 0;
+	W_ThinkTower( &w, n1 );
+	W_Use( &w, 706, n1, RunTower );				// ClientThink between the frames
+	CHECK_EQ( w.runs[706], 1 );
+	W_Frame( &w, n, RunTower );					// top of frame N
+	CHECK_EQ( w.runs[705], 0 );					// held: 706's run has not begun
+	CHECK( w.pending[705].active );
+	towerAffectDue[706] = n + 1;				// 706's runner thinks in frame N: its affect, then its mark clears
+	W_ThinkTower( &w, n );
+	W_Frame( &w, n + 50, RunTower );
+	CHECK_EQ( w.runs[705], 0 );					// now the lift carries 706's trip
+	W_Frame( &w, n + 8000, RunTower );			// that trip over
+	CHECK_EQ( w.runs[705], 1 );
+	CHECK_EQ( towerToggles, 3 );
 }

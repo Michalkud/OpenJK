@@ -817,6 +817,7 @@ static coopScriptSlot_t	coopScriptRuns[COOP_SCRIPT_SLOTS];
 static byte				coopScriptIdle[COOP_SCRIPT_SLOTS][MAX_GENTITIES / 8];	// no task pending at the run's start
 static int				coopScriptRunBy[MAX_GENTITIES];	// 1 + the entity whose script run gave this one its commands; 0: none
 static int				coopScriptRunAt[MAX_GENTITIES];	// level time it got them
+static byte				coopScriptPrimed[MAX_GENTITIES];	// a script was run on it, its task manager not updated since
 static coopScriptPending_t	coopScriptPending[MAX_GENTITIES];	// a held use waiting on this runner
 static int				coopScriptPendingCount;
 
@@ -825,6 +826,7 @@ void G_CoopScriptInit( void ) {
 	memset( coopScriptIdle, 0, sizeof( coopScriptIdle ) );
 	memset( coopScriptRunBy, 0, sizeof( coopScriptRunBy ) );
 	memset( coopScriptRunAt, 0, sizeof( coopScriptRunAt ) );
+	memset( coopScriptPrimed, 0, sizeof( coopScriptPrimed ) );
 	memset( coopScriptPending, 0, sizeof( coopScriptPending ) );
 	coopScriptPendingCount = 0;
 }
@@ -844,6 +846,15 @@ void G_CoopScriptRunOn( int ent ) {
 	}
 	coopScriptRunBy[ent] = 1 + ent;		// its own script: what it does now is no other run's
 	coopScriptRunAt[ent] = level.time;
+	coopScriptPrimed[ent] = 1;
+}
+
+void G_CoopScriptUpdated( int ent ) {
+	if ( ent < 0 || ent >= MAX_GENTITIES || !coopScriptPrimed[ent] ) {
+		return;
+	}
+	coopScriptPrimed[ent] = 0;			// it has carried out the new script's first commands (up to its first wait)
+	CoopScript_RunBegun( coopScriptRuns, ent );
 }
 
 static qboolean G_CoopScriptTaskPending( const gentity_t *e ) {
@@ -870,14 +881,13 @@ static int G_CoopScriptHeldBy( const gentity_t *self, const char **why ) {
 	if ( slot < 0 ) {
 		return -1;
 	}
-	const gentity_t *owner = coopScriptRuns[slot].owner >= 0 && coopScriptRuns[slot].owner < MAX_GENTITIES
-		? &g_entities[coopScriptRuns[slot].owner] : NULL;
-	// (a runner with a 'delay' runs the script from its think: this run's start still to come)
-	const int delayed = owner && owner->inuse && owner->delay > 0 && owner->e_ThinkFunc == thinkF_scriptrunner_run
-		&& owner->nextthink >= level.time && owner->nextthink <= coopScriptRuns[slot].time + owner->delay;
-	if ( CoopScript_RunStarting( level.time, coopScriptRuns[slot].time, delayed ) ) {
-		*why = delayed ? ": its run waits out its delay" : ": its run started this frame";
-		return owner ? owner->s.number : self->s.number;
+	if ( CoopScript_RunStarting( &coopScriptRuns[slot], level.time ) ) {
+		const int owner = coopScriptRuns[slot].owner;
+		if ( owner >= 0 && owner < MAX_GENTITIES && g_entities[owner].inuse ) {
+			*why = ": its run has not carried out its first commands yet";
+			return owner;
+		}
+		coopScriptRuns[slot].starting = 0;		// its runner is gone
 	}
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		const gentity_t *e = &g_entities[i];
