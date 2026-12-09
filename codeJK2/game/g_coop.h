@@ -172,6 +172,7 @@ void		G_CoopTriggerFrame( void );								// G_RunFrame (host): triggers on/off t
 void		G_CoopScriptInit( void );								// G_CoopInitGame: no runs from the previous map
 void		G_CoopScriptAffect( int owner, int target );			// CSequencer::CheckAffect: owner's script hands target a block
 void		G_CoopScriptRunOn( int ent );							// ICARUS_RunScript: a script of its own on ent
+void		G_CoopScriptFrame( void );								// G_RunFrame (host): held uses of script runners fire once free
 void		G_CoopCenterPrint( const char *text );					// local only: coop messages (Czech, no diacritics: the fonts lack them)
 void		G_CoopNpcInfo_f( void );								// console: coop_npcinfo
 void		G_CoopDropPuppet_f( void );								// console: coop_droppuppet (testing)

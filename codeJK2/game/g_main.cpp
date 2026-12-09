@@ -1290,6 +1290,7 @@ void G_RunFrame( int levelTime ) {
 	G_CoopStandInRunFrame();
 	G_CoopClaimFrame();
 	G_CoopTriggerFrame();
+	G_CoopScriptFrame();
 	G_CoopBotFrame();
 	//ResetTeamCounters();
 
