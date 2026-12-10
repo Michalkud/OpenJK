@@ -641,7 +641,8 @@ void G_RunMover( gentity_t *ent ) {
 G_CoopRunReplicaMover
 
 Coop guest: a mover the host owns. Its trajectory comes from the host; evaluate it, push our own
-entities out of the way and never stop or reverse it (the host decides). If our player is stuck
+entities out of the way and never stop or reverse it for our own reasons (the host decides: it stands
+still while the host's snapshots say the host's is blocked, EF_BLOCKED_MOVER). If our player is stuck
 against the world or another brush, or the host's mover is blocked too, G_TryPushingEntity crushes
 him with the mover's damage like in SP; the partner's bodies never block it.
 ================
@@ -656,6 +657,12 @@ void G_CoopRunReplicaMover( gentity_t *ent ) {
 	for ( gentity_t *part = ent ; part ; part = part->teamchain ) {
 		vec3_t		origin, angles, move, amove;
 		gentity_t	*obstacle = NULL;
+		if ( part->s.eFlags & EF_BLOCKED_MOVER ) {
+			// the host's stood still in its last frame (G_MoverTeam pushes its start on): ours waits there too
+			// until a snapshot says it moves again (G_Coop_ApplyEntity took the host's start, coop_mover.h)
+			part->s.pos.trTime += level.time - level.previousTime;
+			part->s.apos.trTime += level.time - level.previousTime;
+		}
 		EvaluateTrajectory( &part->s.pos, level.time, origin );
 		EvaluateTrajectory( &part->s.apos, level.time, angles );
 		VectorSubtract( origin, part->currentOrigin, move );
