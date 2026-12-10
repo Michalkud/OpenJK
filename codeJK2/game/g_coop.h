@@ -141,6 +141,7 @@ qboolean	G_CoopPartnerAlive( void );							// our death waits for a respawn, not
 qboolean	G_CoopHoldLevelChange( const char *mapname, const char *spawntarget, qboolean hub );	// G_ChangeMap, our player dead: qtrue = held for the respawn
 void		G_CoopNoteDeathObjectives( const gentity_t *ent );		// player_die, before it fails the pending objectives
 qboolean	G_CoopKeepsDeathWeapon( const gentity_t *self );		// TossClientItems: a dead coop player drops no weapon item
+void		G_CoopUndyingBeaten( const gentity_t *targ );			// G_Damage: undying, down to 1 health (player 2's counts as Kyle's)
 qboolean	G_CoopRespawnShield( const gentity_t *targ, int dflags, int mod );	// G_Damage: our just revived player is not hurt yet
 void		G_CoopNoteDanger( const gentity_t *targ, const gentity_t *inflictor, const gentity_t *attacker, int mod );	// G_Damage: the world hurt our player here
 qboolean	G_CoopNearDanger( const vec3_t spot );					// placing our player: the world hurt it near spot lately
