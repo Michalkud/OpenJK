@@ -49,12 +49,16 @@ start "" "%~dp0openjo_sp.x86_64.exe" +set coop_name "%USERNAME%" +coop_host +loa
 # come from the local Jedi Outcast install (game data is not part of this repository).
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $gameData = if ($env:JK2_GAMEDATA) { $env:JK2_GAMEDATA } else { "D:\GOG Galaxy\Games\Star Wars Jedi Knight II - Jedi Outcast\GameData" }
+$latin1 = [System.Text.Encoding]::GetEncoding(28591)		# the menus are not UTF-8: their bytes stay as they are
+function Read-UiFile([string]$name) {
+  return (Get-Content -Raw "$PSScriptRoot\ui\$name") -replace "`r?`n", "`r`n"
+}
 function Read-PakText([string]$pak, [string]$name) {
   $zip = [System.IO.Compression.ZipFile]::OpenRead($pak)
   try {
     $entry = $zip.Entries | Where-Object { $_.FullName -ieq $name } | Select-Object -First 1
     if (-not $entry) { throw "$name not in $pak" }
-    $reader = New-Object System.IO.StreamReader($entry.Open())
+    $reader = New-Object System.IO.StreamReader($entry.Open(), $latin1)
     try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
   } finally { $zip.Dispose() }
 }
@@ -98,8 +102,8 @@ function Add-MenuItem([string]$menu, [string]$item) {
 $main = Add-MenuItem $main $coopButton
 # the bug reports: the option in the game options (assets2 has the newest of these menus), the button in the Esc menu
 $assets2 = Join-Path $gameData "base\assets2.pk3"
-$trackOption  = "`r`n" + (Get-Content -Raw "$PSScriptRoot\ui\track_option.item")
-$reportButton = "`r`n" + (Get-Content -Raw "$PSScriptRoot\ui\report_button.item")
+$trackOption  = "`r`n" + (Read-UiFile "track_option.item")
+$reportButton = "`r`n" + (Read-UiFile "report_button.item")
 $setup       = Add-MenuItem (Read-PakText $assets2 "ui/setup.menu") $trackOption
 $ingameSetup = Add-MenuItem (Read-PakText $assets2 "ui/ingamesetup.menu") $trackOption
 $ingame      = Add-MenuItem (Read-PakText $assets "ui/ingame.menu") $reportButton
@@ -107,10 +111,10 @@ $pk3 = Join-Path $dist "base\zz_coop.pk3"
 New-Item -ItemType Directory -Force (Split-Path $pk3) | Out-Null
 $zip = [System.IO.Compression.ZipFile]::Open($pk3, "Create")
 try {
-  foreach ($f in @(@("ui/menus.txt", $menus), @("ui/main.menu", $main), @("ui/coop.menu", (Get-Content -Raw "$PSScriptRoot\ui\coop.menu")),
+  foreach ($f in @(@("ui/menus.txt", $menus), @("ui/main.menu", $main), @("ui/coop.menu", (Read-UiFile "coop.menu")),
       @("ui/setup.menu", $setup), @("ui/ingamesetup.menu", $ingameSetup), @("ui/ingame.menu", $ingame),
-      @("ui/coopreport.menu", (Get-Content -Raw "$PSScriptRoot\ui\coopreport.menu")))) {
-    $w = New-Object System.IO.StreamWriter($zip.CreateEntry($f[0]).Open())
+      @("ui/coopreport.menu", (Read-UiFile "coopreport.menu")))) {
+    $w = New-Object System.IO.StreamWriter($zip.CreateEntry($f[0]).Open(), $latin1)
     try { $w.Write($f[1]) } finally { $w.Dispose() }
   }
 } finally { $zip.Dispose() }

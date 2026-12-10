@@ -7,6 +7,7 @@
 #ifdef JK2_MODE
 #include "../client/client.h"
 #include <deque>
+#include <set>
 #include <string>
 #include <time.h>
 
@@ -17,7 +18,10 @@ extern void _UI_MouseEvent( int dx, int dy );
 
 #define COOP_BUG_SEND_MS		50
 #define COOP_BUG_FREE_SLOTS		96			// the game's own commands go first
+#define COOP_BUG_PENDING		3			// every packet repeats what is not confirmed yet: a few parts at a time
 #define COOP_BUG_OUTBOX			4
+#define COOP_BUG_TAKEN			50			// host: a partner's reports in one run of the game
+#define COOP_BUG_SENT			"sent.txt"	// in a report's folder on the guest: the host has it
 
 struct coopBugReport_t {
 	std::string	id;
@@ -33,6 +37,9 @@ static coopBugReport_t	coopBug;			// what coop_report kept, until it is sent
 static char				coopBugMap[MAX_QPATH], coopBugTime[20];
 static std::deque<coopBugReport_t>	coopOutbox;		// guest: to the host
 static int				coopTxPart, coopTxOff, coopTxNext, coopTxLastSeq;
+static std::set<std::string>	coopSentIds;	// guest: the host has them
+static std::set<std::string>	coopTakenIds;	// host: whose parts it took
+static bool				coopOutboxLooked;	// guest: the reports on the disk were looked through, on this link
 static coopBugRx_t		coopRx;
 
 static void Coop_Stamp( char *out, int size, const char *format ) {
@@ -81,6 +88,40 @@ void Coop_Track( const char *line, int now ) {
 		FS_ForceFlush( coopTrackFile );
 	}
 	FS_Write( text.c_str(), (int)text.size(), coopTrackFile );
+}
+
+// guest: the reports of an earlier time that never reached the host (it quit too soon, the link broke) go in the outbox
+static void Coop_OutboxFromDisk( void ) {
+	int count = 0;
+	char **dirs = FS_ListFiles( "bugreports", "/", &count );
+	for ( int i = 0; i < count && coopOutbox.size() < COOP_BUG_OUTBOX; i++ ) {
+		const char *id = dirs[i];
+		bool known = !CoopBug_GuestId( id ) || coopSentIds.count( id );
+		for ( size_t k = 0; k < coopOutbox.size() && !known; k++ ) {
+			known = coopOutbox[k].id == id;
+		}
+		if ( known || FS_ReadFile( va( "bugreports/%s/" COOP_BUG_SENT, id ), NULL ) > 0 ) {
+			continue;
+		}
+		coopBugReport_t report;
+		report.id = id;
+		for ( int part = 0; part < COOP_BUG_PARTS; part++ ) {
+			void *data = NULL;
+			const int size = FS_ReadFile( va( "bugreports/%s/%s", id, coopBugFiles[part] ), &data );
+			if ( data ) {
+				if ( size > 0 && size <= COOP_BUG_MAX_PART ) {
+					report.parts[part].assign( (const char *)data, size );
+				}
+				FS_FreeFile( data );
+			}
+		}
+		if ( !report.parts[COOP_BUG_PARTS - 1].empty() ) {
+			coopOutbox.push_back( report );
+		}
+	}
+	if ( dirs ) {
+		FS_FreeFileList( dirs );
+	}
 }
 
 static bool Coop_WriteReportFile( const char *id, int part, const void *data, int size ) {
@@ -223,24 +264,38 @@ static void Coop_BindReportKey( void ) {
 
 void Coop_ReportFrame( void ) {		// every frame, linked or not
 	Coop_BindReportKey();
-	if ( coopOutbox.empty() ) {
-		return;
-	}
 	if ( coop.state != COOP_LINK_ACTIVE || coop.role != COOP_ROLE_GUEST ) {
 		coopTxPart = coopTxOff = coopTxLastSeq = 0;		// what was on its way is lost: the whole report again
+		coopOutboxLooked = false;
+		return;
+	}
+	if ( !coopOutboxLooked && coopOutbox.empty() && !coop.localLoading && !coop.peerLoading && cls.state == CA_ACTIVE ) {
+		coopOutboxLooked = true;
+		Coop_OutboxFromDisk();
+	}
+	if ( coopOutbox.empty() ) {
 		return;
 	}
 	const coopBugReport_t &report = coopOutbox.front();
 	if ( coopTxPart >= COOP_BUG_PARTS ) {
 		if ( coop.rel.outAcknowledged >= coopTxLastSeq ) {
 			Com_Printf( "COOP: bug report %s is with the host\n", report.id.c_str() );
+			coopSentIds.insert( report.id );
+			const fileHandle_t f = FS_FOpenFileWrite( va( "bugreports/%s/" COOP_BUG_SENT, report.id.c_str() ) );
+			if ( f ) {
+				FS_Write( "sent\n", 5, f );
+				FS_FCloseFile( f );
+			}
+			Coop_ReportTell( "Your bug report is with the host" );
 			coopOutbox.pop_front();
+			coopOutboxLooked = false;		// one more that had no room in the outbox
 			coopTxPart = coopTxOff = coopTxLastSeq = 0;
 		}
 		return;
 	}
 	const int now = Sys_Milliseconds();
-	if ( now < coopTxNext || coop.localLoading || coop.peerLoading || Coop_ReliableFree() <= COOP_BUG_FREE_SLOTS ) {
+	if ( now < coopTxNext || coop.localLoading || coop.peerLoading || Coop_ReliableFree() <= COOP_BUG_FREE_SLOTS
+		|| CoopRel_PendingCount( &coop.rel ) >= COOP_BUG_PENDING ) {
 		return;
 	}
 	const std::string &data = report.parts[coopTxPart];
@@ -264,7 +319,16 @@ void Coop_ReportFrame( void ) {		// every frame, linked or not
 
 // the guest's "bugpart <id> <part> <size> <offset> <hex>"
 void Coop_ReportPart( void ) {
-	if ( coop.role != COOP_ROLE_HOST || CoopBugRx_Part( &coopRx, Cmd_Argv( 1 ), atoi( Cmd_Argv( 2 ) ), atoi( Cmd_Argv( 3 ) ),
+	if ( coop.role != COOP_ROLE_HOST || !CoopBug_GuestId( Cmd_Argv( 1 ) ) ) {
+		return;
+	}
+	if ( !coopTakenIds.count( Cmd_Argv( 1 ) ) ) {
+		if ( coopTakenIds.size() >= COOP_BUG_TAKEN ) {
+			return;
+		}
+		coopTakenIds.insert( Cmd_Argv( 1 ) );
+	}
+	if ( CoopBugRx_Part( &coopRx, Cmd_Argv( 1 ), atoi( Cmd_Argv( 2 ) ), atoi( Cmd_Argv( 3 ) ),
 		atoi( Cmd_Argv( 4 ) ), Cmd_Argv( 5 ) ) != 2 ) {
 		return;
 	}

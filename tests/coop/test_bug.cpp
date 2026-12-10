@@ -38,6 +38,15 @@ COOP_TEST( bug_id_names_only_a_folder ) {
 	CHECK( !CoopBug_SafeId( "12345678901234567890123456789012345678901" ) );
 }
 
+COOP_TEST( bug_guest_id_is_only_a_guests ) {
+	CHECK( CoopBug_GuestId( "20261210-131500-guest" ) );
+	CHECK( !CoopBug_GuestId( "20261210-131500-host" ) );
+	CHECK( !CoopBug_GuestId( "20261210-131500-guest2" ) );
+	CHECK( !CoopBug_GuestId( "20261210-131500-gues" ) );
+	CHECK( !CoopBug_GuestId( "2026121x-131500-guest" ) );
+	CHECK( !CoopBug_GuestId( "" ) );
+}
+
 COOP_TEST( bug_json_escapes_what_a_player_types ) {
 	char out[64];
 	CoopBug_Json( "a\"b\\\n\xe1", out, sizeof( out ) );

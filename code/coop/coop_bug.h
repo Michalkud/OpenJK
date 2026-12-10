@@ -13,6 +13,7 @@ struct coopTail_t {
 };
 void	CoopTail_Add( coopTail_t *t, const char *s );
 
+bool	CoopBug_GuestId( const char *id );							// what a guest's report is called: YYYYMMDD-HHMMSS-guest
 bool	CoopBug_SafeId( const char *id );							// a report's id names a folder: letters, digits, dashes
 int		CoopBug_Json( const char *in, char *out, int size );		// the inside of a JSON string; returns its length
 void	CoopBug_Hex( const unsigned char *in, int len, char *out );	// out: 2 * len + 1
