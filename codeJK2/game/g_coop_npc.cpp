@@ -904,6 +904,7 @@ void G_CoopNpcPendingDeath( gentity_t *ent ) {
 // happens now, so the save has the NPC dead and what its death did (targets, portals, configstrings); the load
 // would have it alive and the kill forgotten. The NPC is taken from the guest ("npcclaim") and dies here.
 void G_CoopNpcBeforeSave( void ) {
+	G_CoopTrackEvent( "save" );
 	if ( g_coopMode != COOP_MODE_HOST ) {
 		return;		// solo and guest: no kills are kept
 	}

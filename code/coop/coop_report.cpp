@@ -1,0 +1,266 @@
+// Bug reports and the progress record (docs/superpowers/specs/2026-12-10-bug-report-design.md).
+// "coop_report" (F8, the Esc menu) keeps the picture, the state and the log of that moment and opens the window;
+// "coop_report_send" (its Send) writes them to bugreports/<id>/ and the guest's go to the host over the link too.
+#include "coop_local.h"
+#include "coop_bug.h"
+
+#ifdef JK2_MODE
+#include "../client/client.h"
+#include <deque>
+#include <string>
+#include <time.h>
+
+extern qboolean SG_GameAllowedToSaveHere( qboolean inCamera );
+extern void UI_SetActiveMenu( const char *menuname, const char *menuID );
+extern byte *SCR_GetScreenshot( qboolean *qValid );
+
+#define COOP_BUG_SEND_MS		50
+#define COOP_BUG_FREE_SLOTS		96			// the game's own commands go first
+#define COOP_BUG_OUTBOX			4
+
+struct coopBugReport_t {
+	std::string	id;
+	std::string	parts[COOP_BUG_PARTS];
+};
+static const char *const	coopBugFiles[COOP_BUG_PARTS] = { "shot.jpg", "track.jsonl", "log.txt", "report.json" };
+static const char *const	coopBugKinds[] = { "other", "stuck", "mover", "npc", "player", "differ", "other" };
+
+static cvar_t			*coop_track;
+static coopTail_t		coopTrackTail, coopLogTail;
+static fileHandle_t		coopTrackFile;
+static coopBugReport_t	coopBug;			// what coop_report kept, until it is sent
+static char				coopBugMap[MAX_QPATH], coopBugTime[20];
+static std::deque<coopBugReport_t>	coopOutbox;		// guest: to the host
+static int				coopTxPart, coopTxOff, coopTxNext, coopTxLastSeq;
+static coopBugRx_t		coopRx;
+
+static void Coop_Stamp( char *out, int size, const char *format ) {
+	const time_t now = time( NULL );
+	strftime( out, size, format, localtime( &now ) );
+}
+
+static void Coop_ReportTell( const char *text ) {
+	Com_Printf( "COOP: %s\n", text );
+	if ( Coop_LocalMapReady() ) {
+		SV_SendServerCommand( NULL, "cp \"%s\"", text );
+	}
+}
+
+// Com_Printf: everything the console shows
+void Coop_LogLine( const char *text ) {
+	CoopTail_Add( &coopLogTail, text );
+}
+
+// game import: one line about the players, a JSON object without its opening brace. now: for a report, with tracking off too
+void Coop_Track( const char *line, int now ) {
+	const bool tracking = coop_track && coop_track->integer;
+	if ( !tracking && !now ) {
+		return;
+	}
+	char at[20];
+	Coop_Stamp( at, sizeof( at ), "%Y-%m-%d %H:%M:%S" );
+	const std::string text = std::string( "{\"at\":\"" ) + at + "\"," + line + "\n";
+	CoopTail_Add( &coopTrackTail, text.c_str() );
+	if ( !tracking ) {
+		return;
+	}
+	if ( !coopTrackFile ) {
+		static qboolean tried;
+		if ( tried ) {
+			return;
+		}
+		tried = qtrue;
+		char start[20];
+		Coop_Stamp( start, sizeof( start ), "%Y%m%d-%H%M%S" );
+		coopTrackFile = FS_FOpenFileWrite( va( "progress/%s.jsonl", start ) );
+		if ( !coopTrackFile ) {
+			Com_Printf( "COOP: the progress cannot be written to the disk\n" );
+			return;
+		}
+		FS_ForceFlush( coopTrackFile );
+	}
+	FS_Write( text.c_str(), (int)text.size(), coopTrackFile );
+}
+
+static bool Coop_WriteReportFile( const char *id, int part, const void *data, int size ) {
+	fileHandle_t f = FS_FOpenFileWrite( va( "bugreports/%s/%s", id, coopBugFiles[part] ) );
+	if ( !f ) {
+		return false;
+	}
+	const int wrote = FS_Write( data, size, f );
+	FS_FCloseFile( f );
+	return wrote == size;
+}
+
+static std::string Coop_Picture( void ) {
+	SCR_PrecacheScreenshot();		// behind a menu: nothing, the Esc menu took one when it opened
+	qboolean valid = qfalse;
+	const byte *raw = SCR_GetScreenshot( &valid );
+	if ( !valid || !raw ) {
+		return std::string();
+	}
+	const int size = SG_SCR_WIDTH * SG_SCR_HEIGHT * 3;
+	byte *rgb = (byte *)Z_Malloc( size, TAG_TEMP_WORKSPACE, qfalse );
+	byte *jpg = (byte *)Z_Malloc( size, TAG_TEMP_WORKSPACE, qfalse );
+	for ( int i = 0; i < SG_SCR_WIDTH * SG_SCR_HEIGHT; i++ ) {
+		rgb[i * 3] = raw[i * 4];
+		rgb[i * 3 + 1] = raw[i * 4 + 1];
+		rgb[i * 3 + 2] = raw[i * 4 + 2];
+	}
+	const size_t len = re.SaveJPGToBuffer( jpg, size, 70, SG_SCR_WIDTH, SG_SCR_HEIGHT, rgb, 0, false );
+	std::string out( (const char *)jpg, len <= COOP_BUG_MAX_PART ? len : 0 );
+	Z_Free( jpg );
+	Z_Free( rgb );
+	return out;
+}
+
+static void Coop_ReportSend_f( void );
+
+static void Coop_Report_f( void ) {
+	if ( cls.state != CA_ACTIVE || !Coop_LocalMapRunning() ) {
+		Com_Printf( "COOP: a bug can be reported only in a game\n" );
+		return;
+	}
+	char id[COOP_BUG_ID];
+	Coop_Stamp( id, sizeof( id ), coop.role == COOP_ROLE_GUEST ? "%Y%m%d-%H%M%S-guest" : "%Y%m%d-%H%M%S-host" );
+	coopBug = coopBugReport_t();
+	coopBug.id = id;
+	Coop_Stamp( coopBugTime, sizeof( coopBugTime ), "%Y-%m-%d %H:%M:%S" );
+	Q_strncpyz( coopBugMap, sv_mapname->string, sizeof( coopBugMap ) );
+	coopBug.parts[0] = Coop_Picture();
+	Cbuf_ExecuteText( EXEC_NOW, "coop_state" );		// the game: a Coop_Track line of right now
+	coopBug.parts[1] = coopTrackTail.text;
+	coopBug.parts[2] = coopLogTail.text;
+	Cvar_Set( "ui_bugKind", "6" );
+	Cvar_Set( "ui_bugText", "" );
+	if ( !SG_GameAllowedToSaveHere( qtrue ) ) {		// no menus in a cutscene: what we have is the report
+		Cvar_Set( "ui_bugText", "(F8 in a cutscene)" );
+		Coop_ReportSend_f();
+		return;
+	}
+	UI_SetActiveMenu( "ingame", "coopReportMenu" );
+}
+
+static void Coop_ReportSend_f( void ) {
+	if ( coopBug.id.empty() ) {
+		return;
+	}
+	int kind = Cvar_VariableIntegerValue( "ui_bugKind" );
+	if ( kind < 1 || kind > 6 ) {
+		kind = 6;
+	}
+	char text[1024], name[256], map[256];
+	CoopBug_Json( Cvar_VariableString( "ui_bugText" ), text, sizeof( text ) );
+	CoopBug_Json( Cvar_VariableString( "coop_name" ), name, sizeof( name ) );
+	CoopBug_Json( coopBugMap, map, sizeof( map ) );
+	const char *role = coop.role == COOP_ROLE_GUEST ? "guest" : coop.role == COOP_ROLE_HOST ? "host" : "solo";
+	char json[2048];
+	Com_sprintf( json, sizeof( json ),
+		"{\"id\":\"%s\",\"at\":\"%s\",\"kind\":\"%s\",\"text\":\"%s\",\"map\":\"%s\",\"who\":\"%s\",\"role\":\"%s\",\"tracking\":%d}\n",
+		coopBug.id.c_str(), coopBugTime, coopBugKinds[kind], text, map, name, role, coop_track->integer ? 1 : 0 );
+	coopBug.parts[3] = json;
+	bool ok = true;
+	for ( int i = 0; i < COOP_BUG_PARTS; i++ ) {		// report.json last: with it the report is whole
+		if ( !coopBug.parts[i].empty() ) {
+			ok = Coop_WriteReportFile( coopBug.id.c_str(), i, coopBug.parts[i].data(), (int)coopBug.parts[i].size() ) && ok;
+		}
+	}
+	const bool send = coop.role == COOP_ROLE_GUEST && coopOutbox.size() < COOP_BUG_OUTBOX;
+	if ( send ) {
+		coopOutbox.push_back( coopBug );
+	}
+	coopBug = coopBugReport_t();
+	Coop_ReportTell( ok || send ? "Bug report saved" : "The bug report could not be saved" );
+}
+
+static void Coop_ReportCancel_f( void ) {
+	coopBug = coopBugReport_t();
+}
+
+static void Coop_BindReportKey( void ) {
+	static qboolean done;
+	if ( done || cls.state != CA_ACTIVE ) {
+		return;
+	}
+	done = qtrue;
+	for ( int i = 0; i < MAX_KEYS; i++ ) {
+		const char *b = Key_GetBinding( i );
+		if ( b && !Q_stricmp( b, "coop_report" ) ) {
+			return;
+		}
+	}
+	const char *b = Key_GetBinding( A_F8 );
+	if ( !b || !b[0] ) {
+		Key_SetBinding( A_F8, "coop_report" );
+	}
+}
+
+void Coop_ReportFrame( void ) {		// every frame, linked or not
+	Coop_BindReportKey();
+	if ( coopOutbox.empty() ) {
+		return;
+	}
+	if ( coop.state != COOP_LINK_ACTIVE || coop.role != COOP_ROLE_GUEST ) {
+		coopTxPart = coopTxOff = coopTxLastSeq = 0;		// what was on its way is lost: the whole report again
+		return;
+	}
+	const coopBugReport_t &report = coopOutbox.front();
+	if ( coopTxPart >= COOP_BUG_PARTS ) {
+		if ( coop.rel.outAcknowledged >= coopTxLastSeq ) {
+			Com_Printf( "COOP: bug report %s is with the host\n", report.id.c_str() );
+			coopOutbox.pop_front();
+			coopTxPart = coopTxOff = coopTxLastSeq = 0;
+		}
+		return;
+	}
+	const int now = Sys_Milliseconds();
+	if ( now < coopTxNext || coop.localLoading || coop.peerLoading || Coop_ReliableFree() <= COOP_BUG_FREE_SLOTS ) {
+		return;
+	}
+	const std::string &data = report.parts[coopTxPart];
+	if ( coopTxOff >= (int)data.size() ) {
+		coopTxPart++;
+		coopTxOff = 0;
+		return;
+	}
+	coopTxNext = now + COOP_BUG_SEND_MS;
+	int len = (int)data.size() - coopTxOff;
+	if ( len > COOP_BUG_CHUNK ) {
+		len = COOP_BUG_CHUNK;
+	}
+	char hex[COOP_BUG_CHUNK * 2 + 1];
+	CoopBug_Hex( (const unsigned char *)data.data() + coopTxOff, len, hex );
+	if ( Coop_AddReliable( va( "bugpart %s %d %d %d %s", report.id.c_str(), coopTxPart, (int)data.size(), coopTxOff, hex ) ) ) {
+		coopTxOff += len;
+		coopTxLastSeq = coop.rel.outSequence;
+	}
+}
+
+// the guest's "bugpart <id> <part> <size> <offset> <hex>"
+void Coop_ReportPart( void ) {
+	if ( coop.role != COOP_ROLE_HOST || CoopBugRx_Part( &coopRx, Cmd_Argv( 1 ), atoi( Cmd_Argv( 2 ) ), atoi( Cmd_Argv( 3 ) ),
+		atoi( Cmd_Argv( 4 ) ), Cmd_Argv( 5 ) ) != 2 ) {
+		return;
+	}
+	if ( !Coop_WriteReportFile( coopRx.id, coopRx.part, coopRx.data, coopRx.size ) ) {
+		Com_Printf( "COOP: the partner's bug report cannot be written\n" );
+	} else if ( coopRx.part == COOP_BUG_PARTS - 1 ) {
+		Coop_ReportTell( "Your partner reported a bug" );
+	}
+}
+
+void Coop_ReportInit( void ) {
+	coop_track = Cvar_Get( "coop_track", "0", CVAR_ARCHIVE );	// the menu's "Track game progress"
+	Cvar_Get( "ui_bugKind", "6", 0 );
+	Cvar_Get( "ui_bugText", "", 0 );
+	Cmd_AddCommand( "coop_report", Coop_Report_f );
+	Cmd_AddCommand( "coop_report_send", Coop_ReportSend_f );
+	Cmd_AddCommand( "coop_report_cancel", Coop_ReportCancel_f );
+}
+
+#else
+void Coop_LogLine( const char *text ) {}
+void Coop_ReportFrame( void ) {}
+void Coop_ReportPart( void ) {}
+void Coop_ReportInit( void ) {}
+#endif

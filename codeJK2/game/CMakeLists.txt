@@ -87,6 +87,7 @@ set(JK2SPGameGameFiles
 	"${JK2SPDir}/game/g_coop_p2.cpp"
 	"${JK2SPDir}/game/g_coop_cam.cpp"
 	"${JK2SPDir}/game/g_coop_life.cpp"
+	"${JK2SPDir}/game/g_coop_track.cpp"
 	"${JK2SPDir}/game/g_coop_bot.cpp"
 	"${JK2SPDir}/game/g_coop_botlinks.cpp"
 	"${SPDir}/coop/coop_entnum.cpp"

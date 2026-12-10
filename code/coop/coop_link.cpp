@@ -390,6 +390,8 @@ static void Coop_ExecuteReliable( const char *s ) {
 	} else if ( !Q_stricmp( c, "loaded" ) ) {
 		coop.peerLoading = qfalse;
 		Com_Printf( "COOP: peer finished loading\n" );
+	} else if ( !Q_stricmp( c, "bugpart" ) ) {
+		Coop_ReportPart();
 	} else if ( !Coop_ExecuteReliableCmd( s ) && coop_debug->integer ) {
 		Com_Printf( "COOP: unknown reliable command \"%s\"\n", c );
 	}
@@ -536,6 +538,7 @@ void Coop_Frame( void ) {
 		Com_Printf( "COOP: hitch, a frame took %d ms\n", now - lastFrame );	// stutter reports: this machine stood still
 	}
 	lastFrame = now;
+	Coop_ReportFrame();
 	Coop_FindFrame( now );
 	if ( coop.localLoading && Coop_LocalMapReady() ) {
 		coop.localLoading = qfalse;
@@ -602,6 +605,7 @@ void Coop_Init( void ) {
 	Cmd_AddCommand( "coop_say", Coop_Say_f );
 	Cmd_AddCommand( "coop_sendtest", Coop_SendTest_f );
 	Cmd_AddCommand( "coop_reloadmap", Coop_ReloadMap_f );
+	Coop_ReportInit();
 	Coop_SessionInit();
 	CoopSnapshot_Init();
 	Coop_Reset( COOP_ROLE_NONE, COOP_LINK_IDLE );

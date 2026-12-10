@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define __G_PUBLIC_H__
 // g_public.h -- game module information visible to server
 
-#define	GAME_API_VERSION	16		// 11: coop exports at the end of game_export_t, 12: coop game commands, 13: coop world synced, 14: test bot usercmd, 15: coop sound names, 16: coop before save
+#define	GAME_API_VERSION	17		// 11: coop exports at the end of game_export_t, 12: coop game commands, 13: coop world synced, 14: test bot usercmd, 15: coop sound names, 16: coop before save, 17: coop track
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -378,6 +378,7 @@ Ghoul2 Insert End
 	int			(*Coop_PartnerInWorld)( void );				// the partner plays in this map right now
 	int			(*Coop_WorldSynced)( void );				// the partner's whole world is in (guest: doors, NPCs of the first full snapshot)
 	const char	*(*Coop_SoundName)( int sfx );			// a sound handle's name, "" for none: handles differ per machine
+	void		(*Coop_Track)( const char *line, int now );	// a line of the progress record; now: for a bug report
 } game_import_t;
 
 #include "../../code/game/coop_shared.h"

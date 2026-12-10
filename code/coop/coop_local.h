@@ -54,6 +54,10 @@ void		Coop_FlushNow( void );						// sends the pending reliables right away (bef
 qboolean	Coop_LocalMapRunning( void );				// the local server runs a map (SS_GAME)
 qboolean	Coop_LocalMapReady( void );					// ... and the local client is in the game (CS_ACTIVE)
 
+void		Coop_ReportInit( void );						// coop_report.cpp
+void		Coop_ReportFrame( void );
+void		Coop_ReportPart( void );
+
 void		Coop_OnLinkUp( void );
 void		Coop_OnLinkDown( const char *reason );
 void		Coop_WritePayload( msg_t *msg );			// write only what Coop_MsgRoom( msg ) allows
