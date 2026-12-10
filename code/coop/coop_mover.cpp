@@ -1,0 +1,18 @@
+#include "coop_mover.h"
+
+coopMoverFollow_t CoopMover_Follow( const coopMoverFollowIn_t *in ) {
+	if ( in->sameMove ) {
+		if ( !in->hostMoving ) {
+			return COOP_MOVER_KEEP_LOCAL;	// both at rest in the same place
+		}
+		if ( in->hostBlocked ) {
+			return COOP_MOVER_TAKE_HOST;	// the host's waits where it is blocked: ours waits with it
+		}
+		const int shift = in->shiftMs < 0 ? -in->shiftMs : in->shiftMs;
+		return shift > COOP_MOVER_SHIFT_MS ? COOP_MOVER_TAKE_HOST : COOP_MOVER_KEEP_LOCAL;
+	}
+	if ( !in->hostMoving && in->endsAtHostRest ) {
+		return COOP_MOVER_KEEP_LOCAL;		// the host's arrived a little before our clock: ours gets there itself
+	}
+	return COOP_MOVER_TAKE_HOST;			// a new move
+}

@@ -1,0 +1,24 @@
+#pragma once
+// The guest's copy of a mover the host runs (design 4, 01a29004): it runs the host's moves by itself and takes the
+// host's trajectory only when a new move starts, so a host mover blocked a moment (its start time pushed on a
+// frame) does not jerk the guest's. A host mover held up for long (kejim_base's cell elevator stopped on Kyle's head
+// for 40 s) must hold the guest's too: else the guest's ran on to its end, 65 units from the host's, until the next
+// move. Pure module: no engine headers (unit tested), compiled into the JK2 game DLL.
+
+#define COOP_MOVER_SHIFT_MS		250		// the host's start of the same move this much later or earlier than ours:
+										// a block we missed (no blocked flag in the snapshots we applied), take it
+
+typedef enum {
+	COOP_MOVER_KEEP_LOCAL,		// ours runs on
+	COOP_MOVER_TAKE_HOST		// the host's trajectory, with its start time
+} coopMoverFollow_t;
+
+typedef struct {
+	int		sameMove;			// type, duration, base and delta equal: at most the start time differs
+	int		shiftMs;			// the host's trTime minus ours (a blocked host mover pushes its start on)
+	int		hostMoving;			// the host's trajectory is not TR_STATIONARY
+	int		hostBlocked;		// EF_BLOCKED_MOVER in the host's state: its mover stood still in its last frame
+	int		endsAtHostRest;		// the host's is at rest where ours (a LINEAR_STOP / NONLINEAR_STOP move) ends by itself
+} coopMoverFollowIn_t;
+
+coopMoverFollow_t CoopMover_Follow( const coopMoverFollowIn_t *in );
