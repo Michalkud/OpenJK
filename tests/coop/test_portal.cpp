@@ -53,8 +53,8 @@ COOP_TEST( portal_forgotten_by_the_next_map ) {
 	CoopPortal_Reset();
 	CHECK_EQ( CoopPortal_Adjust( 5, 1, 2, 1, pair ), 1 );
 	CoopPortal_Reset();
-	CHECK_EQ( CoopPortal_Adjust( 5, 1, 2, 0, pair ), 0 );
-	CHECK_EQ( CoopPortal_Adjust( 5, 3, 4, 1, pair ), 1 );
+	CHECK_EQ( CoopPortal_Adjust( 5, -1, -1, 0, pair ), 0 );	// what it opened there is forgotten
+	CHECK_EQ( CoopPortal_Adjust( 5, 3, 4, 1, pair ), 1 );	// and so is where
 	CHECK_EQ( pair[0], 3 );
 }
 COOP_TEST( portal_counts_several_opens ) {
