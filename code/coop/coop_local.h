@@ -54,6 +54,10 @@ void		Coop_FlushNow( void );						// sends the pending reliables right away (bef
 qboolean	Coop_LocalMapRunning( void );				// the local server runs a map (SS_GAME)
 qboolean	Coop_LocalMapReady( void );					// ... and the local client is in the game (CS_ACTIVE)
 
+void		Coop_ReportInit( void );						// coop_report.cpp
+void		Coop_ReportFrame( void );
+void		Coop_ReportPart( void );
+
 void		Coop_OnLinkUp( void );
 void		Coop_OnLinkDown( const char *reason );
 void		Coop_WritePayload( msg_t *msg );			// write only what Coop_MsgRoom( msg ) allows
@@ -67,6 +71,7 @@ int			Coop_MapGen( void );						// host: running map's generation; guest: genera
 qboolean	Coop_GuestInWorld( void );					// guest: in the host's map, client in game, coop_ready sent
 qboolean	Coop_HostGuestInWorld( void );				// host: the guest confirmed the running map
 void		Coop_SessionMapLoading( void );				// Coop_MapLoadStarting
+qboolean	Coop_SessionCreditsSeen( void );			// host: the end credits ran in this map (Coop_ServerShutdown)
 
 // coop_cs.cpp
 void		CoopCS_MapLoading( void );					// host: the map's configstrings are rebuilt, versions restart

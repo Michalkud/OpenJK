@@ -708,6 +708,11 @@ usercmd_t CL_CreateCmd( void ) {
 		VectorCopy( cl_overriddenAngles, cl.viewangles );
 		cl_overrideAngles = qfalse;
 	}
+	// coop test bot: the game fills the command for our player (bot_enable)
+	if ( ge && ge->Bot_UserCmd ) {
+		ge->Bot_UserCmd( &cmd, cl.viewangles );
+	}
+
 	// store out the final values
 	CL_FinishMove( &cmd );
 

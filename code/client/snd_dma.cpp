@@ -34,6 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "snd_local.h"
 #include "cl_mp3.h"
 #include "snd_music.h"
+#include "../coop/coop_public.h"
 #define __STDC_FORMAT_MACROS
 #include <inttypes.h>
 #if defined(_WIN32)
@@ -1058,6 +1059,15 @@ sfxHandle_t	S_RegisterSound( const char *name)
 	return sfx - s_knownSfx;
 }
 
+// coop: handles count in this machine's registration order, so a handle goes to the partner as its name
+const char *S_SoundName( sfxHandle_t sfxHandle )
+{
+	if ( !s_soundStarted || sfxHandle <= 0 || sfxHandle >= s_numSfx ) {
+		return "";
+	}
+	return s_knownSfx[sfxHandle].sSoundName;
+}
+
 void S_memoryLoad(sfx_t	*sfx)
 {
 	// load the sound file...
@@ -1985,6 +1995,23 @@ void S_AddLoopSounds (void)
 			continue;	// already merged into an earlier sound
 		}
 
+		// you cannot use MP3 files here because they offer only streaming access, not random.
+		//	Such a loop is skipped (with one warning per sound) instead of dropping the game: the stock
+		//	target_speaker puts a looped sound's configstring index on an activator, and a mover's
+		//	loopSound is read as a sound handle, so the handle can name an unrelated streamed MP3
+		//	(cairn_assembly's conveyor loop on the closedpod mover)
+		if ( loop->sfx->pMP3StreamHeader )
+		{
+			static byte warned[MAX_SFX];
+			const int sfxNum = loop->sfx - s_knownSfx;
+			if ( sfxNum >= 0 && sfxNum < MAX_SFX && !warned[sfxNum] )
+			{
+				warned[sfxNum] = 1;
+				Com_Printf( S_COLOR_YELLOW "WARNING: S_AddLoopSounds(): skipping streamed MP3 %s as a looping sound (no random access)\n", loop->sfx->sSoundName );
+			}
+			continue;
+		}
+
 		// find the total contribution of all sounds of this type
 		left_total = right_total = 0;
 
@@ -2017,17 +2044,7 @@ void S_AddLoopSounds (void)
 		ch->rightvol = right_total;
 		ch->loopSound = qtrue;	// remove next frame
 		ch->thesfx = loop->sfx;
-
-		// you cannot use MP3 files here because they offer only streaming access, not random
-		//
-		if (loop->sfx->pMP3StreamHeader)
-		{
-			Com_Error( ERR_DROP, "S_AddLoopSounds(): Cannot use streamed MP3 files here for random access (%s)\n",loop->sfx->sSoundName );
-		}
-		else
-		{
-			memset(&ch->MP3StreamHeader,0,						sizeof(ch->MP3StreamHeader));
-		}
+		memset(&ch->MP3StreamHeader,0,						sizeof(ch->MP3StreamHeader));	// never an MP3 here (skipped above)
 	}
 }
 
@@ -4916,6 +4933,11 @@ static void S_CheckDynamicMusicState(void)
 			eNewState = eBGRNDTRACK_EXPLORE;
 		}
 
+		if ( Coop_Role() != COOP_ROLE_NONE && eMusic_StateActual == eBGRNDTRACK_DEATH && eNewState != eBGRNDTRACK_DEATH )
+		{// coop: a player lives again (no reload as in SP), and the death track can't be left - start the level's music over
+			Com_DPrintf( "S_CheckDynamicMusicState: leaving the death music, restarting the track\n" );
+			S_StartBackgroundTrack( gsIntroMusic, gsLoopMusic, qfalse );
+		}
 		S_SetDynamicMusicState( eNewState );
 	}
 

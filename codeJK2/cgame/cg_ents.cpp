@@ -1879,7 +1879,9 @@ void CG_DLightThink ( centity_t *cent )
 
 void CG_Limb ( centity_t *cent )
 {//first time we're drawn, remove us from the owner ent
-	if ( cent->gent && cent->gent->owner && cent->gent->owner->ghoul2.size() )
+	// coop: the owner's slot can hold a partner's non-client ghoul2 entity by now (the replica was freed and
+	// the slot reused): its model and client are not the dismembered body's. A limb's owner always has one in SP.
+	if ( cent->gent && cent->gent->owner && cent->gent->owner->client && cent->gent->owner->ghoul2.size() )
 	{
 		gentity_t	*owner = cent->gent->owner;
 		if ( cent->gent->aimDebounceTime )
@@ -1943,6 +1945,9 @@ qboolean	MatrixMode = qfalse;
 void CG_MatrixEffect ( centity_t *cent )
 {
 	float	MATRIX_EFFECT_TIME = 1000.0f;
+	// coop: both machines share one clock (the host's), a slow-mo would slow the partner too and
+	// make its world stop and go - only the camera spins, the timescale stays
+	const qboolean slowMo = (qboolean)( g_coopMode == COOP_MODE_SOLO );
 	//VectorCopy( cent->lerpOrigin, cg.refdef.vieworg );
 	float totalElapsedTime = (float)(cg.time - cent->currentState.time);
 	float elapsedTime = totalElapsedTime;
@@ -1955,7 +1960,10 @@ void CG_MatrixEffect ( centity_t *cent )
 		cg.overrides.thirdPersonAngle = 0;
 		cg.overrides.thirdPersonPitchOffset = 0;
 		cg.overrides.thirdPersonRange = 0;
-		cgi_Cvar_Set( "timescale", "1.0" );
+		if ( slowMo )
+		{
+			cgi_Cvar_Set( "timescale", "1.0" );
+		}
 		MatrixMode = qfalse;
 		cent->gent->e_clThinkFunc = clThinkF_NULL;
 		return;
@@ -1986,7 +1994,10 @@ void CG_MatrixEffect ( centity_t *cent )
 		{
 			timescale = 0.01f;
 		}
-		cgi_Cvar_Set( "timescale", va("%4.2f",timescale) );
+		if ( slowMo )
+		{
+			cgi_Cvar_Set( "timescale", va("%4.2f",timescale) );
+		}
 
 		//pitch
 		//dip - FIXME: use pitchOffet?
@@ -2024,7 +2035,10 @@ void CG_MatrixEffect ( centity_t *cent )
 	else
 	{//FIXME: if they're on the ground, stop spinning and stop timescale
 		//FIXME: if they go to the menu, restore timescale
-		cgi_Cvar_Set( "timescale", "0.25f" );
+		if ( slowMo )
+		{
+			cgi_Cvar_Set( "timescale", "0.25f" );
+		}
 	}
 }
 

@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "server.h"
 #include "../coop/coop_public.h"
+#include "../coop/coop_portal.h"
 #include "../client/vmachine.h"
 #include "../client/client.h"
 #include "qcommon/ojk_saved_game.h"
@@ -317,6 +318,14 @@ void SV_AdjustAreaPortalState( gentity_t *ent, qboolean open ) {
 	svEntity_t	*svEnt;
 
 	svEnt = SV_SvEntityForGentity( ent );
+	if ( Coop_Role() == COOP_ROLE_GUEST ) {
+		// coop: the host says when; where this entity stands right now may be another place than where it opened
+		int	pair[2];
+		if ( CoopPortal_Adjust( ent->s.number, svEnt->areanum, svEnt->areanum2, open, pair ) ) {
+			CM_AdjustAreaPortalState( pair[0], pair[1], open );
+		}
+		return;
+	}
 	if ( svEnt->areanum2 == -1 ) {
 		return;
 	}
@@ -1052,6 +1061,9 @@ void SV_InitGameProgs (void) {
 #ifdef JK2_MODE
 	import.Coop_SendGameCommand = Coop_SendGameCommand;
 	import.Coop_PartnerInWorld = Coop_PartnerInWorld;
+	import.Coop_WorldSynced = Coop_WorldSynced;
+	import.Coop_SoundName = S_SoundName;
+	import.Coop_Track = Coop_Track;
 #endif
 
 #ifdef JK2_MODE

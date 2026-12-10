@@ -1853,6 +1853,10 @@ void CSequencer::CheckAffect( CBlock **command )
 			return;
 		}
 
+		if ( ent )
+		{	// coop: what ent carries out now belongs to this script's run (one run at a time: g_target.cpp)
+			G_CoopScriptAffect( m_ownerID, ent->s.number );
+		}
 		sequencer->Affect( id, type );
 
 		*command = PopCommand( POP_BACK );

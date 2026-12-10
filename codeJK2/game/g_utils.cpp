@@ -141,6 +141,9 @@ void G_PlayEffect( int fxID, vec3_t origin, vec3_t fwd )
 }
 
 // Play an effect at the origin of the specified entity
+// coop: no caller today. The guest maps otherEntityNum 1 -> 0 for EV_PLAY_EFFECT (g_coop_replica.cpp,
+// 0 is "no entity" swapped by the sender), so an effect on the host's player (0, 1 on the wire) would
+// end up on nothing: revisit that mapping before attaching an effect to a player here.
 //----------------------------
 void G_PlayEffect( int fxID, int entNum, vec3_t fwd )
 {
@@ -1342,15 +1345,18 @@ void TryUse( gentity_t *ent )
 }
 
 extern int killPlayerTimer;
-void G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub)
+qboolean G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub)
 {
 //	gi.Printf("Loading...");
 	//ignore if player is dead
 	if (g_entities[0].client->ps.pm_type == PM_DEAD)
-		return;
+	{
+		G_CoopHoldLevelChange( mapname, spawntarget, hub );	// coop, the partner lives: after our respawn
+		return qfalse;
+	}
 	if ( killPlayerTimer )
 	{//can't go to next map if your allies have turned on you
-		return;
+		return qfalse;
 	}
 
 	if ( spawntarget == NULL ) {
@@ -1364,6 +1370,7 @@ void G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub)
 	{
 		gi.SendConsoleCommand( va("maptransition %s %s\n", mapname, spawntarget) );
 	}
+	return qtrue;
 }
 
 qboolean G_PointInBounds( const vec3_t point, const vec3_t mins, const vec3_t maxs )

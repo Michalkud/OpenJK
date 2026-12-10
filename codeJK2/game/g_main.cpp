@@ -628,6 +628,8 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 
 	G_InitCvars();
 	G_CoopInitGame();
+	G_CoopTestLoadout( mapname );	// coop_testLoadout: a fresh start gets what the campaign carries here
+	G_CoopBotInit();
 
 	G_InitMemory();
 
@@ -693,6 +695,7 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 
 	// parse the key/value pairs and spawn gentities
 	G_SpawnEntitiesFromString( entities );
+	G_CoopTriggerRecordSpawn();		// coop: before a save load replaces them
 
 	// general initialization
 	G_FindTeams();
@@ -812,6 +815,8 @@ extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI( game_import_t *import ) {
 	globals.Coop_ApplyEntity = G_Coop_ApplyEntity;
 	globals.Coop_FreeEntity = G_Coop_FreeEntity;
 	globals.Coop_GameCommand = G_Coop_GameCommand;
+	globals.Bot_UserCmd = G_Coop_BotUserCmd;
+	globals.Coop_BeforeSave = G_CoopNpcBeforeSave;
 //	globals.PrintEntClassname = PrintEntClassname;
 
 //	globals.ValidateAnimRange = PM_ValidateAnimRange;
@@ -1212,7 +1217,10 @@ void G_CheckEndLevelTimers( gentity_t *ent )
 			//debounce respawn time
 			ent->client->respawnTime = level.time + 2000;
 			//stop all scripts
-			stop_icarus = qtrue;
+			if ( !G_CoopPartnerAlive() )
+			{//coop: not while the partner plays on (as the dead screen, g_active.cpp)
+				stop_icarus = qtrue;
+			}
 			//make the team killable
 			G_MakeTeamVulnerable();
 		}
@@ -1282,6 +1290,10 @@ void G_RunFrame( int levelTime ) {
 	G_CoopStandInRunFrame();
 	G_CoopClaimFrame();
 	G_CoopTriggerFrame();
+	G_CoopScriptFrame();
+	G_CoopSkipFrame();
+	G_CoopBotFrame();
+	G_CoopTrackFrame();
 	//ResetTeamCounters();
 
 	AI_UpdateGroups();

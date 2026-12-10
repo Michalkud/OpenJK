@@ -644,8 +644,8 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 	if ( g_coopMode != COOP_MODE_SOLO && !G_CoopOwnsEnt( other ) )
 	{//coop: the partner's puppet touched it, the partner takes it (design 19)
 		G_CoopSendPickup( ent );
-		if ( G_CoopSharedItem( ent->item ) && g_entities[0].inuse && g_entities[0].health > 0 )
-		{//keys: we get them too
+		if ( G_CoopSharedItem( ent->item ) && g_entities[0].inuse && g_entities[0].client )
+		{//keys: we get them too, dead or not (a revive keeps them): our player holds the team's keys
 			G_ItemPickupInto( ent, &g_entities[0] );
 		}
 	}

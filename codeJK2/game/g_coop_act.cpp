@@ -2,6 +2,7 @@
 #include "g_local.h"
 #include "g_functions.h"
 #include "g_coop.h"
+#include "../../code/coop/coop_move.h"
 
 // Interactions across the ownership boundary (design 7, 16-19). The machine where something happens
 // to an entity it does not own sends it to the owner as a game command (g_coop.cpp G_CoopSend);
@@ -9,6 +10,7 @@
 // are already in the receiver's numbering (G_CoopWireNum).
 
 extern void		ForceThrowClient( gentity_t *self, gentity_t *target, qboolean pull );	// wp_saber.cpp
+extern void		ForceThrowObject( gentity_t *self, gentity_t *obj, qboolean pull );	// wp_saber.cpp
 extern int		G_ItemPickupInto( gentity_t *item, gentity_t *other );					// g_items.cpp
 extern void		G_TouchTriggers( gentity_t *ent );
 
@@ -77,7 +79,8 @@ static void G_CoopCmd_Hit( void ) {
 		point[i] = atof( gi.argv( 13 + i ) );
 	}
 	if ( targ->s.number == 0 || g_coopMode == COOP_MODE_HOST ) {
-		gi.Printf( "COOP: hit on %d (%s) for %d from the partner\n", targ->s.number, targ->classname, damage );
+		gi.Printf( "COOP: hit on %d (%s) for %d from the partner (mod %d, %s by %s)\n", targ->s.number, targ->classname, damage, mod,
+			inflictor && inflictor->classname ? inflictor->classname : "-", attacker && attacker->classname ? attacker->classname : "-" );
 	}
 	g_coopRemoteHit = qtrue;
 	G_Damage( targ, inflictor, attacker, ( has & 1 ) ? dir : NULL, ( has & 2 ) ? point : NULL, damage, dflags, mod, hitLoc );
@@ -157,26 +160,55 @@ void G_CoopWeaponDropped( gentity_t *dropped ) {		// host: TossClientItems
 		dropped->s.pos.trDelta[0], dropped->s.pos.trDelta[1], dropped->s.pos.trDelta[2] );
 }
 
-static void G_CoopCmd_Drop( void ) {		// guest
+// guest: our copy of the host's dropped weapon (pair id), still where the host's fell or lies
+static gentity_t *G_CoopDropCopy( gitem_t *item, int count, vec3_t origin, vec3_t velocity, int id ) {
 	extern gentity_t *LaunchItem( gitem_t *item, vec3_t origin, vec3_t velocity, char *target );
-	const int id = atoi( gi.argv( 2 ) ), index = atoi( gi.argv( 3 ) );
-	if ( id < 0 || id >= MAX_GENTITIES || index <= 0 || index >= bg_numItems ) {
-		return;
-	}
-	gitem_t *item = &bg_itemlist[index];
-	vec3_t origin = { (float)atof( gi.argv( 5 ) ), (float)atof( gi.argv( 6 ) ), (float)atof( gi.argv( 7 ) ) };
-	vec3_t velocity = { (float)atof( gi.argv( 8 ) ), (float)atof( gi.argv( 9 ) ), (float)atof( gi.argv( 10 ) ) };
 	gentity_t *dropped = LaunchItem( item, origin, velocity, NULL );
 	dropped->e_ThinkFunc = thinkF_NULL;	// as TossClientItems: NPC weapons stay
 	dropped->nextthink = -1;
-	dropped->count = atoi( gi.argv( 4 ) );
+	dropped->count = count;
 	if ( item->giType == IT_WEAPON && item->giTag != WP_THERMAL && item->giTag != WP_TRIP_MINE && item->giTag != WP_DET_PACK ) {
 		gi.G2API_InitGhoul2Model( dropped->ghoul2, item->world_model, G_ModelIndex( item->world_model ), NULL_HANDLE, NULL_HANDLE, 0, 0 );
 		dropped->s.radius = 10;
 	}
 	g_coopDropId[dropped->s.number] = id + 1;
 	g_coopLastDropped = dropped->s.number;
+	return dropped;
+}
+
+static void G_CoopCmd_Drop( void ) {		// guest
+	const int id = atoi( gi.argv( 2 ) ), index = atoi( gi.argv( 3 ) );
+	if ( id < 0 || id >= MAX_GENTITIES || index <= 0 || index >= bg_numItems ) {
+		return;
+	}
+	gitem_t *item = &bg_itemlist[index];
+	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game: the drop is the host's only
+		gi.Printf( "COOP: %s (pair %d) not dropped here, no free entity\n", item->classname, id );
+		return;
+	}
+	vec3_t origin = { (float)atof( gi.argv( 5 ) ), (float)atof( gi.argv( 6 ) ), (float)atof( gi.argv( 7 ) ) };
+	vec3_t velocity = { (float)atof( gi.argv( 8 ) ), (float)atof( gi.argv( 9 ) ), (float)atof( gi.argv( 10 ) ) };
+	gentity_t *dropped = G_CoopDropCopy( item, atoi( gi.argv( 4 ) ), origin, velocity, id );
 	gi.Printf( "COOP: %s dropped here as %d (pair %d)\n", item->classname, dropped->s.number, id );
+}
+
+// guest, G_Coop_ApplyEntity: a host entity takes the slot of our copy of a paired drop (the map is nearly full).
+// The host sends no snapshots of it (each machine runs its own copy): freed, it would be gone for our player
+// only, and the host's "dropgone" would find no copy. It moves to another slot, lying where it lay.
+void G_CoopDropMove( gentity_t *old ) {
+	const int id = g_coopDropId[old->s.number];
+	if ( !id || !old->item ) {
+		return;
+	}
+	if ( !G_CoopFreeSlots( 1 ) ) {		// G_Spawn would stop the game: the copy is lost for our player only
+		gi.Printf( "COOP: %s (pair %d) at %d lost, no free entity\n", old->item->classname, id - 1, old->s.number );
+		return;
+	}
+	vec3_t origin, still = { 0, 0, 0 };
+	VectorCopy( old->currentOrigin, origin );
+	gentity_t *copy = G_CoopDropCopy( old->item, old->count, origin, still, id - 1 );
+	g_coopDropId[old->s.number] = 0;
+	gi.Printf( "COOP: %s (pair %d) moved from %d to %d\n", old->item->classname, id - 1, old->s.number, copy->s.number );
 }
 
 void G_CoopDropTaken( const gentity_t *item ) {		// Touch_Item: our player took our copy
@@ -236,8 +268,9 @@ void G_CoopSendPickup( const gentity_t *item ) {
 static void G_CoopCmd_Pickup( void ) {
 	const int index = atoi( gi.argv( 2 ) );
 	gentity_t *player = &g_entities[0];
-	if ( index <= 0 || index >= bg_numItems || !player->inuse || !player->client || player->health <= 0 ) {
-		return;
+	if ( index <= 0 || index >= bg_numItems || !player->inuse || !player->client
+		|| ( player->health <= 0 && !G_CoopSharedItem( &bg_itemlist[index] ) ) ) {
+		return;		// keys reach our player dead too (they are the team's, a revive keeps them)
 	}
 	static gentity_t tmp;	// stands in for the host's item entity
 	memset( &tmp, 0, sizeof( tmp ) );
@@ -252,10 +285,101 @@ static void G_CoopCmd_Pickup( void ) {
 	gi.Printf( "COOP: picked up %s (the partner decided)\n", tmp.item->classname );
 	G_ItemPickupInto( &tmp, player );
 	G_CoopP2Restrict( player );
-	const gentity_t *item = G_CoopLocalEnt( gi.argv( 7 ), qfalse );	// a replica of a dropped item has no ->item
+	const gentity_t *item = G_CoopLocalEnt( gi.argv( 7 ), qfalse );	// our replica of the partner's item
 	if ( item && item->s.number >= MAX_CLIENTS && tmp.item->giType == IT_WEAPON ) {
 		g_coopItemTaken[item->s.number] |= 1 << g_coopMode;	// the weapon stays for the partner only
 		g_coopLastDropped = item->s.number;
+	}
+}
+
+// ---------------------------------------------------------------- keys: the team's (design 19)
+// Every key either player takes is the team's: each machine's player (entity 0) holds all of them, and a
+// lock either player opens takes the key from both. The partner's puppet holds none, so a lock the
+// partner's use reaches here (panels and goodie doors are map entities: the host's) checks our player's.
+
+gentity_t *G_CoopKeyHolder( gentity_t *activator ) {
+	if ( g_coopMode != COOP_MODE_SOLO && G_IsPlayer( activator ) && g_entities[0].inuse && g_entities[0].client ) {
+		return &g_entities[0];
+	}
+	return activator;
+}
+
+void G_CoopKeyTaken( const char *keyname, const gentity_t *body ) {	// our player got this key from body ("goodie": a supply key)
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	gi.Printf( "COOP: our player holds key %s now, the partner's too\n", keyname );
+	G_CoopSend( "keygive \"%s\" %d", keyname, G_CoopWireEnt( body ) );
+}
+
+// host, a guest that came without its carried state (late join, load): its keys are the host player's, by name
+void G_CoopSendKeys( void ) {
+	const gclient_t *cl = g_entities[0].client;
+	if ( g_coopMode != COOP_MODE_HOST || !cl ) {
+		return;
+	}
+	char names[MAX_SECURITY_KEYS * ( MAX_SECURITY_KEY_MESSSAGE + 3 ) + 1] = "";
+	for ( int i = 0; i < MAX_SECURITY_KEYS; i++ ) {
+		if ( cl->ps.security_key_message[i][0] ) {
+			Q_strcat( names, sizeof( names ), va( " \"%s\"", cl->ps.security_key_message[i] ) );
+		}
+	}
+	gi.Printf( "COOP: the guest gets our keys:%s (%d supply)\n", names[0] ? names : " none", cl->ps.inventory[INV_GOODIE_KEY] );
+	G_CoopSend( "keyset %d%s", cl->ps.inventory[INV_GOODIE_KEY], names );
+}
+
+void G_CoopKeyUsed( const char *keyname ) {		// a lock took it from our player
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	gi.Printf( "COOP: key %s used, gone for both players\n", keyname );
+	G_CoopSend( "keytake \"%s\"", keyname );
+}
+
+static void G_CoopCmd_Key( void ) {
+	extern qboolean INV_GoodieKeyGive( gentity_t *target );
+	extern qboolean INV_GoodieKeyTake( gentity_t *target );
+	extern qboolean INV_SecurityKeyGive( gentity_t *target, const char *keyname );
+	extern void INV_SecurityKeyTake( gentity_t *target, const char *keyname );
+	gentity_t *player = &g_entities[0];
+	const char *keyname = gi.argv( 2 );
+	if ( !player->inuse || !player->client || !keyname[0] ) {
+		return;
+	}
+	if ( !Q_stricmp( gi.argv( 1 ), "keyset" ) ) {		// guest: the host's keys replace ours (argv 2: supply keys, then the names)
+		playerState_t *ps = &player->client->ps;
+		memset( ps->security_key_message, 0, sizeof( ps->security_key_message ) );
+		ps->inventory[INV_SECURITY_KEY] = 0;
+		ps->inventory[INV_GOODIE_KEY] = atoi( keyname );
+		for ( int i = 3; i < gi.argc(); i++ ) {
+			INV_SecurityKeyGive( player, gi.argv( i ) );
+		}
+		gi.Printf( "COOP: our keys set from the host's: %d security, %d supply\n", ps->inventory[INV_SECURITY_KEY],
+			ps->inventory[INV_GOODIE_KEY] );
+		return;
+	}
+	const qboolean goodie = (qboolean)( Q_stricmp( keyname, "goodie" ) == 0 );
+	if ( !Q_stricmp( gi.argv( 1 ), "keygive" ) ) {
+		const qboolean given = goodie ? INV_GoodieKeyGive( player ) : INV_SecurityKeyGive( player, keyname );
+		gentity_t *body = G_CoopLocalEnt( gi.argv( 3 ), qfalse );	// our copy of the body it came from
+		// only a dead NPC holding no other key (no argv 3 is atoi( "" ) = 0: our own player). A replica built here
+		// (G_CoopSpawnReplica) has no message: it never had the key sleeve on, turning it off does nothing
+		const qboolean hand = (qboolean)( body && body->NPC && body->client && body->s.number >= MAX_CLIENTS && body->health <= 0
+			&& ( !body->message || !Q_stricmp( body->message, keyname ) ) && body->ghoul2.size() && body->playerModel >= 0 );
+		if ( hand ) {
+			gi.G2API_SetSurfaceOnOff( &body->ghoul2[body->playerModel], "l_arm_key", 0x00000002 );	// as NPC_Touch
+			body->message = NULL;
+		}
+		gi.Printf( "COOP: the partner took key %s, %s%s\n", keyname, given ? "our player holds it too" : "no room for it here",
+			hand ? va( ", gone from body %d's hand here", body->s.number ) : "" );
+	} else {
+		if ( goodie ) {
+			INV_GoodieKeyTake( player );
+		} else {
+			INV_SecurityKeyTake( player, keyname );
+		}
+		gi.Printf( "COOP: the partner used key %s, gone here too (%d left)\n", keyname,
+			player->client->ps.inventory[goodie ? INV_GOODIE_KEY : INV_SECURITY_KEY] );
 	}
 }
 
@@ -307,10 +431,31 @@ qboolean G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull )
 static void G_CoopCmd_Throw( void ) {
 	gentity_t *self = G_CoopLocalEnt( gi.argv( 2 ), qfalse );
 	gentity_t *target = G_CoopLocalEnt( gi.argv( 3 ), qfalse );
-	if ( !self || !self->client || !target || !target->client || !G_CoopOwnsEnt( target ) ) {
+	if ( !self || !self->client || !target || !G_CoopOwnsEnt( target ) ) {
 		return;
 	}
-	ForceThrowClient( self, target, (qboolean)( atoi( gi.argv( 4 ) ) != 0 ) );
+	const qboolean pull = (qboolean)( atoi( gi.argv( 4 ) ) != 0 );
+	if ( !target->client ) {
+		// the slot may have been freed and reused since the partner chose it: take only what a toss can move
+		if ( target->s.eFlags & ( EF_MISSILE_STICK | EF_NODRAW ) ) {
+			return;
+		}
+		if ( target->s.eType == ET_MISSILE && target->s.weapon != WP_THERMAL ) {
+			return;
+		}
+		if ( !pull && ( target->flags & FL_FORCE_PULLABLE_ONLY ) ) {
+			return;
+		}
+		if ( target->item && target->item->giTag == INV_SECURITY_KEY && ( !pull || !G_IsPlayer( self ) ) ) {
+			return;	// a key moves only by a player's pull, as on the pusher's side
+		}
+	}
+	if ( target->client ) {
+		ForceThrowClient( self, target, pull );
+	} else if ( target->s.eType == ET_MISSILE || target->s.eType == ET_ITEM || target->e_ThinkFunc == thinkF_G_RunObject
+		|| ( target->classname && !Q_stricmp( target->classname, "limb" ) ) ) {
+		ForceThrowObject( self, target, pull );	// the partner's machine chose it (a key: only its player's pull)
+	}
 }
 
 // ---------------------------------------------------------------- alerts (M7: the AI hears and sees both players)
@@ -318,14 +463,16 @@ static void G_CoopCmd_Throw( void ) {
 #define COOP_ALERT_INTERVAL_MS	100
 
 void G_CoopForwardAlert( int type, const gentity_t *owner, const vec3_t pos, float radius, int alertLevel, float extra ) {
-	static int lastSent[2];
+	static int lastSent[2], lastLevel[2];
 	if ( owner != &g_entities[0] || !G_CoopPartnerInWorld() || type < 0 || type > 1 ) {
 		return;
 	}
-	if ( alertLevel < AEL_DANGER && level.time - lastSent[type] < COOP_ALERT_INTERVAL_MS && level.time >= lastSent[type] ) {
-		return;		// footsteps and the like: a few per second is enough
+	if ( alertLevel < AEL_DANGER && alertLevel <= lastLevel[type] && level.time - lastSent[type] < COOP_ALERT_INTERVAL_MS
+		&& level.time >= lastSent[type] ) {
+		return;		// footsteps and the like: a few per second is enough (a shot after a step still goes)
 	}
 	lastSent[type] = level.time;
+	lastLevel[type] = alertLevel;
 	G_CoopSend( "alert %d %.0f %.0f %.0f %.0f %d %.2f", type, pos[0], pos[1], pos[2], radius, alertLevel, extra );
 }
 
@@ -361,6 +508,16 @@ void G_CoopRunPuppet( gentity_t *ent ) {
 		return;
 	}
 	if ( g_coopMode == COOP_MODE_HOST ) {
+		if ( !ent->lightLevel ) {
+			// only cgame sets it, while it draws the puppet (not before, in a video, while hidden): 0 is
+			// "too dark" to the AI's stealth check. The same value as CG_GetPlayerLightLevel
+			vec3_t ambient = { 0 }, directed, lightDir;
+			cgi_R_GetLighting( ent->currentOrigin, ambient, directed, lightDir );
+			ent->lightLevel = directed[0] > directed[1] ? directed[0] : directed[1];
+			if ( directed[2] > ent->lightLevel ) {
+				ent->lightLevel = directed[2];
+			}
+		}
 		G_TouchTriggers( ent );
 		return;
 	}
@@ -376,34 +533,217 @@ void G_CoopRunPuppet( gentity_t *ent ) {
 
 // The partner moves its bodies (its player, the NPCs it runs) without our collision: with the delay one
 // can end up inside ours. A full overlap blocks every move of both (each trace starts and ends inside),
-// so for our own pmove a partner body we already overlap is not solid until we are apart.
+// so for our own pmove a partner body we already are inside is not solid until we are apart.
+// A player and an NPC (judged): inside, not touching. absmin/absmax are a unit larger than the body, so
+// EntitiesInBox also finds a body right beside ours, and one that was walked into (the AT-ST into a player it stood
+// beside, artus_topside). Exactly on a body's side counts as inside (a trace from there is stuck). And never deeper
+// along the axis we are inside it least (up a slope under the AT-ST's foot a little): that part of a move is taken
+// back. A hair inside (a few units) we step out instead, and it stays solid (the AT-ST then stands on a player and
+// crushes him, as in SP). Our player and an NPC that both run here can be inside each other too (a hand-over of an
+// NPC that was inside us, a revive onto the partner next to one): SP never has that, and nothing else parts them,
+// so the same goes for them.
+// The two players, two NPCs, and a corpse's move (not judged): a partner body found is not solid, as before.
+// No guest in the world: a player and an NPC are left alone, as in SP.
 static gentity_t	*g_coopUnstuck[16];
 static int			g_coopUnstuckContents[16];
+static qboolean		g_coopUnstuckJudged[16];	// a player and an NPC: the move may not take us deeper
+static float		g_coopUnstuckDepth[16];		// our overlap on its axis before the move
+static int			g_coopUnstuckAxis[16];
 static int			g_coopNumUnstuck;
+static gentity_t	*g_coopUnstickEnt;
+static vec3_t		g_coopUnstickFrom;
+
+// ent standing at org and hit: the axis ent is inside hit least on, and the overlap on an axis
+static void G_CoopBodyBoxes( const gentity_t *ent, const vec3_t org, const gentity_t *hit, vec3_t amins, vec3_t amaxs, vec3_t bmins, vec3_t bmaxs ) {
+	VectorAdd( org, ent->mins, amins );
+	VectorAdd( org, ent->maxs, amaxs );
+	VectorAdd( hit->currentOrigin, hit->mins, bmins );
+	VectorAdd( hit->currentOrigin, hit->maxs, bmaxs );
+}
+
+static int G_CoopBodyAxis( const gentity_t *ent, const vec3_t org, const gentity_t *hit ) {
+	vec3_t amins, amaxs, bmins, bmaxs;
+	G_CoopBodyBoxes( ent, org, hit, amins, amaxs, bmins, bmaxs );
+	return CoopMove_BoxDepthAxis( amins, amaxs, bmins, bmaxs );
+}
+
+static float G_CoopBodyOverlap( const gentity_t *ent, const vec3_t org, const gentity_t *hit, int axis ) {
+	vec3_t amins, amaxs, bmins, bmaxs;
+	G_CoopBodyBoxes( ent, org, hit, amins, amaxs, bmins, bmaxs );
+	return CoopMove_BoxOverlap( amins, amaxs, bmins, bmaxs, axis );
+}
+
+static const char *G_CoopBodyName( const gentity_t *ent ) {
+	if ( ent->s.number == 0 ) {
+		return "our player";
+	}
+	if ( ent->s.number == 1 ) {
+		return "the partner";
+	}
+	return va( "npc %d (%s)", ent->s.number, ent->NPC_type ? ent->NPC_type : ent->classname );
+}
+
+// a player and an NPC inside each other (inside), or touching where the partner runs one of them (the body that was
+// walked into before): said once every 5 s per NPC
+static void G_CoopLogInside( const gentity_t *ent, const gentity_t *hit, float depth, qboolean inside ) {
+	static int lastLog[2][MAX_GENTITIES];
+	const gentity_t *npc = ent->s.number < MAX_CLIENTS ? hit : ent;
+	if ( hit->health <= 0 || !( ent->contents & CONTENTS_BODY ) ) {
+		return;		// a body that is dead (a corpse the AT-ST stands in after a crush): not logged
+	}
+	if ( !inside && ( depth < -1.0f || G_CoopRunsLocally( hit ) ) ) {
+		return;		// apart, or the old rule would not have opened it either
+	}
+	const int n = npc->s.number;
+	int *last = &lastLog[inside][n];
+	if ( *last && level.time >= *last && level.time - *last < 5000 ) {
+		return;
+	}
+	*last = level.time;
+	char who[64];
+	Q_strncpyz( who, G_CoopBodyName( ent ), sizeof( who ) );
+	if ( !inside ) {
+		gi.Printf( "COOP: %s touches %s (by %.1f): solid to it\n", who, G_CoopBodyName( hit ), depth );
+		return;
+	}
+	gi.Printf( "COOP: %s at %.0f %.0f %.0f is inside %s at %.0f %.0f %.0f by %.1f (the NPC runs %s): it may move out, not in\n",
+		who, ent->client->ps.origin[0], ent->client->ps.origin[1], ent->client->ps.origin[2], G_CoopBodyName( hit ),
+		hit->currentOrigin[0], hit->currentOrigin[1], hit->currentOrigin[2], depth, G_CoopRunsLocally( npc ) ? "here" : "on the partner" );
+}
+
+// ent a hair inside hit: step it out along axis, away from hit's middle, when the way there is clear. Never up onto
+// a body of its own team (stock: an AT-ST does not step up onto allies, bg_slidemove.cpp)
+static qboolean G_CoopNudgeOut( gentity_t *ent, gentity_t *hit, int axis, float depth ) {
+	vec3_t to;
+	VectorCopy( ent->client->ps.origin, to );
+	const float ours = ent->client->ps.origin[axis] + ( ent->mins[axis] + ent->maxs[axis] ) * 0.5f;
+	const float its = hit->currentOrigin[axis] + ( hit->mins[axis] + hit->maxs[axis] ) * 0.5f;
+	const float dir = ours >= its ? 1.0f : -1.0f;
+	if ( axis == 2 && dir > 0 && ent->client->playerTeam == hit->client->playerTeam ) {
+		return qfalse;
+	}
+	to[axis] += dir * ( ( depth > 0 ? depth : 0 ) + COOP_UNSTICK_NUDGE_GAP );
+	const int contents = hit->contents;
+	hit->contents &= ~CONTENTS_BODY;
+	trace_t tr;
+	gi.trace( &tr, ent->client->ps.origin, ent->mins, ent->maxs, to, ent->s.number, ent->clipmask, G2_NOCOLLIDE, 0 );
+	hit->contents = contents;
+	if ( tr.startsolid || tr.allsolid || tr.fraction < 1.0f ) {
+		return qfalse;
+	}
+	gi.trace( &tr, to, ent->mins, ent->maxs, to, ent->s.number, ent->clipmask, G2_NOCOLLIDE, 0 );
+	if ( tr.startsolid || tr.allsolid ) {
+		return qfalse;
+	}
+	static int lastLog;
+	if ( !lastLog || level.time < lastLog || level.time - lastLog >= 5000 ) {
+		lastLog = level.time;
+		char who[64];
+		Q_strncpyz( who, G_CoopBodyName( ent ), sizeof( who ) );
+		gi.Printf( "COOP: %s was %.1f inside %s, stepped out\n", who, depth, G_CoopBodyName( hit ) );
+	}
+	VectorCopy( to, ent->client->ps.origin );
+	return qtrue;
+}
 
 void G_CoopUnstickBegin( gentity_t *ent ) {
 	g_coopNumUnstuck = 0;
+	g_coopUnstickEnt = NULL;
 	if ( g_coopMode == COOP_MODE_SOLO || !ent->client || !ent->linked ) {
 		return;
+	}
+	const qboolean partnerIn = G_CoopPartnerInWorld();
+	if ( !( ent->clipmask & CONTENTS_BODY ) || ent->client->ps.pm_type == PM_NOCLIP ) {
+		return;		// bodies are no obstacle to this move anyway (a script's walk-through, noclip)
 	}
 	gentity_t *touch[MAX_GENTITIES];
 	const int num = gi.EntitiesInBox( ent->absmin, ent->absmax, touch, MAX_GENTITIES );
 	for ( int i = 0; i < num && g_coopNumUnstuck < (int)ARRAY_LEN( g_coopUnstuck ); i++ ) {
 		gentity_t *hit = touch[i];
-		if ( hit == ent || !hit->client || !( hit->contents & CONTENTS_BODY ) || G_CoopRunsLocally( hit ) ) {
+		if ( hit == ent || !hit->client || !( hit->contents & CONTENTS_BODY ) ) {
 			continue;
 		}
+		float depth = 0;
+		int axis = 0;
+		const qboolean judged = (qboolean)( ( ent->s.number < MAX_CLIENTS ) != ( hit->s.number < MAX_CLIENTS ) && ent->health > 0 );
+		if ( !judged ) {
+			// the two players (the bots share waypoints, lifts and narrow ways), two NPCs, a corpse: as before
+			if ( G_CoopRunsLocally( hit ) ) {
+				continue;
+			}
+		} else {
+			if ( !partnerIn || ( G_CoopRunsLocally( hit ) && ent->s.number != 0 && hit->s.number != 0 ) ) {
+				continue;		// no guest in the world, or both run here and neither is our player: as in SP
+			}
+			axis = G_CoopBodyAxis( ent, ent->client->ps.origin, hit );
+			depth = G_CoopBodyOverlap( ent, ent->client->ps.origin, hit, axis );
+			if ( !CoopMove_UnstickFrom( depth ) ) {
+				G_CoopLogInside( ent, hit, depth, qfalse );
+				continue;		// beside it, touching: solid
+			}
+			if ( CoopMove_UnstickNudge( depth ) && G_CoopNudgeOut( ent, hit, axis, depth ) ) {
+				continue;		// it stays solid: the AT-ST steps onto a player, a player walks round it, as in SP
+			}
+			if ( CoopMove_UnstickStandsOn( axis, ent->client->ps.origin[2] + ( ent->mins[2] + ent->maxs[2] ) * 0.5f,
+				hit->currentOrigin[2] + ( hit->mins[2] + hit->maxs[2] ) * 0.5f, depth ) ) {
+				continue;		// just above it, not in it: we stand on it (the AT-ST crushes it, as in SP)
+			}
+			G_CoopLogInside( ent, hit, depth, qtrue );
+		}
 		g_coopUnstuck[g_coopNumUnstuck] = hit;
+		g_coopUnstuckJudged[g_coopNumUnstuck] = judged;
+		g_coopUnstuckDepth[g_coopNumUnstuck] = depth;
+		g_coopUnstuckAxis[g_coopNumUnstuck] = axis;
 		g_coopUnstuckContents[g_coopNumUnstuck++] = hit->contents;
 		hit->contents &= ~CONTENTS_BODY;
 	}
+	if ( g_coopNumUnstuck ) {
+		g_coopUnstickEnt = ent;
+		VectorCopy( ent->client->ps.origin, g_coopUnstickFrom );
+	}
 }
 
+// the part of the move that took us deeper into a judged body (along the axis we are inside it least) is taken back,
+// and our speed along it stopped; the rest of the move (and gravity) stays. When the way back to that is not clear,
+// the whole move is
 void G_CoopUnstickEnd( void ) {
+	gentity_t *ent = g_coopUnstickEnt;
+	int back[3] = { 0, 0, 0 };
+	qboolean any = qfalse;
+	for ( int i = 0; ent && i < g_coopNumUnstuck; i++ ) {
+		if ( g_coopUnstuckJudged[i] && CoopMove_UnstickDeeper( g_coopUnstuckAxis[i], g_coopUnstuckDepth[i],
+			G_CoopBodyOverlap( ent, ent->client->ps.origin, g_coopUnstuck[i], g_coopUnstuckAxis[i] ) ) ) {
+			back[g_coopUnstuckAxis[i]] = 1;
+			any = qtrue;
+		}
+	}
+	if ( any ) {
+		vec3_t to;
+		VectorCopy( ent->client->ps.origin, to );
+		for ( int a = 0; a < 3; a++ ) {
+			if ( back[a] ) {
+				to[a] = g_coopUnstickFrom[a];
+			}
+		}
+		trace_t tr;		// the opened bodies are still not solid
+		gi.trace( &tr, g_coopUnstickFrom, ent->mins, ent->maxs, to, ent->s.number, ent->clipmask, G2_NOCOLLIDE, 0 );
+		if ( tr.startsolid || tr.allsolid || tr.fraction < 1.0f ) {
+			VectorCopy( g_coopUnstickFrom, ent->client->ps.origin );
+			VectorClear( ent->client->ps.velocity );
+		} else {
+			VectorCopy( to, ent->client->ps.origin );
+			for ( int a = 0; a < 3; a++ ) {
+				if ( back[a] ) {
+					ent->client->ps.velocity[a] = 0;
+				}
+			}
+		}
+	}
 	for ( int i = 0; i < g_coopNumUnstuck; i++ ) {
 		g_coopUnstuck[i]->contents = g_coopUnstuckContents[i];
 	}
 	g_coopNumUnstuck = 0;
+	g_coopUnstickEnt = NULL;
 }
 
 // ---------------------------------------------------------------- dispatcher
@@ -446,6 +786,9 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "hit",	G_CoopCmd_Hit },
 	{ "use",	G_CoopCmd_Use },
 	{ "pickup",	G_CoopCmd_Pickup },
+	{ "keygive",	G_CoopCmd_Key },
+	{ "keytake",	G_CoopCmd_Key },
+	{ "keyset",	G_CoopCmd_Key },
 	{ "drop",	G_CoopCmd_Drop },
 	{ "dropgone",	G_CoopCmd_DropGone },
 	{ "fthrow",	G_CoopCmd_Throw },
@@ -464,6 +807,8 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "p2restore",	G_CoopCmd_Life },
 	{ "near",	G_CoopCmd_Life },
 	{ "skiplevel",	G_CoopCmd_Life },
+	{ "beaten",	G_CoopCmd_Life },
+	{ "objs",	G_CoopCmd_Life },
 	{ "p2char",	G_CoopCmd_P2 },
 	{ "p2force",	G_CoopCmd_P2 },
 	{ "kset",	G_CoopCmd_P2 },
@@ -472,6 +817,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "npctaken",	G_CoopCmd_Npc },
 	{ "npcreq",	G_CoopCmd_Npc },
 	{ "npcdie",	G_CoopCmd_Npc },
+	{ "npcclaim",	G_CoopCmd_Npc },
 };
 
 void G_Coop_GameCommand( void ) {
@@ -660,11 +1006,86 @@ static void G_CoopCmd_Secret( void ) {		// secrets are shared
 	level.clients[0].sess.missionStats.secretsFound++;
 }
 
-// ---------------------------------------------------------------- physical triggers (design 17)
+// ---------------------------------------------------------------- triggers on / off (design 17)
 // The guest runs trigger_push / trigger_teleport / trigger_hurt for its own player from its own map
 // copy; whether one is switched on or off is the host's (scripts), so the host sends the changes.
+// A trigger_hurt also switches by linking (hurt_use), and a removed trigger (REMOVE) is off.
+// The other triggers (trigger_multiple, trigger_once...) run on the host only (the guest's player
+// touches them there as the puppet), but they are SVF_NOCLIENT, never in a snapshot: the guest's copy
+// kept the state the map spawned it with, whatever target_activate / target_deactivate / SET_INACTIVE
+// did on the host since (the guest's bot pressed switches the host had turned off, cairn_bay). Their
+// SVF_INACTIVE goes to the guest the same way; the host still decides every touch and use by its own.
 
-static signed char g_coopTrigSent[MAX_GENTITIES];	// -1 unknown, 0 inactive, 1 active
+static signed char g_coopTrigSpawn[MAX_GENTITIES];	// -1 no trigger here at the map's spawn, else on/off as the map spawns it
+static signed char g_coopTrigSent[MAX_GENTITIES];	// -1 nothing sent: the guest's copy is as spawned, 0 off, 1 on
+static qboolean		g_coopTrigChanged[MAX_GENTITIES];	// a trig went out for it since the guest came: the re-send covers it
+static char			g_coopTrigClass[MAX_GENTITIES][32];	// the classname of the trigger the slot had (spawn, or adopted)
+static qboolean		g_coopTrigGone[MAX_GENTITIES];	// that trigger was seen freed or replaced: the slot is off for good
+static int			g_coopTrigResendTime;			// level.time of the next re-send of the changed triggers
+static int			g_coopTrigResendNext;			// where that re-send goes on
+static char			g_coopTrigBuf[512];				// "trig <entity> <on> [<entity> <on>...]": one command for many
+static int			g_coopTrigBufLen;
+
+#define COOP_TRIG_RESEND_MS		2000
+#define COOP_TRIG_RESEND_MAX	32		// per re-send: a longer list goes out over the next ones
+
+// every trigger_* the map has: the physical ones run on both machines, the rest on the host only
+static qboolean G_CoopMirroredTrigger( const gentity_t *ent ) {
+	return (qboolean)( ent->classname && !ent->client && !Q_stricmpn( ent->classname, "trigger_", 8 ) );
+}
+
+static void G_CoopTrigFlush( void ) {
+	if ( g_coopTrigBufLen ) {
+		G_CoopSend( "%s", g_coopTrigBuf );
+	}
+	g_coopTrigBufLen = 0;
+}
+
+static void G_CoopTrigQueue( int num, int active ) {
+	if ( g_coopTrigBufLen > (int)sizeof( g_coopTrigBuf ) - 32 ) {
+		G_CoopTrigFlush();
+	}
+	if ( !g_coopTrigBufLen ) {
+		g_coopTrigBufLen = Com_sprintf( g_coopTrigBuf, sizeof( g_coopTrigBuf ), "trig" );
+	}
+	g_coopTrigBufLen += Com_sprintf( g_coopTrigBuf + g_coopTrigBufLen, sizeof( g_coopTrigBuf ) - g_coopTrigBufLen, " %d %d", num, active );
+}
+
+void G_CoopTriggerInit( void ) {
+	memset( g_coopTrigSpawn, -1, sizeof( g_coopTrigSpawn ) );
+	memset( g_coopTrigSent, -1, sizeof( g_coopTrigSent ) );
+	memset( g_coopTrigChanged, 0, sizeof( g_coopTrigChanged ) );
+	memset( g_coopTrigClass, 0, sizeof( g_coopTrigClass ) );
+	memset( g_coopTrigGone, 0, sizeof( g_coopTrigGone ) );
+	g_coopTrigResendTime = 0;
+	g_coopTrigResendNext = MAX_CLIENTS;
+	g_coopTrigBufLen = 0;
+}
+
+static signed char G_CoopTriggerSpawnState( const gentity_t *ent ) {	// InitTrigger, SP_trigger_hurt START_OFF
+	return ( ( ent->spawnflags & 128 ) || ( !Q_stricmp( ent->classname, "trigger_hurt" ) && ( ent->spawnflags & 1 ) ) ) ? 0 : 1;
+}
+
+// InitGame, after G_SpawnEntitiesFromString: a loaded save replaces the entities later, a trigger the
+// save no longer has (REMOVEd before the save) is known all the same and the frame sends it off.
+// The rest of the triggers: their SVF_INACTIVE right after the spawn (the guest spawns the same map),
+// not a rule from the spawnflags (not every trigger_* spawns through InitTrigger)
+void G_CoopTriggerRecordSpawn( void ) {
+	if ( g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( ent->inuse && G_CoopIsPhysicalTrigger( ent ) ) {
+			g_coopTrigSpawn[i] = G_CoopTriggerSpawnState( ent );
+		} else if ( ent->inuse && G_CoopMirroredTrigger( ent ) ) {
+			g_coopTrigSpawn[i] = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
+		} else {
+			continue;
+		}
+		Q_strncpyz( g_coopTrigClass[i], ent->classname, sizeof( g_coopTrigClass[i] ) );
+	}
+}
 
 void G_CoopTriggerFrame( void ) {
 	static qboolean hadPartner;
@@ -673,35 +1094,101 @@ void G_CoopTriggerFrame( void ) {
 	}
 	const qboolean partner = G_CoopPartnerInWorld();
 	if ( !partner || !hadPartner ) {
-		memset( g_coopTrigSent, -1, sizeof( g_coopTrigSent ) );	// a (new) guest gets every state
+		memset( g_coopTrigSent, -1, sizeof( g_coopTrigSent ) );	// a (new) guest gets every change since the spawn
+		memset( g_coopTrigChanged, 0, sizeof( g_coopTrigChanged ) );
+		g_coopTrigResendTime = level.time + COOP_TRIG_RESEND_MS;
 	}
 	hadPartner = partner;
-	if ( !partner ) {
-		return;
-	}
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		const gentity_t *ent = &g_entities[i];
-		if ( !ent->inuse || !G_CoopIsPhysicalTrigger( ent ) ) {
+		signed char active = 0;		// removed, or its slot reused by something else
+		if ( g_coopTrigSpawn[i] != -1 && !g_coopTrigGone[i]
+			&& ( !ent->inuse || Q_stricmp( ent->classname ? ent->classname : "", g_coopTrigClass[i] ) ) ) {
+			g_coopTrigGone[i] = qtrue;	// once gone, gone: whatever takes the slot later is not the guest's copy
+		}
+		if ( g_coopTrigGone[i] ) {
+			// off for good (the guest's copy of the removed one stays unseen in its slot)
+		} else if ( ent->inuse && G_CoopIsPhysicalTrigger( ent ) ) {
+			const qboolean hurt = (qboolean)!Q_stricmp( ent->classname, "trigger_hurt" );
+			if ( g_coopTrigSpawn[i] == -1 ) {	// spawned after the map
+				g_coopTrigSpawn[i] = G_CoopTriggerSpawnState( ent );
+				Q_strncpyz( g_coopTrigClass[i], ent->classname, sizeof( g_coopTrigClass[i] ) );
+			}
+			active = ( !( ent->svFlags & SVF_INACTIVE ) && ( ent->linked || !hurt ) ) ? 1 : 0;
+		} else if ( g_coopTrigSpawn[i] == -1 ) {
+			continue;	// no trigger at the map's spawn (one a script spawns later the guest does not have)
+		} else if ( ent->inuse && G_CoopMirroredTrigger( ent ) ) {
+			active = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
+		}
+		if ( !partner ) {
 			continue;
 		}
-		const signed char active = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
-		if ( g_coopTrigSent[i] == active || ( g_coopTrigSent[i] == -1 && active ) ) {
-			g_coopTrigSent[i] = active;		// active is how the map starts: nothing to send
-			continue;
-		}
+		const signed char guest = g_coopTrigSent[i] == -1 ? g_coopTrigSpawn[i] : g_coopTrigSent[i];
 		g_coopTrigSent[i] = active;
-		G_CoopSend( "trig %d %d", i, active );
+		if ( active != guest ) {
+			G_CoopTrigQueue( i, active );
+			g_coopTrigChanged[i] = qtrue;
+		}
 	}
+	G_CoopTrigFlush();	// a guest that just came can get dozens at once: a few commands, not one each
+	// G_CoopSend can't tell when a full reliable queue dropped a trig (a one-shot REMOVE would stay
+	// wrong for the level): now and then each trigger we switched goes out again, also one back as spawned
+	if ( !partner || ( level.time < g_coopTrigResendTime && g_coopTrigResendTime - level.time <= COOP_TRIG_RESEND_MS ) ) {
+		return;		// (a loaded save may have moved level.time back)
+	}
+	g_coopTrigResendTime = level.time + COOP_TRIG_RESEND_MS;
+	const int count = globals.num_entities - MAX_CLIENTS;
+	const int start = g_coopTrigResendNext - MAX_CLIENTS;	// fixed for the pass: each trigger goes out at most once
+	int sent = 0;
+	for ( int n = 0; n < count && sent < COOP_TRIG_RESEND_MAX; n++ ) {
+		const int i = MAX_CLIENTS + ( start + n ) % count;
+		if ( g_coopTrigChanged[i] && g_coopTrigSent[i] != -1 ) {
+			G_CoopTrigQueue( i, g_coopTrigSent[i] );
+			g_coopTrigResendNext = i + 1;
+			sent++;
+		}
+	}
+	G_CoopTrigFlush();
 }
 
+// "trig <entity> <on> [<entity> <on>...]"
 static void G_CoopCmd_Trigger( void ) {		// guest
-	gentity_t *ent = G_CoopLocalEnt( gi.argv( 2 ), qfalse );
-	if ( g_coopMode != COOP_MODE_GUEST || !ent || !G_CoopIsPhysicalTrigger( ent ) ) {
+	if ( g_coopMode != COOP_MODE_GUEST ) {
 		return;
 	}
-	if ( atoi( gi.argv( 3 ) ) ) {
-		ent->svFlags &= ~SVF_INACTIVE;
-	} else {
-		ent->svFlags |= SVF_INACTIVE;
+	for ( int a = 2; a + 1 < gi.argc(); a += 2 ) {
+		gentity_t *ent = G_CoopLocalEnt( gi.argv( a ), qfalse );
+		// the slot may hold something else here by now (a replica of what the host put there): only our copy
+		// of the host's trigger
+		if ( !ent || G_CoopOwnsEnt( ent ) || !G_CoopMirroredTrigger( ent ) ) {
+			continue;
+		}
+		const qboolean active = (qboolean)( atoi( gi.argv( a + 1 ) ) != 0 );
+		if ( !G_CoopIsPhysicalTrigger( ent ) ) {
+			const qboolean was = (qboolean)!( ent->svFlags & SVF_INACTIVE );
+			if ( active == was ) {
+				continue;	// a re-send
+			}
+			if ( active ) {
+				ent->svFlags &= ~SVF_INACTIVE;
+			} else {
+				ent->svFlags |= SVF_INACTIVE;
+			}
+			gi.Printf( "COOP: trigger %d %s (%s) switched %s by the host\n", ent->s.number, ent->classname,
+				ent->targetname ? ent->targetname : "-", active ? "on" : "off" );
+			continue;
+		}
+		const qboolean hurt = (qboolean)!Q_stricmp( ent->classname, "trigger_hurt" );
+		if ( active ) {
+			ent->svFlags &= ~SVF_INACTIVE;
+			if ( hurt ) {
+				gi.linkentity( ent );
+			}
+		} else {
+			ent->svFlags |= SVF_INACTIVE;
+			if ( hurt ) {
+				gi.unlinkentity( ent );
+			}
+		}
 	}
 }

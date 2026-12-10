@@ -2840,6 +2840,19 @@ gentity_t *NPC_SearchForWeapons( void )
 		{
 			continue;
 		}
+		if ( g_coopMode != COOP_MODE_SOLO && !G_CoopOwnsEnt( found ) )
+		{//coop: the partner's item, Touch_Item would not let our NPC take it (it would run to it for ever)
+			continue;
+		}
+		if ( !found->item )
+		{//coop: an item without its item (G_Coop_ApplyEntity gives the partner's replicas theirs): skip it, never read NULL
+			static int logged;
+			if ( logged++ < 5 )
+			{
+				gi.Printf( "COOP: %s %d has no item, NPC %d skips it in its weapon search\n", found->classname, i, NPC->s.number );
+			}
+			continue;
+		}
 		if ( found->item->giType != IT_WEAPON )
 		{
 			continue;

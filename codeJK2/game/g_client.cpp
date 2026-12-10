@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "anims.h"
 #include "g_icarus.h"
 #include "wp_saber.h"
+#include "g_coop.h"
 
 extern void Q3_DebugPrint( int level, const char *format, ... );
 extern void WP_SaberInitBladeData( gentity_t *ent );
@@ -721,6 +722,16 @@ void Player_RestoreFromPrevLevel(gentity_t *ent)
 								&client->ps.saberLockTime
 					);
 			client->ps.saberActive = (saberActive ? qtrue : qfalse);
+			if ( g_coopMode != COOP_MODE_SOLO && client->ps.stats[STAT_HEALTH] <= 0 )
+			{//coop: the partner changed the level while our player was dead (SP never does): it comes in alive,
+			 // as a revive would make it, not dead in the new level waiting for one (valley after artus_topside)
+				client->ps.stats[STAT_HEALTH] = 100;
+				client->ps.stats[STAT_ARMOR] = 0;
+			}
+			if ( g_coopMode != COOP_MODE_SOLO )
+			{//coop: a weapon in hand, whatever the state carried (a player dead or revived during the change holds none)
+				G_CoopHoldWeapon( client );
+			}
 			ent->health = client->ps.stats[STAT_HEALTH];
 
 // slight issue with ths for the moment in that although it'll correctly restore angles it doesn't take into account

@@ -1,4 +1,5 @@
 #include "coop_local.h"
+#include "coop_leave.h"
 
 
 coopLink_t	coop;
@@ -389,6 +390,8 @@ static void Coop_ExecuteReliable( const char *s ) {
 	} else if ( !Q_stricmp( c, "loaded" ) ) {
 		coop.peerLoading = qfalse;
 		Com_Printf( "COOP: peer finished loading\n" );
+	} else if ( !Q_stricmp( c, "bugpart" ) ) {
+		Coop_ReportPart();
 	} else if ( !Coop_ExecuteReliableCmd( s ) && coop_debug->integer ) {
 		Com_Printf( "COOP: unknown reliable command \"%s\"\n", c );
 	}
@@ -535,6 +538,7 @@ void Coop_Frame( void ) {
 		Com_Printf( "COOP: hitch, a frame took %d ms\n", now - lastFrame );	// stutter reports: this machine stood still
 	}
 	lastFrame = now;
+	Coop_ReportFrame();
 	Coop_FindFrame( now );
 	if ( coop.localLoading && Coop_LocalMapReady() ) {
 		coop.localLoading = qfalse;
@@ -601,6 +605,7 @@ void Coop_Init( void ) {
 	Cmd_AddCommand( "coop_say", Coop_Say_f );
 	Cmd_AddCommand( "coop_sendtest", Coop_SendTest_f );
 	Cmd_AddCommand( "coop_reloadmap", Coop_ReloadMap_f );
+	Coop_ReportInit();
 	Coop_SessionInit();
 	CoopSnapshot_Init();
 	Coop_Reset( COOP_ROLE_NONE, COOP_LINK_IDLE );
@@ -611,4 +616,16 @@ void Coop_Shutdown( void ) {
 		Coop_CloseLink( "quit", qtrue );
 	}
 	NET_IP_Close();
+}
+
+// SV_Shutdown, before the game goes: the host's game stops (end of the game, the menu, an ERR_DROP). The guest's world
+// runs on the host's snapshots, so it is told as on a quit and leaves too (coop_leave.h). The host keeps listening.
+void Coop_ServerShutdown( const char *finalmsg ) {
+	if ( coop.role != COOP_ROLE_HOST || coop.state != COOP_LINK_ACTIVE ) {
+		return;		// the guest's own shutdown, or no partner
+	}
+	const char *reason = CoopLeave_Reason( finalmsg, Coop_SessionCreditsSeen() );
+	if ( reason ) {
+		Coop_CloseLink( reason, qtrue );
+	}
 }

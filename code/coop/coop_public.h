@@ -6,6 +6,7 @@ typedef enum { COOP_ROLE_NONE, COOP_ROLE_HOST, COOP_ROLE_GUEST } coopRole_t;
 
 void		Coop_Init( void );
 void		Coop_Shutdown( void );
+void		Coop_ServerShutdown( const char *finalmsg );	// SV_Shutdown: a host whose game stops closes the link
 void		Coop_Frame( void );								// call once per frame after SV_Frame
 void		Coop_ReceivePackets( void );					// drains the coop UDP socket, called from Com_EventLoop
 qboolean	Coop_IsLinked( void );							// ACTIVE
@@ -20,6 +21,9 @@ void		Coop_ForwardServerCommand( int clientNum, const char *cmd );	// SV_GameSen
 qboolean	Coop_PeerViewOrigin( vec3_t org );				// SV_BuildClientSnapshot: the partner's eyes (design 8)
 void		Coop_SendGameCommand( const char *text );		// game import: reliable "g <text>" to the partner's game
 int			Coop_PartnerInWorld( void );					// game import: the partner plays in our map
+int			Coop_WorldSynced( void );						// game import: a complete partner snapshot was applied in this map
 void		Coop_NoteTransition( const char *spawnTarget );		// SV_MapTransition_f: the next map is a level change
 qboolean	Coop_GuestSaveRequest( const char *name );		// SV_SaveGame_f: qtrue = the guest asked the host instead
+void		Coop_LogLine( const char *text );				// Com_Printf: the console text a bug report takes
+void		Coop_Track( const char *line, int now );		// game import: a line of the progress record (coop_report.cpp)
 qboolean	Coop_GuestLoadBlocked( void );					// SV_LoadGame_f: qtrue = the guest may not load

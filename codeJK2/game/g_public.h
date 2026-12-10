@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define __G_PUBLIC_H__
 // g_public.h -- game module information visible to server
 
-#define	GAME_API_VERSION	12		// 11: coop exports at the end of game_export_t, 12: coop game commands
+#define	GAME_API_VERSION	17		// 11: coop exports at the end of game_export_t, 12: coop game commands, 13: coop world synced, 14: test bot usercmd, 15: coop sound names, 16: coop before save, 17: coop track
 
 // entity->svFlags
 // the server does not know how to interpret most of the values
@@ -376,6 +376,9 @@ Ghoul2 Insert End
 	// coop (code/game/coop_shared.h)
 	void		(*Coop_SendGameCommand)( const char *text );	// reliable, in order; the partner's game gets it in Coop_GameCommand
 	int			(*Coop_PartnerInWorld)( void );				// the partner plays in this map right now
+	int			(*Coop_WorldSynced)( void );				// the partner's whole world is in (guest: doors, NPCs of the first full snapshot)
+	const char	*(*Coop_SoundName)( int sfx );			// a sound handle's name, "" for none: handles differ per machine
+	void		(*Coop_Track)( const char *line, int now );	// a line of the progress record; now: for a bug report
 } game_import_t;
 
 #include "../../code/game/coop_shared.h"
@@ -441,6 +444,8 @@ typedef struct {
 	void		(*Coop_ApplyEntity)( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *extra );	// ps NULL: no client
 	void		(*Coop_FreeEntity)( int entNum );
 	void		(*Coop_GameCommand)( void );					// a Coop_SendGameCommand from the partner, tokenized (argc/argv)
+	qboolean	(*Bot_UserCmd)( usercmd_t *cmd, float *viewangles );	// the test bot fills our player's usercmd (bot_enable), qfalse: it did not
+	void		(*Coop_BeforeSave)( void );		// SG_WriteSavegame, before anything is written: the host runs the NPC kills it kept
 } game_export_t;
 
 game_export_t *GetGameApi (game_import_t *import);

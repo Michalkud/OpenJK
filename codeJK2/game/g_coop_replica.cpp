@@ -3,6 +3,7 @@
 #include "b_local.h"
 #include "g_functions.h"
 #include "g_coop.h"
+#include "../../code/coop/coop_mover.h"
 
 #define COOP_USE_HOLD_MS	300		// a tap of use is reported this long (G_Coop_GetEntityExtra)
 
@@ -21,6 +22,10 @@ int G_Coop_EntityOwner( int entNum ) {
 		return COOP_OWNER_HOST;
 	}
 	return G_CoopDropPaired( entNum ) ? COOP_OWNER_LOCAL : G_CoopOwner( &g_entities[entNum] );
+}
+
+static int G_CoopEvent( const entityState_t *es ) {
+	return es->eType > ET_EVENTS ? es->eType - ET_EVENTS : ( es->event & ~EV_EVENT_BITS );
 }
 
 void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
@@ -75,6 +80,12 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 		out->saberInFlight = 1;
 		VectorCopy( saber->currentOrigin, out->saberOrigin );
 		VectorCopy( saber->currentAngles, out->saberAngles );
+	}
+	if ( ent->s.eType == ET_MOVER && ent->s.loopSound > 0 ) {
+		Q_strncpyz( out->loopSound, gi.Coop_SoundName( ent->s.loopSound ), sizeof( out->loopSound ) );
+	}
+	if ( G_CoopEvent( &ent->s ) == EV_BMODEL_SOUND && ent->s.eventParm > 0 ) {
+		Q_strncpyz( out->eventSound, gi.Coop_SoundName( ent->s.eventParm ), sizeof( out->eventSound ) );
 	}
 }
 
@@ -146,6 +157,13 @@ static void G_CoopPuppetSaber( gentity_t *ent, const coopEntExtra_t *ex ) {
 		cl->ps.saberInFlight = qfalse;
 		if ( saber && saber->linked ) {
 			gi.unlinkentity( saber );
+		}
+		return;
+	}
+	if ( !saber && !G_CoopFreeSlots( 1 ) ) {
+		static int logged;		// G_Spawn would stop the game: no thrown blade drawn here this time
+		if ( logged++ < 5 ) {
+			gi.Printf( "COOP: the partner's thrown saber not shown, no free entity\n" );
 		}
 		return;
 	}
@@ -269,17 +287,45 @@ static qboolean G_CoopSameMove( const trajectory_t *a, const trajectory_t *b ) {
 
 // a mover runs its moves here by itself (design 4): the host's trajectory counts only when a new move starts.
 // The same move with a shifted start (the host's mover was blocked a moment) or the host arriving a little
-// earlier than our clock would only jerk ours.
-static qboolean G_CoopKeepLocalMove( const trajectory_t *local, const trajectory_t *host ) {
-	if ( G_CoopSameMove( local, host ) ) {
-		return qtrue;	// at most trTime differs
-	}
+// earlier than our clock would only jerk ours. While the host's is blocked (hostBlocked: EF_BLOCKED_MOVER), or once
+// its start moved on further than a moment, ours takes the host's start (code/coop/coop_mover.h).
+static qboolean G_CoopKeepLocalMove( const trajectory_t *local, const trajectory_t *host, int hostBlocked,
+	int localBlocked ) {
+	coopMoverFollowIn_t in;
+	in.sameMove = G_CoopSameMove( local, host );
+	in.shiftMs = host->trTime - local->trTime;
+	in.hostMoving = host->trType != TR_STATIONARY;
+	in.hostBlocked = hostBlocked;
+	in.localBlocked = localBlocked;
+	in.endsAtHostRest = 0;
 	if ( host->trType == TR_STATIONARY && ( local->trType == TR_LINEAR_STOP || local->trType == TR_NONLINEAR_STOP ) ) {
 		vec3_t end;
 		EvaluateTrajectory( local, local->trTime + local->trDuration, end );
-		return (qboolean)( Distance( end, host->trBase ) < 1.0f );	// ours gets there itself
+		in.endsAtHostRest = Distance( end, host->trBase ) < 1.0f;
 	}
-	return qfalse;
+	return (qboolean)( CoopMover_Follow( &in ) == COOP_MOVER_KEEP_LOCAL );
+}
+
+// Map entities that only tidy up after the load: info_null frees itself (g_misc.cpp), a targeted ref_tag
+// adds its tag (TAG_Add) and frees itself (ref_link). The guest runs no think of a host entity, so these
+// stayed here (unlinked: the snapshot sweep keeps them), aliased the slots the host reuses ("entity N mismatch
+// (ref_tag -> ammo_blaster)", G_CoopEntityPtr) and the guest lacked the tags. Run those two thinks here too,
+// when due, or now (soon): when the host already sent something else in the slot. No other think
+// (FinishSpawningItem would give the host's map items a touch here).
+static qboolean G_CoopRunLoadThink( gentity_t *ent, qboolean soon ) {
+	if ( g_coopMode != COOP_MODE_GUEST || !ent->inuse || ent->nextthink <= 0 || G_CoopOwnsEnt( ent ) ) {
+		return qfalse;
+	}
+	if ( ent->e_ThinkFunc != thinkF_ref_link
+		&& !( ent->e_ThinkFunc == thinkF_G_FreeEntity && ent->classname && !Q_stricmp( ent->classname, "info_null" ) ) ) {
+		return qfalse;
+	}
+	if ( !soon && ent->nextthink > level.time ) {
+		return qfalse;
+	}
+	ent->nextthink = 0;
+	GEntity_ThinkFunc( ent );
+	return qtrue;
 }
 
 void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *ex ) {
@@ -290,6 +336,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	if ( entNum >= MAX_CLIENTS && ent->inuse && G_CoopOwnsEnt( ent ) && ent->client ) {
 		return;		// an NPC we run (migrated, design 9): the partner's frames from before the transfer are stale
 	}
+	qboolean tookOver = qfalse;
 	if ( entNum >= MAX_CLIENTS && ent->inuse && G_CoopOwnsEnt( ent ) ) {
 		// the guest allocates its own entities top-down (code/coop/coop_entnum.h); when the map is nearly
 		// full both can reach the same slot. The host's entity wins, the guest's local one goes.
@@ -297,14 +344,19 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 			return;
 		}
 		gi.Printf( "COOP: entity %d taken over by the host (%s -> %s)\n", entNum, ent->classname, ex->classname );
+		G_CoopNpcLocalLost( ent );	// an NPC's goal entity or saber: the NPC lets go of it
+		G_CoopDropMove( ent );		// our copy of a paired dropped weapon: to another slot
 		G_FreeEntity( ent );
+		tookOver = qtrue;
 	}
 	if ( entNum < MAX_CLIENTS && ent->inuse && ex->npcType[0] && Q_stricmp( ent->NPC_type ? ent->NPC_type : "", ex->npcType ) ) {
 		gi.Printf( "COOP: partner changed to %s\n", ex->npcType );		// M8: Jan <-> Luke
 		G_FreeEntity( ent );
 	}
+	G_CoopRunLoadThink( ent, qtrue );	// the host freed it and reused the slot before its think was due here
 	if ( ent->inuse && G_CoopReplicaMismatch( ent, ex ) ) {
 		gi.Printf( "COOP: entity %d mismatch (%s -> %s)\n", entNum, ent->classname, ex->classname );
+		G_CoopNpcFreed( ent );
 		G_FreeEntity( ent );
 	}
 	qboolean fresh = qfalse;
@@ -319,23 +371,65 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	const int oldLegs = ( ent->client && !fresh ) ? ent->client->ps.legsAnim : -1;		// -1: no animation yet, set it
 	const int oldTorso = ( ent->client && !fresh ) ? ent->client->ps.torsoAnim : -1;
 	const trajectory_t localPos = ent->s.pos, localApos = ent->s.apos;
+	const int localBlocked = ( ent->s.eFlags & EF_BLOCKED_MOVER ) ? 1 : 0;
 	ent->s = *es;
 	ent->s.number = entNum;
+	if ( es->eType == ET_ITEM && !ent->item && es->modelindex > 0 && es->modelindex < bg_numItems ) {
+		// an item the partner spawned while playing (a drop, a breakable's goodies) is a bare replica here:
+		// modelindex is its item number (LaunchItem, G_SpawnItem). The item's rules (a security key is not
+		// pushed or crushed, NPCs see it is a weapon) need it; Touch_Item still refuses items we do not own.
+		ent->item = &bg_itemlist[es->modelindex];
+	}
+	// the sender swaps 0 <-> 1 in every entity number field, also where 0 is no entity: an effect attached
+	// to nothing would follow the partner's player, a speaker without "random" would play all the time
+	const int event = G_CoopEvent( es );
+	if ( event == EV_PLAY_EFFECT && ent->s.otherEntityNum == 1 ) {
+		ent->s.otherEntityNum = 0;
+	}
+	// the sender's sound handles mean other sounds here (a door's loop played a monster's streamed MP3,
+	// which S_AddLoopSounds refuses with ERR_DROP): our handle of the same name
+	if ( es->eType == ET_MOVER && es->loopSound > 0 ) {
+		ent->s.loopSound = cgi_S_RegisterSound( ex->loopSound );
+	}
+	if ( event == EV_BMODEL_SOUND && es->eventParm > 0 ) {
+		ent->s.eventParm = cgi_S_RegisterSound( ex->eventSound );
+	}
+	if ( es->eType == ET_SPEAKER && ( es->clientNum == 0 || es->clientNum == 1 ) ) {
+		ent->s.clientNum = 1 - es->clientNum;	// random * 10, no entity
+	}
+	if ( !ent->client && !ent->bmodel && es->solid == SOLID_BMODEL && es->modelindex > 0 ) {
+		// a map brush entity we freed while the host hid it, rebuilt from its classname: without its inline
+		// model cgame draws model_draw[modelindex] (nothing or a wrong model) and linking makes it a box
+		gi.SetBrushModel( ent, va( "*%d", es->modelindex ) );
+	}
 	if ( !fresh && es->eType == ET_MOVER ) {
-		if ( G_CoopKeepLocalMove( &localPos, &es->pos ) ) {
+		// a host mover at rest somewhere else than ours (its move ended before we joined, a script placed it):
+		// G_CoopRunReplicaMover only replays moves, so put ours there, as G_SetOrigin does on the host
+		const int hostBlocked = ( es->eFlags & EF_BLOCKED_MOVER ) ? 1 : 0;
+		if ( G_CoopKeepLocalMove( &localPos, &es->pos, hostBlocked, localBlocked ) ) {
 			ent->s.pos = localPos;
+		} else if ( es->pos.trType == TR_STATIONARY ) {
+			VectorCopy( es->pos.trBase, ent->currentOrigin );
 		}
-		if ( G_CoopKeepLocalMove( &localApos, &es->apos ) ) {
+		if ( G_CoopKeepLocalMove( &localApos, &es->apos, hostBlocked, localBlocked ) ) {
 			ent->s.apos = localApos;
+		} else if ( es->apos.trType == TR_STATIONARY ) {
+			VectorCopy( es->apos.trBase, ent->currentAngles );
 		}
 	}
 	if ( ent->client && ps ) {
 		char *saberModel = ent->client->ps.saberModel;	// a pointer into this machine's memory (plan-M3 R1)
 		const int saberEntityNum = ent->client->ps.saberEntityNum;	// the puppet's saber entity is ours
+		if ( entNum == 1 ) {
+			// the AI's stealth check counts turning from lastAngles, which only ClientThink sets: from the
+			// previous snapshot's view, not from 0 0 0 (the puppet's yaw itself would count as turning)
+			VectorCopy( fresh ? ps->viewangles : ent->client->ps.viewangles, ent->lastAngles );
+		}
 		ent->client->ps = *ps;
 		ent->client->ps.saberModel = saberModel;
 		if ( entNum == 1 ) {
 			ent->client->ps.saberEntityNum = saberEntityNum;
+			ent->client->usercmd.upmove = ( ps->pm_flags & PMF_DUCKED ) ? -127 : 0;	// the AI sees crouching here
 		}
 		ent->client->usercmd.buttons = ex->buttons;
 	}
@@ -346,6 +440,9 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		// shots and blows hit a living partner NPC here (G_MissileImpacted & co. test takedamage); the hit goes
 		// to its owner, whose G_Damage decides (invincible, undying...)
 		ent->takedamage = (qboolean)( ent->health > 0 );
+		if ( ent->health <= 0 ) {
+			G_CoopNpcFreed( ent );	// dead: our goal entity goes, as SP's death code frees the owner's
+		}
 	}
 	ent->max_health = ex->maxHealth;
 	ent->flags = ex->flags;
@@ -362,6 +459,16 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		EvaluateTrajectory( &ent->s.pos, level.time, ent->currentOrigin );
 		EvaluateTrajectory( &ent->s.apos, level.time, ent->currentAngles );
 	}
+	// the effect's axis: cgame takes it from the game-only pos3/pos4 (cg_event.cpp EV_PLAY_EFFECT)
+	if ( !ent->client && ent->classname && !Q_stricmp( ent->classname, "fx_runner" ) ) {
+		vec3_t temp;	// as fx_runner_think
+		AngleVectors( ent->currentAngles, ent->pos3, NULL, NULL );
+		MakeNormalVectors( ent->pos3, ent->pos4, temp );
+	} else if ( es->eType == ET_EVENTS + EV_PLAY_EFFECT && VectorLengthSquared( ent->pos3 ) == 0 ) {
+		vec3_t temp;	// G_PlayEffect's direction is not in entityState_t: up
+		VectorSet( ent->pos3, 0, 0, 1 );
+		MakeNormalVectors( ent->pos3, ent->pos4, temp );
+	}
 	if ( ex->linked ) {
 		gi.linkentity( ent );
 	} else if ( ent->linked ) {
@@ -377,6 +484,9 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	if ( entNum == 1 ) {
 		G_CoopPuppetSaber( ent, ex );
 	}
+	if ( tookOver ) {
+		G_CoopNpcRepair();	// the host's entity holds the slot now: new goals go elsewhere
+	}
 }
 
 void G_Coop_FreeEntity( int entNum ) {
@@ -391,11 +501,15 @@ void G_Coop_FreeEntity( int entNum ) {
 		} else if ( G_CoopNpcKeep( ent ) || G_CoopClaimKeep( ent ) ) {
 			return;
 		}
+		G_CoopNpcFreed( ent );	// the goal entity we made while we ran this NPC
 		G_FreeEntity( ent );
 	}
 }
 
 void G_CoopRunReplica( gentity_t *ent ) {
+	if ( G_CoopRunLoadThink( ent, qfalse ) ) {
+		return;		// freed
+	}
 	if ( ent->client ) {
 		G_CoopRunPuppet( ent );	// NPCs: every snapshot places them (ps.origin), nothing to integrate
 		return;

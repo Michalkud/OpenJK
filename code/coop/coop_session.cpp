@@ -14,11 +14,34 @@ typedef struct {
 	qboolean	onWorldPending;			// coop_onworld must run
 	qboolean	transition;				// guest: the host changed levels, carry our player over (design 22)
 	char		spawnTarget[MAX_QPATH];	// guest: the host's spawn target for that transition
+	int			skill;					// guest: the host's g_spskill for that map, -1 unknown
+	qboolean	skillReloaded;			// guest: this map generation was already loaded again for it
+	qboolean	creditsSeen;			// host: cg_endcredits was set in this map (the game's end, yavin_final)
 } coopSession_t;
 
 static int				coopHostMapGen;	// bumped by every finished map load on this machine (the host uses it)
 static coopSession_t	sess;
 static cvar_t			*coop_onworld;
+
+// The difficulty (g_spskill) decides which map entities spawn at all (g_spawn.cpp
+// SpawnForCurrentDifficultySetting frees the others while spawning), and with that every later entity
+// number. Entity numbers are the coop's names for entities (snapshots, trig, use, replicas), so the
+// guest plays on the host's difficulty: it comes with every coop_map and the guest sets it before
+// loading. The guest's own setting comes back when the link goes down (g_spskill is archived).
+static int				coopSpawnSkill = -1;	// g_spskill when this machine's map finished spawning
+static int				coopGuestOwnSkill = -1;	// guest: its own g_spskill before the host's replaced it
+
+static int Coop_Skill( void ) {
+	return Cvar_VariableIntegerValue( "g_spskill" );
+}
+
+static void Coop_GuestRestoreSkill( void ) {
+	if ( coopGuestOwnSkill >= 0 ) {
+		Com_Printf( "COOP: difficulty back to our own (%d)\n", coopGuestOwnSkill );
+		Cvar_SetValue( "g_spskill", coopGuestOwnSkill );
+		coopGuestOwnSkill = -1;
+	}
+}
 
 void SV_GameSendServerCommand( int clientNum, const char *fmt, ... );	// sv_game.cpp:96
 
@@ -122,9 +145,11 @@ void Coop_NoteTransition( const char *spawnTarget ) {
 static void Coop_SendMap( void ) {
 	sess.guestReadyGen = 0;
 	const qboolean transition = (qboolean)( coopTransitionGen == coopHostMapGen );
-	Coop_AddReliable( va( "coop_map %d %s %d %d \"%s\"", coopHostMapGen, sv_mapname->string,
-		Cvar_VariableIntegerValue( "helpUsObi" ) ? 1 : 0, transition ? 1 : 0, transition ? coopTransitionTarget : "" ) );
-	Com_Printf( "COOP: sent map %s to the guest\n", sv_mapname->string );
+	// the difficulty the map spawned with (a loaded save restored its own before the spawn)
+	const int skill = coopSpawnSkill >= 0 ? coopSpawnSkill : Coop_Skill();
+	Coop_AddReliable( va( "coop_map %d %s %d %d \"%s\" %d", coopHostMapGen, sv_mapname->string,
+		Cvar_VariableIntegerValue( "helpUsObi" ) ? 1 : 0, transition ? 1 : 0, transition ? coopTransitionTarget : "", skill ) );
+	Com_Printf( "COOP: sent map %s to the guest (difficulty %d)\n", sv_mapname->string, skill );
 }
 
 void Coop_OnLinkUp( void ) {
@@ -137,6 +162,9 @@ void Coop_OnLinkUp( void ) {
 }
 
 void Coop_OnLinkDown( const char *reason ) {
+	if ( coop.role == COOP_ROLE_GUEST ) {
+		Coop_GuestRestoreSkill();
+	}
 	if ( coop.role == COOP_ROLE_GUEST && sess.mapGen ) {
 		// design 23: without the host the guest's world stops; leave instead of playing on with frozen replicas
 		Com_Printf( "COOP: host left (%s), leaving the game\n", reason );
@@ -152,7 +180,13 @@ void Coop_SessionMapLoading( void ) {
 	CoopCS_MapLoading();
 }
 
+qboolean Coop_SessionCreditsSeen( void ) {
+	return sess.creditsSeen;
+}
+
 void Coop_SessionMapLoaded( void ) {
+	sess.creditsSeen = qfalse;
+	coopSpawnSkill = Coop_Skill();
 	coopHostMapGen++;
 	if ( coop.role == COOP_ROLE_HOST && coop.state == COOP_LINK_ACTIVE ) {
 		Coop_SendMap();
@@ -160,6 +194,12 @@ void Coop_SessionMapLoaded( void ) {
 }
 
 void Coop_SessionFrame( void ) {
+	if ( coop.role == COOP_ROLE_HOST && !sess.creditsSeen && Coop_LocalMapRunning()
+		&& Cvar_VariableIntegerValue( "cg_endcredits" ) ) {
+		// SET_CLOSINGCREDITS (Q3_Interface.cpp); cgame sets it back to 0 before the menu stops the game
+		sess.creditsSeen = qtrue;
+		Com_Printf( "COOP: the end credits run, the game is over\n" );
+	}
 	if ( coopCpTest[0] && Coop_HostGuestInWorld() ) {
 		SV_GameSendServerCommand( -1, "cp \"%s\"", coopCpTest );
 		coopCpTest[0] = 0;
@@ -167,6 +207,13 @@ void Coop_SessionFrame( void ) {
 	if ( coop.role == COOP_ROLE_GUEST ) {
 		if ( sess.loadPending ) {
 			sess.loadPending = qfalse;
+			if ( sess.skill >= 0 && Coop_Skill() != sess.skill ) {
+				if ( coopGuestOwnSkill < 0 ) {
+					coopGuestOwnSkill = Coop_Skill();
+				}
+				Com_Printf( "COOP: difficulty set to the host's (%d, ours was %d)\n", sess.skill, Coop_Skill() );
+				Cvar_SetValue( "g_spskill", sess.skill );
+			}
 			Com_Printf( "COOP: loading %s from host\n", sess.mapName );
 			if ( sess.transition ) {
 				// like the host's target_level_change: our weapons, ammo and health come along
@@ -174,6 +221,15 @@ void Coop_SessionFrame( void ) {
 			} else {
 				Cbuf_AddText( va( "%s %s\n", sess.cheats ? "devmap" : "map", sess.mapName ) );
 			}
+			return;
+		}
+		if ( sess.mapGen && !sess.readySent && Coop_LocalMapReady() && !Q_stricmp( sv_mapname->string, sess.mapName )
+			&& sess.skill >= 0 && coopSpawnSkill != sess.skill && !sess.skillReloaded ) {
+			// our map spawned on another difficulty (g_spskill changed while it loaded): its entity
+			// numbers are not the host's. Load it once more before telling the host we are in
+			Com_Printf( "COOP: %s spawned on difficulty %d, the host's is %d: loading it again\n", sess.mapName, coopSpawnSkill, sess.skill );
+			sess.skillReloaded = qtrue;
+			sess.loadPending = qtrue;
 			return;
 		}
 		if ( sess.mapGen && !sess.readySent && Coop_LocalMapReady() && !Q_stricmp( sv_mapname->string, sess.mapName ) ) {
@@ -210,6 +266,8 @@ qboolean Coop_ExecuteReliableCmd( const char *cmd ) {
 		sess.cheats = atoi( Cmd_Argv( 3 ) );
 		sess.transition = (qboolean)( atoi( Cmd_Argv( 4 ) ) != 0 && Coop_LocalMapRunning() );
 		Q_strncpyz( sess.spawnTarget, Cmd_Argv( 5 ), sizeof( sess.spawnTarget ) );
+		sess.skill = Cmd_Argc() > 6 ? atoi( Cmd_Argv( 6 ) ) : -1;
+		sess.skillReloaded = qfalse;
 		sess.loadPending = qtrue;
 		sess.readySent = qfalse;
 		CoopCS_NewMap();

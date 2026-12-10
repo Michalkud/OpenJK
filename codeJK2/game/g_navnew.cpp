@@ -722,13 +722,14 @@ int	NAVNEW_MoveToGoal( gentity_t *self, navInfo_t &info )
 		//		whatever dir you need to go in to avoid the obstacle...
 		foundClearPath = NAVNEW_AvoidCollision( self, self->NPC->goalEntity, tempInfo, setBlockedInfo, 5 );
 
-		if ( !foundClearPath )
-		{//blocked by an ent
-			if ( inGoalWP )
-			{//we were heading straight for the goal, head for the goal's wp instead
-				navigator.GetNodePosition( bestNode, origin );
-				foundClearPath = NAVNEW_AvoidCollision( self, self->NPC->goalEntity, tempInfo, setBlockedInfo, 5 );
-			}
+		if ( !foundClearPath && inGoalWP && self->NPC->goalEntity )
+		{//blocked by an ent, we were heading straight for the goal, head for the goal's wp instead
+			navigator.GetNodePosition( bestNode, origin );
+			foundClearPath = NAVNEW_AvoidCollision( self, self->NPC->goalEntity, tempInfo, setBlockedInfo, 5 );
+		}
+		if ( !self->NPC->goalEntity )
+		{//the collision handling dropped our goal (NPC_Blocked: a new enemy, or a blocked script): nothing to go to
+			goto failed;
 		}
 
 		if ( foundClearPath )

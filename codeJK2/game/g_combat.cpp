@@ -149,7 +149,7 @@ gentity_t *TossClientItems( gentity_t *self )
 		{// find the item type for this weapon
 			item = FindItemForWeapon( (weapon_t) weapon );
 		}
-		if ( item && !dropped )
+		if ( item && !dropped && !G_CoopKeepsDeathWeapon( self ) )	// coop: the revive keeps the gun
 		{
 			// spawn the item
 			dropped = Drop_Item( self, item, 0, qtrue );
@@ -743,6 +743,10 @@ void G_StartMatrixEffect( gentity_t *ent, qboolean falling = qfalse, int length 
 {//FIXME: only do this if no other enemies around?
 	if ( g_timescale->value != 1.0 )
 	{//already in some slow-mo mode
+		return;
+	}
+	if ( g_coopMode != COOP_MODE_SOLO && ent->s.number != 0 )
+	{//coop: no slow-mo covers the camera spin (and nothing stops a second one), only our own player's death gets it
 		return;
 	}
 
@@ -4164,8 +4168,8 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 		G_UseTargets2( self, self, self->target4 );
 	}
 
-	if ( !deathScript && !(self->svFlags&SVF_KILLED_SELF) )
-	{
+	if ( !deathScript && !(self->svFlags&SVF_KILLED_SELF) && !( self->s.number == 0 && g_coopMode != COOP_MODE_SOLO ) )
+	{//coop: not our player, it respawns (G_CoopRevive) and the level's affect( "kyle" ) and waits on it go on meanwhile
 		//Should no longer run scripts
 		//WARNING!!! DO NOT DO THIS WHILE RUNNING A SCRIPT, ICARUS WILL CRASH!!!
 		//FIXME: shouldn't ICARUS handle this internally?
@@ -4176,7 +4180,11 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 	TIMER_Clear( self );
 
 	// Set pending objectives to failed
-	OBJ_SetPendingObjectives(self);
+	if ( !( self->s.number == 0 && G_CoopPartnerAlive() ) )
+	{//coop: our player waits for a respawn while the partner lives, the mission goes on
+		G_CoopNoteDeathObjectives( self );	// before: a revive puts back what this death failed
+		OBJ_SetPendingObjectives(self);
+	}
 
 	gi.linkentity (self);
 
@@ -4804,6 +4812,7 @@ dflags		these flags are used to control how T_Damage works
 
 void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, vec3_t point, int damage, int dflags, int mod, int hitLoc )
 {
+	G_CoopBotNoteHit( targ, attacker, point );	// test bots: aim statistics only
 	gclient_t	*client;
 	int			take;
 	int			asave = 0;
@@ -4821,6 +4830,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 		return;
 	}
 	if (!targ->takedamage) {
+		return;
+	}
+	G_CoopNoteDanger( targ, inflictor, attacker, mod );	//coop: where the world hurt our player, the respawn keeps away (also while shielded)
+	if ( G_CoopRespawnShield( targ, dflags, mod ) )
+	{//coop: a just revived player may stand up in a fire lane next to the partner
 		return;
 	}
 
@@ -5177,6 +5191,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 				if(targ->health < 1)
 				{
 					G_ActivateBehavior( targ, BSET_DEATH );
+					G_CoopUndyingBeaten( targ );
 					targ->health = 1;
 				}
 			}
@@ -5232,6 +5247,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 					if ( targ->health < 1 )
 					{
 						G_ActivateBehavior( targ, BSET_DEATH );
+						G_CoopUndyingBeaten( targ );
 						targ->health = 1;
 					}
 				}
@@ -5278,6 +5294,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 						if ( targ->health < 1 )
 						{
 							G_ActivateBehavior( targ, BSET_DEATH );
+							G_CoopUndyingBeaten( targ );
 
 							targ->health = 1;
 						}
@@ -5287,6 +5304,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 						if ( targ->health < 1 )
 						{
 							G_ActivateBehavior( targ, BSET_DEATH );
+							G_CoopUndyingBeaten( targ );
 
 							targ->health = 1;
 						}

@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "../server/exe_headers.h"
 #include "../qcommon/cm_local.h"
+#include "../coop/coop_portal.h"
 
  /*
 Ghoul2 Insert Start
@@ -157,6 +158,8 @@ void SV_ClearWorld( void ) {
 	h = CM_InlineModel( 0 );
 	CM_ModelBounds( cmg, h, mins, maxs );
 	SV_CreateworldSector( 0, mins, maxs );
+
+	CoopPortal_Reset();
 }
 
 
@@ -325,6 +328,8 @@ void SV_LinkEntity( gentity_t *gEnt ) {
 			}
 		}
 	}
+
+	CoopPortal_Linked( gEnt->s.number, ent->areanum, ent->areanum2 );	// coop: where this one's areaportal is
 
 	// store as many explicit clusters as we can
 	ent->numClusters = 0;

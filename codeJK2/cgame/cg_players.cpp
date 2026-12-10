@@ -34,6 +34,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define	LOOK_SWING_SCALE	0.5
 
 #include "animtable.h"
+#include "../../code/coop/coop_entnum.h"
 
 
 /*
@@ -285,7 +286,21 @@ static sfxHandle_t	CG_CustomSound( int entityNum, const char *soundName, int cus
 	{
 		// No client, this should never happen, so just use kyle's sounds
 		//ci = &g_entities[0].client->clientInfo;
-		ci = &cgs.clientinfo[entityNum];
+		// coop: cgs.clientinfo has the players only. A partner's NPC that the next snapshot freed after ours was
+		// built (Coop_Frame runs between SV_Frame and CL_Frame) still has its voice event here: no sound for it,
+		// not a "handle" read past cgs (code/coop/coop_entnum.h Coop_ClientInfoSlot)
+		const int slot = Coop_ClientInfoSlot( entityNum );
+		if ( slot < 0 )
+		{
+			static int logged;
+			if ( logged++ < 20 )
+			{
+				CG_Printf( "COOP: %s of entity %d not played, it has no client here (%s)\n", soundName, entityNum,
+					g_entities[entityNum].inuse && g_entities[entityNum].classname ? g_entities[entityNum].classname : "freed" );
+			}
+			return 0;
+		}
+		ci = &cgs.clientinfo[slot];
 	}
 	else
 	{
@@ -5536,7 +5551,9 @@ extern vmCvar_t	cg_thirdPersonAlpha;
 		//CG_RunLerpFrame( ci, &cent->pe.torso, cent->gent->client->ps.torsoAnim, cent->gent->client->renderInfo.torsoFpsMod, cent->gent->s.number );
 		if ( cent->gent && cent->gent->client && cent->gent->client->ps.weapon == WP_SABER )
 		{
-			if ( cg_timescale.value < 1.0f && (cent->gent->client->ps.forcePowersActive&(1<<FP_SPEED)) )
+			// coop: the timescale stays 1, the Force Speed user's own speed factor stands in for it
+			const float speedScale = WP_CoopSpeedScale( &cent->gent->client->ps );
+			if ( (cg_timescale.value < 1.0f || speedScale < 1.0f) && (cent->gent->client->ps.forcePowersActive&(1<<FP_SPEED)) )
 			{
 				int wait = floor( (float)FRAMETIME/2.0f );
 				//sanity check
@@ -5550,7 +5567,7 @@ extern void WP_SaberDamageTrace( gentity_t *ent );
 extern void WP_SaberUpdateOldBladeData( gentity_t *ent );
 					WP_SaberDamageTrace( cent->gent );
 					WP_SaberUpdateOldBladeData( cent->gent );
-					cent->gent->client->ps.saberDamageDebounceTime = cg.time + floor((float)wait*cg_timescale.value);
+					cent->gent->client->ps.saberDamageDebounceTime = cg.time + floor((float)wait*(speedScale < 1.0f ? speedScale : cg_timescale.value));
 				}
 			}
 		}

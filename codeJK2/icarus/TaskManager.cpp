@@ -350,6 +350,7 @@ int CTaskManager::Update( void )
 	int returnVal = Go();
 
 	m_resident = false;
+	G_CoopScriptUpdated( m_ownerID );	// coop: a script run on it is under way (one run at a time: g_target.cpp)
 
 	return returnVal;
 }

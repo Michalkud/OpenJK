@@ -35,6 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_coop.h"
 #include "../../code/qcommon/sstring.h"
 #include "../code/qcommon/ojk_saved_game_helper.h"
+#include <vector>
 
 extern void OBJ_LoadTacticalInfo(void);
 
@@ -714,6 +715,13 @@ static void WriteGEntities(qboolean qbAutosave)
 			{
 				gNPC_t npc = *ent->NPC;	// NOT *tempEnt.NPC; !! :-)
 
+				// stock JK2 has no entry for watchTarget in savefields_gNPC: the bare pointer went into the save, cut
+				// to 32 bits, and an NPC facing someone in a scene crashed the game after the load. Not as F_GENTITY:
+				// saves made before have 0 for "none" there, so the entity's number + 1
+				gentity_t *watched = npc.watchTarget;
+				npc.watchTarget = (gentity_t *)(intptr_t)( watched && watched->inuse && G_CoopSaveEnt( watched )
+					? watched - g_entities + 1 : 0 );
+
 				EnumerateFields(savefields_gNPC, &npc, INT_ID('G','N','P','C'));
 			}
 
@@ -825,6 +833,10 @@ static void ReadGEntities(qboolean qbAutosave)
 			gNPC_t tempNPC;
 
 			EvaluateFields(savefields_gNPC, &tempNPC,pEntOriginal->NPC, INT_ID('G','N','P','C'));
+
+			// the entity's number + 1 (WriteGEntities); anything else is the cut pointer of an older save
+			const intptr_t watched = (intptr_t)tempNPC.watchTarget;
+			tempNPC.watchTarget = ( watched >= 1 && watched <= MAX_GENTITIES ) ? &g_entities[watched - 1] : NULL;
 
 			// so can we pinch the original's one or do we have to alloc a new one?...
 			//
@@ -993,27 +1005,57 @@ static void ReadGEntities(qboolean qbAutosave)
 static const char *coopP2Cvars[] = { "coop_p2save", "coop_p2ammo", "coop_p2inv", "coop_p2fplvl" };
 #define COOP_P2_CHUNK_FIELD	256
 
+// ...and after it the stand-in's notes of its script moves (g_coop_p2.cpp). A save from before them has the cvars only.
+// Last the areaportal open counts per entity (g_coop.cpp), which a full save's engine counts (PRTS) need
 static void G_CoopWriteP2State( void )
 {
-	char buf[ARRAY_LEN( coopP2Cvars )][COOP_P2_CHUNK_FIELD];
-	memset( buf, 0, sizeof( buf ) );
+	const int cvarSize = (int)( ARRAY_LEN( coopP2Cvars ) * COOP_P2_CHUNK_FIELD );
+	std::vector<char> buf( cvarSize + G_CoopNavNotesSize() + G_CoopPortalsSize(), 0 );
 	for ( size_t i = 0; i < ARRAY_LEN( coopP2Cvars ); i++ )
 	{
-		gi.Cvar_VariableStringBuffer( coopP2Cvars[i], buf[i], sizeof( buf[i] ) );
+		gi.Cvar_VariableStringBuffer( coopP2Cvars[i], &buf[i * COOP_P2_CHUNK_FIELD], COOP_P2_CHUNK_FIELD );
 	}
+	G_CoopNavNotesWrite( &buf[cvarSize] );
+	G_CoopPortalsWrite( &buf[cvarSize + G_CoopNavNotesSize()] );
 	ojk::SavedGameHelper saved_game( ::gi.saved_game );
-	saved_game.write_chunk( INT_ID('C','O','P','2'), &buf[0][0], (int)sizeof( buf ) );
+	saved_game.write_chunk( INT_ID('C','O','P','2'), &buf[0], (int)buf.size() );
 }
 
-static void G_CoopReadP2State( void )
+static void G_CoopReadP2State( qboolean qbAutosave )
 {
-	char buf[ARRAY_LEN( coopP2Cvars )][COOP_P2_CHUNK_FIELD];
+	const int cvarSize = (int)( ARRAY_LEN( coopP2Cvars ) * COOP_P2_CHUNK_FIELD );
 	ojk::SavedGameHelper saved_game( ::gi.saved_game );
-	saved_game.read_chunk( INT_ID('C','O','P','2'), &buf[0][0], (int)sizeof( buf ) );
+	saved_game.read_chunk( INT_ID('C','O','P','2') );
+	const int size = saved_game.get_buffer_size();
+	const char *data = static_cast<const char *>( saved_game.get_buffer_data() );
+	if ( size < cvarSize )
+	{
+		gi.Printf( S_COLOR_RED "COOP: player 2's state in the save is %d bytes, not %d: not read\n", size, cvarSize );
+		return;
+	}
 	for ( size_t i = 0; i < ARRAY_LEN( coopP2Cvars ); i++ )
 	{
-		buf[i][COOP_P2_CHUNK_FIELD - 1] = 0;
-		gi.cvar_set( coopP2Cvars[i], buf[i] );
+		char field[COOP_P2_CHUNK_FIELD];
+		memcpy( field, data + i * COOP_P2_CHUNK_FIELD, COOP_P2_CHUNK_FIELD );
+		field[COOP_P2_CHUNK_FIELD - 1] = 0;
+		gi.cvar_set( coopP2Cvars[i], field );
+	}
+	if ( size == cvarSize + G_CoopNavNotesSize() + G_CoopPortalsSize() )
+	{
+		G_CoopNavNotesRead( data + cvarSize );
+		if ( !qbAutosave )	// as the engine's counts: an autosave keeps none, the map's spawn made both
+		{
+			G_CoopPortalsRead( data + cvarSize + G_CoopNavNotesSize() );
+		}
+	}
+	else if ( size == cvarSize + G_CoopNavNotesSize() )
+	{
+		G_CoopNavNotesRead( data + cvarSize );
+		gi.Printf( "COOP: a save without the areaportal counts: a door open in it may break the guest's areaportals\n" );
+	}
+	else
+	{
+		gi.Printf( "COOP: a save without the stand-in's move notes (%d bytes)\n", size );
 	}
 }
 
@@ -1101,13 +1143,14 @@ void ReadLevel(qboolean qbAutosave, qboolean qbLoadTransition)
 	/////////////
 
 	ReadGEntities(qbAutosave);
+	G_CoopNpcLoadedSabers();	// coop: an NPC the guest ran was saved with the guest's saber slot
 	Q3_VariableLoad();
 	G_LoadSave_ReadMiscData();
 
 	extern void CG_ReadTheEvilCGHackStuff(void);
 	CG_ReadTheEvilCGHackStuff();
 
-	G_CoopReadP2State();
+	G_CoopReadP2State( qbAutosave );
 
 	// (Do NOT put any read-code below this line)
 	//

@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_local.h"
 #include "g_functions.h"
 #include "g_coop.h"
+#include "../../code/coop/coop_mover.h"
 #include "objectives.h"
 
 #define MOVER_START_ON		1
@@ -61,6 +62,8 @@ typedef struct {
 	float	deltayaw;
 } pushed_t;
 pushed_t	pushed[MAX_GENTITIES], *pushed_p;
+
+static qboolean	g_coopReplicaPush;	// G_CoopRunReplicaMover: the guest replays a mover the host runs
 
 
 /*
@@ -221,6 +224,7 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 	}
 	*/
 	block = G_TestEntityPosition( check );
+	const gentity_t *pushBlock = block;	// what the push itself ran into
 	if (!block) {
 		// pushed ok
 		if ( check->client ) {
@@ -248,14 +252,61 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 	}
 
 	// blocked
-	if ( pusher->damage )
-	{//Do damage
+	if ( pusher->damage && ( !g_coopReplicaPush || pushBlock->s.number == ENTITYNUM_WORLD
+		|| ( pushBlock->bmodel && pushBlock != pusher ) || ( pusher->s.eFlags & EF_BLOCKED_MOVER ) ) )
+	{//Do damage (coop guest, replaying the host's mover: only against the world or another brush, or when
+	 //the host's mover is blocked too - not when our player was inside it already, e.g. after a time jump)
 		G_Damage(check, pusher, pusher->activator, move, check->currentOrigin, pusher->damage, 0, MOD_CRUSH );
 	}
 
 	return qfalse;
 }
 
+
+/*
+============
+G_CoopBodiesOff / G_CoopBodiesOn
+
+Coop: the partner's bodies (its player, the NPCs it runs) are placed by its snapshots, never pushed by
+our movers (G_MoverPush skips them). With the delay one can stand inside our player or NPC: a rider of
+ours pushed while inside one tests as stuck at both spots, so the mover would count as blocked by our
+own rider and crush him (a crusher lift kills him) or reverse. As in our pmove (G_CoopUnstickBegin),
+they are not solid while a mover pushes. Returns how many it switched off; G_CoopBodiesOn puts them back.
+============
+*/
+typedef struct {
+	gentity_t	*ent[32];
+	int			contents[32];
+	int			num;
+} coopBodies_t;
+
+static void G_CoopBodiesOff( const gentity_t *part, const vec3_t move, coopBodies_t *bodies ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	gentity_t	*touch[MAX_GENTITIES];
+	vec3_t		mins, maxs;
+	for ( int i = 0; i < 3; i++ ) {
+		mins[i] = part->absmin[i] - fabs( move[i] ) - 64;
+		maxs[i] = part->absmax[i] + fabs( move[i] ) + 64;
+	}
+	const int num = gi.EntitiesInBox( mins, maxs, touch, MAX_GENTITIES );
+	for ( int i = 0; i < num && bodies->num < (int)ARRAY_LEN( bodies->ent ); i++ ) {
+		gentity_t *hit = touch[i];
+		if ( hit->client && ( hit->contents & CONTENTS_BODY ) && !G_CoopRunsLocally( hit ) ) {
+			bodies->ent[bodies->num] = hit;
+			bodies->contents[bodies->num++] = hit->contents;
+			hit->contents &= ~CONTENTS_BODY;
+		}
+	}
+}
+
+static void G_CoopBodiesOn( coopBodies_t *bodies ) {
+	while ( bodies->num > 0 ) {
+		bodies->num--;
+		bodies->ent[bodies->num]->contents = bodies->contents[bodies->num];
+	}
+}
 
 /*
 ============
@@ -503,6 +554,8 @@ void G_MoverTeam( gentity_t *ent ) {
 	// any moves or calling any think functions
 	// if the move is blocked, all moved objects will be backed out
 	pushed_p = pushed;
+	coopBodies_t	bodies;
+	bodies.num = 0;
 	for (part = ent ; part ; part=part->teamchain)
 	{
 		// get current position
@@ -511,11 +564,13 @@ void G_MoverTeam( gentity_t *ent ) {
 		EvaluateTrajectory( &part->s.apos, level.time, angles );
 		VectorSubtract( origin, part->currentOrigin, move );
 		VectorSubtract( angles, part->currentAngles, amove );
+		G_CoopBodiesOff( part, move, &bodies );	// coop: the partner's bodies never block our mover
 		if ( !G_MoverPush( part, move, amove, &obstacle ) )
 		{
 			break;	// move was blocked
 		}
 	}
+	G_CoopBodiesOn( &bodies );
 
 	if (part)
 	{
@@ -587,8 +642,10 @@ void G_RunMover( gentity_t *ent ) {
 G_CoopRunReplicaMover
 
 Coop guest: a mover the host owns. Its trajectory comes from the host; evaluate it, push our own
-entities out of the way and never stop or reverse it (the host decides). If our player is stuck,
-G_TryPushingEntity crushes him with the mover's damage like in SP.
+entities out of the way and never stop or reverse it for our own reasons (the host decides: it stands
+still while the host's snapshots say the host's is blocked, EF_BLOCKED_MOVER). If our player is stuck
+against the world or another brush, or the host's mover is blocked too, G_TryPushingEntity crushes
+him with the mover's damage like in SP; the partner's bodies never block it.
 ================
 */
 void G_CoopRunReplicaMover( gentity_t *ent ) {
@@ -601,12 +658,27 @@ void G_CoopRunReplicaMover( gentity_t *ent ) {
 	for ( gentity_t *part = ent ; part ; part = part->teamchain ) {
 		vec3_t		origin, angles, move, amove;
 		gentity_t	*obstacle = NULL;
+		if ( part->s.eFlags & EF_BLOCKED_MOVER ) {
+			// the host's stood still in its last frame (G_MoverTeam pushes its start on): ours waits there too
+			// until a snapshot says it moves again (G_Coop_ApplyEntity took the host's start, coop_mover.h)
+			const int push = CoopMover_HoldPush( level.time - level.previousTime );
+			part->s.pos.trTime += push;
+			part->s.apos.trTime += push;
+		}
 		EvaluateTrajectory( &part->s.pos, level.time, origin );
 		EvaluateTrajectory( &part->s.apos, level.time, angles );
 		VectorSubtract( origin, part->currentOrigin, move );
 		VectorSubtract( angles, part->currentAngles, amove );
+		// the partner's bodies (its player, the NPCs the host runs) are placed by snapshots, not pushed here:
+		// our player pushed into one of them must not count as blocked (and crushed)
+		coopBodies_t	bodies;
+		bodies.num = 0;
+		G_CoopBodiesOff( part, move, &bodies );
 		pushed_p = pushed;
+		g_coopReplicaPush = qtrue;
 		G_MoverPush( part, move, amove, &obstacle );	// moves part even when blocked
+		g_coopReplicaPush = qfalse;
+		G_CoopBodiesOn( &bodies );
 	}
 }
 
@@ -1017,10 +1089,12 @@ void Use_BinaryMover( gentity_t *ent, gentity_t *other, gentity_t *activator )
 		}
 		else
 		{
-			key = INV_GoodieKeyCheck( activator );
+			gentity_t *holder = G_CoopKeyHolder( activator );	//coop: either player opens it with the team's key
+			key = INV_GoodieKeyCheck( holder );
 			if (key)
 			{//activator has a goodie key, remove it
-				activator->client->ps.inventory[key]--;
+				holder->client->ps.inventory[key]--;
+				G_CoopKeyUsed( "goodie" );	//coop: from the partner's player too
 				G_Sound( activator, G_SoundIndex( "sound/movers/goodie_pass.wav" ) );
 				// once the goodie mover has been used, it no longer requires a goodie key
 				ent->spawnflags &= ~MOVER_GOODIE;
@@ -1179,14 +1253,16 @@ void Blocked_Door( gentity_t *ent, gentity_t *other ) {
 	// remove anything other than a client -- no longer the case
 
 	// don't remove security keys or goodie keys
-	if ( (other->s.eType == ET_ITEM) && (other->item->giTag >= INV_GOODIE_KEY && other->item->giTag <= INV_SECURITY_KEY) )
+	if ( (other->s.eType == ET_ITEM) && other->item	// coop: a replica of the partner's item has no item
+		&& (other->item->giTag >= INV_GOODIE_KEY && other->item->giTag <= INV_SECURITY_KEY) )
 	{
 		// should we be doing anything special if a key blocks it... move it somehow..?
 	}
 	// if your not a client, or your a dead client remove yourself...
 	else if ( other->s.number && (!other->client || (other->client && other->health <= 0 && other->contents == CONTENTS_CORPSE && !other->message)) )
 	{
-		if ( !other->taskManager || !other->taskManager->IsRunning() )
+		if ( (!other->taskManager || !other->taskManager->IsRunning())
+			&& G_CoopOwnsEnt( other ) )	// coop: only the owner frees an entity (G_MoverPush already skips the partner's)
 		{
 			// if an item or weapon can we do a little explosion..?
 			G_FreeEntity( other );
@@ -2595,13 +2671,15 @@ void security_panel_use( gentity_t *self, gentity_t *other, gentity_t *activator
 	{
 		return;
 	}
-	if ( INV_SecurityKeyCheck( activator, self->message ) )
+	gentity_t *holder = G_CoopKeyHolder( activator );	//coop: either player opens it with the team's key
+	if ( INV_SecurityKeyCheck( holder, self->message ) )
 	{//congrats!
 		gi.SendServerCommand( 0, "cp @INGAME_SECURITY_KEY_UNLOCKEDDOOR" );
 		//use targets
 		G_UseTargets( self, activator );
 		//take key
-		INV_SecurityKeyTake( activator, self->message );
+		INV_SecurityKeyTake( holder, self->message );
+		G_CoopKeyUsed( self->message );	//coop: from the partner's player too
 		if ( activator->ghoul2.size() )
 		{
 			gi.G2API_SetSurfaceOnOff( &activator->ghoul2[activator->playerModel], "l_arm_key", 0x00000002 );

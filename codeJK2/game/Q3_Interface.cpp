@@ -577,12 +577,17 @@ void Q3_TaskIDComplete( gentity_t *ent, taskID_t taskType )
 
 		//See if any other tasks have the name number and clear them so we don't complete more than once
 		int	clearTask = ent->taskID[taskType];
+		const qboolean navMove = (qboolean)( ent->taskID[TID_MOVE_NAV] == clearTask );
 		for ( int tid = 0; tid < NUM_TIDS; tid++ )
 		{
 			if ( ent->taskID[tid] == clearTask )
 			{
 				Q3_TaskIDClear( &ent->taskID[tid] );
 			}
+		}
+		if ( navMove )
+		{
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: the script's move is over, the stand-in's note with it
 		}
 
 		//clear it - should be cleared in for loop above
@@ -1495,14 +1500,16 @@ void Blocked_Mover( gentity_t *ent, gentity_t *other ) {
 	// remove anything other than a client -- no longer the case
 
 	// don't remove security keys or goodie keys
-	if ( (other->s.eType == ET_ITEM) && (other->item->giTag >= INV_GOODIE_KEY && other->item->giTag <= INV_SECURITY_KEY) )
+	if ( (other->s.eType == ET_ITEM) && other->item	// coop: a replica of the partner's item has no item
+		&& (other->item->giTag >= INV_GOODIE_KEY && other->item->giTag <= INV_SECURITY_KEY) )
 	{
 		// should we be doing anything special if a key blocks it... move it somehow..?
 	}
 	// if your not a client, or your a dead client remove yourself...
 	else if ( other->s.number && (!other->client || (other->client && other->health <= 0 && other->contents == CONTENTS_CORPSE && !other->message)) )
 	{
-		if ( !other->taskManager || !other->taskManager->IsRunning() )
+		if ( (!other->taskManager || !other->taskManager->IsRunning())
+			&& G_CoopOwnsEnt( other ) )	// coop: only the owner frees an entity (G_MoverPush already skips the partner's)
 		{
 			// if an item or weapon can we do a little explosion..?
 			G_FreeEntity( other );
@@ -1934,7 +1941,7 @@ Q3_SetNavGoal
 Sets the navigational goal of an entity
 =============
 */
-static void Q3_SetNavGoal( int entID, const char *name )
+static qboolean Q3_SetNavGoal( int entID, const char *name )	// coop: qtrue = a goal was set
 {
 	gentity_t	*ent  = &g_entities[ entID ];
 	vec3_t		goalPos;
@@ -1942,27 +1949,28 @@ static void Q3_SetNavGoal( int entID, const char *name )
 	if ( !ent->health )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a corpse! \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a non-NPC: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC->tempGoal )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: tried to set a navgoal (\"%s\") on a dead NPC: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if ( !ent->NPC->tempGoal->inuse )
 	{
 		Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: NPC's (\"%s\") navgoal is freed: \"%s\"\n", name, ent->script_targetname );
-		return;
+		return qfalse;
 	}
 	if( Q_stricmp( "null", name) == 0 )
 	{
 		ent->NPC->goalEntity = NULL;
 		Q3_TaskIDComplete( ent, TID_MOVE_NAV );
+		return qfalse;
 	}
 	else
 	{
@@ -1973,7 +1981,7 @@ static void Q3_SetNavGoal( int entID, const char *name )
 			if ( !targ )
 			{
 				Q3_DebugPrint( WL_ERROR, "Q3_SetNavGoal: can't find NAVGOAL \"%s\"\n", name );
-				return;
+				return qfalse;
 			}
 			else
 			{
@@ -1995,6 +2003,7 @@ static void Q3_SetNavGoal( int entID, const char *name )
 	#endif// _DEBUG
 		}
 	}
+	return qtrue;
 }
 
 //-----------------------------------------------
@@ -4711,6 +4720,7 @@ static void Q3_SetCinematicSkipScript( char *scriptname )
 	{
 		Q_strncpyz(cinematicSkipScript,scriptname,sizeof(cinematicSkipScript));
 	}
+	G_CoopSkipScriptNamed( cinematicSkipScript );	// coop: a skip that began before this runs it (coop_skip.h)
 
 }
 
@@ -6599,6 +6609,12 @@ static qboolean Q3_CoopForceSet( int toSet )
 
 static void Q3_Set( int taskID, int entID, const char *type_name, const char *data );
 
+// coop: our player waits for its respawn (a script on "kyle", or the host's kset)
+static qboolean Q3_CoopDeadPlayer( int entID )
+{
+	return (qboolean)( g_coopMode != COOP_MODE_SOLO && entID == 0 && g_entities[0].health <= 0 );
+}
+
 // coop: a set the host's scripts did on Kyle, applied to our player (g_coop_act.cpp "kset")
 void Q3_CoopMirrorSet( const char *type_name, const char *data )
 {
@@ -6665,6 +6681,7 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		if ( !Q3_SetTeleportDest( entID, vector_data ) )
 		{
 			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: a teleport waits on this task, no navgoal move
 			return;
 		}
 		break;
@@ -6708,8 +6725,11 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		break;
 
 	case SET_NAVGOAL:
-		Q3_SetNavGoal( entID, (char *) data );
-		Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+		{
+			const qboolean set = Q3_SetNavGoal( entID, (char *) data );
+			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, set ? taskID : -1 );	// the hidden stand-in may go straight there
+		}
 		return;	//Don't call it back
 		break;
 
@@ -6798,11 +6818,19 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		break;
 
 	case SET_HEALTH:
+		if ( Q3_CoopDeadPlayer( entID ) )
+		{//coop: health would half-revive the corpse past G_CoopRespawnThink; the revive gives health and armor
+			break;
+		}
 		int_data = atoi((char *) data);
 		Q3_SetHealth( entID, int_data );
 		break;
 
 	case SET_ARMOR:
+		if ( Q3_CoopDeadPlayer( entID ) )
+		{
+			break;
+		}
 		int_data = atoi((char *) data);
 		Q3_SetArmor( entID, int_data );
 		break;
@@ -7757,7 +7785,10 @@ extern void LockDoors(gentity_t *const ent);
 		break;
 	}
 
-	ent->taskManager->Completed( taskID );
+	if ( taskID >= 0 )
+	{//coop: a set mirrored from the host's script (Q3_CoopMirrorSet) is no task here
+		ent->taskManager->Completed( taskID );
+	}
 }
 
 
@@ -7830,10 +7861,14 @@ Q3_RemoveEnt
   Argument		: gentity_t *victim
 ============
 */
-static void Q3_RemoveEnt( gentity_t *victim )
+void Q3_RemoveEnt( gentity_t *victim )	// coop: not static, g_coop_npc.cpp
 {
 	if( victim->client )
 	{
+		if ( G_CoopNpcRemoveAtOwner( victim ) )
+		{//coop: the guest runs it, it comes home first
+			return;
+		}
 		//ClientDisconnect(ent);
 		victim->s.eFlags |= EF_NODRAW;
 		victim->s.eFlags &= ~EF_NPC;
@@ -7850,7 +7885,8 @@ static void Q3_RemoveEnt( gentity_t *victim )
 		}
 		if ( victim->client->ps.saberEntityNum != ENTITYNUM_NONE && victim->client->ps.saberEntityNum > 0 )
 		{
-			if ( g_entities[victim->client->ps.saberEntityNum].inuse )
+			if ( g_entities[victim->client->ps.saberEntityNum].inuse
+				&& G_CoopMayFreeSaber( victim, victim->client->ps.saberEntityNum ) )	// coop: a replica's number is the partner's slot
 			{
 				G_FreeEntity( &g_entities[victim->client->ps.saberEntityNum] );
 			}
@@ -9298,6 +9334,7 @@ static void Q3_Play( int taskID, int entID, const char *type, const char *name )
 
 			//Save this off for later
 			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
+			G_CoopNoteScriptNavGoal( ent, -1 );	// coop: a ROFF waits on this task, no navgoal move
 
 			// Let the ROFF playing start.
 			ent->next_roff_time = level.time;
