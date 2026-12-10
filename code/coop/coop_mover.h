@@ -18,7 +18,12 @@ typedef struct {
 	int		shiftMs;			// the host's trTime minus ours (a blocked host mover pushes its start on)
 	int		hostMoving;			// the host's trajectory is not TR_STATIONARY
 	int		hostBlocked;		// EF_BLOCKED_MOVER in the host's state: its mover stood still in its last frame
+	int		localBlocked;		// it was so in the state before too: ours is held already
 	int		endsAtHostRest;		// the host's is at rest where ours (a LINEAR_STOP / NONLINEAR_STOP move) ends by itself
 } coopMoverFollowIn_t;
 
 coopMoverFollow_t CoopMover_Follow( const coopMoverFollowIn_t *in );
+
+#define COOP_MOVER_HOLD_MAX_MS	100		// a held mover's start moves on with our clock, but not over a jump of it: the
+										// start would lie in the future and the lift at the start of its move
+int CoopMover_HoldPush( int frameMs );	// how far to push the start of a held move in a frame of ours

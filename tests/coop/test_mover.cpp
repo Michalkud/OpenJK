@@ -28,7 +28,9 @@ COOP_TEST( mover_blocked_on_the_host_holds_ours ) {
 	in.hostBlocked = 1;
 	in.shiftMs = 50;			// the first blocked frame
 	CHECK_EQ( CoopMover_Follow( &in ), COOP_MOVER_TAKE_HOST );
-	in.shiftMs = 0;				// held already: ours took the host's start
+	in.localBlocked = 1;		// held already: each of the host's snapshots would only twitch ours
+	CHECK_EQ( CoopMover_Follow( &in ), COOP_MOVER_KEEP_LOCAL );
+	in.shiftMs = COOP_MOVER_SHIFT_MS + 1;	// but not when ours has drifted off
 	CHECK_EQ( CoopMover_Follow( &in ), COOP_MOVER_TAKE_HOST );
 }
 COOP_TEST( mover_long_block_we_missed_takes_the_hosts_start ) {
@@ -54,6 +56,10 @@ COOP_TEST( mover_host_arrived_first_ours_gets_there ) {
 	CHECK_EQ( CoopMover_Follow( &in ), COOP_MOVER_KEEP_LOCAL );
 	in.endsAtHostRest = 0;		// at rest somewhere else: placed there (G_Coop_ApplyEntity)
 	CHECK_EQ( CoopMover_Follow( &in ), COOP_MOVER_TAKE_HOST );
+}
+COOP_TEST( mover_hold_ignores_a_clock_jump ) {
+	CHECK_EQ( CoopMover_HoldPush( 16 ), 16 );
+	CHECK_EQ( CoopMover_HoldPush( 2500 ), COOP_MOVER_HOLD_MAX_MS );
 }
 COOP_TEST( mover_new_move_is_taken ) {
 	coopMoverFollowIn_t in = {};

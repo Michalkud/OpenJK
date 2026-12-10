@@ -38,6 +38,25 @@ COOP_TEST( portal_closes_the_pair_it_opened ) {
 	CHECK_EQ( pair[0], 1 );
 	CHECK_EQ( pair[1], 2 );
 }
+COOP_TEST( portal_of_a_door_whose_recess_spans_other_areas ) {
+	// first seen standing open, between areas 3 and 4: the portal is the one of its frame, 1 and 2
+	int pair[2] = { -1, -1 };
+	CoopPortal_Reset();
+	CoopPortal_Linked( 5, 1, 2 );
+	CoopPortal_Linked( 5, 3, 4 );
+	CHECK_EQ( CoopPortal_Adjust( 5, 3, 4, 1, pair ), 1 );
+	CHECK_EQ( pair[0], 1 );
+	CHECK_EQ( pair[1], 2 );
+}
+COOP_TEST( portal_forgotten_by_the_next_map ) {
+	int pair[2] = { -1, -1 };
+	CoopPortal_Reset();
+	CHECK_EQ( CoopPortal_Adjust( 5, 1, 2, 1, pair ), 1 );
+	CoopPortal_Reset();
+	CHECK_EQ( CoopPortal_Adjust( 5, 1, 2, 0, pair ), 0 );
+	CHECK_EQ( CoopPortal_Adjust( 5, 3, 4, 1, pair ), 1 );
+	CHECK_EQ( pair[0], 3 );
+}
 COOP_TEST( portal_counts_several_opens ) {
 	int pair[2] = { -1, -1 };
 	CoopPortal_Reset();
