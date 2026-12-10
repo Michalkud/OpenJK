@@ -7861,10 +7861,14 @@ Q3_RemoveEnt
   Argument		: gentity_t *victim
 ============
 */
-static void Q3_RemoveEnt( gentity_t *victim )
+void Q3_RemoveEnt( gentity_t *victim )	// coop: not static, g_coop_npc.cpp
 {
 	if( victim->client )
 	{
+		if ( G_CoopNpcRemoveAtOwner( victim ) )
+		{//coop: the guest runs it, it comes home first
+			return;
+		}
 		//ClientDisconnect(ent);
 		victim->s.eFlags |= EF_NODRAW;
 		victim->s.eFlags &= ~EF_NPC;

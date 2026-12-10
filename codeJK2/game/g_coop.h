@@ -89,6 +89,7 @@ qboolean	G_CoopPullAllToHost( qboolean pull );					// host: qtrue when every NPC
 qboolean	G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc: a guest NPC dies on the host
 qboolean	G_CoopNpcKeep( gentity_t *ent );						// host: a guest NPC that would be freed comes home
 qboolean	G_CoopNpcDeathToOwner( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc (host): a guest NPC comes home first
+qboolean	G_CoopNpcRemoveAtOwner( gentity_t *self );				// Q3_RemoveEnt (host): the same for an NPC a script removes
 void		G_CoopNpcPendingDeath( gentity_t *ent );				// host: that death, once the NPC is back
 qboolean	G_CoopMayFreeSaber( const gentity_t *owner, int saberNum );	// Q3_RemoveEnt: the blade in that slot is owner's
 void		G_CoopNpcFreed( gentity_t *ent );						// before freeing a replica NPC: its goal entity goes with it
