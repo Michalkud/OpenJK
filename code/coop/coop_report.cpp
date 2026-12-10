@@ -13,6 +13,7 @@
 extern qboolean SG_GameAllowedToSaveHere( qboolean inCamera );
 extern void UI_SetActiveMenu( const char *menuname, const char *menuID );
 extern byte *SCR_GetScreenshot( qboolean *qValid );
+extern void _UI_MouseEvent( int dx, int dy );
 
 #define COOP_BUG_SEND_MS		50
 #define COOP_BUG_FREE_SLOTS		96			// the game's own commands go first
@@ -102,10 +103,14 @@ static std::string Coop_Picture( void ) {
 	const int size = SG_SCR_WIDTH * SG_SCR_HEIGHT * 3;
 	byte *rgb = (byte *)Z_Malloc( size, TAG_TEMP_WORKSPACE, qfalse );
 	byte *jpg = (byte *)Z_Malloc( size, TAG_TEMP_WORKSPACE, qfalse );
-	for ( int i = 0; i < SG_SCR_WIDTH * SG_SCR_HEIGHT; i++ ) {
-		rgb[i * 3] = raw[i * 4];
-		rgb[i * 3 + 1] = raw[i * 4 + 1];
-		rgb[i * 3 + 2] = raw[i * 4 + 2];
+	for ( int y = 0; y < SG_SCR_HEIGHT; y++ ) {		// the menus' picture is bottom up, as GL reads it
+		const byte *in = raw + y * SG_SCR_WIDTH * 4;
+		byte *out = rgb + ( SG_SCR_HEIGHT - 1 - y ) * SG_SCR_WIDTH * 3;
+		for ( int x = 0; x < SG_SCR_WIDTH; x++ ) {
+			out[x * 3] = in[x * 4];
+			out[x * 3 + 1] = in[x * 4 + 1];
+			out[x * 3 + 2] = in[x * 4 + 2];
+		}
 	}
 	const size_t len = re.SaveJPGToBuffer( jpg, size, 70, SG_SCR_WIDTH, SG_SCR_HEIGHT, rgb, 0, false );
 	std::string out( (const char *)jpg, len <= COOP_BUG_MAX_PART ? len : 0 );
@@ -128,7 +133,7 @@ static void Coop_Report_f( void ) {
 	Coop_Stamp( coopBugTime, sizeof( coopBugTime ), "%Y-%m-%d %H:%M:%S" );
 	Q_strncpyz( coopBugMap, sv_mapname->string, sizeof( coopBugMap ) );
 	coopBug.parts[0] = Coop_Picture();
-	Cbuf_ExecuteText( EXEC_NOW, "coop_state" );		// the game: a Coop_Track line of right now
+	Cmd_ExecuteString( "coop_state" );		// the game: a Coop_Track line of right now
 	coopBug.parts[1] = coopTrackTail.text;
 	coopBug.parts[2] = coopLogTail.text;
 	Cvar_Set( "ui_bugKind", "6" );
@@ -175,6 +180,27 @@ static void Coop_ReportSend_f( void ) {
 
 static void Coop_ReportCancel_f( void ) {
 	coopBug = coopBugReport_t();
+}
+
+// console, testing the menus without a person: coop_press <key number> [x y] - the mouse goes to x y (640x480), the key
+// is pressed; coop_type <text>
+static void Coop_Press_f( void ) {
+	if ( Cmd_Argc() >= 4 ) {
+		_UI_MouseEvent( -2000, -2000 );
+		_UI_MouseEvent( atoi( Cmd_Argv( 2 ) ), atoi( Cmd_Argv( 3 ) ) );
+	}
+	const int key = atoi( Cmd_Argv( 1 ) );
+	if ( key > 0 && key < MAX_KEYS ) {
+		CL_KeyEvent( key, qtrue, Sys_Milliseconds() );
+		CL_KeyEvent( key, qfalse, Sys_Milliseconds() );
+	}
+}
+
+static void Coop_Type_f( void ) {
+	const std::string text = Cmd_Args();
+	for ( size_t i = 0; i < text.size(); i++ ) {
+		CL_CharEvent( (unsigned char)text[i] );
+	}
 }
 
 static void Coop_BindReportKey( void ) {
@@ -253,6 +279,8 @@ void Coop_ReportInit( void ) {
 	coop_track = Cvar_Get( "coop_track", "0", CVAR_ARCHIVE );	// the menu's "Track game progress"
 	Cvar_Get( "ui_bugKind", "6", 0 );
 	Cvar_Get( "ui_bugText", "", 0 );
+	Cmd_AddCommand( "coop_press", Coop_Press_f );
+	Cmd_AddCommand( "coop_type", Coop_Type_f );
 	Cmd_AddCommand( "coop_report", Coop_Report_f );
 	Cmd_AddCommand( "coop_report_send", Coop_ReportSend_f );
 	Cmd_AddCommand( "coop_report_cancel", Coop_ReportCancel_f );
