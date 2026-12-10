@@ -1063,6 +1063,7 @@ void SV_InitGameProgs (void) {
 	import.Coop_PartnerInWorld = Coop_PartnerInWorld;
 	import.Coop_WorldSynced = Coop_WorldSynced;
 	import.Coop_SoundName = S_SoundName;
+	import.Coop_Track = Coop_Track;
 #endif
 
 #ifdef JK2_MODE

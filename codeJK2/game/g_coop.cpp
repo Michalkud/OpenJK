@@ -28,6 +28,7 @@ void G_CoopInitGame( void ) {
 	G_CoopNpcInit();
 	G_CoopP2Init();
 	G_CoopLifeInit();
+	G_CoopTrackInit();
 	G_CoopClaimInit();
 	G_CoopTriggerInit();
 	G_CoopScriptInit();

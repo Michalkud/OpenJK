@@ -24,4 +24,6 @@ int			Coop_PartnerInWorld( void );					// game import: the partner plays in our 
 int			Coop_WorldSynced( void );						// game import: a complete partner snapshot was applied in this map
 void		Coop_NoteTransition( const char *spawnTarget );		// SV_MapTransition_f: the next map is a level change
 qboolean	Coop_GuestSaveRequest( const char *name );		// SV_SaveGame_f: qtrue = the guest asked the host instead
+void		Coop_LogLine( const char *text );				// Com_Printf: the console text a bug report takes
+void		Coop_Track( const char *line, int now );		// game import: a line of the progress record (coop_report.cpp)
 qboolean	Coop_GuestLoadBlocked( void );					// SV_LoadGame_f: qtrue = the guest may not load

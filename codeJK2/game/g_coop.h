@@ -135,6 +135,10 @@ void		G_CoopCamFrame( void );								// G_CoopLifeFrame: a guest that comes into
 void		G_CoopHookCamera( struct interface_export_s *pe );		// Interface_Init: camera calls also go to the guest
 // death, respawn, player 2's state, skipping levels (g_coop_life.cpp, M10, design 10, 13, 22-24)
 void		G_CoopLifeInit( void );
+void		G_CoopTrackInit( void );			// g_coop_track.cpp: the progress record
+void		G_CoopTrackFrame( void );
+void		G_CoopState_f( void );									// console: coop_state
+void		G_CoopTrackEvent( const char *event );
 void		G_CoopLifeFrame( void );								// G_RunFrame
 void		G_CoopLifeCommand( const char *name );
 qboolean	G_CoopRespawnThink( gentity_t *ent );					// ClientThink, dead: qtrue = coop handles it

@@ -184,6 +184,7 @@ void QDECL Com_Printf( const char *fmt, ... ) {
 
 		// echo to dedicated console and early console
 		Sys_Print( line );
+		Coop_LogLine( line );
 
 
 #ifdef OUTPUT_TO_BUILD_WINDOW
