@@ -177,6 +177,7 @@ if(BuildSPEngine OR BuildJK2SPEngine)
 		"${SPDir}/coop/coop_link.cpp"
 		"${SPDir}/coop/coop_netchan.cpp"
 		"${SPDir}/coop/coop_netsim.cpp"
+		"${SPDir}/coop/coop_portal.cpp"
 		"${SPDir}/coop/coop_reliable.cpp"
 		"${SPDir}/coop/coop_session.cpp"
 		"${SPDir}/coop/coop_snap.cpp"
