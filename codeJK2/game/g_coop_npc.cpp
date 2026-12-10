@@ -21,6 +21,7 @@
 extern qboolean	PM_SaberInAttack( int move );
 extern int		WP_SetSaberModel( gclient_t *client, class_t npcClass );
 extern void		G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *weaponModel );
+extern void		Q3_RemoveEnt( gentity_t *victim );
 
 #define COOP_NPC_PART_BYTES		480			// hex encoded in one reliable command (<= COOP_MAX_WIRE_CMD_LEN)
 #define COOP_NPC_DECIDE_MS		200
@@ -65,6 +66,7 @@ static qboolean	g_coopHadPartner;
 // NPC's return (G_CoopNpcDeathToOwner)
 typedef struct {
 	qboolean	pending;
+	qboolean	remove;			// not a death: a script removes it (G_CoopNpcRemoveAtOwner)
 	int			inflictor, attacker, damage, mod, dflags, hitLoc;	// local entity numbers, -1 none
 } coopNpcDeath_t;
 static coopNpcDeath_t	g_coopDeath[MAX_GENTITIES];
@@ -93,7 +95,7 @@ void G_CoopNpcInit( void ) {
 
 // G_CoopEntityInit: a new entity in the slot inherits no kill or repair of the one before
 void G_CoopNpcSlotInit( int n ) {
-	g_coopDeath[n].pending = qfalse;
+	g_coopDeath[n].pending = g_coopDeath[n].remove = qfalse;
 	g_coopRepair[n] = 0;
 	g_coopRefusedTime[n] = 0;
 }
@@ -853,14 +855,40 @@ qboolean G_CoopNpcDeathToOwner( gentity_t *self, gentity_t *inflictor, gentity_t
 	return qtrue;
 }
 
+// host, Q3_RemoveEnt: a script removes an NPC the guest runs. Our replica does not think, so it would never be freed,
+// and the guest's snapshots would bring it back (artus_topside's Desann in the scene after the fight). It comes home
+// and is removed here then (G_CoopNpcPendingDeath); the script that asked sees it gone (no targetname) at once.
+qboolean G_CoopNpcRemoveAtOwner( gentity_t *self ) {
+	if ( g_coopMode != COOP_MODE_HOST || !self->inuse || !self->NPC || !self->client || self->s.number < MAX_CLIENTS
+		|| ( G_CoopOwnsEnt( self ) && !G_CoopNpcGiving( self ) ) ) {
+		return qfalse;
+	}
+	const int num = self->s.number;
+	coopNpcDeath_t *d = &g_coopDeath[num];
+	if ( !d->pending && !G_CoopOwnsEnt( self ) ) {
+		G_CoopSend( "npcreq %d", G_CoopWireNum( num ) );	// G_CoopNpcFrame asks again until it is back
+		g_coopMigTime[num] = level.time;
+	}
+	d->pending = d->remove = qtrue;		// a kill kept before goes: it is removed, as SP would free the corpse
+	self->targetname = NULL;
+	gi.Printf( "COOP: npc %d (%s) removed by a script while the guest runs it, it goes when it is back\n", num, self->NPC_type );
+	return qtrue;
+}
+
 // host: the NPC is ours again; a death G_CoopNpcDeathToOwner kept for it happens now
 void G_CoopNpcPendingDeath( gentity_t *ent ) {
 	coopNpcDeath_t *d = &g_coopDeath[ent->s.number];
 	if ( !d->pending ) {
 		return;
 	}
-	d->pending = qfalse;
-	if ( !ent->inuse || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) || ent->client->ps.pm_type == PM_DEAD ) {
+	const qboolean remove = d->remove;
+	d->pending = d->remove = qfalse;
+	if ( remove && ent->inuse && ent->NPC && ent->client && G_CoopOwnsEnt( ent ) ) {
+		gi.Printf( "COOP: npc %d (%s) back on the host, removed now\n", ent->s.number, ent->NPC_type );
+		Q3_RemoveEnt( ent );
+		return;
+	}
+	if ( remove || !ent->inuse || !ent->NPC || !ent->client || !G_CoopOwnsEnt( ent ) || ent->client->ps.pm_type == PM_DEAD ) {
 		return;		// dead already (the guest's own death of it came first)
 	}
 	gentity_t *inflictor = d->inflictor >= 0 ? G_CoopEntFromNum( d->inflictor ) : NULL;
@@ -886,7 +914,7 @@ void G_CoopNpcBeforeSave( void ) {
 				continue;
 			}
 			if ( !ent->inuse || !ent->NPC || !ent->client ) {
-				g_coopDeath[i].pending = qfalse;
+				g_coopDeath[i].pending = g_coopDeath[i].remove = qfalse;
 				continue;
 			}
 			any = qtrue;
@@ -897,7 +925,7 @@ void G_CoopNpcBeforeSave( void ) {
 				}
 			}
 			G_CoopNpcKeep( ent );	// ours, its own blade (player_die frees the one ps.saberEntityNum names), dies
-			g_coopDeath[i].pending = qfalse;
+			g_coopDeath[i].pending = g_coopDeath[i].remove = qfalse;
 		}
 		if ( !any ) {
 			return;
@@ -911,7 +939,7 @@ static void G_CoopCmd_NpcDie( void ) {	// host: comes after the "npcgive" of the
 		gi.Printf( "COOP: npc %d death from the guest lost\n", atoi( gi.argv( 2 ) ) );
 		return;
 	}
-	if ( ent->health <= 0 && ent->client->ps.pm_type == PM_DEAD ) {
+	if ( ent->health <= 0 && ( ent->client->ps.pm_type == PM_DEAD || ent->e_ThinkFunc == thinkF_G_FreeEntity ) ) {
 		gi.Printf( "COOP: npc %d (%s) died here already\n", ent->s.number, ent->NPC_type );	// G_CoopNpcPendingDeath
 		return;
 	}
