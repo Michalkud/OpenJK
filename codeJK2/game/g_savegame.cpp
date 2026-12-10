@@ -715,6 +715,13 @@ static void WriteGEntities(qboolean qbAutosave)
 			{
 				gNPC_t npc = *ent->NPC;	// NOT *tempEnt.NPC; !! :-)
 
+				// stock JK2 has no entry for watchTarget in savefields_gNPC: the bare pointer went into the save, cut
+				// to 32 bits, and an NPC facing someone in a scene crashed the game after the load. Not as F_GENTITY:
+				// saves made before have 0 for "none" there, so the entity's number + 1
+				gentity_t *watched = npc.watchTarget;
+				npc.watchTarget = (gentity_t *)(intptr_t)( watched && watched->inuse && G_CoopSaveEnt( watched )
+					? watched - g_entities + 1 : 0 );
+
 				EnumerateFields(savefields_gNPC, &npc, INT_ID('G','N','P','C'));
 			}
 
@@ -826,6 +833,10 @@ static void ReadGEntities(qboolean qbAutosave)
 			gNPC_t tempNPC;
 
 			EvaluateFields(savefields_gNPC, &tempNPC,pEntOriginal->NPC, INT_ID('G','N','P','C'));
+
+			// the entity's number + 1 (WriteGEntities); anything else is the cut pointer of an older save
+			const intptr_t watched = (intptr_t)tempNPC.watchTarget;
+			tempNPC.watchTarget = ( watched >= 1 && watched <= MAX_GENTITIES ) ? &g_entities[watched - 1] : NULL;
 
 			// so can we pinch the original's one or do we have to alloc a new one?...
 			//
