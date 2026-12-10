@@ -41,6 +41,17 @@ bool CoopBug_SafeId( const char *id ) {
 	return n > 0;
 }
 
+bool CoopBug_GuestId( const char *id ) {
+	const char *shape = "00000000-000000-guest";
+	int n = 0;
+	for ( ; id[n] && shape[n]; n++ ) {
+		if ( shape[n] == '0' ? ( id[n] < '0' || id[n] > '9' ) : id[n] != shape[n] ) {
+			return false;
+		}
+	}
+	return !id[n] && !shape[n];
+}
+
 int CoopBug_Json( const char *in, char *out, int size ) {
 	int n = 0;
 	for ( ; *in; in++ ) {
