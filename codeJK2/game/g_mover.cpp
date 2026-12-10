@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_local.h"
 #include "g_functions.h"
 #include "g_coop.h"
+#include "../../code/coop/coop_mover.h"
 #include "objectives.h"
 
 #define MOVER_START_ON		1
@@ -660,8 +661,9 @@ void G_CoopRunReplicaMover( gentity_t *ent ) {
 		if ( part->s.eFlags & EF_BLOCKED_MOVER ) {
 			// the host's stood still in its last frame (G_MoverTeam pushes its start on): ours waits there too
 			// until a snapshot says it moves again (G_Coop_ApplyEntity took the host's start, coop_mover.h)
-			part->s.pos.trTime += level.time - level.previousTime;
-			part->s.apos.trTime += level.time - level.previousTime;
+			const int push = CoopMover_HoldPush( level.time - level.previousTime );
+			part->s.pos.trTime += push;
+			part->s.apos.trTime += push;
 		}
 		EvaluateTrajectory( &part->s.pos, level.time, origin );
 		EvaluateTrajectory( &part->s.apos, level.time, angles );

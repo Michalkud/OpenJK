@@ -4,7 +4,7 @@
 
 typedef struct {
 	int		known;			// span is an actual pair
-	int		span[2];		// the last two areas it touched at once
+	int		span[2];		// the first two areas it touched at once on this map
 	int		opened;			// opens the engine did for it and no close undid
 	int		pair[2];		// between these areas (opened > 0)
 } coopPortalEnt_t;
@@ -20,6 +20,9 @@ void CoopPortal_Linked( int ent, int area, int area2 ) {
 		return;
 	}
 	coopPortalEnt_t *p = &portal_ents[ent];
+	if ( p->known ) {
+		return;				// a door's recess may lie between two other areas
+	}
 	p->known = 1;
 	p->span[0] = area;
 	p->span[1] = area2;

@@ -289,12 +289,14 @@ static qboolean G_CoopSameMove( const trajectory_t *a, const trajectory_t *b ) {
 // The same move with a shifted start (the host's mover was blocked a moment) or the host arriving a little
 // earlier than our clock would only jerk ours. While the host's is blocked (hostBlocked: EF_BLOCKED_MOVER), or once
 // its start moved on further than a moment, ours takes the host's start (code/coop/coop_mover.h).
-static qboolean G_CoopKeepLocalMove( const trajectory_t *local, const trajectory_t *host, int hostBlocked ) {
+static qboolean G_CoopKeepLocalMove( const trajectory_t *local, const trajectory_t *host, int hostBlocked,
+	int localBlocked ) {
 	coopMoverFollowIn_t in;
 	in.sameMove = G_CoopSameMove( local, host );
 	in.shiftMs = host->trTime - local->trTime;
 	in.hostMoving = host->trType != TR_STATIONARY;
 	in.hostBlocked = hostBlocked;
+	in.localBlocked = localBlocked;
 	in.endsAtHostRest = 0;
 	if ( host->trType == TR_STATIONARY && ( local->trType == TR_LINEAR_STOP || local->trType == TR_NONLINEAR_STOP ) ) {
 		vec3_t end;
@@ -369,6 +371,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	const int oldLegs = ( ent->client && !fresh ) ? ent->client->ps.legsAnim : -1;		// -1: no animation yet, set it
 	const int oldTorso = ( ent->client && !fresh ) ? ent->client->ps.torsoAnim : -1;
 	const trajectory_t localPos = ent->s.pos, localApos = ent->s.apos;
+	const int localBlocked = ( ent->s.eFlags & EF_BLOCKED_MOVER ) ? 1 : 0;
 	ent->s = *es;
 	ent->s.number = entNum;
 	if ( es->eType == ET_ITEM && !ent->item && es->modelindex > 0 && es->modelindex < bg_numItems ) {
@@ -403,12 +406,12 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		// a host mover at rest somewhere else than ours (its move ended before we joined, a script placed it):
 		// G_CoopRunReplicaMover only replays moves, so put ours there, as G_SetOrigin does on the host
 		const int hostBlocked = ( es->eFlags & EF_BLOCKED_MOVER ) ? 1 : 0;
-		if ( G_CoopKeepLocalMove( &localPos, &es->pos, hostBlocked ) ) {
+		if ( G_CoopKeepLocalMove( &localPos, &es->pos, hostBlocked, localBlocked ) ) {
 			ent->s.pos = localPos;
 		} else if ( es->pos.trType == TR_STATIONARY ) {
 			VectorCopy( es->pos.trBase, ent->currentOrigin );
 		}
-		if ( G_CoopKeepLocalMove( &localApos, &es->apos, hostBlocked ) ) {
+		if ( G_CoopKeepLocalMove( &localApos, &es->apos, hostBlocked, localBlocked ) ) {
 			ent->s.apos = localApos;
 		} else if ( es->apos.trType == TR_STATIONARY ) {
 			VectorCopy( es->apos.trBase, ent->currentAngles );

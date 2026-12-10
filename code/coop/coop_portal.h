@@ -3,8 +3,9 @@
 // its portal; which two areas that portal joins the guest's engine takes from where the entity stands. A door the
 // guest first sees standing open (after a load, a join) is in its recess and spans no two areas: the engine let the
 // open go, but not the close that came once the door was back in its frame, and its count went below zero: Com_Error.
-// So the pair an entity spanned last is remembered (a fresh map links its doors shut), an open without a pair of its
-// own goes there, and a close undoes exactly what that entity's open did. Pure module: no engine headers (unit tested).
+// So the first pair an entity spanned is remembered (a fresh map links its doors where they open and close: shut in
+// their frames), every open goes there wherever the door is drawn by then, and a close undoes exactly what that
+// entity's open did. Pure module: no engine headers (unit tested).
 
 #define COOP_PORTAL_ENTS	1024	// MAX_GENTITIES
 
