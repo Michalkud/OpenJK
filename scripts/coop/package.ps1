@@ -61,7 +61,7 @@ function Read-PakText([string]$pak, [string]$name) {
 $assets = Join-Path $gameData "base\assets1.pk3"
 $menus = Read-PakText $assets "ui/menus.txt"
 $main  = Read-PakText $assets "ui/main.menu"
-$menus = $menus.Substring(0, $menus.LastIndexOf("}")) + "`tloadMenu { `"ui/coop.menu`" }`r`n}`r`n"
+$menus = $menus.Substring(0, $menus.LastIndexOf("}")) + "`tloadMenu { `"ui/coop.menu`" }`r`n`tloadMenu { `"ui/coopreport.menu`" }`r`n}`r`n"
 $coopButton = @'
 
 		// coop (design 28): next to EXIT
@@ -90,14 +90,26 @@ $coopButton = @'
 			}
 		}
 '@
-$end = $main.LastIndexOf("}")
-$end = $main.LastIndexOf("}", $end - 1)		# the menuDef's closing brace
-$main = $main.Substring(0, $end) + $coopButton + "`t" + $main.Substring($end)
+function Add-MenuItem([string]$menu, [string]$item) {
+  $end = $menu.LastIndexOf("}")
+  $end = $menu.LastIndexOf("}", $end - 1)		# the menuDef's closing brace
+  return $menu.Substring(0, $end) + $item + "`t" + $menu.Substring($end)
+}
+$main = Add-MenuItem $main $coopButton
+# the bug reports: the option in the game options (assets2 has the newest of these menus), the button in the Esc menu
+$assets2 = Join-Path $gameData "base\assets2.pk3"
+$trackOption  = "`r`n" + (Get-Content -Raw "$PSScriptRoot\ui\track_option.item")
+$reportButton = "`r`n" + (Get-Content -Raw "$PSScriptRoot\ui\report_button.item")
+$setup       = Add-MenuItem (Read-PakText $assets2 "ui/setup.menu") $trackOption
+$ingameSetup = Add-MenuItem (Read-PakText $assets2 "ui/ingamesetup.menu") $trackOption
+$ingame      = Add-MenuItem (Read-PakText $assets "ui/ingame.menu") $reportButton
 $pk3 = Join-Path $dist "base\zz_coop.pk3"
 New-Item -ItemType Directory -Force (Split-Path $pk3) | Out-Null
 $zip = [System.IO.Compression.ZipFile]::Open($pk3, "Create")
 try {
-  foreach ($f in @(@("ui/menus.txt", $menus), @("ui/main.menu", $main), @("ui/coop.menu", (Get-Content -Raw "$PSScriptRoot\ui\coop.menu")))) {
+  foreach ($f in @(@("ui/menus.txt", $menus), @("ui/main.menu", $main), @("ui/coop.menu", (Get-Content -Raw "$PSScriptRoot\ui\coop.menu")),
+      @("ui/setup.menu", $setup), @("ui/ingamesetup.menu", $ingameSetup), @("ui/ingame.menu", $ingame),
+      @("ui/coopreport.menu", (Get-Content -Raw "$PSScriptRoot\ui\coopreport.menu")))) {
     $w = New-Object System.IO.StreamWriter($zip.CreateEntry($f[0]).Open())
     try { $w.Write($f[1]) } finally { $w.Dispose() }
   }

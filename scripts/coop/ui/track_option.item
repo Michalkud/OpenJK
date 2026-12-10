@@ -1,0 +1,35 @@
+		// the co-op progress record (code/coop/coop_report.cpp)
+		itemDef
+		{
+			name				cooptrack
+			group				options
+			type				ITEM_TYPE_MULTI
+			text				"Track Game Progress:"
+			cvar				"coop_track"
+			cvarFloatList
+			{
+				@MENUS0_OFF 0
+				@MENUS0_ON 1
+			}
+			rect				305 331 300 20
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			165
+			textaligny			-2
+			font				2
+			textscale			0.8
+			forecolor			1 1 1 1
+			visible				0
+			descText			"Records the co-op game, for bug reports"
+			action
+			{
+				play			"sound/interface/button1.wav" ;
+			}
+			mouseenter
+			{
+				show			highlight9
+			}
+			mouseexit
+			{
+				hide			highlight9
+			}
+		}
