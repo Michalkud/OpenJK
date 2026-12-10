@@ -808,11 +808,13 @@ static void G_CoopFormatState( const playerState_t *ps, char *save, char *ammo, 
 }
 
 static void G_CoopSendState( const char *cmd, const playerState_t *ps, int health ) {
+	playerState_t copy = *ps;
 	char save[256], ammo[256], inv[256], fplvl[256];
-	G_CoopFormatState( ps, save, ammo, inv, fplvl, sizeof( save ) );
 	if ( health > 0 ) {		// a copy of Kyle's for a new player 2: full health, no shield
-		Com_sprintf( save, sizeof( save ), "%i 0%s", health, strchr( strchr( save, ' ' ) + 1, ' ' ) );
+		copy.stats[STAT_HEALTH] = health;
+		copy.stats[STAT_ARMOR] = 0;
 	}
+	G_CoopFormatState( &copy, save, ammo, inv, fplvl, sizeof( save ) );
 	G_CoopSend( "%s \"%s\" \"%s\" \"%s\" \"%s\"", cmd, save, ammo, inv, fplvl );
 }
 
