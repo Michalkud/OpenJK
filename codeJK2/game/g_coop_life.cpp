@@ -48,6 +48,7 @@ static int		g_coopPartnerGoneSince;	// dead, the partner is in the world but its
 #define COOP_PARTNER_COMING_MS	15000	// that long at most: then a missing partner counts as dead
 static qboolean	g_coopRevivedOnto;		// our last revive was onto the partner (until the next one)
 static int		g_coopLastReviveAt;		// level.time of our last revive, 0 none (kept after the judgement)
+static int		g_coopBeatenSent;		// guest: level.time of our last "beaten", 0 none
 
 qboolean G_CoopOntoPartner( void ) {
 	return g_coopOnto;
@@ -139,6 +140,7 @@ void G_CoopLifeInit( void ) {
 	g_coopPartnerGoneSince = 0;
 	g_coopRevivedOnto = qfalse;
 	g_coopLastReviveAt = 0;
+	g_coopBeatenSent = 0;
 	g_coopPartnerOnGround = qfalse;
 	g_coopThrowKnown = -1;
 	g_coopNearPending = qfalse;
@@ -1231,6 +1233,29 @@ void G_CoopSkipLevel_f( void ) {
 	gi.Printf( "COOP: %s has no level change to skip through\n", level.mapname );
 }
 
+// G_Damage, next to an undying one's BSET_DEATH. A fight the story has Kyle lose (artus_topside's Desann, cinematic9)
+// makes Kyle undying and goes on with the script of his death. Player 2 is undying with him (Q3_CoopMirrored) but has no
+// such script: beaten down to 1 health the enemy stayed on it and the level never ended. So player 2's defeat counts too.
+#define COOP_BEATEN_MS	1000		// each further hit beats us again (a grip, lightning): said once a second
+
+void G_CoopUndyingBeaten( const gentity_t *targ ) {
+	if ( g_coopMode != COOP_MODE_GUEST || targ->s.number != 0 || !( targ->flags & FL_UNDYING )
+		|| ( g_coopBeatenSent && level.time - g_coopBeatenSent < COOP_BEATEN_MS ) ) {
+		return;
+	}
+	g_coopBeatenSent = level.time;
+	G_CoopSend( "beaten" );
+}
+
+static void G_CoopCmd_Beaten( void ) {	// host: the guest's player was beaten, undying
+	gentity_t *kyle = &g_entities[0];
+	if ( g_coopMode != COOP_MODE_HOST || in_camera || !( kyle->flags & FL_UNDYING ) || !kyle->behaviorSet[BSET_DEATH] ) {
+		return;		// not such a fight, or its end plays already
+	}
+	gi.Printf( "COOP: the partner is beaten, as if Kyle was: %s\n", kyle->behaviorSet[BSET_DEATH] );
+	G_ActivateBehavior( kyle, BSET_DEATH );
+}
+
 static void G_CoopCmd_SkipLevel( void ) {	// host: the guest asks
 	if ( g_coopMode == COOP_MODE_HOST ) {
 		G_CoopCenterPrint( "Partner chce preskocit level (coop_skiplevel)" );
@@ -1250,5 +1275,7 @@ void G_CoopLifeCommand( const char *name ) {
 		G_CoopCmd_Objectives();
 	} else if ( !Q_stricmp( name, "skiplevel" ) ) {
 		G_CoopCmd_SkipLevel();
+	} else if ( !Q_stricmp( name, "beaten" ) ) {
+		G_CoopCmd_Beaten();
 	}
 }

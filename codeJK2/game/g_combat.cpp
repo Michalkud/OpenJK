@@ -5191,6 +5191,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 				if(targ->health < 1)
 				{
 					G_ActivateBehavior( targ, BSET_DEATH );
+					G_CoopUndyingBeaten( targ );
 					targ->health = 1;
 				}
 			}
@@ -5246,6 +5247,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 					if ( targ->health < 1 )
 					{
 						G_ActivateBehavior( targ, BSET_DEATH );
+						G_CoopUndyingBeaten( targ );
 						targ->health = 1;
 					}
 				}
@@ -5292,6 +5294,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 						if ( targ->health < 1 )
 						{
 							G_ActivateBehavior( targ, BSET_DEATH );
+							G_CoopUndyingBeaten( targ );
 
 							targ->health = 1;
 						}
@@ -5301,6 +5304,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 						if ( targ->health < 1 )
 						{
 							G_ActivateBehavior( targ, BSET_DEATH );
+							G_CoopUndyingBeaten( targ );
 
 							targ->health = 1;
 						}
