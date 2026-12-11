@@ -89,6 +89,9 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	if ( G_CoopEvent( &ent->s ) == EV_BMODEL_SOUND && ent->s.eventParm > 0 ) {
 		Q_strncpyz( out->eventSound, gi.Coop_SoundName( ent->s.eventParm ), sizeof( out->eventSound ) );
 	}
+	if ( !ent->client && ent->s.weapon == WP_TRIP_MINE ) {
+		VectorCopy( ent->pos4, out->beamEnd );
+	}
 }
 
 static gentity_t *G_CoopEntityPtr( int num ) {
@@ -542,6 +545,16 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		vec3_t temp;	// G_PlayEffect's direction is not in entityState_t: up
 		VectorSet( ent->pos3, 0, 0, 1 );
 		MakeNormalVectors( ent->pos3, ent->pos4, temp );
+	}
+	if ( !ent->client && es->weapon == WP_TRIP_MINE ) {
+		// a laser trip mine: cgame draws its beam to the game-only pos4, which only the owner's laserTrapThink
+		// traces (here it stayed 0 0 0: the beam went to the world's origin, through walls). And a placed mine
+		// is a Ghoul2 model (CreateLaserTrap), else CG_General draws neither mine nor beam.
+		VectorCopy( ex->beamEnd, ent->pos4 );
+		if ( !ent->ghoul2.IsValid() ) {
+			gi.G2API_InitGhoul2Model( ent->ghoul2, weaponData[WP_TRIP_MINE].missileMdl,
+				G_ModelIndex( weaponData[WP_TRIP_MINE].missileMdl ), NULL_HANDLE, NULL_HANDLE, 0, 0 );
+		}
 	}
 	if ( ex->linked ) {
 		gi.linkentity( ent );
