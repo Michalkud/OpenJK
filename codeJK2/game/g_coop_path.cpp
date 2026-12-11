@@ -2,6 +2,7 @@
 #include "g_local.h"
 #include "g_navigator.h"
 #include "g_coop.h"
+#include "g_coop_botlinks.h"
 #include "../../code/coop/coop_path.h"
 #include <vector>
 
@@ -146,6 +147,15 @@ static int G_CoopPathEnds( const vec3_t org, coopPathEnd_t *out ) {
 			n++;
 		}
 	}
+	for ( int i = 0; i < numNear && i < 2 && !n; i++ ) {
+		// none a straight walk reaches (a bend, a ledge): the nearest anyway, dearer, so the rest of the way is still
+		// round the walls (the first or last piece may not be)
+		vec3_t pos;
+		navigator.GetNodePosition( near[i], pos );
+		out[n].node = near[i];
+		out[n].cost = 2.0f * Distance( org, pos ) + 256.0f;
+		n++;
+	}
 	return n;
 }
 
@@ -197,17 +207,37 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 	VectorCopy( partner->currentOrigin, to );
 	const int t0 = gi.Milliseconds();
 	const int numNodes = navigator.GetNumNodes();
-	std::vector<float> pos( numNodes * 3 );
+	// the links between the pieces the NPCs' graph leaves apart (drops, jumps our Force allows, lifts, crouch
+	// passages: g_coop_botlinks.cpp, measured once per level in a few ms)
+	BotLinks_Build( self );
+	const int force = self->client ? self->client->ps.forcePowerLevel[FP_LEVITATION] : 0;
+	std::vector<float> pos( numNodes * 3 ), linkCost;
 	std::vector<int> first( numNodes + 1 ), linkTo;
 	for ( int i = 0; i < numNodes; i++ ) {
 		navigator.GetNodePosition( i, &pos[i * 3] );
+	}
+	int extra = 0;
+	for ( int i = 0; i < numNodes; i++ ) {
 		first[i] = (int)linkTo.size();
 		const int edges = navigator.GetNodeNumEdges( i );
 		for ( int e = 0; e < edges; e++ ) {
 			const int other = navigator.GetNodeEdge( i, e );
 			if ( other >= 0 && other < numNodes && other != i ) {
 				linkTo.push_back( other );
+				linkCost.push_back( Distance( &pos[i * 3], &pos[other * 3] ) );
 			}
+		}
+		int idx[32];
+		const int numExtra = BotLinks_From( i, idx, 32 );
+		for ( int k = 0; k < numExtra; k++ ) {
+			const botLink_t *l = BotLinks_At( idx[k] );
+			if ( !l || l->to < 0 || l->to >= numNodes || l->needForce > force || l->fail > l->ok + 2 ) {
+				continue;
+			}
+			const float d = Distance( &pos[i * 3], &pos[l->to * 3] );
+			linkTo.push_back( l->to );
+			linkCost.push_back( ( l->cost > d ? l->cost : d ) + 64.0f );	// a jump or a lift: a walk is better
+			extra++;
 		}
 	}
 	first[numNodes] = (int)linkTo.size();
@@ -228,7 +258,7 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 		g.pos = (const float ( * )[3])pos.data();
 		g.first = first.data();
 		g.to = linkTo.data();
-		g.cost = NULL;
+		g.cost = linkCost.data();
 		numRoute = CoopPath_Find( &g, starts, numStarts, goals, numGoals, COOP_PATH_MAX_EXPAND, route, PATH_MAX_NODES,
 			&cost, &expanded );
 		*why = numRoute ? 0 : 2;
@@ -263,23 +293,28 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 	G_CoopPathFloor( way, n );
 	gPath.seq++;
 
-	if ( G_CoopPathDebug()->integer ) {
+	// the log: a route unlike the last one logged (debug 1), every route (debug 2)
+	static int lastSig = -1;
+	const int sig = state * 1000003 + wps * 1009 + n * 101 + (int)( CoopPath_Length( way, n ) / 64.0f );
+	if ( G_CoopPathDebug()->integer > 1 || ( G_CoopPathDebug()->integer && sig != lastSig ) ) {
+		lastSig = sig;
 		// each piece: a straight walk the traces pass, else a link of the waypoint graph (a jump, a lift, a door the
 		// trace saw shut), else neither
 		int clear = 0, links = 0, bad = 0;
 		for ( int i = 1; i < n; i++ ) {
 			if ( G_CoopPathWalk( way[i - 1], way[i] ) ) {
 				clear++;
-			} else if ( wayNode[i - 1] >= 0 && wayNode[i] >= 0 && navigator.NodesAreNeighbors( wayNode[i - 1], wayNode[i] ) ) {
+			} else if ( wayNode[i - 1] >= 0 && wayNode[i] >= 0 && ( navigator.NodesAreNeighbors( wayNode[i - 1], wayNode[i] )
+				|| BotLinks_Find( wayNode[i - 1], wayNode[i] ) ) ) {
 				links++;
 			} else {
 				bad++;
 			}
 		}
-		gi.Printf( "COOP: findpartner %s%s nodes=%d links=%d starts=%d goals=%d expanded=%d wps=%d pieces=%d clear=%d links=%d bad=%d"
+		gi.Printf( "COOP: findpartner %s%s nodes=%d links=%d (extra %d) starts=%d goals=%d expanded=%d wps=%d pieces=%d clear=%d links=%d bad=%d"
 			" len=%.0f straight=%.0f straightClear=%d floorPts=%d first=(%.0f %.0f %.0f) last=(%.0f %.0f %.0f) ms=%d\n",
 			pathStateNames[state], *why == 1 ? " (no nav)" : *why == 2 ? " (no route)" : "",
-			numNodes, (int)linkTo.size(), numStarts, numGoals, expanded, wps, n - 1, clear, links, bad,
+			numNodes, (int)linkTo.size(), extra, numStarts, numGoals, expanded, wps, n - 1, clear, links, bad,
 			CoopPath_Length( way, n ), Distance( from, to ), (int)G_CoopPathWalk( from, to ), gPath.numPts,
 			gPath.pts[0][0], gPath.pts[0][1], gPath.pts[0][2],
 			gPath.pts[gPath.numPts - 1][0], gPath.pts[gPath.numPts - 1][1], gPath.pts[gPath.numPts - 1][2],
