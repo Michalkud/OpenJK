@@ -1808,6 +1808,114 @@ void CG_RunEmplacedWeapon()
 
 /*
 =================
+CG_CoopPathDraw
+
+coop: the guide line to the partner (coop_findpartner, codeJK2/game/g_coop_path.cpp finds it twice a second):
+dashes on the floor that run toward the partner, a chevron now and then pointing the way. Drawn from where we
+stand now (the route began where we were at its last search), as far as a room or two.
+=================
+*/
+#include "../../code/coop/coop_path.h"
+extern int G_CoopPathPoints( const float ( **pts )[3], int *straight, int *seq );
+
+#define COOP_PATH_DRAW_LEN		1600.0f		// this much of the line ahead of us
+#define COOP_PATH_DASH			24.0f
+#define COOP_PATH_GAP			16.0f
+#define COOP_PATH_SPEED			0.06f		// the dashes run this many units a millisecond toward the partner
+#define COOP_PATH_ARROW_EVERY	160.0f
+#define COOP_PATH_MAX_DASHES	96
+
+static void CG_CoopPathLine( const vec3_t a, const vec3_t b, const byte *rgb, float radius ) {
+	refEntity_t re;
+	memset( &re, 0, sizeof( re ) );
+	re.reType = RT_LINE;
+	VectorCopy( a, re.origin );
+	VectorCopy( b, re.oldorigin );
+	re.radius = radius;
+	re.customShader = cgs.media.whiteShader;
+	re.shaderTexCoord[0] = re.shaderTexCoord[1] = 1.0f;
+	re.shaderRGBA[0] = rgb[0];
+	re.shaderRGBA[1] = rgb[1];
+	re.shaderRGBA[2] = rgb[2];
+	re.shaderRGBA[3] = 0xff;
+	cgi_R_AddRefEntityToScene( &re );
+}
+
+static void CG_CoopPathDraw( void ) {
+	static cvar_t *debug;
+	static int nextLog;
+	if ( !debug ) {
+		debug = gi.cvar( "coop_findpartnerDebug", "0", 0 );
+	}
+	const float ( *pts )[3];
+	int straight, seq;
+	const int n = G_CoopPathPoints( &pts, &straight, &seq );
+	if ( n < 2 ) {
+		return;
+	}
+	// where we stand on the line now: the nearest point of its first stretch
+	const float *me = cg.predicted_player_state.origin;
+	float bestD = 1e30f, at = 0.0f, run = 0.0f;
+	for ( int i = 1; i < n && run < 512.0f; i++ ) {
+		vec3_t seg, rel;
+		VectorSubtract( pts[i], pts[i - 1], seg );
+		const float len = VectorLength( seg );
+		if ( len > 0.0f ) {
+			VectorSubtract( me, pts[i - 1], rel );
+			float t = DotProduct( rel, seg ) / ( len * len );
+			t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+			vec3_t p;
+			VectorMA( pts[i - 1], t, seg, p );
+			const float dx = p[0] - me[0], dy = p[1] - me[1], dz = ( p[2] - me[2] ) * 0.5f;
+			const float d = dx * dx + dy * dy + dz * dz;
+			if ( d < bestD ) {
+				bestD = d;
+				at = run + t * len;
+			}
+		}
+		run += len;
+	}
+	const float from = at + 16.0f, to = at + COOP_PATH_DRAW_LEN;
+	static const byte navRGB[3] = { 40, 210, 255 }, straightRGB[3] = { 255, 160, 40 };
+	const byte *rgb = straight ? straightRGB : navRGB;
+	const float phase = fmodf( cg.time * COOP_PATH_SPEED, COOP_PATH_ARROW_EVERY );
+	static float dashes[COOP_PATH_MAX_DASHES][2][3];
+	const int numDashes = CoopPath_Dashes( pts, n, from, to, COOP_PATH_DASH, COOP_PATH_GAP, phase, dashes, COOP_PATH_MAX_DASHES );
+	for ( int i = 0; i < numDashes; i++ ) {
+		CG_CoopPathLine( dashes[i][0], dashes[i][1], rgb, 1.5f );
+	}
+	// chevrons: ">" lying on the floor, pointing along the line
+	const float total = CoopPath_Length( pts, n );
+	int arrows = 0;
+	for ( float s = from - fmodf( from, COOP_PATH_ARROW_EVERY ) + phase; s < to && s < total - 24.0f; s += COOP_PATH_ARROW_EVERY ) {
+		if ( s < from ) {
+			continue;
+		}
+		vec3_t tip, dir, side, l, r;
+		CoopPath_At( pts, n, s, tip, dir );
+		dir[2] = 0;
+		if ( VectorNormalize( dir ) < 0.1f ) {
+			continue;
+		}
+		VectorSet( side, -dir[1], dir[0], 0 );
+		tip[2] += 1.0f;
+		VectorMA( tip, -12.0f, dir, l );
+		VectorCopy( l, r );
+		VectorMA( l, 9.0f, side, l );
+		VectorMA( r, -9.0f, side, r );
+		CG_CoopPathLine( l, tip, rgb, 2.0f );
+		CG_CoopPathLine( r, tip, rgb, 2.0f );
+		arrows++;
+	}
+	if ( debug->integer && cg.time >= nextLog ) {
+		nextLog = cg.time + 1000;
+		Com_Printf( "COOP: findpartner draw: pts=%d seq=%d %s dashes=%d arrows=%d from=%.0f len=%.0f\n",
+			n, seq, straight ? "straight" : "route", numDashes, arrows, from, total );
+	}
+}
+
+/*
+=================
 CG_DrawActiveFrame
 
 Generates and draws a game scene and status information at the given time.
@@ -1935,6 +2043,7 @@ wasForceSpeed=isForceSpeed;
 	if ( !cg.hyperspace ) {
 		CG_AddPacketEntities();			// adter calcViewValues, so predicted player state is correct
 		CG_AddMarks();
+		CG_CoopPathDraw();				// coop: the guide line to the partner
 	}
 
 	//check for opaque water

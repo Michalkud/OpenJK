@@ -30,6 +30,18 @@ static int G_CoopEvent( const entityState_t *es ) {
 	return es->eType > ET_EVENTS ? es->eType - ET_EVENTS : ( es->event & ~EV_EVENT_BITS );
 }
 
+// a missile, its explosion (G_MissileImpact: ET_GENERAL, freed after the event) or a temp entity: cgame draws
+// its effect from game-only fields, which the partner's copy of it lacks (an impact's smoke and sparks went
+// along a zero normal, a G_PlayEffect pointed up)
+static qboolean G_CoopFxEnt( const gentity_t *ent ) {
+	return (qboolean)( ent->s.eType == ET_MISSILE || ent->s.eType > ET_EVENTS
+		|| ( ent->s.eType == ET_GENERAL && ent->freeAfterEvent ) );
+}
+
+static qboolean G_CoopFxVec( const float *v ) {
+	return (qboolean)( fabs( v[0] ) <= 65536.0f && fabs( v[1] ) <= 65536.0f && fabs( v[2] ) <= 65536.0f );	// NaN fails
+}
+
 void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	memset( out, 0, sizeof( *out ) );
 	out->ownerNum = ENTITYNUM_NONE;
@@ -95,6 +107,16 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	}
 	if ( G_CoopEvent( &ent->s ) == EV_BMODEL_SOUND && ent->s.eventParm > 0 ) {
 		Q_strncpyz( out->eventSound, gi.Coop_SoundName( ent->s.eventParm ), sizeof( out->eventSound ) );
+	}
+	if ( G_CoopFxEnt( ent ) ) {
+		out->fx = 1;
+		out->altFire = ent->alt_fire ? 1 : 0;
+		VectorCopy( ent->pos1, out->fxPos1 );
+		VectorCopy( ent->pos3, out->fxPos3 );
+		VectorCopy( ent->pos4, out->fxPos4 );
+	}
+	if ( !ent->client && ent->s.weapon == WP_TRIP_MINE ) {
+		VectorCopy( ent->pos4, out->beamEnd );
 	}
 }
 
@@ -408,6 +430,25 @@ static qboolean G_CoopRunLoadThink( gentity_t *ent, qboolean soon ) {
 	return qtrue;
 }
 
+// a Ghoul2 handle that is not valid but not 0 either (its array slot was freed and may belong to another entity by
+// now): G2API_InitGhoul2Model would add our model to that array ("Ghoul2 model was reloaded and has changed").
+// CGhoul2Info_v is only its handle (mItem, private): read it, and zero it without freeing.
+static void G_CoopDropStaleGhoul2( gentity_t *ent ) {
+	static_assert( sizeof( CGhoul2Info_v ) == sizeof( int ), "CGhoul2Info_v is its handle" );
+	int handle;
+	memcpy( &handle, &ent->ghoul2, sizeof( handle ) );
+	if ( !handle || ent->ghoul2.IsValid() ) {
+		return;
+	}
+	static int lastLog = -100000;
+	if ( level.time - lastLog >= 10000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: entity %d (%s) had a stale Ghoul2 handle %d, dropped\n", ent->s.number,
+			ent->classname ? ent->classname : "", handle );
+	}
+	ent->ghoul2.kill();
+}
+
 void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *ex ) {
 	if ( g_coopMode == COOP_MODE_SOLO || entNum < 1 || entNum >= ENTITYNUM_MAX_NORMAL ) {
 		return;		// entity 0 is always our own player
@@ -546,6 +587,12 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		EvaluateTrajectory( &ent->s.pos, level.time, ent->currentOrigin );
 		EvaluateTrajectory( &ent->s.apos, level.time, ent->currentAngles );
 	}
+	if ( ex->fx && !ent->client && G_CoopFxVec( ex->fxPos1 ) && G_CoopFxVec( ex->fxPos3 ) && G_CoopFxVec( ex->fxPos4 ) ) {
+		ent->alt_fire = (qboolean)( ex->altFire != 0 );
+		VectorCopy( ex->fxPos1, ent->pos1 );
+		VectorCopy( ex->fxPos3, ent->pos3 );
+		VectorCopy( ex->fxPos4, ent->pos4 );
+	}
 	// the effect's axis: cgame takes it from the game-only pos3/pos4 (cg_event.cpp EV_PLAY_EFFECT)
 	if ( !ent->client && ent->classname && !Q_stricmp( ent->classname, "fx_runner" ) ) {
 		vec3_t temp;	// as fx_runner_think
@@ -555,6 +602,20 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		vec3_t temp;	// G_PlayEffect's direction is not in entityState_t: up
 		VectorSet( ent->pos3, 0, 0, 1 );
 		MakeNormalVectors( ent->pos3, ent->pos4, temp );
+	}
+	// a severed limb keeps its body's s.weapon (G_Dismember): not a mine or a det pack
+	const qboolean placedExplosive = (qboolean)( !ent->client && ( es->weapon == WP_TRIP_MINE || es->weapon == WP_DET_PACK )
+		&& !( ent->classname && !Q_stricmp( ent->classname, "limb" ) ) );
+	if ( placedExplosive && es->weapon == WP_TRIP_MINE ) {
+		// a laser trip mine: cgame draws its beam to the game-only pos4, which only the owner's laserTrapThink
+		// traces (here it stayed 0 0 0: the beam went to the world's origin, through walls)
+		VectorCopy( ex->beamEnd, ent->pos4 );
+	}
+	if ( placedExplosive && !ent->ghoul2.IsValid() ) {
+		// a placed trip mine or det pack is only a Ghoul2 model (CreateLaserTrap, WP_DropDetPack: no modelindex),
+		// else CG_General draws nothing of it here
+		G_CoopDropStaleGhoul2( ent );
+		gi.G2API_InitGhoul2Model( ent->ghoul2, weaponData[es->weapon].missileMdl, 0, NULL_HANDLE, NULL_HANDLE, 0, 0 );
 	}
 	if ( ex->linked ) {
 		gi.linkentity( ent );

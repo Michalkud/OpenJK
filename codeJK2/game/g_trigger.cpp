@@ -200,9 +200,9 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 			return;
 		}
 	}
-	else if ( G_IsPlayer( other ) && G_CoopHiddenStandIn( self->NPC_targetname ) )
+	else if ( G_IsPlayer( other ) && G_CoopHiddenStandIn( self ) )
 	{//coop: player 2 plays the invisible companion; as in SP, where it followed Kyle, either player sets off its trigger
-		other = G_CoopHiddenStandIn( self->NPC_targetname );
+		other = G_CoopHiddenStandIn( self );
 	}
 	else
 	{
@@ -225,6 +225,10 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 			}
 			else
 			{
+				return;
+			}
+			if ( !G_CoopStandInMayTouch( other, self ) )
+			{//coop: the hidden companion only stands here because player 2 does; SP's companion is elsewhere
 				return;
 			}
 		}

@@ -6678,10 +6678,12 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 		{//hack for moving spawners
 			VectorCopy( vector_data, ent->s.origin);
 		}
+		G_CoopStandInScriptPlaced( ent );	// coop: the hidden stand-in is off player 2's spot now
 		break;
 
 	case SET_TELEPORT_DEST:
 		sscanf( data, "%f %f %f", &vector_data[0], &vector_data[1], &vector_data[2] );
+		G_CoopStandInScriptPlaced( ent );	// coop: the hidden stand-in is off player 2's spot (now or once there is room)
 		if ( !Q3_SetTeleportDest( entID, vector_data ) )
 		{
 			Q3_TaskIDSet( ent, TID_MOVE_NAV, taskID );
@@ -7828,6 +7830,11 @@ static void Q3_Kill( int entID, const char *name )
 	if ( !victim )
 	{
 		Q3_DebugPrint( WL_WARNING, "Q3_Kill: can't find %s\n", name);
+		return;
+	}
+
+	if ( G_CoopStandInSparedKill( victim ) )
+	{//coop: player 2 plays this companion (design 12)
 		return;
 	}
 

@@ -71,6 +71,7 @@ void		G_CoopStationGive( const gentity_t *player, int armor, int blaster, int po
 void		G_CoopSendChunks( int owner, const vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
 				float speed, int numChunks, int chunkType, int customChunk, float baseScale );	// g_breakable.cpp: the partner draws the same chunks
 void		G_CoopSendExplosion( const vec3_t mins, const vec3_t maxs, int size, int chunkType );	// ...and the same explosion
+void		G_CoopSendGlass( int bmodel, const vec3_t dmgPt, const vec3_t dmgDir, float dmgRadius );	// funcGlassDie: ...and the same shards
 qboolean	G_CoopDropPaired( int num );							// a dropped weapon each machine runs a copy of
 void		G_CoopWeaponDropped( gentity_t *dropped );				// host, TossClientItems: the guest drops its copy
 void		G_CoopDropTaken( const gentity_t *item );				// Touch_Item: our player took a paired drop
@@ -166,7 +167,10 @@ qboolean	G_CoopSaveEnt( const gentity_t *ent );					// WriteGEntities: ours, and
 qboolean	G_CoopNoFriendlyFire( const gentity_t *targ, const gentity_t *attacker );	// G_Damage: players never hurt each other
 void		G_CoopAlliesFollow( void );								// G_RunFrame (host): allies follow player 2 while Kyle is down
 gentity_t	*G_CoopStandIn( void );									// host: the NPC of player 2's character, NULL if none
-gentity_t	*G_CoopHiddenStandIn( const char *npcTargetname );		// Touch_Multi (host): a player sets off the hidden companion's trigger
+gentity_t	*G_CoopHiddenStandIn( const gentity_t *trigger );		// Touch_Multi (host): a player sets off the hidden companion's trigger
+qboolean	G_CoopStandInMayTouch( gentity_t *ent, const gentity_t *trigger );	// Touch_Multi (host): the hidden companion's own touch
+qboolean	G_CoopStandInSparedKill( const gentity_t *victim );		// Q3_Kill (host): no script kill of the companion player 2 plays
+void		G_CoopStandInScriptPlaced( const gentity_t *ent );		// Q3_Set SET_ORIGIN / SET_TELEPORT_DEST (host): moved by a script
 void		G_CoopNoteScriptNavGoal( const gentity_t *ent, int taskID );	// Q3_Set SET_NAVGOAL: the move a script waits on (-1: none set)
 int			G_CoopNavNotesSize( void );								// the save: those notes (g_savegame.cpp, chunk COP2)
 void		G_CoopNavNotesWrite( void *dst );
@@ -176,7 +180,8 @@ void		G_CoopStandInRunFrame( void );							// G_RunFrame: hide / show the stand-
 void		G_CoopClaimInit( void );
 void		G_CoopClaimFrame( void );
 qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_UseFunc (host): qtrue = handled
-qboolean	G_CoopClaimKeep( gentity_t *ent );
+qboolean	G_CoopClaimKeep( const gentity_t *ent );
+void		G_CoopClaimLoaded( void );									// ReadLevel: guns the guest sat in are empty
 // a script's view entity (SET_VIEWENTITY on "kyle": the kejim_base mouse droid) goes to the player who set it off
 qboolean	G_CoopScriptViewEntity( gentity_t *self, gentity_t *view );	// Q3_SetViewEntity: qtrue = coop took care of it
 void		G_CoopDriveFrame( void );								// G_RunFrame: hand-over of the view and the end of a drive
@@ -222,3 +227,9 @@ void		G_CoopBotLink_f( void );								// console: bot_link <from> <to> <kind> <n
 void		G_CoopBotStraight_f( void );							// console: bot_straight <x> <y> <z> [walk|crouch|drop|jump|gap [seconds] [<runup x> <y> <z>]]
 void		G_CoopBotRide_f( void );								// console: bot_ride <entity|targetname> <x> <y> <z>
 void		G_CoopBotDump_f( void );								// console: bot_dump <file>						// the entity of the last coop_dropitem, -1: none
+// reaching the partner (g_coop_path.cpp): a guide line on the floor to it (cgame draws it), a jump to its side
+void		G_CoopPathInit( void );									// G_CoopInitGame
+void		G_CoopPathFrame( void );								// G_RunFrame: the route again twice a second while on
+int			G_CoopPathPoints( const float ( **pts )[3], int *straight, int *seq );	// cgame: the floor points to draw, 0 none
+void		G_CoopFindPartner_f( void );							// console: coop_findpartner (toggle, key H)
+void		G_CoopToPartner_f( void );								// console: coop_topartner (key J)

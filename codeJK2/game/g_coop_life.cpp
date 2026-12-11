@@ -807,12 +807,18 @@ static void G_CoopFormatState( const playerState_t *ps, char *save, char *ammo, 
 	}
 }
 
-static void G_CoopSendState( const char *cmd, const playerState_t *ps, int health ) {
-	playerState_t copy = *ps;
+static void G_CoopSendState( const char *cmd, const gentity_t *ent, int health ) {
+	playerState_t copy = ent->client->ps;
 	char save[256], ammo[256], inv[256], fplvl[256];
 	if ( health > 0 ) {		// a copy of Kyle's for a new player 2: full health, no shield
 		copy.stats[STAT_HEALTH] = health;
 		copy.stats[STAT_ARMOR] = 0;
+	}
+	if ( ( copy.eFlags & EF_LOCKED_TO_WEAPON ) && ent->owner ) {
+		// on an emplaced gun the gun is in hand and in the inventory until ExitEmplacedWeapon; a restore
+		// (a load, a rejoin) has no gun to leave: the weapon the gun keeps for us instead (emplaced_gun_use)
+		copy.stats[STAT_WEAPONS] &= ~( 1 << WP_EMPLACED_GUN );
+		copy.weapon = ent->owner->s.weapon;
 	}
 	G_CoopFormatState( &copy, save, ammo, inv, fplvl, sizeof( save ) );
 	G_CoopSend( "%s \"%s\" \"%s\" \"%s\" \"%s\"", cmd, save, ammo, inv, fplvl );
@@ -839,7 +845,7 @@ static void G_CoopAnswerNeed( void ) {		// host
 		G_CoopSend( "p2restore \"%s\" \"%s\" \"%s\" \"%s\"", save, ammo, inv, fplvl );
 	} else if ( g_entities[0].client ) {
 		gi.Printf( "COOP: player 2 gets a copy of Kyle's weapons\n" );	// design 22
-		G_CoopSendState( "p2restore", &g_entities[0].client->ps, 100 );
+		G_CoopSendState( "p2restore", &g_entities[0], 100 );
 	}
 	G_CoopSendKeys();	// the inventory has the key count, not their names: the team's keys are ours
 }
@@ -1163,13 +1169,14 @@ void G_CoopLifeFrame( void ) {
 		g_coopNeedSent = qtrue;
 		if ( !g_coopCameWithState ) {
 			g_coopCameWithState = qtrue;	// once per level
-			gi.Printf( "COOP: came without a carried state, asking the host for it\n" );
+			gi.Printf( "COOP: came without a carried state, asking the host for it (now %s, weapons 0x%x, force known 0x%x)\n",
+				self->NPC_type ? self->NPC_type : "-", self->client->ps.stats[STAT_WEAPONS], self->client->ps.forcePowersKnown );
 			G_CoopSend( "p2need" );		// we came with "map", not with the host's level change
 		}
 	}
 	if ( level.time >= g_coopNextP2State && self->health > 0 ) {
 		g_coopNextP2State = level.time + COOP_P2STATE_MS;
-		G_CoopSendState( "p2state", &self->client->ps, 0 );
+		G_CoopSendState( "p2state", self, 0 );
 	}
 }
 

@@ -17,3 +17,11 @@ int CoopStandIn_IsCompanion( const char *scriptTargetname, const char *p2Name ) 
 int CoopStandIn_CameraOffToRole( int haveStandIn, const char *scriptTargetname, const char *p2Name ) {
 	return haveStandIn && CoopStandIn_IsCompanion( scriptTargetname, p2Name );
 }
+
+int CoopStandIn_OwnTriggerFires( int hidden, int scripted, int followsPlayer ) {
+	return !hidden || scripted || followsPlayer;
+}
+
+int CoopStandIn_PlayerFiresForIt( int hidden, int followsPlayer ) {
+	return hidden && followsPlayer;
+}

@@ -48,6 +48,8 @@ Druhý hráč se může připojit kdykoli. Objeví se vedle Kyla a dostane svou 
 | `coop_skiplevel` | přeskočit level |
 | `coop_name jmeno` | jméno nad hlavou |
 | `cg_coopPartnerArrow 1` | šipka k partnerovi, když není vidět |
+| `coop_findpartner` (klávesa H) | zapne / vypne čáru na podlaze, která vede k partnerovi (po waypointech kolem zdí, dveřmi, po schodech; bez navigace rovně) |
+| `coop_topartner` (klávesa J) | přesune tě vedle partnera (ne v cutscéně, ne když je někdo z vás mrtvý) |
 | `coop_lukeForceBonus 1` | Luke má o úroveň silnější Force |
 
 ## Známá omezení

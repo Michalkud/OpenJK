@@ -4519,8 +4519,8 @@ void NPC_Jedi_Pain( gentity_t *self, gentity_t *inflictor, gentity_t *other, vec
 		}
 		//for testing only
 		// Figure out what quadrant the hit was in.
-		if ( d_JediAI->integer )
-		{
+		if ( d_JediAI->integer && point )
+		{//coop: a partner's hit may come without a point
 			vec3_t	diff, fwdangles, right;
 
 			VectorSubtract( point, self->client->renderInfo.eyePoint, diff );

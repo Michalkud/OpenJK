@@ -5391,9 +5391,15 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
 
 			// If we are a breaking glass brush, store the damage point so we can do cool things with it.
 			if ( targ->svFlags & SVF_GLASS_BRUSH )
-			{
-				VectorCopy( point, targ->pos1 );
-				VectorCopy( dir, targ->pos2 );
+			{//coop: a partner's hit may come without point or dir (it crashed the host here)
+				if ( point )
+				{
+					VectorCopy( point, targ->pos1 );
+				}
+				if ( dir )
+				{
+					VectorCopy( dir, targ->pos2 );
+				}
 			}
 			if ( targ->client )
 			{//HACK

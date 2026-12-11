@@ -1144,6 +1144,7 @@ void ReadLevel(qboolean qbAutosave, qboolean qbLoadTransition)
 
 	ReadGEntities(qbAutosave);
 	G_CoopNpcLoadedSabers();	// coop: an NPC the guest ran was saved with the guest's saber slot
+	G_CoopClaimLoaded();		// coop: a gun the guest sat in was saved with the guest's weapon in it
 	Q3_VariableLoad();
 	G_LoadSave_ReadMiscData();
 

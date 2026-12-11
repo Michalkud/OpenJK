@@ -3,6 +3,7 @@
 #include "g_functions.h"
 #include "g_coop.h"
 #include "../../code/coop/coop_move.h"
+#include "../cgame/cg_media.h"	// cgs: a glass brush's draw model
 
 // Interactions across the ownership boundary (design 7, 16-19). The machine where something happens
 // to an entity it does not own sends it to the owner as a game command (g_coop.cpp G_CoopSend);
@@ -35,6 +36,49 @@ static qboolean g_coopRemoteHit;	// applying a partner's hit: passing it on (to 
 static qboolean G_CoopOurCause( const gentity_t *ent ) {
 	return (qboolean)( g_coopRemoteHit || !ent || ent->s.number == ENTITYNUM_WORLD || G_CoopOwnsEnt( ent ) );
 }
+
+// ---------------------------------------------------------------- checking what the partner sends
+
+// a refused command: values a working partner never sends (one line a second)
+static void G_CoopFxRefused( const char *why ) {
+	static int lastLog;
+	if ( level.time - lastLog >= 1000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: %s from the partner refused: %s\n", gi.argv( 1 ), why );
+	}
+}
+
+// a partner's breakable effect drawn here (one line in 5 s: a crate stack breaks into many)
+static void G_CoopFxDrawn( int material ) {
+	static int lastLog;
+	if ( !lastLog || level.time - lastLog >= 5000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: drew the partner's %s (material %d)\n", gi.argv( 1 ), material );
+	}
+}
+
+// argv first..first+2 as a vector inside +-limit (NaN and inf fail)
+static qboolean G_CoopArgVec( int first, float limit, vec3_t out ) {
+	for ( int i = 0; i < 3; i++ ) {
+		out[i] = (float)atof( gi.argv( first + i ) );
+		if ( !( fabs( out[i] ) <= limit ) ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
+}
+
+static qboolean G_CoopArgFloat( int n, float lo, float hi, float *out ) {
+	*out = (float)atof( gi.argv( n ) );
+	return (qboolean)( *out >= lo && *out <= hi );
+}
+
+static qboolean G_CoopArgInt( int n, int lo, int hi, int *out ) {
+	*out = atoi( gi.argv( n ) );
+	return (qboolean)( *out >= lo && *out <= hi );
+}
+
+#define COOP_FX_WORLD	65536.0f	// beyond any map
 
 // ---------------------------------------------------------------- damage (design 7)
 
@@ -74,9 +118,9 @@ static void G_CoopCmd_Hit( void ) {
 	const int hitLoc = atoi( gi.argv( 8 ) );
 	const int has = atoi( gi.argv( 9 ) );
 	vec3_t dir, point;
-	for ( int i = 0; i < 3; i++ ) {
-		dir[i] = atof( gi.argv( 10 + i ) );
-		point[i] = atof( gi.argv( 13 + i ) );
+	if ( !G_CoopArgVec( 10, COOP_FX_WORLD, dir ) || !G_CoopArgVec( 13, COOP_FX_WORLD, point ) ) {
+		G_CoopFxRefused( "a direction or point out of range" );
+		return;
 	}
 	if ( targ->s.number == 0 || g_coopMode == COOP_MODE_HOST ) {
 		gi.Printf( "COOP: hit on %d (%s) for %d from the partner (mod %d, %s by %s)\n", targ->s.number, targ->classname, damage, mod,
@@ -337,15 +381,19 @@ static void G_CoopCmd_StationGive( void ) {
 	}
 }
 
-// ---------------------------------------------------------------- breakables' chunks and explosions
-// misc_model_breakable_die, funcBBrushDie and their pain draw chunks and explosions straight through cgame
-// (CG_Chunks, CG_MiscModelExplosion), not as events: only the machine where the breakable broke (its owner, the
-// host for map entities) showed them. The breaking machine sends them, the partner draws the same. Model
-// indexes (customChunk) match: the host's configstrings are the guest's.
+// ---------------------------------------------------------------- breakables' chunks, explosions and glass
+// misc_model_breakable_die, funcBBrushDie and their pain draw chunks and explosions, funcGlassDie its shards,
+// straight through cgame (CG_Chunks, CG_MiscModelExplosion, CG_DoGlass), not as events: only the machine where
+// the breakable broke (its owner, the host for map entities) showed them. The breaking machine sends them, the
+// partner draws the same. Model indexes (customChunk, a glass brush's inline model) match: both load the same
+// map and the host's configstrings are the guest's.
 
 extern void CG_Chunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
 	float speed, int numChunks, material_t chunkType, int customChunk, float baseScale );
 extern void CG_MiscModelExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType );
+extern void CG_DoGlass( vec3_t verts[4], vec3_t normal, vec3_t dmgPt, vec3_t dmgDir, float dmgRadius );
+extern void cgi_R_GetBModelVerts( int bmodelIndex, vec3_t *verts, vec3_t normal );
+extern cgs_t cgs;
 
 void G_CoopSendChunks( int owner, const vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
 	float speed, int numChunks, int chunkType, int customChunk, float baseScale ) {
@@ -364,41 +412,71 @@ void G_CoopSendExplosion( const vec3_t mins, const vec3_t maxs, int size, int ch
 	G_CoopSend( "fxexplode %.1f %.1f %.1f %.1f %.1f %.1f %d %d", mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], size, chunkType );
 }
 
-static qboolean G_CoopMaterial( int m ) {
-	return (qboolean)( m >= MAT_METAL && m < NUM_MATERIALS && m != MAT_NONE );
+void G_CoopSendGlass( int bmodel, const vec3_t dmgPt, const vec3_t dmgDir, float dmgRadius ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	G_CoopSend( "fxglass %d %.1f %.1f %.1f %.3f %.3f %.3f %.1f", bmodel, dmgPt[0], dmgPt[1], dmgPt[2],
+		dmgDir[0], dmgDir[1], dmgDir[2], dmgRadius );
 }
 
 static void G_CoopCmd_FxChunks( void ) {
 	vec3_t origin, normal, mins, maxs;
-	for ( int i = 0; i < 3; i++ ) {
-		origin[i] = atof( gi.argv( 3 + i ) );
-		normal[i] = atof( gi.argv( 6 + i ) );
-		mins[i] = atof( gi.argv( 9 + i ) );
-		maxs[i] = atof( gi.argv( 12 + i ) );
-	}
-	int owner = atoi( gi.argv( 2 ) );
-	if ( owner < 0 || owner >= ENTITYNUM_WORLD || !g_entities[owner].inuse ) {
-		owner = ENTITYNUM_WORLD;	// the breakable is gone here already
-	}
-	const int chunkType = atoi( gi.argv( 17 ) );
-	if ( !G_CoopMaterial( chunkType ) ) {
+	int owner, numChunks, chunkType, customChunk;
+	float speed, baseScale;
+	if ( gi.argc() != 20 ) {
+		G_CoopFxRefused( "argument count" );
 		return;
 	}
-	CG_Chunks( owner, origin, normal, mins, maxs, atof( gi.argv( 15 ) ), atoi( gi.argv( 16 ) ), (material_t)chunkType,
-		atoi( gi.argv( 18 ) ), atof( gi.argv( 19 ) ) );
+	if ( !G_CoopArgInt( 2, 0, ENTITYNUM_WORLD, &owner ) || !G_CoopArgVec( 3, COOP_FX_WORLD, origin )
+		|| !G_CoopArgVec( 6, 1.5f, normal ) || !G_CoopArgVec( 9, COOP_FX_WORLD, mins ) || !G_CoopArgVec( 12, COOP_FX_WORLD, maxs )
+		|| !G_CoopArgFloat( 15, 0, 5000, &speed ) || !G_CoopArgInt( 16, 0, 512, &numChunks )
+		|| !G_CoopArgInt( 17, MAT_METAL, NUM_MATERIALS - 1, &chunkType ) || !G_CoopArgInt( 18, -1, MAX_MODELS - 1, &customChunk )
+		|| !G_CoopArgFloat( 19, -1000, 1000, &baseScale ) ) {
+		G_CoopFxRefused( "a value out of range" );
+		return;
+	}
+	if ( chunkType == MAT_NONE ) {
+		return;		// CG_Chunks draws nothing for it
+	}
+	// owner: the sound's entity. A breakable freed here already still has its last place in the sound system.
+	CG_Chunks( owner, origin, normal, mins, maxs, speed, numChunks, (material_t)chunkType, customChunk, baseScale );
+	G_CoopFxDrawn( chunkType );
 }
 
 static void G_CoopCmd_FxExplode( void ) {
 	vec3_t mins, maxs;
-	for ( int i = 0; i < 3; i++ ) {
-		mins[i] = atof( gi.argv( 2 + i ) );
-		maxs[i] = atof( gi.argv( 5 + i ) );
-	}
-	const int chunkType = atoi( gi.argv( 9 ) );
-	if ( chunkType < MAT_METAL || chunkType >= NUM_MATERIALS ) {	// MAT_NONE still explodes (only CG_Chunks skips it)
+	int size, chunkType;
+	if ( gi.argc() != 10 ) {
+		G_CoopFxRefused( "argument count" );
 		return;
 	}
-	CG_MiscModelExplosion( mins, maxs, atoi( gi.argv( 8 ) ), (material_t)chunkType );
+	if ( !G_CoopArgVec( 2, COOP_FX_WORLD, mins ) || !G_CoopArgVec( 5, COOP_FX_WORLD, maxs ) || !G_CoopArgInt( 8, 0, 2, &size )
+		|| !G_CoopArgInt( 9, MAT_METAL, NUM_MATERIALS - 1, &chunkType ) ) {	// MAT_NONE still explodes (only CG_Chunks skips it)
+		G_CoopFxRefused( "a value out of range" );
+		return;
+	}
+	CG_MiscModelExplosion( mins, maxs, size, (material_t)chunkType );
+	G_CoopFxDrawn( chunkType );
+}
+
+static void G_CoopCmd_FxGlass( void ) {
+	vec3_t verts[4], normal, dmgPt, dmgDir;
+	int bmodel;
+	float dmgRadius;
+	if ( gi.argc() != 10 ) {
+		G_CoopFxRefused( "argument count" );
+		return;
+	}
+	if ( !G_CoopArgInt( 2, 1, cgs.numInlineModels - 1, &bmodel ) || !cgs.inlineDrawModel[bmodel]
+		|| !G_CoopArgVec( 3, COOP_FX_WORLD, dmgPt ) || !G_CoopArgVec( 6, COOP_FX_WORLD, dmgDir )
+		|| !G_CoopArgFloat( 9, 0, 4096, &dmgRadius ) ) {
+		G_CoopFxRefused( "a value out of range" );
+		return;
+	}
+	cgi_R_GetBModelVerts( cgs.inlineDrawModel[bmodel], verts, normal );	// as funcGlassDie: our copy of the same brush
+	CG_DoGlass( verts, normal, dmgPt, dmgDir, dmgRadius );
+	G_CoopFxDrawn( MAT_GLASS );
 }
 
 // ---------------------------------------------------------------- keys: the team's (design 19)
@@ -903,6 +981,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "sgive",	G_CoopCmd_StationGive },
 	{ "fxchunks",	G_CoopCmd_FxChunks },
 	{ "fxexplode",	G_CoopCmd_FxExplode },
+	{ "fxglass",	G_CoopCmd_FxGlass },
 	{ "keygive",	G_CoopCmd_Key },
 	{ "keytake",	G_CoopCmd_Key },
 	{ "keyset",	G_CoopCmd_Key },
@@ -1009,6 +1088,21 @@ static qboolean G_CoopUsing( const gentity_t *ent, const gentity_t *player ) {
 	return (qboolean)( player->client->ps.viewEntity == ent->s.number );
 }
 
+// A gun keeps its user's previous weapon in s.weapon while used (emplaced_gun_use) and gets itself back on the way
+// out (ExitEmplacedWeapon). That field travels in the user's snapshots, and the user lets go in the same frame it
+// leaves the gun, so the other machine keeps the user's weapon there: the next user would sit down holding a
+// blaster and leave without one. Nobody sits in a gun that changes hands: it holds itself, and the rest
+// ExitEmplacedWeapon undoes (only on the user's machine) goes too, or the empty gun stays the NPCs' target.
+static void G_CoopFreeGun( gentity_t *ent ) {
+	if ( !Q_stricmp( ent->classname, "emplaced_gun" ) ) {
+		ent->s.weapon = WP_EMPLACED_GUN;
+		ent->s.loopSound = 0;
+		ent->svFlags &= ~SVF_NONNPC_ENEMY;
+		ent->noDamageTeam = TEAM_FREE;
+	}
+	ent->activator = NULL;
+}
+
 // GEntity_UseFunc on the host: qtrue = coop took care of this use
 qboolean G_CoopClaimUse( gentity_t *self, gentity_t *activator ) {
 	if ( g_coopMode != COOP_MODE_HOST || !G_CoopClaimable( self ) || !activator ) {
@@ -1016,7 +1110,9 @@ qboolean G_CoopClaimUse( gentity_t *self, gentity_t *activator ) {
 	}
 	const int n = self->s.number;
 	if ( activator->s.number == 1 ) {		// the guest wants it
-		if ( G_CoopUsing( self, &g_entities[0] ) || !G_CoopOwnsEnt( self ) ) {
+		// an NPC in the gun is its activator too (emplaced_gun_use); our player is one of those
+		const qboolean occupied = (qboolean)( !Q_stricmp( self->classname, "emplaced_gun" ) && self->activator );
+		if ( occupied || G_CoopUsing( self, &g_entities[0] ) || !G_CoopOwnsEnt( self ) ) {
 			G_CoopSend( "busy" );
 			return qtrue;
 		}
@@ -1042,6 +1138,7 @@ static void G_CoopCmd_Claimed( void ) {		// guest
 	g_coopClaimed[n] = 1;
 	ent->count = atoi( gi.argv( 3 ) );
 	ent->health = atoi( gi.argv( 4 ) );
+	G_CoopFreeGun( ent );	// the host's snapshot of the gun after its own player left may not be here yet
 	GEntity_UseFunc( ent, &g_entities[0], &g_entities[0] );
 	gi.Printf( "COOP: using %s (%d)\n", ent->classname, n );
 }
@@ -1060,7 +1157,7 @@ static void G_CoopCmd_Release( void ) {		// host
 	G_CoopSetOwner( ent, COOP_MODE_HOST );
 	ent->count = atoi( gi.argv( 3 ) );
 	ent->health = atoi( gi.argv( 4 ) );
-	ent->activator = NULL;
+	G_CoopFreeGun( ent );
 }
 
 // guest: let go of what we no longer use; host: everything comes back when the guest leaves
@@ -1076,7 +1173,7 @@ void G_CoopClaimFrame( void ) {
 			if ( !partner && hadPartner ) {
 				g_coopClaimed[n] = 0;
 				G_CoopSetOwner( ent, COOP_MODE_HOST );
-				ent->activator = NULL;
+				G_CoopFreeGun( ent );
 			}
 			continue;
 		}
@@ -1089,8 +1186,21 @@ void G_CoopClaimFrame( void ) {
 	hadPartner = partner;
 }
 
-// the host keeps a claimed entity the guest's snapshots stop carrying (G_Coop_FreeEntity)
-qboolean G_CoopClaimKeep( gentity_t *ent ) {
+// a loaded save: the claims are gone (G_CoopClaimInit), a gun the guest sat in is the host's and empty again
+void G_CoopClaimLoaded( void ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	for ( int n = MAX_CLIENTS; n < globals.num_entities; n++ ) {
+		gentity_t *ent = &g_entities[n];
+		if ( ent->inuse && G_CoopClaimable( ent ) && !ent->activator ) {
+			G_CoopFreeGun( ent );
+		}
+	}
+}
+
+// the host keeps a claimed entity the guest's snapshots stop carrying (G_Coop_FreeEntity), and saves it
+qboolean G_CoopClaimKeep( const gentity_t *ent ) {
 	const int n = ent->s.number;
 	if ( g_coopMode != COOP_MODE_HOST || n < MAX_CLIENTS || !G_CoopClaimable( ent ) ) {
 		return qfalse;

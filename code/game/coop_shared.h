@@ -2,6 +2,7 @@
 // Types shared by the engine (code/coop) and the JK2 game DLL for coop replication. Both are always
 // built together. Include after q_shared.h (entityState_t, playerState_t).
 #include <type_traits>
+#include <cstddef>
 
 typedef enum {
 	COOP_OWNER_NONE		= -1,	// free slot
@@ -33,10 +34,19 @@ typedef struct coopEntExtra_s {
 	// (cg_ents.cpp CG_EntityEffects, cg_event.cpp), numbered in its own registration order: their names
 	char	loopSound[MAX_QPATH];
 	char	eventSound[MAX_QPATH];
+	// missiles, their explosions and temp entities: cgame's events and missile drawing read these game-only
+	// fields (cg_event.cpp EV_MISSILE_HIT/MISS normal pos1 and alt_fire, EV_PLAY_EFFECT axis pos3/pos4)
+	int		fx;						// 1: the four below are set
+	int		altFire;
+	float	fxPos1[3], fxPos3[3], fxPos4[3];
+	float	beamEnd[3];				// laser trip mines: where the beam ends (game-only pos4, laserTrapThink; CG_General draws it)
 } coopEntExtra_t;
 
 static_assert( std::is_trivially_copyable<coopEntExtra_t>::value, "coopEntExtra_t is replicated raw" );
 static_assert( sizeof( coopEntExtra_t ) % 4 == 0, "the delta codec works on 32-bit words" );
+// the layout is the wire format between a Mac and a Windows build: change these two with the struct, on purpose
+static_assert( sizeof( coopEntExtra_t ) == 360, "coopEntExtra_t changed size: the other platform's build must change with it" );
+static_assert( offsetof( coopEntExtra_t, beamEnd ) == 348, "coopEntExtra_t's layout changed: the other platform's build must change with it" );
 static_assert( std::is_trivially_copyable<entityState_t>::value, "coop replicates entityState_t raw" );
 static_assert( sizeof( entityState_t ) % 4 == 0, "the delta codec works on 32-bit words" );
 // playerState_t is copied raw too, except saberModel: a pointer into the sender's memory (plan-M3 R1)
