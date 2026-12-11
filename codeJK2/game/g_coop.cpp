@@ -205,6 +205,10 @@ void G_CoopEntInfo_f( void ) {
 	gi.Printf( "COOP: entinfo %d owner %d class %s npc \"%s\" linked %d portal %d health %d origin %.0f %.0f %.0f hidden %d takedamage %d\n",
 		num, G_Coop_EntityOwner( num ), ex.inuse ? ex.classname : "(free)", ex.npcType, ex.linked, ex.areaPortalOpen, ex.health,
 		ent->currentOrigin[0], ent->currentOrigin[1], ent->currentOrigin[2], G_CoopItemHidden( num ), ent->takedamage ? 1 : 0 );
+	if ( ent->inuse && ( ent->s.weapon == WP_TRIP_MINE || ent->s.weapon == WP_DET_PACK ) && !ent->client ) {
+		gi.Printf( "COOP: entinfo %d placed %s, ghoul2 %d, beam end %.1f %.1f %.1f\n", num, ent->s.weapon == WP_TRIP_MINE ? "trip mine" : "det pack",
+			ent->ghoul2.IsValid() ? 1 : 0, ent->pos4[0], ent->pos4[1], ent->pos4[2] );
+	}
 }
 
 #define COOP_MAX_PORTAL_STEPS	8
