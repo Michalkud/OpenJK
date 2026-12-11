@@ -7827,6 +7827,11 @@ static void Q3_Kill( int entID, const char *name )
 		return;
 	}
 
+	if ( G_CoopStandInSparedKill( victim ) )
+	{//coop: player 2 plays this companion (design 12)
+		return;
+	}
+
 	/*
 	if ( victim == ent )
 	{
