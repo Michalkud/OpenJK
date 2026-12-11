@@ -617,15 +617,18 @@ void G_CoopRunPuppet( gentity_t *ent ) {
 		return;
 	}
 	if ( g_coopMode == COOP_MODE_HOST ) {
-		if ( !ent->lightLevel ) {
-			// only cgame sets it, while it draws the puppet (not before, in a video, while hidden): 0 is
-			// "too dark" to the AI's stealth check. The same value as CG_GetPlayerLightLevel
-			vec3_t ambient = { 0 }, directed, lightDir;
-			cgi_R_GetLighting( ent->currentOrigin, ambient, directed, lightDir );
-			ent->lightLevel = directed[0] > directed[1] ? directed[0] : directed[1];
-			if ( directed[2] > ent->lightLevel ) {
-				ent->lightLevel = directed[2];
-			}
+		// only cgame sets it, while it draws the puppet: not before, in a video, while hidden, nor while our player
+		// is somewhere else (out of our PVS). It kept the value of wherever we last saw the partner, and the AI's
+		// stealth check (NPC_CheckEnemyStealth: "too dark") ignored the partner lit up next to it. So every frame,
+		// the same value as CG_GetPlayerLightLevel; cgame sets the same when it draws the puppet.
+		vec3_t ambient = { 0 }, directed, lightDir;
+		cgi_R_GetLighting( ent->currentOrigin, ambient, directed, lightDir );
+		ent->lightLevel = directed[0] > directed[1] ? directed[0] : directed[1];
+		if ( directed[2] > ent->lightLevel ) {
+			ent->lightLevel = directed[2];
+		}
+		if ( ent->client->ps.weapon == WP_SABER && ent->client->ps.saberLength > 0 && ent->client->ps.saberLengthMax > 0 ) {
+			ent->lightLevel += ( ent->client->ps.saberLength / ent->client->ps.saberLengthMax ) * 200;
 		}
 		G_TouchTriggers( ent );
 		return;
