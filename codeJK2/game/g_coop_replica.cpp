@@ -276,6 +276,12 @@ static gentity_t *G_CoopSpawnReplica( int num, const coopEntExtra_t *ex ) {
 	}
 	ent->classname = G_NewString( ex->classname );
 	if ( !ex->hasClient ) {
+		if ( !Q_stricmp( ex->classname, "func_usable" ) ) {
+			// a panel the host switched off (hidden: freed here) and on again: without its use function TryUse
+			// finds nothing to press (ValidUseTarget) and the press never reaches the host (G_CoopForwardUse).
+			// kejim_base's poot1, which the mouse droid presses to open mouse_door for 6 s, comes back like that.
+			ent->e_UseFunc = useF_func_usable_use;
+		}
 		return ent;
 	}
 	// an NPC: built like NPC_Spawn_Go does (NPC_spawn.cpp:1191-1266), without spawner, AI or scripts
