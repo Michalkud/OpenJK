@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "../../code/ghoul2/G2.h"
 #include "FxScheduler.h"
 #include "../game/wp_saber.h"
+#include "../../code/coop/coop_puppet.h"
 
 extern void CG_AddSaberBlade( centity_t *cent, centity_t *scent, refEntity_t *saber, int renderfx, int modelIndex, vec3_t origin, vec3_t angles);
 extern void CG_CheckSaberInWater( centity_t *cent, centity_t *scent, int modelIndex, vec3_t origin, vec3_t angles );
@@ -1487,6 +1488,90 @@ void CG_AdjustPositionForMover( const vec3_t in, int moverNum, int atTime, vec3_
 }
 /*
 ===============
+CG_CoopPuppetClip
+
+coop: the partner's body moved on past its newest state stops at walls and floors: when the partner stops at
+a wall or lands, the body would be in it until the next state comes. Up and down first (a fall, a jump), then
+across a step higher (stairs: the step does not stop it).
+===============
+*/
+static void CG_CoopPuppetClip( const float from[3], float to[3] )
+{
+	const gentity_t *puppet = &g_entities[1];
+	trace_t	tr;
+	vec3_t	start, end, mins, maxs;
+	const int mask = CONTENTS_SOLID|CONTENTS_PLAYERCLIP;	// not bodies: the partner may stand in ours (g_coop_act.cpp)
+
+	VectorCopy( puppet->mins, mins );
+	VectorCopy( puppet->maxs, maxs );
+	VectorCopy( from, start );
+	VectorSet( end, from[0], from[1], to[2] );
+	CG_Trace( &tr, start, mins, maxs, end, 1, mask );
+	const float z = tr.allsolid ? from[2] : tr.endpos[2];
+
+	VectorSet( start, from[0], from[1], z + STEPSIZE );
+	VectorSet( end, to[0], to[1], z + STEPSIZE );
+	CG_Trace( &tr, start, mins, maxs, end, 1, mask );
+	if ( tr.allsolid )
+	{//a low ceiling: no step
+		start[2] = end[2] = z;
+		CG_Trace( &tr, start, mins, maxs, end, 1, mask );
+	}
+	if ( tr.allsolid )
+	{
+		VectorSet( to, from[0], from[1], z );
+		return;
+	}
+	VectorSet( to, tr.endpos[0], tr.endpos[1], z );
+}
+
+/*
+===============
+CG_CoopPuppetLerp
+
+coop: entity 1 is the partner's player. Its state comes in the partner's snapshots (g_coop_replica.cpp), and the
+lerp below between two snapshots of our own server drew it ~115 ms behind the partner, while its animations show
+after ~35 ms: the body and its animations were out of step, and it moved by 0, 33 or 66 ms a frame. So it is
+drawn from the newest state, moved on with its velocity, a new state blended in (code/coop/coop_puppet.h).
+Drawing only: the game's entity stays where the partner's newest state put it.
+===============
+*/
+extern const coopPuppetState_t *G_CoopPuppetDrawState( int *seq, int *life );
+
+static qboolean CG_CoopPuppetLerp( centity_t *cent )
+{
+	static coopPuppetDraw_t	draw;
+	static int				lastSeq = -1, lastLife = -1, lastCgTime = -1, now;
+	int						seq, life;
+
+	const coopPuppetState_t *s = G_CoopPuppetDrawState( &seq, &life );
+	if ( !s || cent->gent != &g_entities[1] || !cent->gent->client )
+	{
+		return qfalse;
+	}
+	if ( cg.time != lastCgTime )
+	{//one time a frame: effects bolted to the partner draw it again (FxScheduler), and a paused game stands still
+		lastCgTime = cg.time;
+		now = cgi_Milliseconds();
+	}
+	if ( life != lastLife )
+	{
+		CoopPuppet_Reset( &draw );
+		lastLife = life;
+		lastSeq = -1;
+	}
+	draw.clip = CG_CoopPuppetClip;
+	if ( seq != lastSeq )
+	{
+		CoopPuppet_Take( &draw, s, now );
+		lastSeq = seq;
+	}
+	CoopPuppet_Draw( &draw, now, cent->lerpOrigin, cent->lerpAngles );
+	return qtrue;
+}
+
+/*
+===============
 CG_CalcEntityLerpPositions
 
 ===============
@@ -1506,6 +1591,11 @@ Ghoul2 Insert Start
 /*
 Ghoul2 Insert End
 */
+		return;
+	}
+
+	if ( cent->currentState.number == 1 && g_coopMode != COOP_MODE_SOLO && CG_CoopPuppetLerp( cent ) )
+	{//coop: the partner's player, from its newest state (single player and NPCs: as before)
 		return;
 	}
 

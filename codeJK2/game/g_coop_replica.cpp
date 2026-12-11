@@ -4,6 +4,7 @@
 #include "g_functions.h"
 #include "g_coop.h"
 #include "../../code/coop/coop_mover.h"
+#include "../../code/coop/coop_puppet.h"
 
 #define COOP_USE_HOLD_MS	300		// a tap of use is reported this long (G_Coop_GetEntityExtra)
 
@@ -190,6 +191,40 @@ static void G_CoopPuppetSaber( gentity_t *ent, const coopEntExtra_t *ex ) {
 	gi.linkentity( saber );
 }
 
+// cgame draws the puppet from the newest state the partner sent (code/coop/coop_puppet.h), not from the lerp
+// between two snapshots of our own server, which put the body ~115 ms behind the partner and its animations
+static coopPuppetState_t	g_coopPuppetDraw;
+static int					g_coopPuppetDrawSeq;		// a new state
+static int					g_coopPuppetDrawLife;		// a new puppet: nothing to blend from
+static qboolean				g_coopPuppetDrawValid;
+
+static void G_CoopPuppetStoreDraw( const gentity_t *ent, qboolean fresh ) {
+	const playerState_t *ps = &ent->client->ps;
+	coopPuppetState_t *s = &g_coopPuppetDraw;
+	if ( fresh || !g_coopPuppetDrawValid ) {
+		g_coopPuppetDrawLife++;
+	}
+	VectorCopy( ps->origin, s->origin );
+	VectorCopy( ps->velocity, s->velocity );
+	VectorCopy( ps->viewangles, s->angles );	// a player is drawn with its view angles (as our own: cg_ents.cpp)
+	// on a lift the lift carries the partner (its velocity does not have the lift's), and the lift moves here
+	// too: extrapolating would only fight it. Dead or frozen, the velocity means nothing.
+	const int ground = ps->groundEntityNum;
+	s->noExtrap = ( ground >= 0 && ground < ENTITYNUM_WORLD && g_entities[ground].inuse && g_entities[ground].s.eType == ET_MOVER )
+		|| ps->pm_type != PM_NORMAL || ent->health <= 0;
+	s->gravity = ground == ENTITYNUM_NONE ? (float)ps->gravity : 0.0f;
+	s->teleportBit = ( ent->s.eFlags & EF_TELEPORT_BIT ) ? 1 : 0;
+	s->time = gi.Milliseconds();
+	g_coopPuppetDrawSeq++;
+	g_coopPuppetDrawValid = qtrue;
+}
+
+const coopPuppetState_t *G_CoopPuppetDrawState( int *seq, int *life ) {
+	*seq = g_coopPuppetDrawSeq;
+	*life = g_coopPuppetDrawLife;
+	return ( g_coopMode != COOP_MODE_SOLO && g_coopPuppetDrawValid && g_entities[1].inuse && g_entities[1].client ) ? &g_coopPuppetDraw : NULL;
+}
+
 static void G_CoopFreePuppetSaber( gentity_t *ent ) {
 	if ( !ent->client ) {
 		return;
@@ -236,20 +271,34 @@ static gentity_t *G_CoopSpawnReplica( int num, const coopEntExtra_t *ex ) {
 	return ent;
 }
 
-// Ghoul2 animations are set by the game (PM_SetAnimFinal), not by copying numbers: restart what changed
-static void G_CoopReplicaAnims( gentity_t *ent, int oldLegs, int oldTorso ) {
+// what a replica's animations were in the snapshot before this one (G_CoopReplicaAnims)
+typedef struct {
+	int		legs, torso;			// -1: no animation yet, set it
+	int		legsTimer, torsoTimer;
+	int		commandTime;			// the owner's clock then
+} coopOldAnims_t;
+
+// Ghoul2 animations are set by the game (PM_SetAnimFinal), not by copying numbers: restart what changed.
+// The same animation again (a second swing just like the first, a shot after a shot) has the same number: only
+// its timer, which went up on the owner's machine, tells. Then it is played again from its start here too.
+static void G_CoopReplicaAnims( gentity_t *ent, const coopOldAnims_t *old ) {
 	playerState_t *ps = &ent->client->ps;
 	const int legs = ps->legsAnim, torso = ps->torsoAnim;
 	const int legsTimer = ps->legsAnimTimer, torsoTimer = ps->torsoAnimTimer;
-	if ( legs != oldLegs ) {
-		ps->legsAnim = oldLegs;
+	const int elapsed = old->legs >= 0 ? ps->commandTime - old->commandTime : -1;
+	if ( legs != old->legs ) {
+		ps->legsAnim = old->legs;
 		ps->legsAnimTimer = 0;
 		NPC_SetAnim( ent, SETANIM_LEGS, legs, SETANIM_FLAG_OVERRIDE );
+	} else if ( CoopAnim_Restarted( old->legs, legs, old->legsTimer, legsTimer, elapsed ) ) {
+		NPC_SetAnim( ent, SETANIM_LEGS, legs, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_RESTART );
 	}
-	if ( torso != oldTorso ) {
-		ps->torsoAnim = oldTorso;
+	if ( torso != old->torso ) {
+		ps->torsoAnim = old->torso;
 		ps->torsoAnimTimer = 0;
 		NPC_SetAnim( ent, SETANIM_TORSO, torso, SETANIM_FLAG_OVERRIDE );
+	} else if ( CoopAnim_Restarted( old->torso, torso, old->torsoTimer, torsoTimer, elapsed ) ) {
+		NPC_SetAnim( ent, SETANIM_TORSO, torso, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_RESTART );
 	}
 	ps->legsAnim = legs;		// the host's values win over what NPC_SetAnim computed
 	ps->torsoAnim = torso;
@@ -368,8 +417,15 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		fresh = qtrue;
 	}
 	const int oldWeapon = ( ent->client && !fresh ) ? ent->client->ps.weapon : WP_NONE;
-	const int oldLegs = ( ent->client && !fresh ) ? ent->client->ps.legsAnim : -1;		// -1: no animation yet, set it
-	const int oldTorso = ( ent->client && !fresh ) ? ent->client->ps.torsoAnim : -1;
+	coopOldAnims_t oldAnims = { -1, -1, 0, 0, 0 };
+	if ( ent->client && !fresh ) {
+		const playerState_t *was = &ent->client->ps;
+		oldAnims.legs = was->legsAnim;
+		oldAnims.torso = was->torsoAnim;
+		oldAnims.legsTimer = was->legsAnimTimer;
+		oldAnims.torsoTimer = was->torsoAnimTimer;
+		oldAnims.commandTime = was->commandTime;
+	}
 	const trajectory_t localPos = ent->s.pos, localApos = ent->s.apos;
 	const int localBlocked = ( ent->s.eFlags & EF_BLOCKED_MOVER ) ? 1 : 0;
 	ent->s = *es;
@@ -478,11 +534,14 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		G_CoopSetPortalCount( ent, ex->areaPortalOpen );	// after linking: the engine needs the entity's areas
 	}
 	if ( ent->client ) {
-		G_CoopReplicaAnims( ent, oldLegs, oldTorso );
+		G_CoopReplicaAnims( ent, &oldAnims );
 		G_CoopReplicaWeaponModel( ent, oldWeapon );
 	}
 	if ( entNum == 1 ) {
 		G_CoopPuppetSaber( ent, ex );
+		if ( ent->client && ps ) {
+			G_CoopPuppetStoreDraw( ent, fresh );
+		}
 	}
 	if ( tookOver ) {
 		G_CoopNpcRepair();	// the host's entity holds the slot now: new goals go elsewhere
@@ -497,6 +556,7 @@ void G_Coop_FreeEntity( int entNum ) {
 	if ( ent->inuse && !G_CoopOwnsEnt( ent ) ) {
 		if ( entNum == 1 ) {
 			gi.Printf( "COOP: partner puppet removed\n" );
+			g_coopPuppetDrawValid = qfalse;
 			G_CoopFreePuppetSaber( ent );
 		} else if ( G_CoopNpcKeep( ent ) || G_CoopClaimKeep( ent ) ) {
 			return;
