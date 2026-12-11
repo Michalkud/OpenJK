@@ -1002,6 +1002,17 @@ static qboolean G_CoopUsing( const gentity_t *ent, const gentity_t *player ) {
 	return (qboolean)( player->client->ps.viewEntity == ent->s.number );
 }
 
+// A gun keeps its user's previous weapon in s.weapon while used (emplaced_gun_use) and gets itself back on the way
+// out (ExitEmplacedWeapon). That field travels in the user's snapshots, and the user lets go in the same frame it
+// leaves the gun, so the other machine keeps the user's weapon there: the next user would sit down holding a
+// blaster and leave without one. Nobody sits in a gun that changes hands: it holds itself.
+static void G_CoopFreeGun( gentity_t *ent ) {
+	if ( !Q_stricmp( ent->classname, "emplaced_gun" ) ) {
+		ent->s.weapon = WP_EMPLACED_GUN;
+	}
+	ent->activator = NULL;
+}
+
 // GEntity_UseFunc on the host: qtrue = coop took care of this use
 qboolean G_CoopClaimUse( gentity_t *self, gentity_t *activator ) {
 	if ( g_coopMode != COOP_MODE_HOST || !G_CoopClaimable( self ) || !activator ) {
@@ -1035,6 +1046,7 @@ static void G_CoopCmd_Claimed( void ) {		// guest
 	g_coopClaimed[n] = 1;
 	ent->count = atoi( gi.argv( 3 ) );
 	ent->health = atoi( gi.argv( 4 ) );
+	G_CoopFreeGun( ent );	// the host's snapshot of the gun after its own player left may not be here yet
 	GEntity_UseFunc( ent, &g_entities[0], &g_entities[0] );
 	gi.Printf( "COOP: using %s (%d)\n", ent->classname, n );
 }
@@ -1053,7 +1065,7 @@ static void G_CoopCmd_Release( void ) {		// host
 	G_CoopSetOwner( ent, COOP_MODE_HOST );
 	ent->count = atoi( gi.argv( 3 ) );
 	ent->health = atoi( gi.argv( 4 ) );
-	ent->activator = NULL;
+	G_CoopFreeGun( ent );
 }
 
 // guest: let go of what we no longer use; host: everything comes back when the guest leaves
@@ -1069,7 +1081,7 @@ void G_CoopClaimFrame( void ) {
 			if ( !partner && hadPartner ) {
 				g_coopClaimed[n] = 0;
 				G_CoopSetOwner( ent, COOP_MODE_HOST );
-				ent->activator = NULL;
+				G_CoopFreeGun( ent );
 			}
 			continue;
 		}
