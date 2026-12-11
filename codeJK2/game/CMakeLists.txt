@@ -98,6 +98,7 @@ set(JK2SPGameGameFiles
 	"${SPDir}/coop/coop_puppet.cpp"
 	"${SPDir}/coop/coop_path.cpp"
 	"${JK2SPDir}/game/g_coop_path.cpp"
+	"${SPDir}/coop/coop_deathcam.cpp"
 	"${SPDir}/coop/coop_revive.cpp"
 	"${SPDir}/coop/coop_script.cpp"
 	"${SPDir}/coop/coop_skip.cpp"
