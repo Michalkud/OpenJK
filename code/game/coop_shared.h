@@ -33,6 +33,7 @@ typedef struct coopEntExtra_s {
 	// (cg_ents.cpp CG_EntityEffects, cg_event.cpp), numbered in its own registration order: their names
 	char	loopSound[MAX_QPATH];
 	char	eventSound[MAX_QPATH];
+	float	beamEnd[3];				// laser trip mines: where the beam ends (game-only pos4, laserTrapThink; CG_General draws it)
 } coopEntExtra_t;
 
 static_assert( std::is_trivially_copyable<coopEntExtra_t>::value, "coopEntExtra_t is replicated raw" );
