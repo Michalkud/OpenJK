@@ -1227,6 +1227,11 @@ void G_CheckEndLevelTimers( gentity_t *ent )
 	}
 }
 
+qboolean NAV_PathsPending( void )
+{//coop: the links are worked out a little after a first start (g_coop_path.cpp)
+	return (qboolean)( navCalcPathTime != 0 );
+}
+
 void NAV_CheckCalcPaths( void )
 {
 	if ( navCalcPathTime && navCalcPathTime < level.time )
@@ -1293,6 +1298,7 @@ void G_RunFrame( int levelTime ) {
 	G_CoopScriptFrame();
 	G_CoopSkipFrame();
 	G_CoopBotFrame();
+	G_CoopPathFrame();
 	G_CoopTrackFrame();
 	//ResetTeamCounters();
 

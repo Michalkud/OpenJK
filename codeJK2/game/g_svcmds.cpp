@@ -579,6 +579,8 @@ static svcmd_t svcmds[] = {
 	{ "coop_npcs",					G_CoopNpcs_f,								CMD_NONE },
 	{ "coop_npcgive",				G_CoopNpcGive_f,							CMD_NONE },
 	{ "coop_skiplevel",				G_CoopSkipLevel_f,							CMD_NONE },
+	{ "coop_findpartner",			G_CoopFindPartner_f,						CMD_NONE },
+	{ "coop_topartner",				G_CoopToPartner_f,							CMD_NONE },
 	{ "coop_gtest",					G_CoopGTest_f,								CMD_NONE },
 	{ "entitylist",					Svcmd_EntityList_f,							CMD_NONE },
 	{ "game_memory",				Svcmd_GameMem_f,							CMD_NONE },

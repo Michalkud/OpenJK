@@ -244,22 +244,37 @@ static void Coop_Type_f( void ) {
 	}
 }
 
+// a co-op key on a key nothing else uses, unless the command already has a key (the player's own choice). Our
+// binds are in the player's config from then on: default.cfg would not do, a saved config starts with unbindall.
+static void Coop_BindDefault( const char *key, const char *command ) {
+	for ( int i = 0; i < MAX_KEYS; i++ ) {
+		const char *b = Key_GetBinding( i );
+		if ( b && !Q_stricmp( b, command ) ) {
+			return;
+		}
+	}
+	char name[32];
+	Q_strncpyz( name, key, sizeof( name ) );
+	const int k = Key_StringToKeynum( name );		// as the bind command reads it
+	if ( k < 0 ) {
+		return;
+	}
+	const char *b = Key_GetBinding( k );
+	if ( !b || !b[0] ) {
+		Key_SetBinding( k, command );
+		Com_Printf( "COOP: bound %s to %s\n", key, command );
+	}
+}
+
 static void Coop_BindReportKey( void ) {
 	static qboolean done;
 	if ( done || cls.state != CA_ACTIVE ) {
 		return;
 	}
 	done = qtrue;
-	for ( int i = 0; i < MAX_KEYS; i++ ) {
-		const char *b = Key_GetBinding( i );
-		if ( b && !Q_stricmp( b, "coop_report" ) ) {
-			return;
-		}
-	}
-	const char *b = Key_GetBinding( A_F8 );
-	if ( !b || !b[0] ) {
-		Key_SetBinding( A_F8, "coop_report" );
-	}
+	Coop_BindDefault( "F8", "coop_report" );
+	Coop_BindDefault( "h", "coop_findpartner" );		// free in JK2's default.cfg (as are i j k n o t u y)
+	Coop_BindDefault( "j", "coop_topartner" );
 }
 
 void Coop_ReportFrame( void ) {		// every frame, linked or not
