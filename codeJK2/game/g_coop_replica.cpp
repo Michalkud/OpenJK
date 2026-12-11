@@ -548,13 +548,14 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	}
 	if ( !ent->client && es->weapon == WP_TRIP_MINE ) {
 		// a laser trip mine: cgame draws its beam to the game-only pos4, which only the owner's laserTrapThink
-		// traces (here it stayed 0 0 0: the beam went to the world's origin, through walls). And a placed mine
-		// is a Ghoul2 model (CreateLaserTrap), else CG_General draws neither mine nor beam.
+		// traces (here it stayed 0 0 0: the beam went to the world's origin, through walls)
 		VectorCopy( ex->beamEnd, ent->pos4 );
-		if ( !ent->ghoul2.IsValid() ) {
-			gi.G2API_InitGhoul2Model( ent->ghoul2, weaponData[WP_TRIP_MINE].missileMdl,
-				G_ModelIndex( weaponData[WP_TRIP_MINE].missileMdl ), NULL_HANDLE, NULL_HANDLE, 0, 0 );
-		}
+	}
+	if ( !ent->client && ( es->weapon == WP_TRIP_MINE || es->weapon == WP_DET_PACK ) && !ent->ghoul2.IsValid() ) {
+		// a placed trip mine or det pack is only a Ghoul2 model (CreateLaserTrap, WP_DropDetPack: no modelindex),
+		// else CG_General draws nothing of it here
+		gi.G2API_InitGhoul2Model( ent->ghoul2, weaponData[es->weapon].missileMdl,
+			G_ModelIndex( weaponData[es->weapon].missileMdl ), NULL_HANDLE, NULL_HANDLE, 0, 0 );
 	}
 	if ( ex->linked ) {
 		gi.linkentity( ent );
