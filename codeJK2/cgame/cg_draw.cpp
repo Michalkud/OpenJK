@@ -2412,6 +2412,11 @@ static void CG_Draw2D( void )
 
 		CG_DrawPickupItem();
 	}
+	else
+	{//coop: the respawn countdown, following the partner (cg_view.cpp)
+		extern void CG_DrawCoopDeathCam( void );
+		CG_DrawCoopDeathCam();
+	}
 	CG_SaberClashFlare();
 
 	float y = 0;

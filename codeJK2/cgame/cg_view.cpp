@@ -1562,6 +1562,165 @@ void CG_SaberClashFlare( void )
 
 /*
 ===============
+CG_CoopDeathCamFrame / CG_CoopDeathCamView
+
+coop: our player lies dead and the partner lives: after the SP death view for a moment, our view follows the
+partner from behind and above (code/coop/coop_deathcam.h) until the respawn puts us next to it. Local only: the
+partner's body (entity 1) is drawn here anyway, and the server already adds what the partner sees to our
+snapshots (sv_snapshot.cpp, Coop_PeerViewOrigin). The view only moves: our corpse, the entities, the playerState
+stay as they are. A cutscene's camera wins (CG_DrawActiveFrame does not ask us then).
+===============
+*/
+#include "../../code/coop/coop_deathcam.h"
+
+extern int		g_coopMode;
+extern qboolean	G_CoopPartnerAlive( void );
+extern int		G_CoopRespawnLeftMs( void );
+extern qboolean	CG_CoopPuppetDrawnPos( vec3_t origin, vec3_t angles );
+
+static struct {
+	coopDeathCamMode_t	mode;
+	int					deadSince;		// cg.time our player was first seen dead, 0 alive
+	qboolean			have;			// eye/angles are last frame's follow camera (else the next one snaps)
+	vec3_t				eye;			// the smoothed camera before the wall clip
+	vec3_t				angles;
+	int					nextLog;
+} cg_coopCam;
+
+// registered once (see CG_CoopPartnerArrow): cg_coopDeathCam 0 turns it off, cg_coopDeathCamLog 1 logs the camera
+static cvar_t *CG_CoopDeathCamCvar( qboolean log )
+{
+	static cvar_t *on, *logCvar;
+	if ( !on )
+	{
+		on = gi.cvar( "cg_coopDeathCam", "1", CVAR_ARCHIVE );
+		logCvar = gi.cvar( "cg_coopDeathCamLog", "0", 0 );
+	}
+	return log ? logCvar : on;
+}
+
+coopDeathCamMode_t CG_CoopDeathCamMode( void )
+{
+	return cg_coopCam.mode;
+}
+
+// the partner can be followed: alive, in the world, in our snapshot (so its body is drawn)
+static qboolean CG_CoopDeathCamPartner( void )
+{
+	const gentity_t *partner = &g_entities[1];
+	return (qboolean)( G_CoopPartnerAlive() && partner->inuse && partner->client && cg_entities[1].currentValid );
+}
+
+// every frame, before the view: the mode (logged when it changes)
+static void CG_CoopDeathCamFrame( void )
+{
+	const qboolean coop = (qboolean)( g_coopMode != 0 );		// COOP_MODE_SOLO
+	const qboolean dead = (qboolean)( cg.predicted_player_state.stats[STAT_HEALTH] <= 0 );
+	if ( !coop || !dead )
+	{
+		cg_coopCam.deadSince = 0;
+	}
+	else if ( !cg_coopCam.deadSince || cg_coopCam.deadSince > cg.time )
+	{
+		cg_coopCam.deadSince = cg.time ? cg.time : 1;	// a load moves time back: the hold starts over
+	}
+	const int deadMs = cg_coopCam.deadSince ? cg.time - cg_coopCam.deadSince : -1;
+	const qboolean otherView = (qboolean)( ( cg.snap->ps.viewEntity > 0 && cg.snap->ps.viewEntity < ENTITYNUM_WORLD )
+		|| cg.snap->ps.pm_type == PM_INTERMISSION );
+	const coopDeathCamMode_t mode = CoopDeathCam_Mode( coop, CG_CoopDeathCamCvar( qfalse )->integer, dead, deadMs,
+		coop && dead ? CG_CoopDeathCamPartner() : qfalse, in_camera, otherView );
+	if ( mode != cg_coopCam.mode )
+	{
+		const float *p = g_entities[1].inuse ? g_entities[1].currentOrigin : vec3_origin;
+		CG_Printf( "COOP: deathcam %s -> %s (dead %d ms, respawn in %d ms, partner %s at %.0f %.0f %.0f)\n",
+			CoopDeathCam_ModeName( cg_coopCam.mode ), CoopDeathCam_ModeName( mode ), deadMs, G_CoopRespawnLeftMs(),
+			G_CoopPartnerAlive() ? "alive" : "not alive", p[0], p[1], p[2] );
+		cg_coopCam.mode = mode;
+		cg_coopCam.nextLog = 0;
+	}
+	if ( mode != COOP_DEATHCAM_FOLLOW )
+	{
+		cg_coopCam.have = qfalse;	// back to following later: snap there, no slide from a stale place
+	}
+}
+
+// in CG_CalcViewValues, after the normal (death) view is built: the follow camera replaces it
+static void CG_CoopDeathCamView( void )
+{
+	if ( cg_coopCam.mode != COOP_DEATHCAM_FOLLOW )
+	{
+		return;
+	}
+	vec3_t org, ang;
+	if ( !CG_CoopPuppetDrawnPos( org, ang ) )
+	{//no drawn state yet: the game's entity
+		VectorCopy( g_entities[1].currentOrigin, org );
+		VectorCopy( g_entities[1].client->ps.viewangles, ang );
+	}
+	const qboolean snap = (qboolean)!cg_coopCam.have;
+	CoopDeathCam_SmoothAngles( cg_coopCam.angles, ang, cg.frametime, COOP_DEATHCAM_ANG_TAU_MS, snap );
+	vec3_t focus, ideal, viewAngles;
+	CoopDeathCam_Ideal( org, cg_coopCam.angles, focus, ideal, viewAngles );
+	CoopDeathCam_Smooth( cg_coopCam.eye, ideal, cg.frametime, COOP_DEATHCAM_POS_TAU_MS, snap );
+	cg_coopCam.have = qtrue;
+
+	// never inside geometry: from the partner's body up to the focus, then out to the camera, a small box
+	static vec3_t	mins = { -CAMERA_SIZE, -CAMERA_SIZE, -CAMERA_SIZE };
+	static vec3_t	maxs = { CAMERA_SIZE, CAMERA_SIZE, CAMERA_SIZE };
+	trace_t			tr;
+	vec3_t			start, view;
+	CG_Trace( &tr, org, mins, maxs, focus, 1, MASK_CAMERACLIP );
+	VectorCopy( ( tr.startsolid || tr.allsolid ) ? org : tr.endpos, start );
+	CG_Trace( &tr, start, mins, maxs, cg_coopCam.eye, 1, MASK_CAMERACLIP );
+	VectorCopy( tr.allsolid ? start : tr.endpos, view );
+	const qboolean clipped = (qboolean)( tr.fraction < 1.0f || tr.allsolid );
+
+	VectorCopy( view, cg.refdef.vieworg );
+	VectorCopy( viewAngles, cg.refdefViewAngles );
+
+	if ( CG_CoopDeathCamCvar( qtrue )->integer && cg.time >= cg_coopCam.nextLog )
+	{
+		cg_coopCam.nextLog = cg.time + 500;
+		CG_Printf( "COOP: deathcam follow cam %.0f %.0f %.0f ang %.0f %.0f partner drawn %.0f %.0f %.0f ang %.0f %.0f"
+			" dist %.0f clipped %d solid %d respawn in %d ms\n",
+			view[0], view[1], view[2], viewAngles[PITCH], viewAngles[YAW], org[0], org[1], org[2], ang[PITCH], ang[YAW],
+			Distance( view, org ), clipped, ( CG_PointContents( view, 1 ) & CONTENTS_SOLID ) ? 1 : 0,
+			G_CoopRespawnLeftMs() );
+	}
+}
+
+// CG_Draw2D while dead: a small line under the middle, the real time left to the respawn (G_CoopRespawnLeftMs)
+void CG_DrawCoopDeathCam( void )
+{
+	if ( !g_coopMode )
+	{
+		return;
+	}
+	coopDeathCamMode_t mode = cg_coopCam.mode;
+	if ( mode == COOP_DEATHCAM_OFF )
+	{
+		mode = COOP_DEATHCAM_DEATH;		// cg_coopDeathCam 0: the countdown still shows
+	}
+	const int leftMs = G_CoopRespawnLeftMs();
+	char buf[96];
+	const char *s = CoopDeathCam_Text( mode, leftMs < 0 ? -1 : ( leftMs + 999 ) / 1000, buf, sizeof( buf ) );
+	static char logged[96];
+	if ( CG_CoopDeathCamCvar( qtrue )->integer && strcmp( logged, s ) )
+	{
+		Q_strncpyz( logged, s, sizeof( logged ) );
+		CG_Printf( "COOP: deathcam hud \"%s\" (respawn in %d ms)\n", s, leftMs );
+	}
+	if ( !s[0] )
+	{
+		return;
+	}
+	const float scale = 0.8f;
+	const int w = cgi_R_Font_StrLenPixels( s, cgs.media.qhFontSmall, scale );
+	cgi_R_Font_DrawString( ( SCREEN_WIDTH - w ) / 2, SCREEN_HEIGHT - 72, s, colorTable[CT_LTGOLD1], cgs.media.qhFontSmall, -1, scale );
+}
+
+/*
+===============
 CG_CalcViewValues
 
 Sets cg.refdef view values
@@ -1707,6 +1866,12 @@ static qboolean CG_CalcViewValues( void ) {
 				playerCent->gent->client->renderInfo.headPoint[2] -= 8;
 			}
 		}
+	}
+
+	// coop: dead, the view may follow the partner instead
+	if ( !viewEntIsCam )
+	{
+		CG_CoopDeathCamView();
 	}
 
 	//VectorCopy( cg.refdef.vieworg, cgRefdefVieworg );
@@ -1909,6 +2074,8 @@ wasForceSpeed=isForceSpeed;
 		// zoomed characters should never do third person stuff??
 		cg.renderingThirdPerson = qfalse;
 	}
+
+	CG_CoopDeathCamFrame();		// coop: dead, following the partner? (the view below, a cutscene's camera wins)
 
 	if ( in_camera )
 	{

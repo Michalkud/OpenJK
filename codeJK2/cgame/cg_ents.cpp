@@ -1595,6 +1595,21 @@ static qboolean CG_CoopPuppetLerp( centity_t *cent )
 	return qtrue;
 }
 
+// coop: where this frame draws the partner's body and where it looks. The death camera (cg_view.cpp) runs before
+// the entities are added, so it asks for this frame's place itself (the draw is cached per frame: the same one).
+// qfalse when entity 1 is not in our snapshot (not drawn) or has no state to draw from.
+qboolean CG_CoopPuppetDrawnPos( vec3_t origin, vec3_t angles )
+{
+	centity_t *cent = &cg_entities[1];
+	if ( g_coopMode == COOP_MODE_SOLO || !cent->currentValid || !CG_CoopPuppetLerp( cent ) )
+	{
+		return qfalse;
+	}
+	VectorCopy( cent->lerpOrigin, origin );
+	VectorCopy( cent->lerpAngles, angles );
+	return qtrue;
+}
+
 /*
 ===============
 CG_CalcEntityLerpPositions

@@ -147,6 +147,7 @@ void		G_CoopLifeFrame( void );								// G_RunFrame
 void		G_CoopLifeCommand( const char *name );
 qboolean	G_CoopRespawnThink( gentity_t *ent );					// ClientThink, dead: qtrue = coop handles it
 qboolean	G_CoopPartnerAlive( void );							// our death waits for a respawn, not a reload
+int			G_CoopRespawnLeftMs( void );						// cgame: ms to our respawn, 0 due, -1 none coming
 qboolean	G_CoopHoldLevelChange( const char *mapname, const char *spawntarget, qboolean hub );	// G_ChangeMap, our player dead: qtrue = held for the respawn
 void		G_CoopNoteDeathObjectives( const gentity_t *ent );		// player_die, before it fails the pending objectives
 qboolean	G_CoopKeepsDeathWeapon( const gentity_t *self );		// TossClientItems: a dead coop player drops no weapon item

@@ -668,6 +668,26 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	}
 }
 
+// the delay runs from the death itself: a player that died before the partner came in has waited already
+static int G_CoopRespawnDueAt( void ) {
+	const int diedAt = ( g_coopDiedAt && g_coopDiedAt <= level.time && g_coopDiedAt < g_coopDeathTime ) ? g_coopDiedAt : g_coopDeathTime;
+	return diedAt + coop_respawnDelay->integer * 1000;
+}
+
+// cgame (the death camera's HUD line): ms until the respawn next to the partner; 0 when it is due (it may still
+// wait for a free spot next to the partner), -1 when none is coming (alive, both dead, single player)
+int G_CoopRespawnLeftMs( void ) {
+	if ( g_coopMode == COOP_MODE_SOLO || !g_coopDeathTime || !coop_respawnDelay || !G_CoopPartnerAlive() ) {
+		return -1;
+	}
+	const gentity_t *self = &g_entities[0];
+	if ( !self->client || ( self->health > 0 && self->client->ps.pm_type != PM_DEAD ) ) {
+		return -1;
+	}
+	const int left = G_CoopRespawnDueAt() - level.time;
+	return left > 0 ? left : 0;
+}
+
 // ClientThink, our player is dead: qtrue when coop takes care of it (no SP "press fire to reload")
 qboolean G_CoopRespawnThink( gentity_t *ent ) {
 	if ( ent->s.number != 0 || !G_CoopPartnerInWorld() ) {
@@ -712,15 +732,10 @@ qboolean G_CoopRespawnThink( gentity_t *ent ) {
 		return qtrue;
 	}
 	g_coopBothDeadTime = 0;
-	// the delay runs from the death itself: a player that died before the partner came in has waited already
-	const int diedAt = ( g_coopDiedAt && g_coopDiedAt <= level.time && g_coopDiedAt < g_coopDeathTime ) ? g_coopDiedAt : g_coopDeathTime;
-	const int delay = coop_respawnDelay->integer * 1000;
-	const int left = ( diedAt + delay - level.time + 999 ) / 1000;
+	const int left = ( G_CoopRespawnDueAt() - level.time + 999 ) / 1000;
 	if ( left > 0 ) {
-		if ( left != g_coopLastCountdown ) {
-			g_coopLastCountdown = left;
-			G_CoopCenterPrint( va( "Respawn za %d", left ) );
-		}
+		// the countdown is cgame's HUD line (cg_view.cpp, the death camera), from G_CoopRespawnLeftMs
+		g_coopLastCountdown = left;
 		return qtrue;
 	}
 	// look with the standing box the revive gives us, not the corpse's (player_die lowers maxs)
