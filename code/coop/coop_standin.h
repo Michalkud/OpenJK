@@ -26,7 +26,8 @@ int CoopStandIn_CameraOffToRole( int haveStandIn, const char *scriptTargetname, 
 // Kyle or while a script takes it there: kejim_post's Jan waits at control_booth3 until Kyle has pressed the need_jan
 // console and rescued her; join_jan at the console then started jan_open_doors before need_jan, need_jan's affect
 // FLUSH cut the door scene off before its "camera off", and the cutscene never ended.
-// scripted: a script has the stand-in (it runs, waits on one of its tasks, or walks it to a navgoal); followsPlayer: it
+// scripted: a script has the stand-in and has moved it off player 2's spot since (a navgoal, SET_ORIGIN; on the first
+// frame of an affect it still stands where player 2 is); followsPlayer: it
 // follows a player (BS_FOLLOW_LEADER, leader Kyle or player 2). 1: the trigger may fire.
 int CoopStandIn_OwnTriggerFires( int hidden, int scripted, int followsPlayer );
 

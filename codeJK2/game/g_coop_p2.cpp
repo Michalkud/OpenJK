@@ -25,6 +25,7 @@ static int			g_coopStandIn = -1;			// the stand-in (bottom of this file)
 static int			g_coopStandInContents;
 static qboolean		g_coopStandInHidden;
 static qboolean		g_coopStandInGod;
+static qboolean		g_coopStandInParked;		// put on player 2's spot; no script has moved it since (G_CoopStandInMayTouch)
 static int			g_coopStandInScanTime;		// a cutscene actor stands in: look for the companion once a frame
 // per entity, the move its script waits on from a SET_NAVGOAL that found its goal: that task and that goal, -1 none.
 // Only that move is the hidden stand-in's to end: TID_MOVE_NAV is also a blocked teleport, a ROFF, or a SET_NAVGOAL
@@ -49,6 +50,7 @@ void G_CoopP2Init( void ) {
 	g_coopStandIn = -1;
 	g_coopStandInHidden = qfalse;
 	g_coopStandInGod = qfalse;
+	g_coopStandInParked = qfalse;
 	g_coopStandInScanTime = -1;
 	memset( g_coopNavTask, -1, sizeof( g_coopNavTask ) );
 	memset( g_coopNavGoal, -1, sizeof( g_coopNavGoal ) );
@@ -769,7 +771,10 @@ qboolean G_CoopStandInMayTouch( gentity_t *ent, const gentity_t *trigger ) {
 	if ( g_coopMode != COOP_MODE_HOST || !g_coopStandInHidden || ent != G_CoopStandIn() || !G_CoopStandInNamed( ent ) ) {
 		return qtrue;
 	}
-	const qboolean scripted = (qboolean)( G_CoopStandInBusy( ent ) || G_CoopStandInScriptMove( ent ) );
+	// a script has it only once the script has moved it off player 2's spot (a navgoal, SET_ORIGIN): on the first
+	// frame of an affect("jan") it still stands where player 2 parked it (kejim_post: the host presses need_jan while
+	// the guest stands in join_jan, need_jan takes Jan, and her own touch there would start jan_open_doors)
+	const qboolean scripted = (qboolean)( !g_coopStandInParked && ( G_CoopStandInBusy( ent ) || G_CoopStandInScriptMove( ent ) ) );
 	if ( CoopStandIn_OwnTriggerFires( g_coopStandInHidden, scripted, G_CoopStandInFollowsPlayer( ent ) ) ) {
 		return qtrue;
 	}
@@ -777,11 +782,21 @@ qboolean G_CoopStandInMayTouch( gentity_t *ent, const gentity_t *trigger ) {
 	return qfalse;
 }
 
+// Q3_Set SET_ORIGIN / SET_TELEPORT_DEST (host): a script put this entity somewhere; for the stand-in that is its own
+// spot again, no longer player 2's (G_CoopStandInMayTouch)
+void G_CoopStandInScriptPlaced( const gentity_t *ent ) {
+	if ( g_coopMode == COOP_MODE_HOST && g_coopStandIn >= 0 && ent == &g_entities[g_coopStandIn] ) {
+		g_coopStandInParked = qfalse;
+	}
+}
+
 // Q3_Kill (host): a script kills the companion while player 2 plays it. Design 12: the stand-in never dies then, it is
 // no mission failure (FL_GODMODE, which a script kill passes by). kejim_post jan_in_trouble kills the pinned-down Jan
 // when Kyle is late (its jan_death fails the mission); the guest as Jan is not pinned down anywhere.
 qboolean G_CoopStandInSparedKill( const gentity_t *victim ) {
-	if ( g_coopMode != COOP_MODE_HOST || !g_coopStandInGod || victim != G_CoopStandIn() || !G_CoopStandInNamed( victim ) ) {
+	// whether player 2 is in the world, not g_coopStandInGod: a save brings Jan back with FL_GODMODE on, and the
+	// frame never sets that flag again (a mid-level load, then the countdown)
+	if ( g_coopMode != COOP_MODE_HOST || !G_CoopPartnerInWorld() || victim != G_CoopStandIn() || !G_CoopStandInNamed( victim ) ) {
 		return qfalse;
 	}
 	gi.Printf( "COOP: a script kills %s (%d): refused, player 2 plays it (design 12, no mission failure)\n",
@@ -795,6 +810,7 @@ qboolean G_CoopStandInSparedKill( const gentity_t *victim ) {
 // rests 33 above the navgoal's origin), its own check never hits the goal, it walked off and was put back
 // every frame, and its script (jan_control_booth1) waited on go_control_booth3 for the rest of the level
 static void G_CoopStandInToGoal( gentity_t *ent, const vec3_t goal ) {
+	g_coopStandInParked = qfalse;	// the script moves it: it is where the script wants it (G_CoopStandInMayTouch)
 	trace_t	tr;
 	vec3_t	start, end;
 	static const float ups[] = { 48, 24, 8, 1 };	// navgoals sit at the floor or a bit above it, under low ceilings too
@@ -865,6 +881,7 @@ static void G_CoopStandInFrame( void ) {
 			VectorCopy( p2->currentOrigin, ent->client->ps.origin );
 			VectorClear( ent->client->ps.velocity );
 			gi.linkentity( ent );
+			g_coopStandInParked = qtrue;
 		}
 	} else if ( g_coopStandInHidden ) {
 		G_CoopStandInShow( ent );

@@ -169,6 +169,7 @@ gentity_t	*G_CoopStandIn( void );									// host: the NPC of player 2's charact
 gentity_t	*G_CoopHiddenStandIn( const gentity_t *trigger );		// Touch_Multi (host): a player sets off the hidden companion's trigger
 qboolean	G_CoopStandInMayTouch( gentity_t *ent, const gentity_t *trigger );	// Touch_Multi (host): the hidden companion's own touch
 qboolean	G_CoopStandInSparedKill( const gentity_t *victim );		// Q3_Kill (host): no script kill of the companion player 2 plays
+void		G_CoopStandInScriptPlaced( const gentity_t *ent );		// Q3_Set SET_ORIGIN / SET_TELEPORT_DEST (host): moved by a script
 void		G_CoopNoteScriptNavGoal( const gentity_t *ent, int taskID );	// Q3_Set SET_NAVGOAL: the move a script waits on (-1: none set)
 int			G_CoopNavNotesSize( void );								// the save: those notes (g_savegame.cpp, chunk COP2)
 void		G_CoopNavNotesWrite( void *dst );
