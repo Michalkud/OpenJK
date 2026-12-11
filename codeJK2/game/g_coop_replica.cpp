@@ -30,6 +30,18 @@ static int G_CoopEvent( const entityState_t *es ) {
 	return es->eType > ET_EVENTS ? es->eType - ET_EVENTS : ( es->event & ~EV_EVENT_BITS );
 }
 
+// a missile, its explosion (G_MissileImpact: ET_GENERAL, freed after the event) or a temp entity: cgame draws
+// its effect from game-only fields, which the partner's copy of it lacks (an impact's smoke and sparks went
+// along a zero normal, a G_PlayEffect pointed up)
+static qboolean G_CoopFxEnt( const gentity_t *ent ) {
+	return (qboolean)( ent->s.eType == ET_MISSILE || ent->s.eType > ET_EVENTS
+		|| ( ent->s.eType == ET_GENERAL && ent->freeAfterEvent ) );
+}
+
+static qboolean G_CoopFxVec( const float *v ) {
+	return (qboolean)( fabs( v[0] ) <= 65536.0f && fabs( v[1] ) <= 65536.0f && fabs( v[2] ) <= 65536.0f );	// NaN fails
+}
+
 void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	memset( out, 0, sizeof( *out ) );
 	out->ownerNum = ENTITYNUM_NONE;
@@ -88,6 +100,13 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	}
 	if ( G_CoopEvent( &ent->s ) == EV_BMODEL_SOUND && ent->s.eventParm > 0 ) {
 		Q_strncpyz( out->eventSound, gi.Coop_SoundName( ent->s.eventParm ), sizeof( out->eventSound ) );
+	}
+	if ( G_CoopFxEnt( ent ) ) {
+		out->fx = 1;
+		out->altFire = ent->alt_fire ? 1 : 0;
+		VectorCopy( ent->pos1, out->fxPos1 );
+		VectorCopy( ent->pos3, out->fxPos3 );
+		VectorCopy( ent->pos4, out->fxPos4 );
 	}
 }
 
@@ -532,6 +551,12 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	} else if ( ent->s.eType != ET_MOVER || fresh ) {
 		EvaluateTrajectory( &ent->s.pos, level.time, ent->currentOrigin );
 		EvaluateTrajectory( &ent->s.apos, level.time, ent->currentAngles );
+	}
+	if ( ex->fx && !ent->client && G_CoopFxVec( ex->fxPos1 ) && G_CoopFxVec( ex->fxPos3 ) && G_CoopFxVec( ex->fxPos4 ) ) {
+		ent->alt_fire = (qboolean)( ex->altFire != 0 );
+		VectorCopy( ex->fxPos1, ent->pos1 );
+		VectorCopy( ex->fxPos3, ent->pos3 );
+		VectorCopy( ex->fxPos4, ent->pos4 );
 	}
 	// the effect's axis: cgame takes it from the game-only pos3/pos4 (cg_event.cpp EV_PLAY_EFFECT)
 	if ( !ent->client && ent->classname && !Q_stricmp( ent->classname, "fx_runner" ) ) {
