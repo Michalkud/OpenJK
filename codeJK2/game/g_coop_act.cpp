@@ -1214,31 +1214,63 @@ qboolean G_CoopClaimKeep( const gentity_t *ent ) {
 // jumps out or it is destroyed. In coop the scripts run on the host and "kyle" is the host's player, so a guest
 // who pressed the droid's switch put the host into the droid and got nothing himself. Now the view goes to the
 // player who set the script off: for the guest the host hands the NPC over (like a claimed gun), keeps it there
-// while the guest drives (CoopOwner_Decide's forcedPlayer) and tells the guest to look through it; the guest's
-// own SP code then drives it with no delay. The guest says when it is over (a jump out, the droid dead or gone,
-// taken back for a save), the host's AI gets it back. The host runs the NPC-only triggers the guest's droid
-// drives into (mouse_door2's): the guest's copies of host triggers do nothing (design 17).
+// while the guest drives (CoopOwner_Decide's forcedPlayer + driven, which beats ally) and tells the guest to look
+// through it; the guest's own SP code then drives it with no delay. A host script that takes it home meanwhile
+// (doom_comm's bust_the_droid: scripted) does not end the drive: the guest keeps looking through it and drives it
+// again when it comes back. The guest says when it is over (a jump out, the droid dead or gone, not back in
+// time), the host's AI gets it back. The host runs the NPC-only triggers the guest's droid drives into
+// (mouse_door2's): the guest's copies of host triggers do nothing (design 17). The host's own player looks into
+// an NPC still on the guest's machine (just jumped out of) only when it is home.
 
 extern qboolean	G_ClearViewEntity( gentity_t *ent );					// g_active.cpp
 extern void		G_SetViewEntity( gentity_t *self, gentity_t *viewEntity );
+extern void		CG_SetClientViewAngles( vec3_t angles, qboolean overrideViewEnt );
 
 static byte	g_coopDriven[MAX_GENTITIES];	// host: the guest drives it
 static int	g_coopDrivePending = -1;		// guest: told to drive it, waiting for it to be ours
 static int	g_coopDrivePendingSince;
 static int	g_coopDriving = -1;				// guest: our player looks through it
+static int	g_coopDriveAwaySince;			// guest: the host has it (a script's pull) since, 0: ours
+static int	g_coopViewWait = -1;			// host: our player's view goes into it when it is home
+static int	g_coopViewWaitSince;
+#define COOP_DRIVE_WAIT_MS	5000			// for an NPC to come to the guest, or home for the host's view
+#define COOP_DRIVE_AWAY_MS	15000			// for a driven NPC a host script took home to come back
 
 static void G_CoopDriveInit( void ) {
 	memset( g_coopDriven, 0, sizeof( g_coopDriven ) );
-	g_coopDrivePending = g_coopDriving = -1;
+	g_coopDrivePending = g_coopDriving = g_coopViewWait = -1;
+	g_coopDriveAwaySince = 0;
 }
 
+// G_CoopEntityInit: a new entity in the slot is driven by no one, whoever drove (or waited for) the one before
 void G_CoopDriveSlotInit( int n ) {
 	g_coopDriven[n] = 0;
+	if ( g_coopViewWait == n ) {
+		g_coopViewWait = -1;
+	}
+	if ( g_coopDriving != n && g_coopDrivePending != n ) {
+		return;
+	}
+	if ( g_coopDriving == n ) {
+		g_coopDriving = -1;
+		g_coopDriveAwaySince = 0;
+	}
+	if ( g_coopDrivePending == n ) {
+		g_coopDrivePending = -1;
+	}
+	gentity_t *self = &g_entities[0];
+	if ( self->client && self->client->ps.viewEntity == n ) {
+		self->client->ps.viewEntity = 0;	// not G_ClearViewEntity: it would set up the new entity as the old NPC
+		CG_SetClientViewAngles( self->pos4, qtrue );
+		SetClientViewAngle( self, self->pos4 );
+	}
+	gi.Printf( "COOP: we no longer drive %d: a new entity in its slot\n", n );
+	G_CoopSend( "undrive %d \"a new entity in its slot\"", n );
 }
 
 int G_CoopNpcDriver( const gentity_t *ent ) {
 	const int n = ent->s.number;
-	if ( g_entities[0].client && g_entities[0].client->ps.viewEntity == n ) {
+	if ( ( g_entities[0].client && g_entities[0].client->ps.viewEntity == n ) || g_coopViewWait == n ) {
 		return 0;
 	}
 	return g_coopDriven[n] ? 1 : -1;
@@ -1261,6 +1293,13 @@ qboolean G_CoopScriptViewEntity( gentity_t *self, gentity_t *view ) {
 			G_CoopCenterPrint( "Obsazeno partnerem" );
 			return qtrue;
 		}
+		if ( view->NPC && view->client && ( !G_CoopOwnsEnt( view ) || G_CoopNpcGiving( view ) ) ) {
+			// the guest just jumped out of it and still runs it: home first (driven: no wait), then the view
+			g_coopViewWait = n;
+			g_coopViewWaitSince = level.time;
+			gi.Printf( "COOP: our view into %d (%s) waits for it to come home\n", n, G_CoopDriveName( view ) );
+			return qtrue;
+		}
 		return qfalse;		// our player set it off (or a level event): as in SP
 	}
 	if ( self->client->ps.viewEntity == n ) {
@@ -1279,6 +1318,8 @@ qboolean G_CoopScriptViewEntity( gentity_t *self, gentity_t *view ) {
 	return qtrue;
 }
 
+static void G_CoopDriveEnd( int n, const char *why );
+
 static void G_CoopCmd_Drive( void ) {		// guest
 	const int n = atoi( gi.argv( 2 ) );
 	if ( g_coopMode != COOP_MODE_GUEST || n < MAX_CLIENTS || n >= ENTITYNUM_WORLD ) {
@@ -1286,6 +1327,11 @@ static void G_CoopCmd_Drive( void ) {		// guest
 	}
 	if ( g_coopDriving == n || g_coopDrivePending == n ) {
 		return;
+	}
+	if ( g_coopDrivePending >= 0 ) {	// the host keeps the old one for us until we say so
+		const int old = g_coopDrivePending;
+		g_coopDrivePending = -1;
+		G_CoopDriveEnd( old, "another one" );
 	}
 	g_coopDrivePending = n;
 	g_coopDrivePendingSince = level.time;
@@ -1369,6 +1415,22 @@ void G_CoopDriveFrame( void ) {
 				G_CoopDrivenTouch( ent );
 			}
 		}
+		if ( g_coopViewWait >= 0 ) {
+			const int n = g_coopViewWait;
+			gentity_t *ent = &g_entities[n];
+			gentity_t *self = &g_entities[0];
+			const char *why = !ent->inuse ? "it is gone" : ( ent->client && ent->health <= 0 ) ? "it was destroyed"
+				: g_coopDriven[n] ? "the partner drives it" : !self->client || self->health <= 0 ? "our player is dead"
+				: level.time - g_coopViewWaitSince > COOP_DRIVE_WAIT_MS ? "it did not come home" : NULL;
+			if ( why ) {
+				g_coopViewWait = -1;
+				gi.Printf( "COOP: our view into %d not taken: %s\n", n, why );
+			} else if ( G_CoopOwnsEnt( ent ) && !G_CoopNpcGiving( ent ) ) {
+				g_coopViewWait = -1;
+				G_SetViewEntity( self, ent );
+				gi.Printf( "COOP: our view into %d (%s), it is home\n", n, G_CoopDriveName( ent ) );
+			}
+		}
 		return;
 	}
 	if ( g_coopMode != COOP_MODE_GUEST || !g_entities[0].client ) {
@@ -1378,20 +1440,29 @@ void G_CoopDriveFrame( void ) {
 	if ( g_coopDriving >= 0 ) {
 		const int n = g_coopDriving;
 		const gentity_t *ent = &g_entities[n];
+		const qboolean away = (qboolean)( ent->inuse && ent->NPC && ent->client && !G_CoopOwnsEnt( ent ) );
+		if ( away && !g_coopDriveAwaySince ) {	// a host script took it home: we look on, it comes back (driven)
+			g_coopDriveAwaySince = level.time;
+			gi.Printf( "COOP: the host took %d (%s) home for a while, we wait for it\n", n, G_CoopDriveName( ent ) );
+		} else if ( !away && g_coopDriveAwaySince && ent->inuse ) {
+			g_coopDriveAwaySince = 0;
+			gi.Printf( "COOP: %d (%s) is back, we drive it again\n", n, G_CoopDriveName( ent ) );
+		}
 		const char *why = self->client->ps.viewEntity != n ? "our player left it"
 			: !ent->inuse ? "it is gone"
 			: ( ent->NPC && ent->client && ent->health <= 0 ) ? "it was destroyed"
-			: ( ent->NPC && ent->client && !G_CoopOwnsEnt( ent ) ) ? "the host took it back"
+			: ( away && level.time - g_coopDriveAwaySince > COOP_DRIVE_AWAY_MS ) ? "the host did not give it back"
 			: self->health <= 0 ? "our player died" : NULL;
 		if ( why ) {
 			g_coopDriving = -1;
+			g_coopDriveAwaySince = 0;
 			G_CoopDriveEnd( n, why );
 		}
 	}
 	if ( g_coopDrivePending >= 0 ) {
 		const int n = g_coopDrivePending;
 		gentity_t *ent = &g_entities[n];
-		if ( !ent->inuse || self->health <= 0 || level.time - g_coopDrivePendingSince > 5000 ) {
+		if ( !ent->inuse || self->health <= 0 || level.time - g_coopDrivePendingSince > COOP_DRIVE_WAIT_MS ) {
 			g_coopDrivePending = -1;
 			G_CoopDriveEnd( n, !ent->inuse ? "it is gone" : self->health <= 0 ? "our player is dead" : "it did not come to us" );
 		} else if ( G_CoopDriveReady( ent ) ) {
@@ -1403,6 +1474,7 @@ void G_CoopDriveFrame( void ) {
 			}
 			G_SetViewEntity( self, ent );
 			g_coopDriving = n;
+			g_coopDriveAwaySince = 0;
 			gi.Printf( "COOP: we drive %d (%s)\n", n, G_CoopDriveName( ent ) );
 		}
 	}

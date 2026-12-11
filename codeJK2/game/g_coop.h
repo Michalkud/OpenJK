@@ -89,6 +89,10 @@ void		G_CoopUse_f( void );									// console: coop_use <entity>
 void		G_CoopNpcInit( void );
 void		G_CoopNpcFrame( void );									// G_RunFrame (host): who should run which NPC
 qboolean	G_CoopNpcGiving( const gentity_t *ent );				// handed to the partner, frozen until it confirms
+#define COOP_SET_TEAM		1
+#define COOP_SET_ENEMYTEAM	2
+#define COOP_SET_NOTARGET	4
+void		G_CoopNpcScriptSet( const gentity_t *ent, int what );	// Q3_Set (host): a script set COOP_SET_* on an NPC the guest runs
 void		G_CoopGiveNpc( gentity_t *ent );
 qboolean	G_CoopPullAllToHost( qboolean pull );					// host: qtrue when every NPC is home
 qboolean	G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc: a guest NPC dies on the host
