@@ -176,7 +176,8 @@ void		G_CoopStandInRunFrame( void );							// G_RunFrame: hide / show the stand-
 void		G_CoopClaimInit( void );
 void		G_CoopClaimFrame( void );
 qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_UseFunc (host): qtrue = handled
-qboolean	G_CoopClaimKeep( gentity_t *ent );
+qboolean	G_CoopClaimKeep( const gentity_t *ent );
+void		G_CoopClaimLoaded( void );									// ReadLevel: guns the guest sat in are empty
 qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );	// ForceTelepathy: qtrue = the owner applies it
 void		G_CoopTriggerInit( void );								// G_CoopInitGame: no trigger states from the previous map
 void		G_CoopTriggerRecordSpawn( void );						// InitGame, after G_SpawnEntitiesFromString (host): the map's triggers
