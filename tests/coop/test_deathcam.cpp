@@ -48,7 +48,7 @@ COOP_TEST( deathcam_behind_and_above_the_partner ) {
 	const float up[3] = { 300, 0, 0 };		// -60 as the engine keeps it
 	CoopDeathCam_Ideal( org, up, focus, eye, ang );
 	CHECK( fabsf( ang[0] - COOP_DEATHCAM_PITCH_MIN ) < 0.01f );
-	CHECK( Dist( eye, focus ) > COOP_DEATHCAM_RANGE - 1 );
+	CHECK( Dist( eye, focus ) > COOP_DEATHCAM_RANGE - COOP_DEATHCAM_LIFT );	// the lift is straight up, the range along the view
 }
 
 COOP_TEST( deathcam_smoothing_is_frame_rate_independent ) {

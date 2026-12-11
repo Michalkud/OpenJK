@@ -677,14 +677,16 @@ static int G_CoopRespawnDueAt( void ) {
 // cgame (the death camera's HUD line): ms until the respawn next to the partner; 0 when it is due (it may still
 // wait for a free spot next to the partner), -1 when none is coming (alive, both dead, single player)
 int G_CoopRespawnLeftMs( void ) {
-	if ( g_coopMode == COOP_MODE_SOLO || !g_coopDeathTime || !coop_respawnDelay || !G_CoopPartnerAlive() ) {
+	if ( g_coopMode == COOP_MODE_SOLO || ( !g_coopDeathTime && !g_coopDiedAt ) || !coop_respawnDelay || !G_CoopPartnerAlive() ) {
 		return -1;
 	}
 	const gentity_t *self = &g_entities[0];
 	if ( !self->client || ( self->health > 0 && self->client->ps.pm_type != PM_DEAD ) ) {
 		return -1;
 	}
-	const int left = G_CoopRespawnDueAt() - level.time;
+	// G_CoopRespawnThink starts a moment after the death (the dying animation first): the delay runs from the death
+	const int due = g_coopDeathTime ? G_CoopRespawnDueAt() : g_coopDiedAt + coop_respawnDelay->integer * 1000;
+	const int left = due - level.time;
 	return left > 0 ? left : 0;
 }
 
