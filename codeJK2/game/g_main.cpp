@@ -1289,6 +1289,7 @@ void G_RunFrame( int levelTime ) {
 	G_CoopAlliesFollow();
 	G_CoopStandInRunFrame();
 	G_CoopClaimFrame();
+	G_CoopDriveFrame();
 	G_CoopTriggerFrame();
 	G_CoopScriptFrame();
 	G_CoopSkipFrame();

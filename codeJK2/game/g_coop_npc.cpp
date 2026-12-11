@@ -751,6 +751,10 @@ void G_CoopNpcFrame( void ) {
 		if ( ent->client->ps.saberLockTime > level.time ) {
 			in.forcedPlayer = G_CoopPlayerIndex( G_CoopEntFromNum( ent->client->ps.saberLockEnemy ) );
 		}
+		const int driver = G_CoopNpcDriver( ent );	// a player looks through it and drives it: it runs on his usercmd
+		if ( driver >= 0 ) {
+			in.forcedPlayer = driver;
+		}
 		in.pullAll = g_coopPullAll;
 		in.currentOwner = G_CoopOwner( ent );
 		in.lastTransferTime = g_coopMigTime[i];
@@ -771,7 +775,7 @@ void G_CoopNpcFrame( void ) {
 			said[i] = state;
 			gi.Printf( "COOP: npc %d (%s) goes to the %s: enemy %s%s%s%s, %d ms since its last hand-over, players %.0f / %.0f away\n",
 				i, ent->NPC_type, want == COOP_MODE_HOST ? "host" : "guest", G_CoopWho( ent->enemy ), in.scripted ? ", scripted" : "",
-				in.dead ? ", dead" : "", in.forcedPlayer >= 0 ? ", locked" : "", level.time - g_coopMigTime[i],
+				in.dead ? ", dead" : "", in.forcedPlayer >= 0 ? ( driver >= 0 ? ", driven" : ", locked" ) : "", level.time - g_coopMigTime[i],
 				Distance( ent->currentOrigin, g_entities[0].currentOrigin ),
 				g_entities[1].inuse ? Distance( ent->currentOrigin, g_entities[1].currentOrigin ) : -1.0f );
 		}
@@ -1032,8 +1036,9 @@ extern void CG_CoopLerpOrigin( int num, vec3_t out );	// cg_main.cpp
 void G_CoopNpcInfo_f( void ) {
 	extern bool in_camera;
 	const gentity_t *p = &g_entities[1];
-	gi.Printf( "COOP: in_camera %d, player 0 health %d flags 0x%x origin %.0f %.0f %.0f\n", in_camera ? 1 : 0, g_entities[0].health,
-		g_entities[0].flags, g_entities[0].currentOrigin[0], g_entities[0].currentOrigin[1], g_entities[0].currentOrigin[2] );
+	gi.Printf( "COOP: in_camera %d, player 0 health %d flags 0x%x origin %.0f %.0f %.0f view %d\n", in_camera ? 1 : 0, g_entities[0].health,
+		g_entities[0].flags, g_entities[0].currentOrigin[0], g_entities[0].currentOrigin[1], g_entities[0].currentOrigin[2],
+		g_entities[0].client ? g_entities[0].client->ps.viewEntity : -1 );
 	if ( p->inuse && p->client ) {
 		gi.Printf( "COOP: light partner %.1f player0 %.1f\n", p->lightLevel, g_entities[0].lightLevel );
 		gi.Printf( "COOP: partner health %d team %d flags 0x%x svFlags 0x%x contents 0x%x linked %d takedamage %d eFlags 0x%x origin %.0f %.0f %.0f eye %.0f %.0f %.0f\n",

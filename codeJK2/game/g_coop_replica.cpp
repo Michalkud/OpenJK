@@ -74,6 +74,12 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 		} else if ( lastUse && level.time - lastUse < COOP_USE_HOLD_MS && level.time >= lastUse ) {
 			out->buttons |= BUTTON_USE;
 		}
+		const int view = ent->client ? ent->client->ps.viewEntity : 0;
+		if ( view > 0 && view < ENTITYNUM_WORLD && g_entities[view].NPC ) {
+			// driving an NPC (a droid): the buttons are its, our body presses nothing (SP clears the body's usercmd,
+			// ClientThink), so the droid's use does not set off a switch our body stands in on the partner's machine
+			out->buttons = 0;
+		}
 	}
 	out->itemTaken = G_CoopItemTakenBits( entNum );
 	if ( ent->client && ent->client->ps.saberInFlight && ent->client->ps.saberEntityNum > 0
