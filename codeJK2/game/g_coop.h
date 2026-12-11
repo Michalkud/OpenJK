@@ -67,6 +67,7 @@ void		G_CoopItemReset( int num );								// a new entity in this slot
 int			G_CoopItemTakenBits( int num );							// replication of who took a weapon item
 void		G_CoopItemSetTakenBits( int num, int bits );
 void		G_CoopSendPickup( const gentity_t *item );				// the partner gets this item
+void		G_CoopStationGive( const gentity_t *player, int armor, int blaster, int powerCell, int metalBolts );	// a shield/ammo station gave the partner's puppet this: the partner's player gets it
 qboolean	G_CoopDropPaired( int num );							// a dropped weapon each machine runs a copy of
 void		G_CoopWeaponDropped( gentity_t *dropped );				// host, TossClientItems: the guest drops its copy
 void		G_CoopDropTaken( const gentity_t *item );				// Touch_Item: our player took a paired drop

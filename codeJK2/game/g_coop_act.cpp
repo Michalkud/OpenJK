@@ -292,6 +292,51 @@ static void G_CoopCmd_Pickup( void ) {
 	}
 }
 
+// ---------------------------------------------------------------- shield and ammo stations
+// The stations are map entities (the host's): the partner's use reaches them through its puppet here
+// (G_CoopCmd_Use). The puppet's armor and ammo are the partner's, replicated: they are raised here too, so the
+// station's next tick sees them until the partner's next snapshot, and the partner's player gets the same.
+
+void G_CoopStationGive( const gentity_t *player, int armor, int blaster, int powerCell, int metalBolts ) {
+	if ( g_coopMode == COOP_MODE_SOLO || !player || G_CoopOwnsEnt( player ) ) {
+		return;		// our own player: the station gave it already
+	}
+	if ( armor > 0 || blaster > 0 || powerCell > 0 || metalBolts > 0 ) {
+		G_CoopSend( "sgive %d %d %d %d", armor, blaster, powerCell, metalBolts );
+	}
+}
+
+static void G_CoopCmd_StationGive( void ) {
+	gentity_t *player = &g_entities[0];
+	if ( !player->inuse || !player->client || player->health <= 0 ) {
+		return;
+	}
+	playerState_t *ps = &player->client->ps;
+	const int armor = atoi( gi.argv( 2 ) );
+	if ( armor > 0 ) {
+		ps->stats[STAT_ARMOR] += armor;
+		if ( ps->stats[STAT_ARMOR] > 100 ) {	// the station's max (g_misc.cpp shield_power_converter_use)
+			ps->stats[STAT_ARMOR] = 100;
+		}
+		ps->powerups[PW_BATTLESUIT] = Q3_INFINITE;
+	}
+	const int ammoTypes[3] = { AMMO_BLASTER, AMMO_POWERCELL, AMMO_METAL_BOLTS };
+	for ( int i = 0; i < 3; i++ ) {
+		const int add = atoi( gi.argv( 3 + i ) );
+		if ( add > 0 ) {
+			ps->ammo[ammoTypes[i]] += add;
+			if ( ps->ammo[ammoTypes[i]] > ammoData[ammoTypes[i]].max ) {
+				ps->ammo[ammoTypes[i]] = ammoData[ammoTypes[i]].max;
+			}
+		}
+	}
+	static int lastLog;		// a station gives every 100 ms: one line a second
+	if ( level.time - lastLog >= 1000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: station gave our player %s %s %s %s\n", gi.argv( 2 ), gi.argv( 3 ), gi.argv( 4 ), gi.argv( 5 ) );
+	}
+}
+
 // ---------------------------------------------------------------- keys: the team's (design 19)
 // Every key either player takes is the team's: each machine's player (entity 0) holds all of them, and a
 // lock either player opens takes the key from both. The partner's puppet holds none, so a lock the
@@ -786,6 +831,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "hit",	G_CoopCmd_Hit },
 	{ "use",	G_CoopCmd_Use },
 	{ "pickup",	G_CoopCmd_Pickup },
+	{ "sgive",	G_CoopCmd_StationGive },
 	{ "keygive",	G_CoopCmd_Key },
 	{ "keytake",	G_CoopCmd_Key },
 	{ "keyset",	G_CoopCmd_Key },

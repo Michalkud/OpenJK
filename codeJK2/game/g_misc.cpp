@@ -1846,9 +1846,9 @@ void shield_power_converter_use( gentity_t *self, gentity_t *other, gentity_t *a
 {
 	int dif,add;
 
-	if ( !activator || activator->s.number != 0 )
+	if ( !G_IsPlayer( activator ) )
 	{
-		//only the player gets to use these
+		//only the players get to use these (coop: the partner's use reaches the host through its puppet)
 		return;
 	}
 
@@ -1879,6 +1879,7 @@ void shield_power_converter_use( gentity_t *self, gentity_t *other, gentity_t *a
 			self->count -= add;
 
 			activator->client->ps.stats[STAT_ARMOR] += add;
+			G_CoopStationGive( activator, add, 0, 0, 0 );
 
 			self->s.loopSound = G_SoundIndex( "sound/interface/shieldcon_run.wav" );
 		}
@@ -2034,8 +2035,8 @@ void ammo_power_converter_use( gentity_t *self, gentity_t *other, gentity_t *act
 	int			difBlaster,difPowerCell,difMetalBolts;
 	playerState_t *ps;
 
-	if ( !activator || activator->s.number != 0 )
-	{//only the player gets to use these
+	if ( !G_IsPlayer( activator ) )
+	{//only the players get to use these (coop: the partner's use reaches the host through its puppet)
 		return;
 	}
 
@@ -2070,6 +2071,8 @@ void ammo_power_converter_use( gentity_t *self, gentity_t *other, gentity_t *act
 				add = self->count;
 			}
 
+			const int oldBlaster = ps->ammo[AMMO_BLASTER], oldPowerCell = ps->ammo[AMMO_POWERCELL], oldMetalBolts = ps->ammo[AMMO_METAL_BOLTS];
+
 			// all weapons fill at same rate...
 			ps->ammo[AMMO_BLASTER]		+= add;
 			ps->ammo[AMMO_POWERCELL]	+= add;
@@ -2090,6 +2093,9 @@ void ammo_power_converter_use( gentity_t *self, gentity_t *other, gentity_t *act
 			{
 				ps->ammo[AMMO_METAL_BOLTS] = ammoData[AMMO_METAL_BOLTS].max;
 			}
+
+			G_CoopStationGive( activator, 0, ps->ammo[AMMO_BLASTER] - oldBlaster, ps->ammo[AMMO_POWERCELL] - oldPowerCell,
+				ps->ammo[AMMO_METAL_BOLTS] - oldMetalBolts );
 
 			self->count -= add;
 		}
