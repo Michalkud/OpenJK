@@ -209,12 +209,16 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 	const int numNodes = navigator.GetNumNodes();
 	// the links between the pieces the NPCs' graph leaves apart (drops, jumps our Force allows, lifts, crouch
 	// passages: g_coop_botlinks.cpp, measured once per level in a few ms)
-	BotLinks_Build( self );
 	const int force = self->client ? self->client->ps.forcePowerLevel[FP_LEVITATION] : 0;
 	std::vector<float> pos( numNodes * 3 ), linkCost;
 	std::vector<int> first( numNodes + 1 ), linkTo;
+	int navLinks = 0;
 	for ( int i = 0; i < numNodes; i++ ) {
 		navigator.GetNodePosition( i, &pos[i * 3] );
+		navLinks += navigator.GetNodeNumEdges( i );
+	}
+	if ( navLinks ) {
+		BotLinks_Build( self );		// (not on a graph with no links yet: it keeps its table for the level)
 	}
 	int extra = 0;
 	for ( int i = 0; i < numNodes; i++ ) {
@@ -228,15 +232,19 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 			}
 		}
 		int idx[32];
-		const int numExtra = BotLinks_From( i, idx, 32 );
+		const int numExtra = navLinks ? BotLinks_From( i, idx, 32 ) : 0;
 		for ( int k = 0; k < numExtra; k++ ) {
 			const botLink_t *l = BotLinks_At( idx[k] );
 			if ( !l || l->to < 0 || l->to >= numNodes || l->needForce > force || l->fail > l->ok + 2 ) {
 				continue;
 			}
 			const float d = Distance( &pos[i * 3], &pos[l->to * 3] );
+			float c = ( l->cost > d ? l->cost : d ) + 64.0f;		// a jump or a lift: a walk is better
+			if ( l->kind == COOP_LINK_DROP && pos[i * 3 + 2] - pos[l->to * 3 + 2] > COOP_MOVE_SAFE_DROP ) {
+				c += 512.0f;		// a drop that hurts (up to COOP_MOVE_HURT_DROP): only when nothing else gets there
+			}
 			linkTo.push_back( l->to );
-			linkCost.push_back( ( l->cost > d ? l->cost : d ) + 64.0f );	// a jump or a lift: a walk is better
+			linkCost.push_back( c );
 			extra++;
 		}
 	}
@@ -247,7 +255,7 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 	int route[PATH_MAX_NODES];
 	int numRoute = 0, numStarts = 0, numGoals = 0, expanded = 0;
 	float cost = 0.0f;
-	if ( linkTo.empty() ) {
+	if ( !navLinks ) {
 		*why = 1;		// no nav data (or not yet: the paths are worked out a little after a first start)
 	} else {
 		coopPathEnd_t starts[PATH_END_NODES], goals[PATH_END_NODES];
