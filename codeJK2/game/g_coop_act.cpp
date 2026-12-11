@@ -1005,10 +1005,14 @@ static qboolean G_CoopUsing( const gentity_t *ent, const gentity_t *player ) {
 // A gun keeps its user's previous weapon in s.weapon while used (emplaced_gun_use) and gets itself back on the way
 // out (ExitEmplacedWeapon). That field travels in the user's snapshots, and the user lets go in the same frame it
 // leaves the gun, so the other machine keeps the user's weapon there: the next user would sit down holding a
-// blaster and leave without one. Nobody sits in a gun that changes hands: it holds itself.
+// blaster and leave without one. Nobody sits in a gun that changes hands: it holds itself, and the rest
+// ExitEmplacedWeapon undoes (only on the user's machine) goes too, or the empty gun stays the NPCs' target.
 static void G_CoopFreeGun( gentity_t *ent ) {
 	if ( !Q_stricmp( ent->classname, "emplaced_gun" ) ) {
 		ent->s.weapon = WP_EMPLACED_GUN;
+		ent->s.loopSound = 0;
+		ent->svFlags &= ~SVF_NONNPC_ENEMY;
+		ent->noDamageTeam = TEAM_FREE;
 	}
 	ent->activator = NULL;
 }
@@ -1020,7 +1024,9 @@ qboolean G_CoopClaimUse( gentity_t *self, gentity_t *activator ) {
 	}
 	const int n = self->s.number;
 	if ( activator->s.number == 1 ) {		// the guest wants it
-		if ( G_CoopUsing( self, &g_entities[0] ) || !G_CoopOwnsEnt( self ) ) {
+		// an NPC in the gun is its activator too (emplaced_gun_use); our player is one of those
+		const qboolean occupied = (qboolean)( !Q_stricmp( self->classname, "emplaced_gun" ) && self->activator );
+		if ( occupied || G_CoopUsing( self, &g_entities[0] ) || !G_CoopOwnsEnt( self ) ) {
 			G_CoopSend( "busy" );
 			return qtrue;
 		}
@@ -1094,8 +1100,21 @@ void G_CoopClaimFrame( void ) {
 	hadPartner = partner;
 }
 
-// the host keeps a claimed entity the guest's snapshots stop carrying (G_Coop_FreeEntity)
-qboolean G_CoopClaimKeep( gentity_t *ent ) {
+// a loaded save: the claims are gone (G_CoopClaimInit), a gun the guest sat in is the host's and empty again
+void G_CoopClaimLoaded( void ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	for ( int n = MAX_CLIENTS; n < globals.num_entities; n++ ) {
+		gentity_t *ent = &g_entities[n];
+		if ( ent->inuse && G_CoopClaimable( ent ) && !ent->activator ) {
+			G_CoopFreeGun( ent );
+		}
+	}
+}
+
+// the host keeps a claimed entity the guest's snapshots stop carrying (G_Coop_FreeEntity), and saves it
+qboolean G_CoopClaimKeep( const gentity_t *ent ) {
 	const int n = ent->s.number;
 	if ( g_coopMode != COOP_MODE_HOST || n < MAX_CLIENTS || !G_CoopClaimable( ent ) ) {
 		return qfalse;

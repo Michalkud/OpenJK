@@ -306,9 +306,10 @@ qboolean G_AnyPlayerAlive( void ) {
 }
 
 // saves (host only, design 23): everything we own, and the NPCs the guest runs right now - they come
-// back to the host with the save; never the puppet or the guest's missiles
+// back to the host with the save; never the puppet or the guest's missiles. A gun the guest sits in is a map
+// entity too: left out, it would be gone from the loaded level (G_CoopClaimLoaded empties it).
 qboolean G_CoopSaveEnt( const gentity_t *ent ) {
-	if ( G_CoopOwnsEnt( ent ) ) {
+	if ( G_CoopOwnsEnt( ent ) || G_CoopClaimKeep( ent ) ) {
 		return qtrue;
 	}
 	return (qboolean)( ent->NPC && ent->client && ent->s.number >= MAX_CLIENTS );
