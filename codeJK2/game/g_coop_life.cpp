@@ -1169,7 +1169,8 @@ void G_CoopLifeFrame( void ) {
 		g_coopNeedSent = qtrue;
 		if ( !g_coopCameWithState ) {
 			g_coopCameWithState = qtrue;	// once per level
-			gi.Printf( "COOP: came without a carried state, asking the host for it\n" );
+			gi.Printf( "COOP: came without a carried state, asking the host for it (now %s, weapons 0x%x, force known 0x%x)\n",
+				self->NPC_type ? self->NPC_type : "-", self->client->ps.stats[STAT_WEAPONS], self->client->ps.forcePowersKnown );
 			G_CoopSend( "p2need" );		// we came with "map", not with the host's level change
 		}
 	}
