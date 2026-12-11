@@ -3306,6 +3306,10 @@ void Q3_SetViewEntity(int entID, const char *name)
 		return;
 	}
 
+	if ( G_CoopScriptViewEntity( self, viewtarget ) )
+	{//coop: the player who set the script off looks through it and drives it (g_coop_act.cpp, design 26)
+		return;
+	}
 	G_SetViewEntity( self, viewtarget );
 }
 

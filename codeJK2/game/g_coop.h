@@ -186,6 +186,12 @@ void		G_CoopClaimFrame( void );
 qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_UseFunc (host): qtrue = handled
 qboolean	G_CoopClaimKeep( const gentity_t *ent );
 void		G_CoopClaimLoaded( void );									// ReadLevel: guns the guest sat in are empty
+// a script's view entity (SET_VIEWENTITY on "kyle": the kejim_base mouse droid) goes to the player who set it off
+qboolean	G_CoopScriptViewEntity( gentity_t *self, gentity_t *view );	// Q3_SetViewEntity: qtrue = coop took care of it
+void		G_CoopDriveFrame( void );								// G_RunFrame: hand-over of the view and the end of a drive
+void		G_CoopDriveSlotInit( int n );							// G_CoopEntityInit: a new entity is driven by no one
+int			G_CoopNpcDriver( const gentity_t *ent );				// the player (0 host, 1 guest) driving this NPC, -1 none
+gentity_t	*G_CoopScriptActivator( int ent );						// g_target.cpp: who set off the run that gave ent its commands
 qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );	// ForceTelepathy: qtrue = the owner applies it
 void		G_CoopTriggerInit( void );								// G_CoopInitGame: no trigger states from the previous map
 void		G_CoopTriggerRecordSpawn( void );						// InitGame, after G_SpawnEntitiesFromString (host): the map's triggers
