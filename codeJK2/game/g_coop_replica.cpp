@@ -81,16 +81,17 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 		// a tap of use lasts one frame here, and the partner applies only its newest snapshot: the press
 		// would often never reach the partner's triggers (switches with USE_BUTTON). Report it a while longer.
 		static int lastUse;
-		if ( out->buttons & BUTTON_USE ) {
-			lastUse = level.time;
-		} else if ( lastUse && level.time - lastUse < COOP_USE_HOLD_MS && level.time >= lastUse ) {
-			out->buttons |= BUTTON_USE;
-		}
 		const int view = ent->client ? ent->client->ps.viewEntity : 0;
 		if ( view > 0 && view < ENTITYNUM_WORLD && g_entities[view].NPC ) {
 			// driving an NPC (a droid): the buttons are its, our body presses nothing (SP clears the body's usercmd,
-			// ClientThink), so the droid's use does not set off a switch our body stands in on the partner's machine
+			// ClientThink), so the droid's use does not set off a switch our body stands in on the partner's machine,
+			// not even held over after a jump out
 			out->buttons = 0;
+			lastUse = 0;
+		} else if ( out->buttons & BUTTON_USE ) {
+			lastUse = level.time;
+		} else if ( lastUse && level.time - lastUse < COOP_USE_HOLD_MS && level.time >= lastUse ) {
+			out->buttons |= BUTTON_USE;
 		}
 	}
 	out->itemTaken = G_CoopItemTakenBits( entNum );
