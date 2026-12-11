@@ -21,6 +21,8 @@ extern CNavigator	navigator;
 extern vec3_t		playerMins, playerMaxs;
 extern bool			in_camera;
 extern qboolean		G_EntIsDoor( int entityNum );
+extern qboolean		NAV_PathsPending( void );
+extern qboolean		player_locked;
 
 #define PATH_REFRESH_MS		500			// twice a second
 #define PATH_NEAR_DIST		128.0f		// the partner this near (and about level with us): no line
@@ -104,8 +106,13 @@ static qboolean G_CoopPathWalk( const vec3_t a, const vec3_t b ) {
 	return qtrue;
 }
 
+#define PATH_PULL_WALKS		400			// string pulling: at most this many walk checks a route (a very long one stays
+										// partly as the waypoints have it)
 static int G_CoopPathClear( void *ctx, const float a[3], const float b[3] ) {
-	(void)ctx;
+	int *budget = (int *)ctx;
+	if ( --*budget < 0 ) {
+		return 0;
+	}
 	return G_CoopPathWalk( a, b );
 }
 
@@ -126,10 +133,11 @@ static int G_CoopPathEnds( const vec3_t org, coopPathEnd_t *out ) {
 		if ( d > PATH_END_RANGE * PATH_END_RANGE ) {
 			continue;
 		}
-		int k = numNear < PATH_END_NODES * 2 ? numNear++ : PATH_END_NODES * 2 - 1;
-		if ( k == PATH_END_NODES * 2 - 1 && numNear == PATH_END_NODES * 2 && d >= nearDist[k] ) {
+		const qboolean full = (qboolean)( numNear == PATH_END_NODES * 2 );	// (before the count goes up: the last slot is set then)
+		if ( full && d >= nearDist[PATH_END_NODES * 2 - 1] ) {
 			continue;
 		}
+		int k = full ? PATH_END_NODES * 2 - 1 : numNear++;
 		for ( ; k > 0 && nearDist[k - 1] > d; k-- ) {
 			near[k] = near[k - 1];
 			nearDist[k] = nearDist[k - 1];
@@ -256,7 +264,7 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 	int numRoute = 0, numStarts = 0, numGoals = 0, expanded = 0;
 	float cost = 0.0f;
 	if ( !navLinks ) {
-		*why = 1;		// no nav data (or not yet: the paths are worked out a little after a first start)
+		*why = NAV_PathsPending() ? 3 : 1;		// no nav data, or not yet (a first start works the links out a little later)
 	} else {
 		coopPathEnd_t starts[PATH_END_NODES], goals[PATH_END_NODES];
 		numStarts = G_CoopPathEnds( from, starts );
@@ -286,7 +294,8 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 		// the string pulled tight; then which point is which waypoint again (for the checks below)
 		float pulled[PATH_MAX_NODES + 2][3];
 		memcpy( pulled, way, sizeof( float ) * 3 * n );
-		const int m = CoopPath_Pull( pulled, n, NULL, PATH_PULL_LOOK, G_CoopPathClear, NULL );
+		int budget = PATH_PULL_WALKS;
+		const int m = CoopPath_Pull( pulled, n, NULL, PATH_PULL_LOOK, G_CoopPathClear, &budget );
 		int j = 0;
 		for ( int i = 0; i < m; i++ ) {
 			while ( j < n && !VectorCompare( way[j], pulled[i] ) ) {
@@ -321,7 +330,7 @@ static int G_CoopPathCompute( gentity_t *self, gentity_t *partner, int *why ) {
 		}
 		gi.Printf( "COOP: findpartner %s%s nodes=%d links=%d (extra %d) starts=%d goals=%d expanded=%d wps=%d pieces=%d clear=%d links=%d bad=%d"
 			" len=%.0f straight=%.0f straightClear=%d floorPts=%d first=(%.0f %.0f %.0f) last=(%.0f %.0f %.0f) ms=%d\n",
-			pathStateNames[state], *why == 1 ? " (no nav)" : *why == 2 ? " (no route)" : "",
+			pathStateNames[state], *why == 1 ? " (no nav)" : *why == 2 ? " (no route)" : *why == 3 ? " (nav pending)" : "",
 			numNodes, (int)linkTo.size(), extra, numStarts, numGoals, expanded, wps, n - 1, clear, links, bad,
 			CoopPath_Length( way, n ), Distance( from, to ), (int)G_CoopPathWalk( from, to ), gPath.numPts,
 			gPath.pts[0][0], gPath.pts[0][1], gPath.pts[0][2],
@@ -343,11 +352,11 @@ static void G_CoopPathSetState( int state, int why ) {
 	}
 	gPath.state = state;
 	gPath.why = why;
-	gi.Printf( "COOP: findpartner: %s%s\n", pathStateNames[state],
-		state == PATH_STATE_STRAIGHT ? ( why == 1 ? " (no nav data)" : " (no route over the waypoints)" ) : "" );
+	gi.Printf( "COOP: findpartner: %s%s\n", pathStateNames[state], state != PATH_STATE_STRAIGHT ? ""
+		: why == 1 ? " (no nav data)" : why == 3 ? " (nav links not made yet)" : " (no route over the waypoints)" );
 	if ( state == PATH_STATE_NOPARTNER ) {
 		G_CoopCenterPrint( "Partner neni v levelu" );
-	} else if ( state == PATH_STATE_STRAIGHT ) {
+	} else if ( state == PATH_STATE_STRAIGHT && why != 3 ) {
 		G_CoopCenterPrint( why == 1 ? "Mapa nema navigaci: primy smer k partnerovi" : "Cesta nenalezena: primy smer k partnerovi" );
 	}
 }
@@ -361,6 +370,9 @@ void G_CoopPathFrame( void ) {
 		gPath.on = qfalse;
 		gPath.numPts = 0;
 		return;
+	}
+	if ( in_camera ) {
+		return;		// not drawn in a cutscene: the route again once it is over
 	}
 	if ( level.time < gPath.nextTime && level.time >= gPath.nextTime - PATH_REFRESH_MS * 4 ) {
 		return;
@@ -424,7 +436,9 @@ void G_CoopFindPartner_f( void ) {
 
 // console: coop_topartner, our player next to the partner (a trap door shut between us: kejim_base)
 void G_CoopToPartner_f( void ) {
+	static int lastTime = -1000000;
 	const char *why = NULL;
+	vec3_t spot;
 	gentity_t *self = G_PlayerNum( 0 );
 	gentity_t *partner = G_PlayerNum( 1 );
 	if ( g_coopMode == COOP_MODE_SOLO ) {
@@ -442,6 +456,16 @@ void G_CoopToPartner_f( void ) {
 	} else if ( ( self->client->ps.eFlags & EF_LOCKED_TO_WEAPON ) || self->owner
 		|| ( self->client->ps.viewEntity > 0 && self->client->ps.viewEntity < ENTITYNUM_WORLD ) ) {
 		why = "Nejdriv opust zbran nebo kameru";		// an emplaced gun, a turret, a droid's view
+	} else if ( player_locked ) {
+		why = "Ted se nemuzes hnout";				// a script holds us (SET_PLAYER_LOCKED, the guest's too)
+	} else if ( self->client->ps.saberLockTime > level.time ) {
+		why = "Ne behem souboje mecu";				// a saber lock
+	} else if ( self->client->NPC_class == CLASS_ATST ) {
+		why = "Nejdriv vystup z AT-ST";
+	} else if ( level.time >= lastTime && level.time < lastTime + 2000 ) {
+		why = "Pockej chvili";						// one move every 2 s
+	} else if ( !G_CoopFindSpotNear( self, partner->currentOrigin, spot ) ) {
+		why = "Vedle partnera neni bezpecne misto";	// in the air, in a hurting place, in a wall: not onto it
 	}
 	if ( why ) {
 		gi.Printf( "COOP: topartner refused: %s\n", why );
@@ -450,8 +474,9 @@ void G_CoopToPartner_f( void ) {
 	}
 	vec3_t org;
 	VectorCopy( partner->currentOrigin, org );
-	gi.Printf( "COOP: topartner from (%.0f %.0f %.0f) to the partner at (%.0f %.0f %.0f)\n",
-		self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], org[0], org[1], org[2] );
-	G_CoopTeleportNear( self, org );
+	gi.Printf( "COOP: topartner from (%.0f %.0f %.0f) to the partner at (%.0f %.0f %.0f), spot (%.0f %.0f %.0f)\n",
+		self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], org[0], org[1], org[2], spot[0], spot[1], spot[2] );
+	lastTime = level.time;
+	G_CoopTeleportNear( self, org );		// finds that free spot again (the same search, the same frame)
 	gPath.nextTime = 0;		// the line at once
 }
