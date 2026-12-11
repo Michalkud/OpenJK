@@ -33,6 +33,20 @@ extern team_t TranslateTeamName( const char *name );
 extern void CG_MiscModelExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType );
 extern void CG_Chunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
 							float speed, int numChunks, material_t chunkType, int customChunk, float baseScale );
+
+// coop: cgame draws these straight away, they are no events: the partner's machine draws them too
+static void G_BreakChunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
+	float speed, int numChunks, material_t chunkType, int customChunk, float baseScale )
+{
+	CG_Chunks( owner, origin, normal, mins, maxs, speed, numChunks, chunkType, customChunk, baseScale );
+	G_CoopSendChunks( owner, origin, normal, mins, maxs, speed, numChunks, chunkType, customChunk, baseScale );
+}
+
+static void G_BreakExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType )
+{
+	CG_MiscModelExplosion( mins, maxs, size, chunkType );
+	G_CoopSendExplosion( mins, maxs, size, chunkType );
+}
 extern void G_SetEnemy( gentity_t *self, gentity_t *enemy );
 extern void G_SoundOnEnt( gentity_t *ent, soundChannel_t channel, const char *soundPath );
 
@@ -154,7 +168,7 @@ void funcBBrushDieGo (gentity_t *self)
 	if ( !(self->spawnflags & 2048) ) // NO_EXPLOSION
 	{
 		// we are allowed to explode
-		CG_MiscModelExplosion( self->mins, self->maxs, size, chunkType );
+		G_BreakExplosion( self->mins, self->maxs, size, chunkType );
 	}
 
 	if ( self->splashDamage > 0 && self->splashRadius > 0 )
@@ -174,7 +188,7 @@ void funcBBrushDieGo (gentity_t *self)
 	}
 
 	//FIXME: base numChunks off size?
-	CG_Chunks( self->s.number, org, dir, self->mins, self->maxs, 300, numChunks, chunkType, 0, scale );
+	G_BreakChunks( self->s.number, org, dir, self->mins, self->maxs, 300, numChunks, chunkType, 0, scale );
 
 	gi.AdjustAreaPortalState( self, qtrue );
 	self->e_ThinkFunc = thinkF_G_FreeEntity;
@@ -250,7 +264,7 @@ void funcBBrushPain(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, 
 		{
 			VectorSet( dir, 0, 0, 1 );
 		}
-		CG_Chunks( self->s.number, org, dir, self->mins, self->maxs, 300, Q_irand( 1, 3 ), self->material, 0, scale );
+		G_BreakChunks( self->s.number, org, dir, self->mins, self->maxs, 300, Q_irand( 1, 3 ), self->material, 0, scale );
 	}
 
 	if ( self->wait == -1 )
@@ -494,7 +508,7 @@ void misc_model_breakable_die( gentity_t *self, gentity_t *inflictor, gentity_t 
 	VectorAdd( self->absmax, self->absmin, dis );
 	VectorScale( dis, 0.5f, dis );
 
-	CG_Chunks( self->s.number, dis, dir, self->absmin, self->absmax, 300, numChunks, self->material, self->s.modelindex3, scale );
+	G_BreakChunks( self->s.number, dis, dir, self->absmin, self->absmax, 300, numChunks, self->material, self->s.modelindex3, scale );
 
 	self->e_PainFunc = painF_NULL;
 	self->e_DieFunc  = dieF_NULL;
@@ -553,7 +567,7 @@ void misc_model_breakable_die( gentity_t *self, gentity_t *inflictor, gentity_t 
 			}
 			else
 			{
-				CG_MiscModelExplosion( self->absmin, self->absmax, size, self->material );
+				G_BreakExplosion( self->absmin, self->absmax, size, self->material );
 				G_Sound( self, G_SoundIndex("sound/weapons/explosions/cargoexplode.wav") );
 			}
 		}
@@ -562,7 +576,7 @@ void misc_model_breakable_die( gentity_t *self, gentity_t *inflictor, gentity_t 
 			AddSightEvent( attacker, self->currentOrigin, 128, AEL_DISCOVERED );
 			AddSoundEvent( attacker, self->currentOrigin, 64, AEL_SUSPICIOUS );
 			// This is the default explosion
-			CG_MiscModelExplosion( self->absmin, self->absmax, size, self->material );
+			G_BreakExplosion( self->absmin, self->absmax, size, self->material );
 			G_Sound(self, G_SoundIndex("sound/weapons/explosions/cargoexplode.wav"));
 		}
 	}

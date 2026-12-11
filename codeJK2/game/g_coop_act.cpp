@@ -337,6 +337,70 @@ static void G_CoopCmd_StationGive( void ) {
 	}
 }
 
+// ---------------------------------------------------------------- breakables' chunks and explosions
+// misc_model_breakable_die, funcBBrushDie and their pain draw chunks and explosions straight through cgame
+// (CG_Chunks, CG_MiscModelExplosion), not as events: only the machine where the breakable broke (its owner, the
+// host for map entities) showed them. The breaking machine sends them, the partner draws the same. Model
+// indexes (customChunk) match: the host's configstrings are the guest's.
+
+extern void CG_Chunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
+	float speed, int numChunks, material_t chunkType, int customChunk, float baseScale );
+extern void CG_MiscModelExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType );
+
+void G_CoopSendChunks( int owner, const vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
+	float speed, int numChunks, int chunkType, int customChunk, float baseScale ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	G_CoopSend( "fxchunks %d %.1f %.1f %.1f %.3f %.3f %.3f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %d %d %d %.4f",
+		G_CoopWireNum( owner ), origin[0], origin[1], origin[2], normal[0], normal[1], normal[2],
+		mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], speed, numChunks, chunkType, customChunk, baseScale );
+}
+
+void G_CoopSendExplosion( const vec3_t mins, const vec3_t maxs, int size, int chunkType ) {
+	if ( g_coopMode == COOP_MODE_SOLO ) {
+		return;
+	}
+	G_CoopSend( "fxexplode %.1f %.1f %.1f %.1f %.1f %.1f %d %d", mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], size, chunkType );
+}
+
+static qboolean G_CoopMaterial( int m ) {
+	return (qboolean)( m >= MAT_METAL && m < NUM_MATERIALS && m != MAT_NONE );
+}
+
+static void G_CoopCmd_FxChunks( void ) {
+	vec3_t origin, normal, mins, maxs;
+	for ( int i = 0; i < 3; i++ ) {
+		origin[i] = atof( gi.argv( 3 + i ) );
+		normal[i] = atof( gi.argv( 6 + i ) );
+		mins[i] = atof( gi.argv( 9 + i ) );
+		maxs[i] = atof( gi.argv( 12 + i ) );
+	}
+	int owner = atoi( gi.argv( 2 ) );
+	if ( owner < 0 || owner >= ENTITYNUM_WORLD || !g_entities[owner].inuse ) {
+		owner = ENTITYNUM_WORLD;	// the breakable is gone here already
+	}
+	const int chunkType = atoi( gi.argv( 17 ) );
+	if ( !G_CoopMaterial( chunkType ) ) {
+		return;
+	}
+	CG_Chunks( owner, origin, normal, mins, maxs, atof( gi.argv( 15 ) ), atoi( gi.argv( 16 ) ), (material_t)chunkType,
+		atoi( gi.argv( 18 ) ), atof( gi.argv( 19 ) ) );
+}
+
+static void G_CoopCmd_FxExplode( void ) {
+	vec3_t mins, maxs;
+	for ( int i = 0; i < 3; i++ ) {
+		mins[i] = atof( gi.argv( 2 + i ) );
+		maxs[i] = atof( gi.argv( 5 + i ) );
+	}
+	const int chunkType = atoi( gi.argv( 9 ) );
+	if ( chunkType < MAT_METAL || chunkType >= NUM_MATERIALS ) {	// MAT_NONE still explodes (only CG_Chunks skips it)
+		return;
+	}
+	CG_MiscModelExplosion( mins, maxs, atoi( gi.argv( 8 ) ), (material_t)chunkType );
+}
+
 // ---------------------------------------------------------------- keys: the team's (design 19)
 // Every key either player takes is the team's: each machine's player (entity 0) holds all of them, and a
 // lock either player opens takes the key from both. The partner's puppet holds none, so a lock the
@@ -832,6 +896,8 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "use",	G_CoopCmd_Use },
 	{ "pickup",	G_CoopCmd_Pickup },
 	{ "sgive",	G_CoopCmd_StationGive },
+	{ "fxchunks",	G_CoopCmd_FxChunks },
+	{ "fxexplode",	G_CoopCmd_FxExplode },
 	{ "keygive",	G_CoopCmd_Key },
 	{ "keytake",	G_CoopCmd_Key },
 	{ "keyset",	G_CoopCmd_Key },
