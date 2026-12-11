@@ -476,8 +476,10 @@ static void G_CoopBecome( int which ) {
 			G_CreateG2AttachedWeaponModel( ent, weaponData[weapon].weaponMdl );
 		}
 	}
+	const int forceBefore = ent->client->ps.forcePowersKnown;
 	G_CoopP2Restrict( ent );
-	gi.Printf( "COOP: player 2 is %s\n", name );
+	gi.Printf( "COOP: player 2 is %s (force known 0x%x -> 0x%x, weapons 0x%x)\n", name, forceBefore,
+		ent->client->ps.forcePowersKnown, ent->client->ps.stats[STAT_WEAPONS] );
 }
 
 // Jan: no saber, no Force (design 15)
@@ -595,10 +597,15 @@ void G_CoopP2Frame( void ) {
 		return;
 	}
 	if ( g_coopP2Char == COOP_P2_NONE ) {
-		if ( !( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_NONE ) ) ) {
-			return;		// a loaded save gives Kyle his weapons only in ClientSpawn, a spawned player always has WP_NONE
+		// an autosave or a level change gives Kyle his weapons only in ClientSpawn: wait for ClientBegin (it sets
+		// CON_CONNECTED and spawns him in the same call; ClientConnect set CON_CONNECTING, a full save's client too).
+		// Not the WP_NONE bit: a carried state or a save can lack it (kejim: lost in kejim_post, carried on to every
+		// later level and save), and then player 2 was never decided, so the guest stayed Kyle with all the Force.
+		if ( kyle->client->pers.connected != CON_CONNECTED ) {
+			return;
 		}
 		g_coopP2Char = ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ? COOP_P2_LUKE : COOP_P2_JAN;
+		gi.Printf( "COOP: player 2 plays %s (Kyle's weapons 0x%x)\n", G_CoopP2Name(), kyle->client->ps.stats[STAT_WEAPONS] );
 	}
 	if ( !G_CoopPartnerInWorld() ) {
 		g_coopP2Sent = qfalse;
