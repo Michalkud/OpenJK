@@ -398,6 +398,25 @@ static qboolean G_CoopRunLoadThink( gentity_t *ent, qboolean soon ) {
 	return qtrue;
 }
 
+// a Ghoul2 handle that is not valid but not 0 either (its array slot was freed and may belong to another entity by
+// now): G2API_InitGhoul2Model would add our model to that array ("Ghoul2 model was reloaded and has changed").
+// CGhoul2Info_v is only its handle (mItem, private): read it, and zero it without freeing.
+static void G_CoopDropStaleGhoul2( gentity_t *ent ) {
+	static_assert( sizeof( CGhoul2Info_v ) == sizeof( int ), "CGhoul2Info_v is its handle" );
+	int handle;
+	memcpy( &handle, &ent->ghoul2, sizeof( handle ) );
+	if ( !handle || ent->ghoul2.IsValid() ) {
+		return;
+	}
+	static int lastLog = -100000;
+	if ( level.time - lastLog >= 10000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: entity %d (%s) had a stale Ghoul2 handle %d, dropped\n", ent->s.number,
+			ent->classname ? ent->classname : "", handle );
+	}
+	ent->ghoul2.kill();
+}
+
 void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *ex ) {
 	if ( g_coopMode == COOP_MODE_SOLO || entNum < 1 || entNum >= ENTITYNUM_MAX_NORMAL ) {
 		return;		// entity 0 is always our own player
@@ -546,16 +565,19 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		VectorSet( ent->pos3, 0, 0, 1 );
 		MakeNormalVectors( ent->pos3, ent->pos4, temp );
 	}
-	if ( !ent->client && es->weapon == WP_TRIP_MINE ) {
+	// a severed limb keeps its body's s.weapon (G_Dismember): not a mine or a det pack
+	const qboolean placedExplosive = (qboolean)( !ent->client && ( es->weapon == WP_TRIP_MINE || es->weapon == WP_DET_PACK )
+		&& !( ent->classname && !Q_stricmp( ent->classname, "limb" ) ) );
+	if ( placedExplosive && es->weapon == WP_TRIP_MINE ) {
 		// a laser trip mine: cgame draws its beam to the game-only pos4, which only the owner's laserTrapThink
 		// traces (here it stayed 0 0 0: the beam went to the world's origin, through walls)
 		VectorCopy( ex->beamEnd, ent->pos4 );
 	}
-	if ( !ent->client && ( es->weapon == WP_TRIP_MINE || es->weapon == WP_DET_PACK ) && !ent->ghoul2.IsValid() ) {
+	if ( placedExplosive && !ent->ghoul2.IsValid() ) {
 		// a placed trip mine or det pack is only a Ghoul2 model (CreateLaserTrap, WP_DropDetPack: no modelindex),
 		// else CG_General draws nothing of it here
-		gi.G2API_InitGhoul2Model( ent->ghoul2, weaponData[es->weapon].missileMdl,
-			G_ModelIndex( weaponData[es->weapon].missileMdl ), NULL_HANDLE, NULL_HANDLE, 0, 0 );
+		G_CoopDropStaleGhoul2( ent );
+		gi.G2API_InitGhoul2Model( ent->ghoul2, weaponData[es->weapon].missileMdl, 0, NULL_HANDLE, NULL_HANDLE, 0, 0 );
 	}
 	if ( ex->linked ) {
 		gi.linkentity( ent );
