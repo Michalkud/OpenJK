@@ -71,6 +71,7 @@ void		G_CoopStationGive( const gentity_t *player, int armor, int blaster, int po
 void		G_CoopSendChunks( int owner, const vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
 				float speed, int numChunks, int chunkType, int customChunk, float baseScale );	// g_breakable.cpp: the partner draws the same chunks
 void		G_CoopSendExplosion( const vec3_t mins, const vec3_t maxs, int size, int chunkType );	// ...and the same explosion
+void		G_CoopSendGlass( int bmodel, const vec3_t dmgPt, const vec3_t dmgDir, float dmgRadius );	// funcGlassDie: ...and the same shards
 qboolean	G_CoopDropPaired( int num );							// a dropped weapon each machine runs a copy of
 void		G_CoopWeaponDropped( gentity_t *dropped );				// host, TossClientItems: the guest drops its copy
 void		G_CoopDropTaken( const gentity_t *item );				// Touch_Item: our player took a paired drop

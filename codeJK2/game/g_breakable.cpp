@@ -1026,6 +1026,7 @@ void funcGlassDie( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, i
 	// Really naughty cheating.  Put in an EVENT at some point...
 	cgi_R_GetBModelVerts( cgs.inlineDrawModel[self->s.modelindex], verts, normal );
 	CG_DoGlass( verts, normal, self->pos1, self->pos2, self->splashRadius );
+	G_CoopSendGlass( self->s.modelindex, self->pos1, self->pos2, self->splashRadius );	// coop: no event, the partner draws them too
 
 	self->takedamage = qfalse;//stop chain reaction runaway loops
 
