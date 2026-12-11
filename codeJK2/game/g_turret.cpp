@@ -42,6 +42,10 @@ void TurretPain( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, vec
 {
 	vec3_t dir;
 
+	if ( !point )
+	{//coop: a partner's hit may come without a point (G_Damage passes it on as it is)
+		point = self->currentOrigin;
+	}
 	VectorSubtract( point, self->currentOrigin, dir );
 	VectorNormalize( dir );
 

@@ -37,6 +37,49 @@ static qboolean G_CoopOurCause( const gentity_t *ent ) {
 	return (qboolean)( g_coopRemoteHit || !ent || ent->s.number == ENTITYNUM_WORLD || G_CoopOwnsEnt( ent ) );
 }
 
+// ---------------------------------------------------------------- checking what the partner sends
+
+// a refused command: values a working partner never sends (one line a second)
+static void G_CoopFxRefused( const char *why ) {
+	static int lastLog;
+	if ( level.time - lastLog >= 1000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: %s from the partner refused: %s\n", gi.argv( 1 ), why );
+	}
+}
+
+// a partner's breakable effect drawn here (one line in 5 s: a crate stack breaks into many)
+static void G_CoopFxDrawn( int material ) {
+	static int lastLog;
+	if ( !lastLog || level.time - lastLog >= 5000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: drew the partner's %s (material %d)\n", gi.argv( 1 ), material );
+	}
+}
+
+// argv first..first+2 as a vector inside +-limit (NaN and inf fail)
+static qboolean G_CoopArgVec( int first, float limit, vec3_t out ) {
+	for ( int i = 0; i < 3; i++ ) {
+		out[i] = (float)atof( gi.argv( first + i ) );
+		if ( !( fabs( out[i] ) <= limit ) ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
+}
+
+static qboolean G_CoopArgFloat( int n, float lo, float hi, float *out ) {
+	*out = (float)atof( gi.argv( n ) );
+	return (qboolean)( *out >= lo && *out <= hi );
+}
+
+static qboolean G_CoopArgInt( int n, int lo, int hi, int *out ) {
+	*out = atoi( gi.argv( n ) );
+	return (qboolean)( *out >= lo && *out <= hi );
+}
+
+#define COOP_FX_WORLD	65536.0f	// beyond any map
+
 // ---------------------------------------------------------------- damage (design 7)
 
 void G_CoopForwardDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const vec3_t dir,
@@ -75,9 +118,9 @@ static void G_CoopCmd_Hit( void ) {
 	const int hitLoc = atoi( gi.argv( 8 ) );
 	const int has = atoi( gi.argv( 9 ) );
 	vec3_t dir, point;
-	for ( int i = 0; i < 3; i++ ) {
-		dir[i] = atof( gi.argv( 10 + i ) );
-		point[i] = atof( gi.argv( 13 + i ) );
+	if ( !G_CoopArgVec( 10, COOP_FX_WORLD, dir ) || !G_CoopArgVec( 13, COOP_FX_WORLD, point ) ) {
+		G_CoopFxRefused( "a direction or point out of range" );
+		return;
 	}
 	if ( targ->s.number == 0 || g_coopMode == COOP_MODE_HOST ) {
 		gi.Printf( "COOP: hit on %d (%s) for %d from the partner (mod %d, %s by %s)\n", targ->s.number, targ->classname, damage, mod,
@@ -373,50 +416,9 @@ void G_CoopSendGlass( int bmodel, const vec3_t dmgPt, const vec3_t dmgDir, float
 	if ( g_coopMode == COOP_MODE_SOLO ) {
 		return;
 	}
-	G_CoopSend( "fxglass %d %.1f %.1f %.1f %.1f %.1f %.1f %.1f", bmodel, dmgPt[0], dmgPt[1], dmgPt[2],
+	G_CoopSend( "fxglass %d %.1f %.1f %.1f %.3f %.3f %.3f %.1f", bmodel, dmgPt[0], dmgPt[1], dmgPt[2],
 		dmgDir[0], dmgDir[1], dmgDir[2], dmgRadius );
 }
-
-// a refused effect command: values a working partner never sends (one line a second)
-static void G_CoopFxRefused( const char *why ) {
-	static int lastLog;
-	if ( level.time - lastLog >= 1000 || level.time < lastLog ) {
-		lastLog = level.time;
-		gi.Printf( "COOP: %s from the partner refused: %s\n", gi.argv( 1 ), why );
-	}
-}
-
-// a partner's breakable effect drawn here (one line in 5 s: a crate stack breaks into many)
-static void G_CoopFxDrawn( int material ) {
-	static int lastLog;
-	if ( !lastLog || level.time - lastLog >= 5000 || level.time < lastLog ) {
-		lastLog = level.time;
-		gi.Printf( "COOP: drew the partner's %s (material %d)\n", gi.argv( 1 ), material );
-	}
-}
-
-// argv first..first+2 as a vector inside +-limit (NaN and inf fail)
-static qboolean G_CoopArgVec( int first, float limit, vec3_t out ) {
-	for ( int i = 0; i < 3; i++ ) {
-		out[i] = (float)atof( gi.argv( first + i ) );
-		if ( !( fabs( out[i] ) <= limit ) ) {
-			return qfalse;
-		}
-	}
-	return qtrue;
-}
-
-static qboolean G_CoopArgFloat( int n, float lo, float hi, float *out ) {
-	*out = (float)atof( gi.argv( n ) );
-	return (qboolean)( *out >= lo && *out <= hi );
-}
-
-static qboolean G_CoopArgInt( int n, int lo, int hi, int *out ) {
-	*out = atoi( gi.argv( n ) );
-	return (qboolean)( *out >= lo && *out <= hi );
-}
-
-#define COOP_FX_WORLD	65536.0f	// beyond any map
 
 static void G_CoopCmd_FxChunks( void ) {
 	vec3_t origin, normal, mins, maxs;
