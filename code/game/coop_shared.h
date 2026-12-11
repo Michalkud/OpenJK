@@ -38,6 +38,7 @@ typedef struct coopEntExtra_s {
 	int		fx;						// 1: the four below are set
 	int		altFire;
 	float	fxPos1[3], fxPos3[3], fxPos4[3];
+	float	beamEnd[3];				// laser trip mines: where the beam ends (game-only pos4, laserTrapThink; CG_General draws it)
 } coopEntExtra_t;
 
 static_assert( std::is_trivially_copyable<coopEntExtra_t>::value, "coopEntExtra_t is replicated raw" );
