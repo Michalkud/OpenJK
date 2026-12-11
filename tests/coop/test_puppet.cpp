@@ -136,3 +136,21 @@ COOP_TEST( anim_restart_replays_a_repeated_swing ) {
 	CHECK_EQ( CoopAnim_Restarted( 5, 5, 300, 380, -5 ), 0 );		// the clock went back: unknown, 80 up is a top-up
 	CHECK_EQ( CoopAnim_Restarted( 5, 5, 0, 380, 5000 ), 1 );		// after a long still while
 }
+
+static int g_clipGrounded = -1;
+static void ClipRecord( const float from[3], float to[3], int grounded ) {
+	(void)from;
+	(void)to;
+	g_clipGrounded = grounded;
+}
+
+COOP_TEST( puppet_clip_steps_only_when_walking ) {
+	// on the ground the clip may step up and down stairs; in the air it must not climb ledges
+	coopPuppetState_t s = State( 0.0f, 300.0f, 0 );
+	float o[3];
+	CoopPuppet_Extrapolate( &s, 50, ClipRecord, o );
+	CHECK_EQ( g_clipGrounded, 1 );
+	s.gravity = 800.0f;
+	CoopPuppet_Extrapolate( &s, 50, ClipRecord, o );
+	CHECK_EQ( g_clipGrounded, 0 );
+}

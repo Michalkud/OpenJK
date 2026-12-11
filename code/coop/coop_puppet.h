@@ -20,11 +20,13 @@ typedef struct {
 	float	gravity;		// in the air: pulls the extrapolated origin down (0 on the ground)
 	int		noExtrap;		// on a mover (it carries the partner, not the velocity), dead, frozen: no extrapolation
 	int		teleportBit;	// EF_TELEPORT_BIT: toggled when the origin jumps
-	int		time;			// our milliseconds when it was applied
+	int		time;			// cgame's clock (cg.time) when it was applied: game time, which a slow-mo slows as it
+							// slows the velocity (wall-clock ms overshot and pulled back in a slow-mo)
 } coopPuppetState_t;
 
-// moves to back so the box does not go into a wall or floor on the way from from (cgame's traces)
-typedef void ( *coopPuppetClip_t )( const float from[3], float to[3] );
+// moves to back so the box does not go into a wall or floor on the way from from (cgame's traces); grounded:
+// the partner walks (steps up and down stairs), else it is in the air (no steps)
+typedef void ( *coopPuppetClip_t )( const float from[3], float to[3], int grounded );
 
 typedef struct {
 	int					valid;

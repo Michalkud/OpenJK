@@ -1492,10 +1492,11 @@ CG_CoopPuppetClip
 
 coop: the partner's body moved on past its newest state stops at walls and floors: when the partner stops at
 a wall or lands, the body would be in it until the next state comes. Up and down first (a fall, a jump), then
-across a step higher (stairs: the step does not stop it).
+across. Walking, across a step higher and then down onto the floor again, as pmove's step slide: stairs and
+slopes up and down keep the feet on them. In the air no step: it does not climb ledges the partner cannot.
 ===============
 */
-static void CG_CoopPuppetClip( const float from[3], float to[3] )
+static void CG_CoopPuppetClip( const float from[3], float to[3], int grounded )
 {
 	const gentity_t *puppet = &g_entities[1];
 	trace_t	tr;
@@ -1509,12 +1510,19 @@ static void CG_CoopPuppetClip( const float from[3], float to[3] )
 	CG_Trace( &tr, start, mins, maxs, end, 1, mask );
 	const float z = tr.allsolid ? from[2] : tr.endpos[2];
 
-	VectorSet( start, from[0], from[1], z + STEPSIZE );
-	VectorSet( end, to[0], to[1], z + STEPSIZE );
-	CG_Trace( &tr, start, mins, maxs, end, 1, mask );
-	if ( tr.allsolid )
-	{//a low ceiling: no step
-		start[2] = end[2] = z;
+	float across = z;
+	if ( grounded )
+	{
+		across = z + STEPSIZE;
+		VectorSet( start, from[0], from[1], across );
+		VectorSet( end, to[0], to[1], across );
+		CG_Trace( &tr, start, mins, maxs, end, 1, mask );
+	}
+	if ( !grounded || tr.allsolid )
+	{//in the air, or a low ceiling: no step
+		across = z;
+		VectorSet( start, from[0], from[1], z );
+		VectorSet( end, to[0], to[1], z );
 		CG_Trace( &tr, start, mins, maxs, end, 1, mask );
 	}
 	if ( tr.allsolid )
@@ -1522,7 +1530,25 @@ static void CG_CoopPuppetClip( const float from[3], float to[3] )
 		VectorSet( to, from[0], from[1], z );
 		return;
 	}
-	VectorSet( to, tr.endpos[0], tr.endpos[1], z );
+	const float x = tr.endpos[0], y = tr.endpos[1];
+	float floorZ = z;
+	if ( grounded )
+	{//down onto the floor there, a step below at most (off a ledge: the next state shows the fall)
+		VectorSet( start, x, y, across );
+		VectorSet( end, x, y, z - STEPSIZE );
+		CG_Trace( &tr, start, mins, maxs, end, 1, mask );
+		if ( !tr.allsolid && tr.fraction < 1.0f )
+		{
+			floorZ = tr.endpos[2];
+		}
+	}
+	VectorSet( to, x, y, floorZ );
+}
+
+// cgame's clock: the partner's states are stamped with it (g_coop_replica.cpp)
+int CG_CoopPuppetClock( void )
+{
+	return cg.time;
 }
 
 /*
@@ -1541,7 +1567,7 @@ extern const coopPuppetState_t *G_CoopPuppetDrawState( int *seq, int *life );
 static qboolean CG_CoopPuppetLerp( centity_t *cent )
 {
 	static coopPuppetDraw_t	draw;
-	static int				lastSeq = -1, lastLife = -1, lastCgTime = -1, now;
+	static int				lastSeq = -1, lastLife = -1;
 	int						seq, life;
 
 	const coopPuppetState_t *s = G_CoopPuppetDrawState( &seq, &life );
@@ -1549,11 +1575,10 @@ static qboolean CG_CoopPuppetLerp( centity_t *cent )
 	{
 		return qfalse;
 	}
-	if ( cg.time != lastCgTime )
-	{//one time a frame: effects bolted to the partner draw it again (FxScheduler), and a paused game stands still
-		lastCgTime = cg.time;
-		now = cgi_Milliseconds();
-	}
+	// game time, not wall-clock ms: the velocity is per game second, and a slow-mo (the host's timescale, the
+	// guest following its clock) slows both. One value a frame: effects bolted to the partner draw it again
+	// (FxScheduler); a paused game stands still.
+	const int now = cg.time;
 	if ( life != lastLife )
 	{
 		CoopPuppet_Reset( &draw );

@@ -35,7 +35,7 @@ void CoopPuppet_Extrapolate( const coopPuppetState_t *s, int now, coopPuppetClip
 	}
 	out[2] -= 0.5f * s->gravity * t * t;
 	if ( clip ) {
-		clip( s->origin, out );		// stopping at a wall or landing would put the body into it until the next state
+		clip( s->origin, out, s->gravity == 0.0f );		// stopping at a wall or landing would put the body into it until the next state
 	}
 }
 

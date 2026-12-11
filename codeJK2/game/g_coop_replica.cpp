@@ -11,6 +11,7 @@
 extern gNPC_t	*New_NPC_t( void );
 extern void		G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *weaponModel );
 extern int		WP_SetSaberModel( gclient_t *client, class_t npcClass );
+extern void		Q3_TaskIDClear( int *taskID );
 
 // Replicas: entities another machine simulates. The engine (code/coop/coop_snapshot.cpp) calls these
 // game exports with the owner's state; the game rebuilds what the engine cannot see.
@@ -198,6 +199,8 @@ static int					g_coopPuppetDrawSeq;		// a new state
 static int					g_coopPuppetDrawLife;		// a new puppet: nothing to blend from
 static qboolean				g_coopPuppetDrawValid;
 
+extern int CG_CoopPuppetClock( void );
+
 static void G_CoopPuppetStoreDraw( const gentity_t *ent, qboolean fresh ) {
 	const playerState_t *ps = &ent->client->ps;
 	coopPuppetState_t *s = &g_coopPuppetDraw;
@@ -214,7 +217,7 @@ static void G_CoopPuppetStoreDraw( const gentity_t *ent, qboolean fresh ) {
 		|| ps->pm_type != PM_NORMAL || ent->health <= 0;
 	s->gravity = ground == ENTITYNUM_NONE ? (float)ps->gravity : 0.0f;
 	s->teleportBit = ( ent->s.eFlags & EF_TELEPORT_BIT ) ? 1 : 0;
-	s->time = gi.Milliseconds();
+	s->time = CG_CoopPuppetClock();		// cgame's game time: a slow-mo slows it with the velocity
 	g_coopPuppetDrawSeq++;
 	g_coopPuppetDrawValid = qtrue;
 }
@@ -278,6 +281,21 @@ typedef struct {
 	int		commandTime;			// the owner's clock then
 } coopOldAnims_t;
 
+// replay an animation from its start. NPC_SetAnim zeroes its timer first, and a zeroed timer completes a script's
+// wait on the animation (PM_SetLegsAnimTimer: TID_ANIM_*). The owner's script waits there, not ours, and the
+// animation did not end: an NPC replica that kept a task from when it ran here (a migration) keeps it. The tasks
+// are taken off while it is replayed (restoring them after would be too late: the task manager was told).
+static void G_CoopReplayAnim( gentity_t *ent, int parts, int anim ) {
+	const int upper = ent->taskID[TID_ANIM_UPPER], lower = ent->taskID[TID_ANIM_LOWER], both = ent->taskID[TID_ANIM_BOTH];
+	Q3_TaskIDClear( &ent->taskID[TID_ANIM_UPPER] );
+	Q3_TaskIDClear( &ent->taskID[TID_ANIM_LOWER] );
+	Q3_TaskIDClear( &ent->taskID[TID_ANIM_BOTH] );
+	NPC_SetAnim( ent, parts, anim, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_RESTART );
+	ent->taskID[TID_ANIM_UPPER] = upper;
+	ent->taskID[TID_ANIM_LOWER] = lower;
+	ent->taskID[TID_ANIM_BOTH] = both;
+}
+
 // Ghoul2 animations are set by the game (PM_SetAnimFinal), not by copying numbers: restart what changed.
 // The same animation again (a second swing just like the first, a shot after a shot) has the same number: only
 // its timer, which went up on the owner's machine, tells. Then it is played again from its start here too.
@@ -291,14 +309,14 @@ static void G_CoopReplicaAnims( gentity_t *ent, const coopOldAnims_t *old ) {
 		ps->legsAnimTimer = 0;
 		NPC_SetAnim( ent, SETANIM_LEGS, legs, SETANIM_FLAG_OVERRIDE );
 	} else if ( CoopAnim_Restarted( old->legs, legs, old->legsTimer, legsTimer, elapsed ) ) {
-		NPC_SetAnim( ent, SETANIM_LEGS, legs, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_RESTART );
+		G_CoopReplayAnim( ent, SETANIM_LEGS, legs );
 	}
 	if ( torso != old->torso ) {
 		ps->torsoAnim = old->torso;
 		ps->torsoAnimTimer = 0;
 		NPC_SetAnim( ent, SETANIM_TORSO, torso, SETANIM_FLAG_OVERRIDE );
 	} else if ( CoopAnim_Restarted( old->torso, torso, old->torsoTimer, torsoTimer, elapsed ) ) {
-		NPC_SetAnim( ent, SETANIM_TORSO, torso, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_RESTART );
+		G_CoopReplayAnim( ent, SETANIM_TORSO, torso );
 	}
 	ps->legsAnim = legs;		// the host's values win over what NPC_SetAnim computed
 	ps->torsoAnim = torso;
