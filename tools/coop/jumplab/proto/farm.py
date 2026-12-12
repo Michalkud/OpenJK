@@ -8,7 +8,7 @@ The worker downloads sim.py from the coordinator (same code), asks for batches o
 if there is one, else all CPU cores) and sends the features + labels back. The coordinator writes them as
 train-farm-NNN.npz next to the Mac's own shards, where train.py picks them up.
 """
-import io, json, os, socket, sys, threading, time
+import hashlib, io, json, os, socket, subprocess, sys, threading, time
 
 CHUNK_CPU, CHUNK_GPU = 4, 16          # levels per job
 FLUSH = 400                           # levels per shard file
@@ -30,6 +30,20 @@ def serve(data, port, first_seed):
     import numpy as np
     here = os.path.dirname(os.path.abspath(__file__))
     lock = threading.Lock()
+    hb, want, local = {}, {}, {"gpuUtil": None}
+    runs = [os.path.expanduser(p) for p in ("~/jedi-coop/jumplab/proto-run", "~/jedi-coop/jumplab/data-max", "~/jedi-coop/jumplab/proto-run-max")]
+
+    def mac_gpu_sampler():                     # this Mac's GPU use (ioreg), every 2 s
+        while True:
+            try:
+                out = subprocess.run(["ioreg", "-r", "-d", "1", "-c", "IOAccelerator"], capture_output=True, text=True, timeout=5).stdout
+                i = out.find('"Device Utilization %"=')
+                local["gpuUtil"] = int(out[i + 23:].split(",")[0].split("}")[0]) if i >= 0 else None
+            except Exception:
+                local["gpuUtil"] = None
+            time.sleep(2)
+    if sys.platform == "darwin":
+        threading.Thread(target=mac_gpu_sampler, daemon=True).start()
     st = {"next": first_seed, "out": {}, "X": [], "Y": [], "S": [], "pending": 0, "levels": 0, "records": 0, "hosts": {},
           "shard": len([f for f in os.listdir(data) if f.startswith("train-farm-")]), "started": time.time()}
     for f in os.listdir(data):
@@ -50,8 +64,23 @@ def serve(data, port, first_seed):
     def progress():
         now = time.time()
         hosts = {h: {"levels": v["levels"], "perSec": round(v["levels"] / max(1, now - v["first"]), 2),
-                     "lastSeen": round(now - v["last"]), "device": v["device"], "procs": v["procs"]} for h, v in st["hosts"].items()}
-        p = {"levels": st["levels"], "records": st["records"], "inFlight": len(st["out"]), "hosts": hosts, "time": now}
+                     "lastSeen": round(now - v["last"]), "device": v["device"], "procs": v["procs"], "jobsByDevice": v.get("devices", {})} for h, v in st["hosts"].items()}
+        for h, v in hosts.items():
+            v["devRate"] = {d: round(n / max(1, now - st["hosts"][h]["first"]), 2) for d, n in st["hosts"][h].get("devLevels", {}).items()}
+            v["heartbeat"] = hb.get(h)
+            v["want"] = want.get(h)
+            v["online"] = (now - hb[h]["time"] < 20) if h in hb else (now - st["hosts"][h]["last"] < 60)
+        mac = {"gpuUtil": local["gpuUtil"], "gen": {}, "train": {}}
+        for r in runs:
+            for name, key in (("gen-progress.json", "gen"), ("progress.json", "train")):
+                try:
+                    with open(os.path.join(r, name)) as f:
+                        d = json.load(f)
+                    mac[key][os.path.basename(r)] = {k: d.get(k) for k in ("percent", "levels", "of", "records", "etaSec", "out", "status", "epochs", "lastEpoch", "time")}
+                except Exception:
+                    pass
+        p = {"levels": st["levels"], "records": st["records"], "inFlight": len(st["out"]), "hosts": hosts, "time": now,
+             "shards": st["shard"], "started": st["started"], "mac": mac}
         with open(os.path.join(data, "farm-progress.json.tmp"), "w") as f:
             json.dump(p, f)
         os.replace(os.path.join(data, "farm-progress.json.tmp"), os.path.join(data, "farm-progress.json"))
@@ -73,6 +102,10 @@ def serve(data, port, first_seed):
             args = dict(kv.split("=", 1) for kv in q.split("&") if "=" in kv)
             if path in ("/farm.py", "/sim.py"):
                 return self.send(200, open(os.path.join(here, path[1:]), "rb").read(), "text/x-python")
+            if path in ("/", "/farm"):
+                return self.send(200, open(os.path.join(here, "viewer", "farm.html"), "rb").read(), "text/html; charset=utf-8")
+            if path == "/version":
+                return self.send(200, {"version": code_version(here)})
             if path == "/job":
                 n = max(1, min(32, int(args.get("n", CHUNK_CPU))))
                 host = args.get("host", self.client_address[0])
@@ -90,6 +123,8 @@ def serve(data, port, first_seed):
                         st["out"][j] = (seeds, now, host)
                     hv = st["hosts"].setdefault(host, {"levels": 0, "first": now, "last": now, "device": args.get("device", "?"), "procs": args.get("procs", "?")})
                     hv["last"] = now
+                    dv = hv.setdefault("devices", {})
+                    dv[args.get("device", "?")] = dv.get(args.get("device", "?"), 0) + 1
                 return self.send(200, {"job": j, "seeds": seeds})
             if path == "/status":
                 with lock:
@@ -100,9 +135,36 @@ def serve(data, port, first_seed):
         def do_POST(self):
             path, _, q = self.path.partition("?")
             args = dict(kv.split("=", 1) for kv in q.split("&") if "=" in kv)
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            if path == "/heartbeat":                 # a worker's state; it gets back the settings wanted for it
+                host = args.get("host", self.client_address[0])
+                try:
+                    d = json.loads(body)
+                except Exception:
+                    return self.send(400, {"error": "bad json"})
+                d["time"] = time.time()
+                with lock:
+                    hb[host] = d
+                    w = want.get(host)
+                return self.send(200, {"settings": w, "version": code_version(here)})
+            if path == "/settings":                  # the dashboard sets a computer's CPU/GPU share and priority
+                host = args.get("host", "")
+                try:
+                    d = json.loads(body)
+                    cur = dict((hb.get(host) or {}).get("settings") or DEFAULT_SETTINGS)
+                    cur.update(want.get(host) or {})
+                    for k in ("cpu_percent", "gpu_percent"):
+                        if k in d:
+                            cur[k] = max(0, min(100, float(d[k])))
+                    if d.get("priority") in ("low", "below_normal", "normal", "high"):
+                        cur["priority"] = d["priority"]
+                except Exception as e:
+                    return self.send(400, {"error": str(e)})
+                with lock:
+                    want[host] = cur
+                return self.send(200, {"ok": True, "settings": cur})
             if path != "/result":
                 return self.send(404, {"error": "no such path"})
-            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             try:
                 z = np.load(io.BytesIO(body), allow_pickle=False)
                 X, Y, S = z["X"].astype(np.float32), z["Y"].astype(np.float32), z["seed"].astype(np.int32)
@@ -122,6 +184,8 @@ def serve(data, port, first_seed):
                 hv = st["hosts"].setdefault(host, {"levels": 0, "first": time.time(), "last": time.time(), "device": "?", "procs": "?"})
                 hv["levels"] += nl
                 hv["last"] = time.time()
+                dl = hv.setdefault("devLevels", {})
+                dl[args.get("device", "?")] = dl.get(args.get("device", "?"), 0) + nl
                 flush()
                 progress()
             return self.send(200, {"ok": True})
@@ -131,11 +195,20 @@ def serve(data, port, first_seed):
     print(f"farm coordinator on port {port}, data {data}, seeds from {first_seed}", flush=True)
     for ip in ips:
         print(f"  on another computer:  curl -o farm.py http://{ip}:{port}/farm.py  &&  python farm.py work http://{ip}:{port}", flush=True)
+        print(f"  dashboard:            http://{ip}:{port}/", flush=True)
     try:
         srv.serve_forever()
     finally:
         with lock:
             flush(force=True)
+
+
+def code_version(here):
+    h = hashlib.sha1()
+    for n in ("farm.py", "sim.py"):
+        with open(os.path.join(here, n), "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:12]
 
 
 def lan_ip():
@@ -225,7 +298,7 @@ def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots)
         np.savez_compressed(buf, X=np.array(X, np.float32), Y=np.array(Y, np.float32), seed=np.array(S, np.int32))
         for attempt in range(30):
             try:
-                req = urllib.request.Request(f"{url}/result?job={job['job']}&host={host}", data=buf.getvalue(), method="POST")
+                req = urllib.request.Request(f"{url}/result?job={job['job']}&host={host}&device={device_name}", data=buf.getvalue(), method="POST")
                 urllib.request.urlopen(req, timeout=60).read()
                 break
             except Exception as e:
@@ -235,6 +308,58 @@ def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots)
         print(f"[{idx}] {device_name}: levels {job['job']} done, {len(X)} jumps, {took:.1f} s", flush=True)
         if duty < 1.0:                          # rest between batches: busy about `duty` of the time
             time.sleep(min(120.0, took * (1.0 / max(duty, 0.05) - 1.0)))
+
+
+def code_version_of(farm_path, sim_path):
+    h = hashlib.sha1()
+    for p in (farm_path, sim_path):
+        with open(p, "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:12]
+
+
+def nvidia_stats():
+    """per GPU: utilization %, memory used / total MiB, temperature (nvidia-smi, which comes with the NVIDIA driver)"""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw",
+                              "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=5).stdout
+        gpus = []
+        for line in out.strip().splitlines():
+            f = [x.strip() for x in line.split(",")]
+            num = lambda v: float(v) if v.replace(".", "", 1).isdigit() else None
+            gpus.append({"name": f[0], "util": num(f[1]), "memUsed": num(f[2]), "memTotal": num(f[3]), "temp": num(f[4]), "power": num(f[5])})
+        return gpus
+    except Exception:
+        return []
+
+
+def heartbeat(url, host, info, ps):
+    """every 3 s: tell the coordinator how this computer is doing; take the settings it wants; update when the code changes"""
+    import urllib.request
+    while True:
+        try:
+            cfg = read_settings()
+            body = dict(info, settings=cfg, gpus=nvidia_stats(), alive=sum(1 for p in ps if p.is_alive()))
+            req = urllib.request.Request(f"{url}/heartbeat?host={host}", data=json.dumps(body).encode(), method="POST",
+                                         headers={"Content-Type": "application/json"})
+            r = json.load(urllib.request.urlopen(req, timeout=10))
+            w = r.get("settings")
+            if w and any(w.get(k) != cfg.get(k) for k in DEFAULT_SETTINGS):
+                cfg.update({k: w[k] for k in DEFAULT_SETTINGS if k in w})
+                with open(settings_path(), "w") as f:
+                    json.dump(cfg, f, indent=2)
+                print(f"settings from the dashboard: CPU {cfg['cpu_percent']:g}%, GPU {cfg['gpu_percent']:g}%, priority {cfg['priority']}", flush=True)
+            if r.get("version") and r["version"] != info["version"]:
+                print("new code on the coordinator: updating and restarting", flush=True)
+                new = urllib.request.urlopen(f"{url}/farm.py", timeout=30).read()
+                with open(os.path.abspath(__file__), "wb") as f:
+                    f.write(new)
+                for p in ps:
+                    p.terminate()
+                os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
+        except Exception as e:
+            print(f"heartbeat: {e}", flush=True)
+        time.sleep(3)
 
 
 def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None):
@@ -267,6 +392,11 @@ def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None):
     slots = {True: sum(kinds), False: len(kinds) - sum(kinds)}
     ps = [mp.Process(target=worker_loop, args=(url, i, d, c, host, sim_dir, nproc, slot_of[i], slots[kinds[i]]), daemon=True)
           for i, (d, c) in enumerate(plan)]
+    my_version = code_version_of(os.path.abspath(__file__), os.path.join(sim_dir, "sim.py"))
+    info = {"cuda": cuda, "gpuNames": [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())] if cuda else [],
+            "cpuCount": ncpu, "workers": {"gpu": sum(kinds), "cpu": len(kinds) - sum(kinds)}, "torch": torch.__version__,
+            "platform": sys.platform, "version": my_version}
+    threading.Thread(target=heartbeat, args=(url, host, info, ps), daemon=True).start()
     print(f"settings {settings_path()}: CPU {cfg['cpu_percent']:g}%, GPU {cfg['gpu_percent']:g}%, priority {cfg['priority']}"
           f"  (edit the file while it runs; Ctrl+C stops)", flush=True)
     for p in ps:
