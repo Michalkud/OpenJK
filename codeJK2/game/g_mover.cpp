@@ -639,6 +639,43 @@ void G_RunMover( gentity_t *ent ) {
 
 /*
 ================
+G_CoopOnTopOfReplica
+
+Coop guest: the host's mover goes on where SP's would stop on our player. artus_mine's hall lift comes back down
+onto him standing where it rests (the partner's body never blocks the host's lift): it crushed him and came to
+rest with him inside it, where it carried him nowhere, and its next trip dropped him out of the world. Once the
+mover's top is lower than his middle and he stands within its bounds, he stands on it instead, if he fits there.
+================
+*/
+static void G_CoopOnTopOfReplica( gentity_t *part ) {
+	gentity_t *player = &g_entities[0];
+	if ( !player->inuse || !player->client || player->health <= 0 || !part->bmodel ) {
+		return;
+	}
+	float *org = player->client->ps.origin;
+	const float feet = org[2] + player->mins[2];
+	const float top = part->absmax[2] - 1;		// linking pads the bounds by 1
+	if ( top <= feet || top - feet > ( player->maxs[2] - player->mins[2] ) * 0.5f
+		|| org[0] < part->absmin[0] || org[0] > part->absmax[0] || org[1] < part->absmin[1] || org[1] > part->absmax[1] ) {
+		return;
+	}
+	if ( G_TestEntityPosition( player ) != part ) {
+		return;
+	}
+	const float was = org[2];
+	org[2] = top + 1 - player->mins[2];
+	if ( G_TestEntityPosition( player ) ) {
+		org[2] = was;		// no room above it: as before
+		return;
+	}
+	VectorCopy( org, player->currentOrigin );
+	player->client->ps.groundEntityNum = ENTITYNUM_NONE;
+	gi.linkentity( player );
+	gi.Printf( "COOP: our player was inside the host's mover %d: on top of it now (z %.0f -> %.0f)\n", part->s.number, was, org[2] );
+}
+
+/*
+================
 G_CoopRunReplicaMover
 
 Coop guest: a mover the host owns. Its trajectory comes from the host; evaluate it, push our own
@@ -679,6 +716,7 @@ void G_CoopRunReplicaMover( gentity_t *ent ) {
 		G_MoverPush( part, move, amove, &obstacle );	// moves part even when blocked
 		g_coopReplicaPush = qfalse;
 		G_CoopBodiesOn( &bodies );
+		G_CoopOnTopOfReplica( part );
 	}
 }
 
