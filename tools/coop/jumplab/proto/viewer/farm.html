@@ -42,6 +42,12 @@
   <div class="kpi"><b id="kRecords">–</b><span>jumps</span></div>
   <div class="kpi"><b id="kShards">–</b><span>files written</span></div>
 </header>
+<section class="card" style="margin:20px 24px 0">
+  <h2><span>Big model</span><span class="sub" id="bmState" style="margin:0"></span></h2>
+  <div class="row"><span id="bmEpoch"></span><span><b id="bmPct">–</b> · <span id="bmEta"></span></span></div>
+  <div class="meter" style="height:14px"><i id="bmFill" style="background:var(--gpu);width:0"></i></div>
+  <iframe id="jump3d" style="width:100%;height:760px;border:1px solid var(--line);border-radius:8px;margin-top:12px;background:#0d1117"></iframe>
+</section>
 <main id="cards"></main>
 <script>
 const hist = {};            // host -> [{t, gpu:[util...], rate}]
@@ -138,8 +144,20 @@ async function tick() {
   if (lastTotal) $('#kRate').textContent = ((s.levels - lastTotal.levels) / Math.max(1, now - lastTotal.t)).toFixed(2);
   lastTotal = { levels: s.levels, t: now };
 
-  // the Mac
+  // the big model (its run folder: proto-run-max; trained where the farm's trainer runs)
   const m = s.mac || {};
+  const bm = (m.train || {})['proto-run-max'];
+  if (bm) {
+    const tr = s.trainer;
+    $('#bmState').textContent = (bm.status || '') + (tr ? ` · on ${tr.host} (last news ${tr.ago} s ago)` : ' · on this Mac');
+    $('#bmPct').textContent = bm.percent != null ? bm.percent.toFixed(1) + '%' : '–';
+    $('#bmFill').style.width = (bm.percent || 0) + '%';
+    $('#bmEpoch').textContent = bm.lastEpoch != null ? `epoch ${bm.lastEpoch + 1} of ${bm.epochs} done` : '';
+    const H = (hist.__bm = hist.__bm || []);
+    if (bm.percent != null) { H.push({ t: now, p: bm.percent }); while (H.length > 2 && now - H[0].t > 600) H.shift(); }
+    const r = H.length > 1 ? (H[H.length - 1].p - H[0].p) / Math.max(1, H[H.length - 1].t - H[0].t) : 0;
+    $('#bmEta').textContent = r > 0 ? 'about ' + eta((100 - bm.percent) / r) + ' left' : '';
+  }
   shown.__mac = shown.__mac || macCard();
   const mc = shown.__mac;
   (hist.__mac = hist.__mac || []).push({ t: now, gpu: m.gpuUtil, cpu: m.cpuUtil });
@@ -201,6 +219,7 @@ async function tick() {
     el.querySelectorAll('.ctl input, .ctl select, .ctl button').forEach(c => c.disabled = !hb);
   }
 }
+$('#jump3d').src = `${location.protocol}//${location.hostname}:8792/`;
 tick(); setInterval(tick, 2000);
 </script>
 </body>
