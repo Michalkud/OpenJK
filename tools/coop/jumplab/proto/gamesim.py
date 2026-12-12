@@ -732,7 +732,7 @@ def game_candidates(level, rng, max_per_pair=4):
         for ib, b in enumerate(P):
             if ia == ib:
                 continue
-            if b["zmin"] - a["zmax"] > 420 or b["zmax"] - a["zmin"] < -300:
+            if b["zmin"] - a["zmax"] > 420 or b["zmax"] - a["zmin"] < -484:
                 continue
             gx = max(b["lo"][0] - a["hi"][0], a["lo"][0] - b["hi"][0], 0)
             gy = max(b["lo"][1] - a["hi"][1], a["lo"][1] - b["hi"][1], 0)
@@ -770,7 +770,7 @@ def game_candidates(level, rng, max_per_pair=4):
                     dx, dy = dx / dl, dy / dl
                     ax_, ay_ = x + dx * (16 + sim.DROP_OUT), y + dy * (16 + sim.DROP_OUT)
                     sd2, zb = lookup(A, [ib], [ax_], [ay_])
-                    if sd2[0] < 16 or zb[0] > z - 8 or zb[0] - z < -300:
+                    if sd2[0] < 16 or zb[0] > z - 8 or zb[0] - z < -484:
                         continue
                     if inside_any(level, np.array([[ax_, ay_, zb[0] + 0.25]]))[0]:
                         continue

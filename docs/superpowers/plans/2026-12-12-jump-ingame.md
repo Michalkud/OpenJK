@@ -433,8 +433,8 @@ Phases (`jumping-model.md` 3f, as settled here):
 |---|---|---|
 | RUNUP | yaw = plan yaw; f = round(127·speed/250); r = lateral correction clamp(round(−4·offset), −32, 32), with `offset` the signed distance from the runFrom→takeoff line | Moving plan: press when `along ≥ −8` (feet within 8 of the takeoff along the line) and `SpeedOk`. FAILED "past the takeoff" when `along > 16` without a press. Standing plan (speed 0): f = r = 0 until horizontal speed < 10, then press |
 | Press usercmd | u 127, r **0**, f ≥ 0, yaw exactly the plan yaw | — |
-| HOLD | u 127; f = min(127, round(speed)) (0 when standing); yaw kept | Release (u 0, never pressed again) when `elapsed ≥ holdMs` or feet z ≥ `releaseZ`, with `elapsed = max(0, commandTime − pressTime)`. Force 0: release after the press Pmove |
-| AIR | from `turnMs` after the press: yaw toward `aim` each usercmd; f = min(127, round(speed)) | LANDED when on the ground after having left it. FAILED on timeout: `holdMs + 2000` in the air, or 5000 overall |
+| HOLD | u 127; f = round(127·speed/250), the run-up stick kept in the air, as the model was trained (0 when standing); yaw kept | Release (u 0, never pressed again) when `elapsed ≥ holdMs` or feet z ≥ `releaseZ`, with `elapsed = max(0, commandTime − pressTime)`. Force 0: release after the press Pmove |
+| AIR | from `turnMs` after the press: yaw toward `aim` each usercmd; f = round(127·speed/250) (unchanged) | LANDED when on the ground after having left it. FAILED on timeout: `holdMs + 2000` in the air, or 5000 overall |
 
 - [ ] **Step 1: Write the failing tests.** Floors are `TestLevel` boxes with tops at z = 8.
 
@@ -659,7 +659,9 @@ C9 (air step-up) runs in Task 17, on links whose verified simulation had `stepUp
 ### Task 7: Placeholder model header, forward pass and decode in the game, parity tests
 
 **Files:**
-- Create: `code/coop/coop_jumpmodel.h` (the placeholder), `code/coop/coop_jumpnet.{h,cpp}`,
+- Keep: `code/coop/coop_jumpmodel.h` already holds a TRAINED model (from `jumplab`). Do not replace it with a placeholder;
+  the placeholder path (`COOPJUMP_MODEL_TRAINED 0`) is tested with the synthetic `tests/coop/data/coop_jumpmodel_test.h` instead.
+- Create: `code/coop/coop_jumpnet.{h,cpp}`,
   `tests/coop/test_jumpmodel.cpp`, `tests/coop/data/coop_jumpmodel_test.h` (generated, a random-init 16-wide net:
   synthetic, so it may go in git), `tools/coop/jumplab/tests/test_export.py`
 - Modify: `tools/coop/jumplab/export_model.py` (`--random-init SEED --hidden N`: no checkpoint and no `--val`; golden
@@ -722,6 +724,11 @@ float    CoopJump_NetGoldenWorst( void );                               // -1 wi
 ---
 
 ### Task 8: Features in C++ against the Python fixture (waits for final Python features)
+
+> **Training match (added 2026-12-12).** The shipped model was trained on candidates and features from
+> `tools/coop/jumplab/proto/gamesim.py` (`build_pieces`, `game_candidates`: spot rules, at most 4 per piece pair, rise
+> ≤ 420, drop ≤ 484) and `sim.features`. Port those rules as they are. Where this task's text differs from them, the
+> Python code wins, or the model has to be retrained on the new rules.
 
 **Gate:** start only after the parent or user confirms that the feature code in `tools/coop/jumplab/proto/` (`sim.py`
 or `gamesim.py`) is final. If the definitions changed from `jumping-model.md` 2.5 (brush columns, surface z, the
@@ -884,6 +891,11 @@ int   CoopNav_PieceOfPoly( const coopNavMesh_t *m, uint64_t ref );
 ---
 
 ### Task 10: Jump candidates from the navmesh (geometry only)
+
+> **Training match (added 2026-12-12).** The shipped model was trained on candidates and features from
+> `tools/coop/jumplab/proto/gamesim.py` (`build_pieces`, `game_candidates`: spot rules, at most 4 per piece pair, rise
+> ≤ 420, drop ≤ 484) and `sim.features`. Port those rules as they are. Where this task's text differs from them, the
+> Python code wins, or the model has to be retrained on the new rules.
 
 **Files:**
 - Create: `code/coop/coop_jumplinks.{h,cpp}`, `tests/coop/test_jumplinks.cpp`

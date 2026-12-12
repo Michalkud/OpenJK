@@ -400,8 +400,8 @@ The network only works on inputs made the way the training data was made.
   1. Compute the raw values exactly as in 2.5, in units.
   2. Divide by 256. Clamp runup to 400 first.
   3. Set one-hot slot `forceLevel` to 1.0.
-  4. Normalise each feature: `(x − mu[i]) / sd[i]` with mu and sd from the exported header. The last four use 0 and
-     1.
+  4. Pass the raw features to `CoopJump_ModelEval`. It normalises them itself, `(x − mu[i]) / sd[i]` with mu and sd
+     from the exported header (the last four use 0 and 1). Do not normalise them before the call.
 - **Columns from brushes, the exact analogue of the box rule.** For each brush overlapping the 32×32 column, clip the
   brush with the column's four side planes and take the z range of what is left. Clipping the brush's face polygons,
   as `gamelevel.py` `brush_faces` does, gives the vertices. Bottom and top of that range play the role of the box's
