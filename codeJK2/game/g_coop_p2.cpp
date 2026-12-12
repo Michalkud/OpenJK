@@ -35,6 +35,8 @@ static int			g_coopStandInScanTime;		// a cutscene actor stands in: look for the
 static int			g_coopNavTask[MAX_GENTITIES];
 static int			g_coopNavGoal[MAX_GENTITIES];
 static void			G_CoopStandInRelease( void );
+static qboolean		G_CoopJanInStory( void );
+static qboolean		g_coopJanStoryNoted;		// host: the switch to Luke was refused once in this level (the log)
 
 const char *G_CoopP2Name( void ) {
 	return g_coopP2Char == COOP_P2_LUKE ? "luke" : "jan";
@@ -49,6 +51,7 @@ void G_CoopP2Init( void ) {
 	g_coopP2Sent = qfalse;
 	g_coopP2NextForceCheck = 0;
 	g_coopCarriedWeapons = 0;
+	g_coopJanStoryNoted = qfalse;
 	memset( g_coopP2ForceSent, -1, sizeof( g_coopP2ForceSent ) );
 	coop_lukeForceBonus = gi.cvar( "coop_lukeForceBonus", "0", CVAR_ARCHIVE );
 	g_coopStandIn = -1;
@@ -507,6 +510,16 @@ void G_CoopP2Restrict( gentity_t *ent ) {
 	ps->forcePowersActive = 0;
 }
 
+// host, Touch_Item: Jan's puppet touched a saber Kyle has not got (yavin_trial's weapon_saber, the default order when the
+// guest leads). Jan cannot have it, and Kyle would only get it by walking there himself: player 2 stayed Jan meanwhile,
+// while the item's targets (getsaber) had already played Kyle's line and set his saber skills. Kyle takes it now
+qboolean G_CoopJanTakesSaber( const gentity_t *item ) {
+	const gentity_t *kyle = &g_entities[0];
+	return (qboolean)( g_coopMode == COOP_MODE_HOST && g_coopP2Char == COOP_P2_JAN && item->item && item->item->giType == IT_WEAPON
+		&& item->item->giTag == WP_SABER && kyle->inuse && kyle->client && !( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) )
+		&& !G_CoopJanInStory() );
+}
+
 static void G_CoopCmd_P2Char( void ) {
 	const int which = !Q_stricmp( gi.argv( 2 ), "luke" ) ? COOP_P2_LUKE : COOP_P2_JAN;
 	if ( g_coopMode == COOP_MODE_GUEST ) {
@@ -630,7 +643,8 @@ void G_CoopP2Frame( void ) {
 		g_coopP2Char = ( weapons & ( 1 << WP_SABER ) ) ? COOP_P2_LUKE : COOP_P2_JAN;
 		gi.Printf( "COOP: player 2 plays %s (Kyle's weapons 0x%x, carried 0x%x)\n", G_CoopP2Name(),
 			kyle->client->ps.stats[STAT_WEAPONS], g_coopCarriedWeapons );
-	} else if ( g_coopP2Char == COOP_P2_JAN && ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ) {
+	} else if ( g_coopP2Char == COOP_P2_JAN && ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) )
+		&& !G_CoopJanInStory() ) {
 		// Kyle got the saber in this level (yavin_trial: weapon_saber, getsaber; or a load of ns_streets' level-start
 		// autosave, written before its start script gave the saber back): player 2 is Luke from now on, as at the start
 		// of every later level. The guest keeps its health, armor and weapons (G_CoopBecome), the next p2force gives it
@@ -701,16 +715,22 @@ static void G_CoopStandInShow( gentity_t *ent ) {
 }
 
 // player 2 becomes another character (Kyle got the saber): the old stand-in is no longer player 2's and plays by the SP
-// rules again (shown, solid, mortal); the next G_CoopStandIn picks the new character's NPC
+// rules again (shown, solid, mortal); the next G_CoopStandIn picks the new character's NPC. After a load the notes of
+// what we did to it are gone (G_CoopP2Init) while the entity is still hidden and undying from the save: what it shows
+// counts too
 static void G_CoopStandInRelease( void ) {
 	if ( g_coopStandIn >= 0 ) {
 		gentity_t *ent = &g_entities[g_coopStandIn];
 		if ( ent->inuse && ent->NPC && ent->client ) {
-			if ( g_coopStandInHidden ) {
+			// (a cutscene actor's EF_NODRAW may be its own: only what we noted counts for it)
+			if ( g_coopStandInHidden || ( G_CoopStandInNamed( ent ) && ( ent->s.eFlags & EF_NODRAW ) ) ) {
+				if ( !g_coopStandInContents ) {
+					g_coopStandInContents = CONTENTS_BODY;	// noted while hidden (a load): an NPC's own contents
+				}
 				G_CoopStandInShow( ent );
 			}
-			if ( g_coopStandInGod ) {
-				ent->flags &= ~FL_GODMODE;
+			if ( g_coopStandInGod || G_CoopStandInNamed( ent ) ) {
+				ent->flags &= ~FL_GODMODE;	// the companion is undying only while player 2 plays it (design 12)
 			}
 			gi.Printf( "COOP: %s (%d) no longer stands in for player 2\n", ent->targetname ? ent->targetname : ent->NPC_type, ent->s.number );
 		}
@@ -720,6 +740,23 @@ static void G_CoopStandInRelease( void ) {
 	g_coopStandInGod = qfalse;
 	g_coopStandInParked = qfalse;
 	g_coopStandInScanTime = -1;
+}
+
+// host: Jan is a companion in this level's story (kejim_post's "jan"): player 2 stays Jan even if Kyle has a saber (a
+// cheat's "give all"); the switch to Luke is for levels where Kyle gets the saber on his own (yavin_trial, ns_streets)
+static qboolean G_CoopJanInStory( void ) {
+	if ( g_coopP2Char != COOP_P2_JAN ) {
+		return qfalse;
+	}
+	const gentity_t *ent = G_CoopStandIn();
+	if ( !ent || !G_CoopStandInNamed( ent ) ) {
+		return qfalse;
+	}
+	if ( !g_coopJanStoryNoted ) {
+		g_coopJanStoryNoted = qtrue;
+		gi.Printf( "COOP: Kyle has a saber, but %s (%d) is in this level's story: player 2 stays jan\n", ent->NPC_type, ent->s.number );
+	}
+	return qtrue;
 }
 
 gentity_t *G_CoopStandIn( void ) {

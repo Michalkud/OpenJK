@@ -642,6 +642,7 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 		return;
 	}
 	gentity_t *activator = other;
+	qboolean kyleToo = qfalse;		// coop: Kyle took the per-player item at the same time (the saber Jan touched)
 	if ( g_coopMode != COOP_MODE_SOLO && !G_CoopOwnsEnt( other ) )
 	{//coop: the partner's puppet touched it, the partner takes it (design 19)
 		G_CoopSendPickup( ent );
@@ -655,6 +656,14 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 			activator = &g_entities[0];
 			gi.Printf( "COOP: the partner touched %s: Kyle gets it (force known 0x%x, level %d)\n", ent->classname,
 				g_entities[0].client->ps.forcePowersKnown, g_entities[0].client->ps.forcePowerLevel[ent->item->giTag] );
+		}
+		else if ( G_CoopJanTakesSaber( ent ) )
+		{//the saber Jan touched: Kyle's too, as if he had taken it (targets too), and player 2 becomes Luke
+			G_ItemPickupInto( ent, &g_entities[0] );
+			activator = &g_entities[0];
+			kyleToo = qtrue;
+			gi.Printf( "COOP: the partner (jan) touched %s: Kyle takes it too (weapons 0x%x)\n", ent->classname,
+				g_entities[0].client->ps.stats[STAT_WEAPONS] );
 		}
 	}
 	else
@@ -674,7 +683,13 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 	}
 
 	qboolean firstTaker;
-	if ( !G_CoopItemTake( ent, other, &firstTaker ) )
+	qboolean gone = G_CoopItemTake( ent, other, &firstTaker );
+	if ( kyleToo )
+	{
+		qboolean kyleFirst;
+		gone = G_CoopItemTake( ent, &g_entities[0], &kyleFirst );
+	}
+	if ( !gone )
 	{//coop: a weapon the other player has not taken yet stays (hidden for this one)
 		if ( firstTaker )
 		{

@@ -335,7 +335,11 @@ static void G_CoopCmd_Pickup( void ) {
 	tmp.spawnflags = atoi( gi.argv( 5 ) );
 	tmp.message = gi.argv( 6 )[0] ? G_NewString( gi.argv( 6 ) ) : NULL;
 	gi.Printf( "COOP: picked up %s (the partner decided)\n", tmp.item->classname );
-	G_ItemPickupInto( &tmp, player );
+	if ( G_CoopKylesItem( tmp.item ) && !G_CoopP2HasForce() ) {
+		G_AddEvent( player, EV_ITEM_PICKUP, index );	// Jan: the message and the sound only, no power, no datapad flash
+	} else {
+		G_ItemPickupInto( &tmp, player );
+	}
 	G_CoopP2Restrict( player );
 	if ( G_CoopKylesItem( tmp.item ) ) {
 		gi.Printf( "COOP: %s went to Kyle; our force known 0x%x, level %d\n", tmp.item->classname,

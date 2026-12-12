@@ -126,6 +126,7 @@ const char	*G_CoopP2Name( void );									// "jan" / "luke"
 qboolean	G_CoopP2HasForce( void );
 qboolean	G_CoopP2SendChar( void );								// host: p2char now, qfalse while undecided
 void		G_CoopP2Restrict( gentity_t *ent );						// guest as Jan: no saber, no Force
+qboolean	G_CoopJanTakesSaber( const gentity_t *item );			// host: Jan's puppet touched a saber Kyle has not got: Kyle takes it
 void		G_CoopP2ForceResend( void );								// host: p2force again (after a p2restore)
 void		G_CoopNoteCarriedWeapons( const gentity_t *ent, int weapons );	// host: Kyle's carried weapons (the choice of player 2)
 qboolean	G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out );
