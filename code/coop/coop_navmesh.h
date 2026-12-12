@@ -24,6 +24,10 @@ typedef struct {
 	int		tileSize;			// voxels a tile, across
 	int		patchSubdiv;		// curve tessellation, steps a 3x3 piece
 	int		threads;			// tiles built at once
+	const float	*boxes;			// solid boxes besides the BSP (entities: crates, consoles), mins and maxs, 6 floats each
+	int		numBoxes;
+	const coopNavStatic_t *models;	// brush models besides the func_statics (func_wall solid at the start)
+	int		numModels;
 } coopNavConfig_t;
 
 void	CoopNav_DefaultConfig( coopNavConfig_t *cfg );

@@ -111,3 +111,9 @@ typedef struct {
 	int							brushes, patches, statics;
 } coopNavGeometry_t;
 void		CoopNav_Geometry( const coopNavBsp_t *bsp, int patchSubdiv, coopNavGeometry_t *out );
+
+// one more brush model as walls (a func_wall solid when the level starts), moved by origin
+void		CoopNav_AddModel( const coopNavBsp_t *bsp, int model, const float origin[3], int patchSubdiv, coopNavGeometry_t *geo );
+
+// one more solid box (a solid entity that is no brush model: a crate, a console), as a brush of six sides
+void		CoopNav_AddBox( coopNavGeometry_t *geo, const float mins[3], const float maxs[3] );

@@ -500,6 +500,8 @@ int CoopNav_StaticModels( const char *entities, std::vector<coopNavStatic_t> &ou
 
 // ---------------------------------------------------------------- all of it
 
+static void AddSolid( coopNavGeometry_t *out, const coopNavPlane_t *planes, int numPlanes, const float offset[3] );
+
 static void AddModel( const coopNavBsp_t *bsp, int m, const float offset[3], int patchSubdiv, coopNavGeometry_t *out ) {
 	const coopNavModel_t &model = bsp->models[m];
 	std::vector<coopNavPlane_t> planes;
@@ -515,29 +517,7 @@ static void AddModel( const coopNavBsp_t *bsp, int m, const float offset[3], int
 			planes[s] = bsp->planes[bsp->sidePlanes[b.firstSide + s]];
 		}
 		if ( solid ) {
-			const size_t first = out->tris.size();
-			if ( CoopNav_BrushTris( planes.data(), b.numSides, offset, out->tris ) ) {
-				out->brushes++;
-				float box[6] = { 1e30f, 1e30f, 1e30f, -1e30f, -1e30f, -1e30f };
-				for ( size_t k = first; k < out->tris.size(); k += 3 ) {
-					for ( int c = 0; c < 3; c++ ) {
-						box[c] = out->tris[k + c] < box[c] ? out->tris[k + c] : box[c];
-						box[3 + c] = out->tris[k + c] > box[3 + c] ? out->tris[k + c] : box[3 + c];
-					}
-				}
-				if ( out->solidFirst.empty() ) {
-					out->solidFirst.push_back( 0 );
-				}
-				for ( int s = 0; s < b.numSides; s++ ) {
-					coopNavPlane_t pl = planes[s];
-					if ( offset ) {
-						pl.d += pl.n[0] * offset[0] + pl.n[1] * offset[1] + pl.n[2] * offset[2];
-					}
-					out->solidPlanes.push_back( pl );
-				}
-				out->solidFirst.push_back( (int)out->solidPlanes.size() );
-				out->solidBounds.insert( out->solidBounds.end(), box, box + 6 );
-			}
+			AddSolid( out, planes.data(), b.numSides, offset );
 			continue;
 		}
 		// a hazard: its box (its triangles' bounds)
@@ -563,6 +543,52 @@ static void AddModel( const coopNavBsp_t *bsp, int m, const float offset[3], int
 			out->patches++;
 		}
 	}
+}
+
+static void AddSolid( coopNavGeometry_t *out, const coopNavPlane_t *planes, int numPlanes, const float offset[3] ) {
+	const size_t first = out->tris.size();
+	if ( !CoopNav_BrushTris( planes, numPlanes, offset, out->tris ) ) {
+		return;
+	}
+	out->brushes++;
+	float box[6] = { 1e30f, 1e30f, 1e30f, -1e30f, -1e30f, -1e30f };
+	for ( size_t k = first; k < out->tris.size(); k += 3 ) {
+		for ( int c = 0; c < 3; c++ ) {
+			box[c] = out->tris[k + c] < box[c] ? out->tris[k + c] : box[c];
+			box[3 + c] = out->tris[k + c] > box[3 + c] ? out->tris[k + c] : box[3 + c];
+		}
+	}
+	if ( out->solidFirst.empty() ) {
+		out->solidFirst.push_back( 0 );
+	}
+	for ( int s = 0; s < numPlanes; s++ ) {
+		coopNavPlane_t pl = planes[s];
+		if ( offset ) {
+			pl.d += pl.n[0] * offset[0] + pl.n[1] * offset[1] + pl.n[2] * offset[2];
+		}
+		out->solidPlanes.push_back( pl );
+	}
+	out->solidFirst.push_back( (int)out->solidPlanes.size() );
+	out->solidBounds.insert( out->solidBounds.end(), box, box + 6 );
+}
+
+void CoopNav_AddModel( const coopNavBsp_t *bsp, int model, const float origin[3], int patchSubdiv, coopNavGeometry_t *geo ) {
+	if ( model > 0 && model < (int)bsp->models.size() ) {
+		AddModel( bsp, model, origin, patchSubdiv, geo );
+		geo->statics++;
+	}
+}
+
+void CoopNav_AddBox( coopNavGeometry_t *geo, const float mins[3], const float maxs[3] ) {
+	coopNavPlane_t planes[6];
+	memset( planes, 0, sizeof( planes ) );
+	for ( int axis = 0; axis < 3; axis++ ) {
+		planes[axis * 2].n[axis] = 1.0f;
+		planes[axis * 2].d = maxs[axis];
+		planes[axis * 2 + 1].n[axis] = -1.0f;
+		planes[axis * 2 + 1].d = -mins[axis];
+	}
+	AddSolid( geo, planes, 6, NULL );
 }
 
 void CoopNav_Geometry( const coopNavBsp_t *bsp, int patchSubdiv, coopNavGeometry_t *out ) {

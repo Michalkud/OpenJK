@@ -751,6 +751,7 @@ void ShutdownGame( void ) {
 
 	gi.Printf ("... Navigation Data Cleared\n");
 	NAV_Shutdown();
+	G_CoopNavShutdown();		// coop: the navigation mesh's build thread stops before the DLL goes
 
 	// write all the client session data so we can get it back
 	G_WriteSessionData();

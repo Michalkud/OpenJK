@@ -1981,7 +1981,7 @@ stand now (the route began where we were at its last search), as far as a room o
 =================
 */
 #include "../../code/coop/coop_path.h"
-extern int G_CoopPathPoints( const float ( **pts )[3], int *straight, int *seq );
+extern int G_CoopPathPoints( const float ( **pts )[3], int *kind, int *seq );
 
 #define COOP_PATH_DRAW_LEN		1600.0f		// this much of the line ahead of us
 #define COOP_PATH_DASH			24.0f
@@ -2013,8 +2013,8 @@ static void CG_CoopPathDraw( void ) {
 		debug = gi.cvar( "coop_findpartnerDebug", "0", 0 );
 	}
 	const float ( *pts )[3];
-	int straight, seq;
-	const int n = G_CoopPathPoints( &pts, &straight, &seq );
+	int kind, seq;
+	const int n = G_CoopPathPoints( &pts, &kind, &seq );
 	if ( n < 2 ) {
 		return;
 	}
@@ -2041,8 +2041,9 @@ static void CG_CoopPathDraw( void ) {
 		run += len;
 	}
 	const float from = at + 16.0f, to = at + COOP_PATH_DRAW_LEN;
-	static const byte navRGB[3] = { 40, 210, 255 }, straightRGB[3] = { 255, 160, 40 };
-	const byte *rgb = straight ? straightRGB : navRGB;
+	// a route cyan; no route (straight, or only a stub toward the partner) orange; only as far as the mesh gets red
+	static const byte navRGB[3] = { 40, 210, 255 }, straightRGB[3] = { 255, 160, 40 }, partialRGB[3] = { 255, 60, 60 };
+	const byte *rgb = kind == 2 ? partialRGB : kind == 1 ? straightRGB : navRGB;
 	const float phase = fmodf( cg.time * COOP_PATH_SPEED, COOP_PATH_ARROW_EVERY );
 	static float dashes[COOP_PATH_MAX_DASHES][2][3];
 	const int numDashes = CoopPath_Dashes( pts, n, from, to, COOP_PATH_DASH, COOP_PATH_GAP, phase, dashes, COOP_PATH_MAX_DASHES );
@@ -2072,10 +2073,104 @@ static void CG_CoopPathDraw( void ) {
 		CG_CoopPathLine( r, tip, rgb, 2.0f );
 		arrows++;
 	}
+	if ( kind == 2 || ( kind == 1 && total < 200.0f ) ) {
+		// where the way ends short of the partner: a cross on the floor there
+		vec3_t a, b;
+		const float *e = pts[n - 1];
+		VectorSet( a, e[0] - 14, e[1] - 14, e[2] + 1 );
+		VectorSet( b, e[0] + 14, e[1] + 14, e[2] + 1 );
+		CG_CoopPathLine( a, b, rgb, 2.5f );
+		VectorSet( a, e[0] - 14, e[1] + 14, e[2] + 1 );
+		VectorSet( b, e[0] + 14, e[1] - 14, e[2] + 1 );
+		CG_CoopPathLine( a, b, rgb, 2.5f );
+	}
 	if ( debug->integer && cg.time >= nextLog ) {
 		nextLog = cg.time + 1000;
 		Com_Printf( "COOP: findpartner draw: pts=%d seq=%d %s dashes=%d arrows=%d from=%.0f len=%.0f\n",
-			n, seq, straight ? "straight" : "route", numDashes, arrows, from, total );
+			n, seq, kind == 2 ? "partial" : kind == 1 ? "straight" : "route", numDashes, arrows, from, total );
+	}
+}
+
+/*
+=================
+CG_CoopNavDraw
+
+coop: the level's navigation mesh around us (key N, codeJK2/game/g_coop_nav.cpp coop_navview; the options menu
+allows it, cg_coopNavMeshView). Its polygons as faint fills (additive): green where we can walk from here, yellow
+to crouch, red where the mesh does not reach from here, blue the guide line's way; its edges where it ends (walls,
+ledges) as lines. The polygons are collected when we have moved a few hundred units; a frame only hands them over.
+=================
+*/
+#include "../../code/coop/coop_navmesh.h"
+extern const coopNavView_t *G_CoopNavViewData( const float origin[3], int pathSeq, int *seq );
+extern int G_CoopNavNowUs( void );
+extern int G_CoopNavViewCollectUs( void );
+
+#define COOP_NAV_MAX_VERTS		( 700 * 6 )
+
+static void CG_CoopNavDraw( void ) {
+	static cvar_t *debug;
+	static int nextLog, lastSeq = -1, frames, drawUs, numVerts;
+	static polyVert_t verts[COOP_NAV_MAX_VERTS];
+	if ( !debug ) {
+		debug = gi.cvar( "coop_navviewDebug", "0", 0 );
+	}
+	const float ( *pathPts )[3];
+	int kind, pathSeq;
+	G_CoopPathPoints( &pathPts, &kind, &pathSeq );
+	int seq;
+	const int t0 = G_CoopNavNowUs();
+	const coopNavView_t *v = G_CoopNavViewData( cg.predicted_player_state.origin, pathSeq, &seq );
+	if ( !v ) {
+		lastSeq = -1;
+		return;
+	}
+	const int numPolys = (int)v->polyFirst.size();
+	if ( seq != lastSeq ) {
+		// the polygons' vertices, coloured, once per collection
+		lastSeq = seq;
+		numVerts = 0;
+		for ( int p = 0; p < numPolys; p++ ) {
+			const unsigned char f = v->polyFlags[p];
+			byte c[3] = { 70, 14, 14 };			// not reachable from here
+			if ( f & COOPNAV_VIEW_PATH ) {
+				c[0] = 10; c[1] = 50; c[2] = 120;
+			} else if ( f & COOPNAV_VIEW_REACH ) {
+				if ( v->polyArea[p] == COOPNAV_AREA_CROUCH ) {
+					c[0] = 60; c[1] = 50; c[2] = 0;
+				} else {
+					c[0] = 0; c[1] = 50; c[2] = 26;
+				}
+			}
+			for ( int k = 0; k < v->polyCount[p] && numVerts < COOP_NAV_MAX_VERTS; k++ ) {
+				polyVert_t &pv = verts[numVerts++];
+				VectorCopy( &v->verts[( v->polyFirst[p] + k ) * 3], pv.xyz );
+				pv.st[0] = pv.st[1] = 0.5f;
+				pv.modulate[0] = c[0];
+				pv.modulate[1] = c[1];
+				pv.modulate[2] = c[2];
+				pv.modulate[3] = 255;
+			}
+		}
+	}
+	int drawn = 0, at = 0;
+	for ( int p = 0; p < numPolys && at + v->polyCount[p] <= numVerts; p++ ) {
+		cgi_R_AddPolyToScene( cgs.media.solidWhiteShader, v->polyCount[p], &verts[at] );
+		at += v->polyCount[p];
+		drawn++;
+	}
+	static const byte edgeRGB[3] = { 60, 220, 140 };
+	const int numEdges = (int)( v->edges.size() / 6 );
+	for ( int e = 0; e < numEdges; e++ ) {
+		CG_CoopPathLine( &v->edges[e * 6], &v->edges[e * 6 + 3], edgeRGB, 0.8f );
+	}
+	drawUs += G_CoopNavNowUs() - t0;
+	frames++;
+	if ( debug->integer && cg.time >= nextLog ) {
+		nextLog = cg.time + 1000;
+		Com_Printf( "COOP: navview draw: polys %d (of %d within reach) verts %d edges %d, collect %d us (last), per frame %d us (avg of %d)\n",
+			drawn, v->inRadius, at, numEdges, G_CoopNavViewCollectUs(), frames ? drawUs / frames : 0, frames );
+		frames = drawUs = 0;
 	}
 }
 
@@ -2211,6 +2306,7 @@ wasForceSpeed=isForceSpeed;
 		CG_AddPacketEntities();			// adter calcViewValues, so predicted player state is correct
 		CG_AddMarks();
 		CG_CoopPathDraw();				// coop: the guide line to the partner
+		CG_CoopNavDraw();				// coop: the navigation mesh (key N)
 	}
 
 	//check for opaque water

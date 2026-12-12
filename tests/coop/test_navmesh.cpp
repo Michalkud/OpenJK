@@ -450,3 +450,68 @@ COOP_TEST( navBuildAborts ) {
 	CHECK( built.tiles.empty() );
 	CHECK( !strcmp( err, "aborted" ) );
 }
+
+// a solid entity box (a crate) is walked round like a brush
+COOP_TEST( navEntityBoxIsAnObstacle ) {
+	TestLevel lvl;
+	lvl.Box( 0, 0, -16, 1024, 512, 0 );
+	const float crate[6] = { 448, -16, 0, 576, 400, 64 };		// across the floor, open at y 400..512
+	coopNavConfig_t cfg;
+	CoopNav_DefaultConfig( &cfg );
+	cfg.boxes = crate;
+	cfg.numBoxes = 1;
+	coopNavBuilt_t built;
+	char err[128];
+	CHECK( CoopNav_Build( &lvl.bsp, &cfg, NULL, &built, err, sizeof( err ) ) );
+	coopNavMesh_t *mesh = CoopNav_CreateMesh( &built );
+	CHECK( mesh != NULL );
+	if ( !mesh ) {
+		return;
+	}
+	const float a[3] = { 100, 100, 0 }, b[3] = { 900, 100, 0 };
+	float pts[256][3];
+	coopNavPathInfo_t info;
+	const int n = CoopNav_FindPath( mesh, a, b, pts, NULL, 256, &info );
+	CHECK_EQ( info.status, COOPNAV_PATH_FULL );
+	float maxY = 0;
+	for ( int i = 0; i < n; i++ ) {
+		maxY = pts[i][1] > maxY ? pts[i][1] : maxY;
+	}
+	CHECK( maxY >= 400.0f + 15.0f );
+	CoopNav_FreeMesh( mesh );
+}
+
+// the view: the polygons near a spot, flagged reachable or on the last way; capped; wall edges
+COOP_TEST( navViewCollectsNearPolygons ) {
+	TestLevel lvl;
+	lvl.Box( 0, 0, -16, 2048, 512, 0 );
+	lvl.Box( 0, 1000, 184, 512, 1400, 200 );		// an island, not reachable
+	coopNavMesh_t *mesh = BuildMesh( lvl );
+	CHECK( mesh != NULL );
+	if ( !mesh ) {
+		return;
+	}
+	const float a[3] = { 100, 100, 0 }, b[3] = { 1900, 400, 0 };
+	float pts[256][3];
+	coopNavPathInfo_t info;
+	CoopNav_FindPath( mesh, a, b, pts, NULL, 256, &info );
+	CHECK_EQ( info.status, COOPNAV_PATH_FULL );
+	coopNavView_t view;
+	const int n = CoopNav_CollectView( mesh, a, 3000.0f, 1000, 1000, &view );
+	CHECK( n > 0 );
+	CHECK_EQ( n, view.inRadius );
+	int reach = 0, path = 0, island = 0;
+	for ( int p = 0; p < n; p++ ) {
+		reach += ( view.polyFlags[p] & COOPNAV_VIEW_REACH ) != 0;
+		path += ( view.polyFlags[p] & COOPNAV_VIEW_PATH ) != 0;
+		island += !( view.polyFlags[p] & COOPNAV_VIEW_REACH );
+		CHECK( view.polyCount[p] >= 3 );
+		CHECK( view.polyFirst[p] + view.polyCount[p] <= (int)( view.verts.size() / 3 ) );
+	}
+	CHECK( reach > 0 && path > 0 && island > 0 );
+	CHECK( !view.edges.empty() );
+	CHECK_EQ( CoopNav_CollectView( mesh, a, 3000.0f, 2, 3, &view ), 2 );		// capped: the nearest
+	CHECK( view.edges.size() <= 3 * 6 );
+	CHECK( view.inRadius > 2 );
+	CoopNav_FreeMesh( mesh );
+}

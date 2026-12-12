@@ -242,6 +242,17 @@ void		G_CoopBotDump_f( void );								// console: bot_dump <file>						// the en
 // reaching the partner (g_coop_path.cpp): a guide line on the floor to it (cgame draws it), a jump to its side
 void		G_CoopPathInit( void );									// G_CoopInitGame
 void		G_CoopPathFrame( void );								// G_RunFrame: the route again twice a second while on
-int			G_CoopPathPoints( const float ( **pts )[3], int *straight, int *seq );	// cgame: the floor points to draw, 0 none
+int			G_CoopPathPoints( const float ( **pts )[3], int *kind, int *seq );	// cgame: the floor points to draw, 0 none
 void		G_CoopFindPartner_f( void );							// console: coop_findpartner (toggle, key H)
+void		G_CoopFindPartnerCheck_f( void );						// console: coop_findpartnerCheck [<from> <to> | sample <n> [seed]]
+// the level's navigation mesh (g_coop_nav.cpp): built on a thread, kept in coopnav/ in the home path; its view (key N)
+typedef struct coopNavMesh_s coopNavMesh_t;
+void		G_CoopNavFrame( qboolean need );						// G_CoopPathFrame: a new level's mesh starts (need: in co-op)
+coopNavMesh_t *G_CoopNavMesh( int *state );							// the mesh when ready, else NULL
+coopNavMesh_t *G_CoopNavMeshWait( void );							// ...waiting for the build (debug commands)
+const char	*G_CoopNavStateName( void );
+void		G_CoopNavShutdown( void );								// ShutdownGame: the build thread stops
+void		G_CoopNavInfo_f( void );								// console: coop_navmeshInfo
+qboolean	G_CoopNavViewOn( void );
+void		G_CoopNavView_f( void );								// console: coop_navview (toggle, key N)
 void		G_CoopToPartner_f( void );								// console: coop_topartner (key J)

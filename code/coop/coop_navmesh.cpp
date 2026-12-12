@@ -19,7 +19,7 @@
 void CoopNav_DefaultConfig( coopNavConfig_t *cfg ) {
 	cfg->cellSize = 4.0f;
 	cfg->cellHeight = 2.0f;
-	cfg->radius = 16.0f;
+	cfg->radius = 20.0f;
 	cfg->height = 64.0f;
 	cfg->crouchHeight = 40.0f;
 	cfg->climb = 18.0f;
@@ -27,6 +27,10 @@ void CoopNav_DefaultConfig( coopNavConfig_t *cfg ) {
 	cfg->tileSize = 64;
 	cfg->patchSubdiv = 6;
 	cfg->threads = 2;
+	cfg->boxes = NULL;
+	cfg->numBoxes = 0;
+	cfg->models = NULL;
+	cfg->numModels = 0;
 }
 
 // Quake <-> Recast
@@ -389,6 +393,12 @@ int CoopNav_Build( const coopNavBsp_t *bsp, const coopNavConfig_t *cfg, const st
 	*out = coopNavBuilt_t();
 	coopNavGeometry_t geo;
 	CoopNav_Geometry( bsp, cfg->patchSubdiv, &geo );
+	for ( int i = 0; i < cfg->numModels; i++ ) {
+		CoopNav_AddModel( bsp, cfg->models[i].model, cfg->models[i].origin, cfg->patchSubdiv, &geo );
+	}
+	for ( int i = 0; i < cfg->numBoxes; i++ ) {
+		CoopNav_AddBox( &geo, cfg->boxes + i * 6, cfg->boxes + i * 6 + 3 );
+	}
 	const int numTris = (int)( geo.tris.size() / 9 );
 	if ( !numTris ) {
 		snprintf( err, errSize, "no solid geometry" );
