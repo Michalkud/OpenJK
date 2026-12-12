@@ -290,6 +290,13 @@ void SV_LoadGame_f(void)
 
 qboolean SG_GameAllowedToSaveHere(qboolean inCamera);
 
+// outgoingSequence points at the slot for the next snapshot; the previous slot is the newest one sent.
+static const playerState_t *SV_NewestSnapshotPS( void )
+{
+	const client_t *host = &svs.clients[0];
+	return &host->frames[( host->netchan.outgoingSequence - 1 ) & PACKET_MASK].ps;
+}
+
 
 //JLF notes
 //	save game will be in charge of creating a new directory
@@ -323,7 +330,7 @@ void SV_SaveGame_f(void)
 	}
 
 
-	if (svs.clients[0].frames[svs.clients[0].netchan.outgoingSequence & PACKET_MASK].ps.stats[STAT_HEALTH] <= 0)
+	if (SV_NewestSnapshotPS()->stats[STAT_HEALTH] <= 0)
 	{
 #ifdef JK2_MODE
 		Com_Printf (S_COLOR_RED "\nCan't savegame while dead!\n");
@@ -1148,7 +1155,7 @@ qboolean SG_GameAllowedToSaveHere(qboolean inCamera)
 			return qfalse;	//		Com_Printf (S_COLOR_RED "Cannot save on holodeck or brig.\n");
 		}
 
-		if (svs.clients[0].frames[svs.clients[0].netchan.outgoingSequence & PACKET_MASK].ps.stats[STAT_HEALTH] <= 0)
+		if (SV_NewestSnapshotPS()->stats[STAT_HEALTH] <= 0)
 		{
 			return qfalse;	//		Com_Printf (S_COLOR_RED "\nCan't savegame while dead!\n");
 		}
