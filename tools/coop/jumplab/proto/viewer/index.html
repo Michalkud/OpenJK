@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jump Lab</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --dim:#8b949e; --ok:#3fb950; --bad:#f85149; --miss:#8b949e; --teach:#58a6ff; --acc:#d29922; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 -apple-system, system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #view { flex:1; position:relative; }
+  #view canvas { display:block; }
+  #hud { position:absolute; left:12px; top:10px; color:var(--dim); font-size:12px; pointer-events:none; }
+  #hud b { color:var(--text); }
+  #side { width:400px; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; padding:12px 14px; }
+  h1 { font-size:16px; margin:0 0 2px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:16px 0 6px; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 9px; cursor:pointer; font:inherit; }
+  button.on { border-color:var(--teach); background:#1f2d3d; }
+  button:hover { border-color:#8b949e; }
+  input[type=range] { flex:1; }
+  .status { color:var(--dim); font-size:12px; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; margin-right:12px; font-size:12px; color:var(--dim); }
+  .sw { width:14px; height:3px; display:inline-block; border-radius:2px; }
+  .card { background:#0d1117; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .card table { width:100%; border-collapse:collapse; }
+  .card td { padding:2px 0; }
+  .card td:first-child { color:var(--dim); width:45%; }
+  svg.chart { width:100%; height:120px; background:#0d1117; border:1px solid var(--line); border-radius:6px; }
+  .chartlabel { font-size:11px; color:var(--dim); margin:6px 0 2px; display:flex; gap:10px; }
+  .num { font-variant-numeric:tabular-nums; }
+  label { color:var(--dim); font-size:12px; display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<div id="view"><div id="hud"></div></div>
+<div id="side">
+  <h1>Jump Lab</h1>
+  <div class="status" id="status">loading…</div>
+  <div id="gbar" style="margin-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--dim);font-size:12px">Making training data (teacher) <span id="gname"></span></span><b id="gpct" class="num" style="font-size:16px">–</b></div>
+    <div style="height:6px;background:#0d1117;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px"><div id="gfill" style="height:100%;width:0%;background:#d29922;transition:width .5s"></div></div>
+    <div id="geta" class="status num" style="margin-top:3px"></div>
+  </div>
+  <div id="pbar" style="margin-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--dim);font-size:12px">Neural network learning</span><b id="pct" class="num" style="font-size:22px">0%</b></div>
+    <div style="height:10px;background:#0d1117;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px"><div id="pfill" style="height:100%;width:0%;background:linear-gradient(90deg,#3fb950,#58a6ff);transition:width .5s"></div></div>
+    <div id="peta" class="status num" style="margin-top:3px"></div>
+  </div>
+
+  <h2>Level</h2>
+  <div class="row" id="levels"></div>
+
+  <h2>Show</h2>
+  <div class="row">
+    <label><input type="checkbox" id="showModel" checked> model jumps</label>
+    <label><input type="checkbox" id="showMissed" checked> missed</label>
+    <label><input type="checkbox" id="showTeacher"> teacher</label>
+    <label><input type="checkbox" id="showNone" checked> no jump possible</label>
+  </div>
+  <div class="legend" style="margin-top:6px">
+    <span><i class="sw" style="background:var(--ok)"></i>checked, works</span>
+    <span><i class="sw" style="background:var(--bad)"></i>refused by simulator</span>
+    <span><i class="sw" style="background:var(--miss)"></i>missed by model</span>
+    <span><i class="sw" style="background:var(--teach)"></i>teacher</span>
+    <span><i class="sw" style="background:repeating-linear-gradient(90deg,#f85149 0 3px,transparent 3px 6px)"></i>tried, no jump works</span>
+  </div>
+
+  <h2>Learning — epoch <span id="epochNum" class="num">–</span></h2>
+  <div class="row">
+    <button id="play">▶ play epochs</button>
+    <input type="range" id="epoch" min="0" max="0" value="0">
+    <label><input type="checkbox" id="live" checked> live</label>
+  </div>
+  <div class="status num" id="epochStats" style="margin-top:6px"></div>
+
+  <div class="chartlabel"><span style="color:#58a6ff">■ train loss</span><span style="color:#d29922">■ val loss</span></div>
+  <svg class="chart" id="cLoss"></svg>
+  <div class="chartlabel"><span style="color:#3fb950">■ recall</span><span style="color:#bc8cff">■ precision</span><span style="color:#f0883e">■ showcase found (checked)</span></div>
+  <svg class="chart" id="cRec"></svg>
+  <div class="chartlabel"><span style="color:#58a6ff">■ hold error, median ms</span><span style="color:#3fb950">■ hold within 1 frame</span></div>
+  <svg class="chart" id="cHold"></svg>
+
+  <h2>Selected jump</h2>
+  <div class="card" id="card"><span class="status">Click an arc.</span></div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+
+const $ = id => document.getElementById(id);
+const Q = (x, y, z) => new THREE.Vector3(x, z, -y);          // Quake (z up) -> three (y up)
+const FRAME_MS = 16;
+
+// ---------------------------------------------------------------- scene
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+scene.fog = new THREE.Fog(0x0d1117, 2500, 5000);
+const camera = new THREE.PerspectiveCamera(50, 1, 5, 10000);
+camera.position.set(900, 1100, 1300);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 80, 0);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x202020, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(600, 1500, 400); scene.add(sun);
+const grid = new THREE.GridHelper(2048, 32, 0x30363d, 0x1c2128); grid.position.y = 0.5; scene.add(grid);
+const levelGroup = new THREE.Group(), arcGroup = new THREE.Group(), triesGroup = new THREE.Group(), flyGroup = new THREE.Group();
+scene.add(levelGroup, arcGroup, triesGroup, flyGroup);
+
+const lineMats = new Set();       // fat-line materials need the canvas size
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  for (const m of lineMats) m.resolution.set(w, h); }
+addEventListener('resize', resize); resize();
+
+// ---------------------------------------------------------------- state
+let progress = null, show = {}, epochData = null, curSeed = null, curEpoch = -1, selected = null, playing = null, tries = {};
+const raycaster = new THREE.Raycaster(); raycaster.params.Line.threshold = 10;
+
+const heightColor = z => { const t = Math.max(0, Math.min(1, z / 450)); return new THREE.Color().setHSL(0.6 - 0.52 * t, 0.75, 0.5); };
+
+function buildLevel(lv) {
+  levelGroup.clear();
+  for (const b of lv.boxes) {
+    const [x0, y0, z0, x1, y1, z1] = b;
+    const geo = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
+    const isFloor = (x1 - x0) > 1500;
+    const mat = new THREE.MeshStandardMaterial({ color: isFloor ? 0x1b1f24 : 0x4d555e, roughness: 0.9, transparent: !isFloor, opacity: isFloor ? 1 : 0.7 });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(Q((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+    levelGroup.add(m);
+    if (!isFloor) {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x1c2128 }));
+      e.position.copy(m.position); levelGroup.add(e);
+    }
+  }
+  for (const p of lv.pieces) {                                // navmesh pieces: walkable tops, coloured by height
+    const [x0, y0, x1, y1] = p.rect;
+    const g = new THREE.PlaneGeometry(Math.max(1, x1 - x0 - 32), Math.max(1, y1 - y0 - 32));
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: heightColor(p.z), transparent: true, opacity: 0.35, depthWrite: false }));
+    m.position.copy(Q((x0 + x1) / 2, (y0 + y1) / 2, p.z + 1.5));
+    levelGroup.add(m);
+  }
+}
+
+function arcLine(pts, color, opacity = 1, width = 3.5, dashed = false) {
+  // a thick line (pixels), a dot at the takeoff and one at the landing
+  const g = new LineGeometry();
+  g.setPositions(pts.flatMap(p => { const v = Q(p[0], p[1], p[2] + 24); return [v.x, v.y, v.z]; }));
+  const m = new LineMaterial({ color, linewidth: width, transparent: opacity < 1, opacity, dashed, dashSize: 10, gapSize: 8 });
+  m.resolution.set(view.clientWidth, view.clientHeight); lineMats.add(m);
+  const l = new Line2(g, m); l.computeLineDistances();
+  const grp = new THREE.Group(); grp.add(l);
+  if (opacity > 0.3) {
+    const dot = (p, r) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity }));
+      s.position.copy(Q(p[0], p[1], p[2] + 3)); grp.add(s); };
+    dot(pts[0], 5); dot(pts[pts.length - 1], 7);
+  }
+  grp.isArc = true; grp.line = l;
+  return grp;
+}
+
+function drawArcs() {
+  arcGroup.clear();
+  const lv = show[curSeed]; if (!lv) return;
+  const ep = epochData ? epochData[String(curSeed)] : null;
+  let ok = 0, bad = 0, miss = 0, teach = 0;
+  lv.cands.forEach((c, ci) => {
+    const e = ep ? ep[ci] : null;
+    const hasTeacher = c.teacherMinL !== null;
+    if (hasTeacher) teach++;
+    if ((!ep || $('showTeacher').checked) && hasTeacher && c.teacherArc) {     // before the model has learnt: the teacher's jumps
+      const l = arcLine(c.teacherArc, 0x79c0ff, ep ? 0.45 : 1, ep ? 2.5 : 3.5); l.userData = { ci, kind: 'teacher' }; arcGroup.add(l);
+    }
+    if (e && e.L !== undefined) {
+      e.ok ? ok++ : bad++;
+      if ($('showModel').checked && e.arc) {
+        const l = arcLine(e.arc, e.ok ? 0x56f06e : 0xff5f57, 1, e.ok ? 4 : 3); l.userData = { ci, kind: 'model' }; arcGroup.add(l);
+      }
+    } else if (hasTeacher && ep) {
+      miss++;
+      if ($('showMissed').checked && c.teacherArc) {
+        const l = arcLine(c.teacherArc, 0xc9d1d9, 0.7, 2.5); l.userData = { ci, kind: 'missed' }; arcGroup.add(l);
+      }
+    }
+    if (!hasTeacher && $('showNone').checked) {                                 // tried, nothing works: a dashed straight line
+      const l = arcLine([c.takeoff, c.aim], 0xff7b72, 0.75, 2, true); l.userData = { ci, kind: 'none' }; arcGroup.add(l);
+    }
+    if (selected === ci) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(8), new THREE.MeshBasicMaterial({ color: 0xd29922 }));
+      s.position.copy(Q(c.takeoff[0], c.takeoff[1], c.takeoff[2] + 2)); arcGroup.add(s);
+    }
+  });
+  const pairs = new Map(); lv.cands.forEach(c => { const k = c.from + '>' + c.to; pairs.set(k, (pairs.get(k) || false) || c.teacherMinL !== null); });
+  const pairsOk = [...pairs.values()].filter(v => v).length;
+  $('hud').innerHTML = `level <b>${curSeed}</b> · ${lv.pieces.length} navmesh pieces · ${pairs.size} platform pairs tried, <b>${pairsOk}</b> with a jump · ${lv.cands.length} takeoff spots, teacher can do <b>${teach}</b>` +
+    (ep ? ` · model: <b style="color:#3fb950">${ok} work</b>, <b style="color:#f85149">${bad} refused</b>, <b style="color:#8b949e">${miss} missed</b>` : '');
+}
+
+// ---------------------------------------------------------------- selection, card, fly, tries
+renderer.domElement.addEventListener('click', ev => {
+  const r = renderer.domElement.getBoundingClientRect();
+  const m = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(m, camera);
+  raycaster.params.Line2 = { threshold: 8 };
+  const lines = arcGroup.children.filter(o => o.isArc).map(o => o.line);
+  const hit = raycaster.intersectObjects(lines, false)[0];
+  if (!hit) return;
+  selected = hit.object.parent.userData.ci; triesGroup.clear(); drawArcs(); showCard();
+});
+
+function showCard() {
+  const lv = show[curSeed], c = lv.cands[selected], e = epochData ? epochData[String(curSeed)][selected] : null;
+  const t = c.teacherMinL !== null ? c.teacher[String(c.teacherMinL)] : null;
+  const row = (k, v) => `<tr><td>${k}</td><td class="num">${v}</td></tr>`;
+  let h = '<table>';
+  h += row('From → to piece', `${c.from} → ${c.to}`);
+  h += row('Distance / height', `${c.dist.toFixed(0)} across, ${c.dz >= 0 ? '+' : ''}${c.dz.toFixed(0)} up`);
+  h += row('Run-up available', `${c.runup.toFixed(0)}`);
+  h += row('Takeoff', c.takeoff.map(v => v.toFixed(0)).join(' '));
+  if (e && e.L !== undefined) {
+    h += `<tr><td colspan=2 style="padding-top:6px;color:${e.ok ? '#3fb950' : '#f85149'}"><b>Model ${e.ok ? '— works' : '— refused by simulator'}</b></td></tr>`;
+    h += row('Force level', e.L);
+    h += row('Hold space', `${e.holdMs} ms <span style="color:#8b949e">(predicted ${e.predHoldMs})</span>`);
+    h += row('Run speed', `${e.speed} <span style="color:#8b949e">(predicted ${e.predSpeed})</span>`);
+    h += row('Direction', e.yaw ? `take off ${Math.abs(e.yaw)}° ${e.yaw > 0 ? 'left' : 'right'}, turn to target after ${e.turnMs} ms` : 'straight at the target');
+    h += row('Confidence', (e.p * 100).toFixed(1) + ' %');
+    if (e.ok) h += row('Landing margin', e.margin);
+  } else if (e) {
+    h += `<tr><td colspan=2 style="padding-top:6px;color:#8b949e"><b>Model: says no</b> (best ${(e.p * 100).toFixed(1)} %)</td></tr>`;
+  }
+  if (t) {
+    h += `<tr><td colspan=2 style="padding-top:6px;color:#58a6ff"><b>Teacher (brute force)</b></td></tr>`;
+    h += row('Lowest Force level', c.teacherMinL);
+    h += row('Hold / speed', `${Math.round(t.holdMs)} ms / ${t.speed}`);
+    h += row('Direction', t.yaw ? `${Math.abs(t.yaw)}° ${t.yaw > 0 ? 'left' : 'right'}, turn after ${t.turnMs} ms` : 'straight');
+    h += row('Landing margin', t.margin);
+  } else h += `<tr><td colspan=2 style="padding-top:6px;color:#8b949e">Teacher: no jump works here.</td></tr>`;
+  h += '</table><div class="row" style="margin-top:8px"><button id="fly">▶ fly it</button><button id="triesBtn">teacher tries</button></div>';
+  $('card').innerHTML = h;
+  $('fly').onclick = fly; $('triesBtn').onclick = showTries;
+}
+
+function fly() {
+  const lv = show[curSeed], c = lv.cands[selected], e = epochData ? epochData[String(curSeed)][selected] : null;
+  const arc = (e && e.arc) || c.teacherArc; if (!arc) return;
+  flyGroup.clear();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(16, 32, 4, 12), new THREE.MeshStandardMaterial({ color: 0xd29922, emissive: 0x3a2a00 }));
+  flyGroup.add(body);
+  const step = 2 * FRAME_MS; const t0 = performance.now();
+  (function tick() {
+    const i = Math.min(arc.length - 1, (performance.now() - t0) / step);
+    const a = arc[Math.floor(i)], b = arc[Math.min(arc.length - 1, Math.floor(i) + 1)], f = i - Math.floor(i);
+    body.position.copy(Q(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f + 32));
+    if (i < arc.length - 1) requestAnimationFrame(tick); else setTimeout(() => flyGroup.clear(), 1200);
+  })();
+}
+
+async function showTries() {
+  if (!tries[curSeed]) tries[curSeed] = await (await fetch(`data/tries-${curSeed}.json`)).json();
+  triesGroup.clear();
+  const list = tries[curSeed][String(selected)] || [];
+  for (const t of list) triesGroup.add(arcLine(t.arc, t.ok ? 0x56f06e : 0xff5f57, t.ok ? 0.9 : 0.25, t.ok ? 2.5 : 1.5));
+  $('epochStats').textContent = `teacher tried ${list.length} jumps here, ${list.filter(t => t.ok).length} landed`;
+}
+
+// ---------------------------------------------------------------- charts
+function chart(svg, series, yMax = null) {
+  const W = svg.clientWidth || 360, H = svg.clientHeight || 120, P = 22;
+  const n = Math.max(1, ...series.map(s => s.v.length));
+  let lo = 0, hi = yMax ?? Math.max(1e-6, ...series.flatMap(s => s.v));
+  const X = i => P + (W - P - 6) * (n <= 1 ? 0 : i / (n - 1)), Y = v => H - 16 - (H - 26) * ((v - lo) / (hi - lo || 1));
+  let g = `<line x1="${P}" y1="${H - 16}" x2="${W - 6}" y2="${H - 16}" stroke="#30363d"/>`;
+  g += `<text x="2" y="12" fill="#8b949e" font-size="10">${+hi.toFixed(hi < 10 ? 2 : 0)}</text><text x="2" y="${H - 18}" fill="#8b949e" font-size="10">0</text>`;
+  for (const s of series) {
+    if (!s.v.length) continue;
+    g += `<polyline fill="none" stroke="${s.c}" stroke-width="1.8" points="${s.v.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
+  }
+  g += `<line x1="${X(curEpoch)}" y1="6" x2="${X(curEpoch)}" y2="${H - 16}" stroke="#d29922" stroke-dasharray="3 3"/>`;
+  g += `<text x="${W - 6}" y="${H - 4}" fill="#8b949e" font-size="10" text-anchor="end">epoch ${n - 1}</text>`;
+  svg.innerHTML = g;
+}
+
+function drawCharts() {
+  const h = progress?.history || [];
+  chart($('cLoss'), [{ v: h.map(e => e.loss), c: '#58a6ff' }, { v: h.map(e => e.valLoss), c: '#d29922' }]);
+  chart($('cRec'), [{ v: h.map(e => e.recall), c: '#3fb950' }, { v: h.map(e => e.precision), c: '#bc8cff' }, { v: h.map(e => e.showRecall), c: '#f0883e' }], 1);
+  const hm = Math.max(16, ...h.map(e => e.holdErrMedMs));
+  chart($('cHold'), [{ v: h.map(e => e.holdErrMedMs / hm), c: '#58a6ff' }, { v: h.map(e => e.holdWithinFrame), c: '#3fb950' }], 1);
+  const e = h[curEpoch];
+  if (e) $('epochStats').innerHTML = `direction right ${((e.yawAcc ?? 0) * 100).toFixed(0)}% (${((e.steerShare ?? 0) * 100).toFixed(0)}% of jumps turn) · recall <b>${(e.recall * 100).toFixed(1)}%</b> · precision ${(e.precision * 100).toFixed(1)}% · hold error ${e.holdErrMedMs.toFixed(0)} ms (≤1 frame ${(e.holdWithinFrame * 100).toFixed(0)}%) · showcase ${e.showKept} work / ${e.showRefused} refused of ${e.showTeacher}`;
+}
+
+// ---------------------------------------------------------------- loading
+async function loadEpoch(n) {
+  curEpoch = n; $('epoch').value = n; $('epochNum').textContent = n;
+  try { epochData = await (await fetch(`data/epoch-${String(n).padStart(3, '0')}.json`)).json(); } catch { epochData = null; }
+  drawArcs(); drawCharts(); if (selected !== null) showCard();
+}
+
+async function selectLevel(seed) {
+  curSeed = seed; selected = null; triesGroup.clear(); flyGroup.clear();
+  if (!show[seed]) show[seed] = await (await fetch(`data/showcase-${seed}.json`)).json();
+  buildLevel(show[seed]); drawArcs();
+  $('card').innerHTML = '<span class="status">Click an arc.</span>';
+  [...$('levels').children].forEach(b => b.classList.toggle('on', +b.dataset.seed === seed));
+}
+
+async function pollGen() {
+  try {
+    const g = await (await fetch('data/gen-progress.json?' + Date.now())).json();
+    $('gpct').textContent = g.percent.toFixed(1) + '%'; $('gfill').style.width = g.percent + '%';
+    $('gname').textContent = '· ' + g.out;
+    $('geta').textContent = `${g.levels.toLocaleString()} of ${g.of.toLocaleString()} levels · ${g.records.toLocaleString()} jumps` + (g.percent < 100 ? ` · about ${(g.etaSec / 60).toFixed(1)} min left` : ' · done');
+  } catch { $('geta').textContent = 'not started'; }
+  setTimeout(pollGen, 2000);
+}
+pollGen();
+
+async function poll() {
+  try {
+    const p = await (await fetch('data/progress.json?' + Date.now())).json();
+    const first = !progress; progress = p;
+    const last = p.lastEpoch ?? -1;
+    $('status').innerHTML = `${p.status} · ${p.train.toLocaleString()} training jumps · ${p.device} · epoch ${last + 1}/${p.epochs}` +
+      (p.status === 'done' ? ` · ${((p.finished - p.started) / 60).toFixed(1)} min` : '');
+    $('epoch').max = Math.max(0, last);
+    const pct = p.percent ?? 0;
+    $('pct').textContent = pct.toFixed(pct < 100 ? 1 : 0) + '%';
+    $('pfill').style.width = pct + '%';
+    const el = (Date.now() / 1000 - p.started);
+    $('peta').textContent = p.status === 'done' ? 'finished' : p.status !== 'training' ? p.status + '…'
+      : `epoch ${(p.epochNow ?? 0) + 1} of ${p.epochs} · step ${p.step ?? 0} of ${p.steps ?? '?'}` + (pct > 1 ? ` · about ${Math.max(0, el / pct * (100 - pct) / 60).toFixed(1)} min left` : '');
+    if (first) {
+      $('levels').innerHTML = p.showcase.map(s => `<button data-seed="${s}">${s}</button>`).join('');
+      [...$('levels').children].forEach(b => b.onclick = () => selectLevel(+b.dataset.seed));
+      try { await selectLevel(p.showcase[0]); } catch {}
+    }
+    if (last >= 0 && $('live').checked && !playing && curEpoch !== last) await loadEpoch(last);
+    else drawCharts();
+  } catch (e) { $('status').textContent = 'waiting for training to start…'; }
+  setTimeout(poll, 2000);
+}
+
+$('epoch').oninput = e => { $('live').checked = false; loadEpoch(+e.target.value); };
+$('play').onclick = () => {
+  if (playing) { clearInterval(playing); playing = null; $('play').textContent = '▶ play epochs'; return; }
+  $('live').checked = false; let n = 0; $('play').textContent = '■ stop';
+  playing = setInterval(() => { if (n > +$('epoch').max) { clearInterval(playing); playing = null; $('play').textContent = '▶ play epochs'; return; } loadEpoch(n++); }, 450);
+};
+for (const id of ['showModel', 'showMissed', 'showTeacher', 'showNone']) $(id).onchange = drawArcs;
+
+(function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+poll();
+</script>
+</body>
+</html>

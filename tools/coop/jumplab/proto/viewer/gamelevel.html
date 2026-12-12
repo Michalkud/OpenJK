@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jump Lab - game level</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --dim:#8b949e; --ok:#3fb950; --bad:#f85149; --teach:#58a6ff; --acc:#d29922; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 -apple-system, system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #view { flex:1; position:relative; }
+  #view canvas { display:block; }
+  #hud { position:absolute; left:12px; top:10px; color:var(--dim); font-size:12px; pointer-events:none; }
+  #side { width:340px; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; padding:12px 14px; }
+  h1 { font-size:16px; margin:0 0 2px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:16px 0 6px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:4px; }
+  input[type=range] { flex:1; }
+  .status { color:var(--dim); font-size:12px; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; margin-right:12px; font-size:12px; color:var(--dim); }
+  .sw { width:14px; height:10px; display:inline-block; border-radius:2px; }
+  .card { background:#0d1117; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .card table { width:100%; border-collapse:collapse; }
+  .card td { padding:2px 0; }
+  .card td:first-child { color:var(--dim); width:45%; }
+  .num { font-variant-numeric:tabular-nums; }
+  label { color:var(--dim); font-size:12px; display:inline-flex; gap:4px; align-items:center; }
+  .jl { max-height:260px; overflow-y:auto; border:1px solid var(--line); border-radius:6px; background:#0d1117; }
+  .ji { display:flex; gap:6px; padding:3px 6px; cursor:pointer; font-variant-numeric:tabular-nums; font-size:11px; border-bottom:1px solid #1b222b; }
+  .ji:hover { background:#1b222b; } .ji.sel { background:#263447; } .ji.bad { color:#b8625e; }
+  .ji b { width:34px; display:inline-block; } button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:3px 10px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="view"><div id="hud">drag: orbit / right-drag: pan / wheel: zoom</div></div>
+<div id="side">
+  <h1 id="mapname">Game level</h1>
+  <div class="status" id="status">loading...</div>
+
+  <h2>Stats</h2>
+  <div class="card"><table>
+    <tr><td>brushes</td><td class="num" id="sBrushes">-</td></tr>
+    <tr><td>plain boxes</td><td class="num" id="sAxial">-</td></tr>
+    <tr><td>walkable surfaces</td><td class="num" id="sWalk">-</td></tr>
+    <tr><td>partly blocked</td><td class="num" id="sPartly">-</td></tr>
+  </table></div>
+
+  <h2>Legend</h2>
+  <div class="legend">
+    <span><i class="sw" style="background:#7d8da1"></i>solid</span>
+    <span><i class="sw" style="background:#a08a78"></i>slanted solid</span>
+    <span><i class="sw" style="background:#3fb950"></i>walkable</span>
+    <span><i class="sw" style="background:#e3b341"></i>walkable, partly blocked</span>
+  </div>
+
+  <h2>Show</h2>
+  <div class="row">
+    <label><input type="checkbox" id="showSolid" checked> solids</label>
+    <label><input type="checkbox" id="showWalk" checked> walkable</label>
+    <label><input type="checkbox" id="tint" checked> tint slanted</label>
+    <label><input type="checkbox" id="wire"> wireframe</label>
+  </div>
+
+  <h2>Opacity</h2>
+  <div class="row"><label>solids</label><input type="range" id="solidOp" min="0.05" max="1" step="0.05" value="0.35"></div>
+
+  <h2>Network</h2>
+  <div class="row">
+    <label><input type="radio" name="jmode" id="mTeach" checked> Teacher sample</label>
+    <label><input type="radio" name="jmode" id="mNet"> Network (training)</label>
+  </div>
+  <div id="netBox" style="display:none">
+    <div class="status" id="nStatus">waiting for the first epoch</div>
+    <div class="row"><label>epoch</label><input type="range" id="nEpoch" min="0" max="0" step="1" value="0"><span class="num" id="nEpochV">-</span></div>
+    <div class="row"><label><input type="checkbox" id="nFollow" checked> follow latest</label>
+      <label><input type="checkbox" id="fMiss" checked> missed</label>
+      <label><input type="checkbox" id="fNone"> no-jump dots</label></div>
+    <div class="card"><table>
+      <tr><td>kept (verified)</td><td class="num" id="nKept">-</td></tr>
+      <tr><td>refused (sim says no)</td><td class="num" id="nRef">-</td></tr>
+      <tr><td>missed (teacher could, no verified jump)</td><td class="num" id="nMiss">-</td></tr>
+      <tr><td>teacher-feasible</td><td class="num" id="nFound">-</td></tr>
+    </table>
+    <svg id="nChart" width="300" height="64" style="display:block;margin-top:6px"></svg>
+    <div class="status">kept % of teacher-feasible, per epoch</div></div>
+    <div class="legend" style="margin-top:6px">
+      <span><i class="sw" style="background:#3fb950"></i>verified (Force colour)</span>
+      <span><i class="sw" style="background:#ff4040"></i>proposed, fails</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(90deg,#9aa4b0 0 4px,transparent 4px 7px)"></i>missed (teacher arc)</span>
+    </div>
+  </div>
+
+  <h2>Jumps</h2>
+  <div class="status" id="jStatus">loading jumps...</div>
+  <div class="row" id="jFilters"></div>
+  <div class="row"><label><input type="checkbox" id="fBad" checked> failed</label>
+    <label><input type="checkbox" id="fArc" checked> arcs</label></div>
+  <div class="jl" id="jList"></div>
+  <div class="row" style="margin-top:6px"><button id="jReplay">replay</button>
+    <label>speed</label><input type="range" id="jSpeed" min="0.25" max="2" step="0.25" value="1"><span class="num" id="jSpeedV">1x</span></div>
+  <div class="status num" id="jInfo" style="white-space:pre-line"></div>
+
+  <h2>Height cut</h2>
+  <div class="row">
+    <label><input type="checkbox" id="cutOn" checked> cut level</label>
+    <input type="range" id="cut" min="0" max="1" step="1" value="0">
+  </div>
+  <div class="status num" id="cutVal"></div>
+
+  <h2>Walkable surface</h2>
+  <div class="card"><table id="info"><tr><td colspan="2" class="status">hover a green surface (click to pin)</td></tr></table></div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const Q = (x, y, z) => new THREE.Vector3(x, z, -y);          // Quake (z up) -> three (y up)
+const map = new URLSearchParams(location.search).get('map') || 'kejim_post';
+$('mapname').textContent = map;
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.localClippingEnabled = true;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+const camera = new THREE.PerspectiveCamera(55, 1, 5, 60000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(0.5, 1, 0.3);
+scene.add(sun);
+const sun2 = new THREE.DirectionalLight(0xaaccff, 0.6);
+sun2.position.set(-0.6, 0.3, -0.8);
+scene.add(sun2);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);   // keeps y <= constant
+let solidMesh, walkMesh, triToSurf, data, sel;
+let cMain, cTint, aColor;
+
+function build(d) {
+  data = d;
+  // ---- solids: one merged geometry
+  let nTri = 0;
+  for (const s of d.solids) for (const f of s.faces) if (f.length >= 3) nTri += f.length - 2;
+  const pos = new Float32Array(nTri * 9), nor = new Float32Array(nTri * 9);
+  cMain = new Float32Array(nTri * 9); cTint = new Float32Array(nTri * 9);
+  const base = new THREE.Color(0x7d8da1), slant = new THREE.Color(0xa08a78);
+  let o = 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (const s of d.solids) {
+    for (const f of s.faces) {
+      for (let i = 1; i + 1 < f.length; i++) {
+        a.copy(Q(...f[0])); b.copy(Q(...f[i])); c.copy(Q(...f[i + 1]));
+        n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
+        if (!isFinite(n.x)) n.set(0, 1, 0);
+        for (const v of [a, b, c]) {
+          pos[o] = v.x; pos[o + 1] = v.y; pos[o + 2] = v.z;
+          nor[o] = n.x; nor[o + 1] = n.y; nor[o + 2] = n.z;
+          const t = s.axial ? base : slant;
+          cMain[o] = base.r; cMain[o + 1] = base.g; cMain[o + 2] = base.b;
+          cTint[o] = t.r; cTint[o + 1] = t.g; cTint[o + 2] = t.b;
+          o += 3;
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  aColor = new THREE.BufferAttribute(new Float32Array(cTint), 3);
+  g.setAttribute('color', aColor);
+  solidMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({
+    vertexColors: true, side: THREE.DoubleSide, clippingPlanes: [clip],
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  scene.add(solidMesh);
+
+  // ---- walkable: one merged geometry, triangle -> surface map
+  let wt = 0;
+  for (const w of d.walk) wt += Math.max(0, w.poly.length - 2);
+  const wp = new Float32Array(wt * 9), wc = new Float32Array(wt * 9);
+  triToSurf = new Uint32Array(wt);
+  const green = new THREE.Color(0x3fb950), yellow = new THREE.Color(0xe3b341);
+  let t = 0; o = 0;
+  d.walk.forEach((w, si) => {
+    const col = w.partly ? yellow : green;
+    for (let i = 1; i + 1 < w.poly.length; i++) {
+      for (const p of [w.poly[0], w.poly[i], w.poly[i + 1]]) {
+        const v = Q(p[0], p[1], p[2] + 0.5);
+        wp[o] = v.x; wp[o + 1] = v.y; wp[o + 2] = v.z;
+        wc[o] = col.r; wc[o + 1] = col.g; wc[o + 2] = col.b; o += 3;
+      }
+      triToSurf[t++] = si;
+    }
+  });
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute('position', new THREE.BufferAttribute(wp, 3));
+  wg.setAttribute('color', new THREE.BufferAttribute(wc, 3));
+  walkMesh = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+    depthWrite: false, clippingPlanes: [clip] }));
+  walkMesh.renderOrder = 2;
+  scene.add(walkMesh);
+
+  // ---- stats
+  const st = d.stats || {};
+  const nb = st.brushes ?? d.solids.length, na = st.axial ?? d.solids.filter(s => s.axial).length;
+  $('sBrushes').textContent = nb;
+  $('sAxial').textContent = `${na} (${(100 * na / nb).toFixed(0)}%)`;
+  $('sWalk').textContent = st.walkable ?? d.walk.length;
+  $('sPartly').textContent = d.walk.filter(w => w.partly).length;
+  $('status').textContent = `${nTri} solid triangles, ${wt} walkable triangles`;
+
+  // ---- camera on bounds
+  const [lo, hi] = d.bounds;
+  const bmin = Q(lo[0], lo[1], lo[2]), bmax = Q(hi[0], hi[1], hi[2]);
+  const box = new THREE.Box3(bmin.clone().min(bmax), bmin.clone().max(bmax));
+  const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const r = size.length() / 2;
+  controls.target.copy(ctr);
+  camera.position.copy(ctr).add(new THREE.Vector3(0.6, 0.7, 0.9).normalize().multiplyScalar(r * 1.6));
+  camera.far = r * 8; camera.updateProjectionMatrix();
+
+  // ---- cut slider: default median walkable z + 200
+  const zs = d.walk.map(w => w.z).sort((x, y) => x - y);
+  const med = zs.length ? zs[zs.length >> 1] : (lo[2] + hi[2]) / 2;
+  const sl = $('cut');
+  sl.min = Math.floor(lo[2]); sl.max = Math.ceil(hi[2]);
+  sl.value = Math.min(hi[2], med + 200);
+  updateCut(); updateColors(); updateOpacity();
+}
+
+function updateCut() {
+  const on = $('cutOn').checked, z = +$('cut').value;
+  clip.constant = on ? z : 1e9;
+  $('cutVal').textContent = on ? `showing everything below z = ${z}` : 'cut off';
+}
+function updateColors() {
+  aColor.array.set($('tint').checked ? cTint : cMain); aColor.needsUpdate = true;
+}
+$('cutOn').oninput = $('cut').oninput = updateCut;
+$('tint').oninput = () => updateColors();
+$('showSolid').oninput = e => solidMesh.visible = e.target.checked;
+$('showWalk').oninput = e => walkMesh.visible = e.target.checked;
+$('wire').oninput = e => solidMesh.material.wireframe = e.target.checked;
+
+// ---- hover / click on walkable surfaces
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let pinned = -1, pendingMove = null;
+const hl = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }));
+hl.renderOrder = 5; hl.visible = false; hl.frustumCulled = false; scene.add(hl);
+
+function showSurface(i) {
+  const w = data.walk[i];
+  const pts = w.poly.map(p => Q(p[0], p[1], p[2] + 0.8));
+  hl.geometry.setFromPoints(pts); hl.visible = true;
+  const f = v => (+v).toFixed(2);
+  $('info').innerHTML =
+    `<tr><td>surface</td><td class="num">#${i}${pinned === i ? ' (pinned)' : ''}</td></tr>` +
+    `<tr><td>z</td><td class="num">${f(w.z)}</td></tr>` +
+    `<tr><td>area</td><td class="num">${f(w.area)}</td></tr>` +
+    `<tr><td>normal</td><td class="num">${w.n.map(f).join(', ')}</td></tr>` +
+    `<tr><td>vertices</td><td class="num">${w.poly.length}</td></tr>` +
+    `<tr><td>blocked samples</td><td>${w.partly ? 'some (yellow)' : 'none'}</td></tr>`;
+}
+function pick(ev) {
+  if (!walkMesh || !walkMesh.visible) return -1;
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObject(walkMesh);
+  for (const h of hits) {
+    if ($('cutOn').checked && h.point.y > clip.constant) continue;
+    return triToSurf[h.faceIndex];
+  }
+  return -1;
+}
+renderer.domElement.addEventListener('pointermove', ev => {
+  if (ev.buttons) return;
+  if (pendingMove) { pendingMove = ev; return; }
+  pendingMove = ev;
+  requestAnimationFrame(() => {
+    const e = pendingMove; pendingMove = null;
+    if (pinned >= 0) return;
+    const i = pick(e);
+    if (i >= 0) showSurface(i);
+  });
+});
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', ev => downAt = [ev.clientX, ev.clientY]);
+renderer.domElement.addEventListener('pointerup', ev => {
+  if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 4) return;
+  const i = pick(ev);
+  if (i < 0 || i === pinned) { pinned = -1; hl.visible = false; $('info').innerHTML = '<tr><td colspan="2" class="status">hover a green surface (click to pin)</td></tr>'; }
+  else { pinned = i; showSurface(i); }
+});
+
+
+// ================= jumps layer =================
+const FCOL = [0x3fb950, 0x22d3ee, 0xf2cc0f, 0xff00ff]; const BADCOL = 0x7a2a2a;
+let J = null, jsel = -1, jGroup = new THREE.Group(), jMats = [], jFace = null;
+scene.add(jGroup);
+const jFilter = [true, true, true, true];
+const player = new THREE.Group();
+player.add(new THREE.Mesh(new THREE.BoxGeometry(32, 64, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthTest: false })));
+player.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(32, 64, 32)), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })));
+player.children.forEach(c => c.renderOrder = 9); player.visible = false; scene.add(player);
+let play = null;   // {j, t0 (ms)}, played in loop
+
+function updateOpacity() {
+  if (!solidMesh) return;
+  const v = +$('solidOp').value, m = solidMesh.material;
+  m.transparent = v < 1; m.opacity = v; m.depthWrite = v >= 1; m.needsUpdate = true;
+}
+$('solidOp').oninput = updateOpacity;
+
+// a jump's kind: ok (verified), bad (fails), miss (network: teacher could, network didn't), none (network: neither)
+const NETBAD = 0xff4040, MISSCOL = 0x9aa4b0, NONECOL = 0x444c56;
+let netMode = false;
+function jKind(j) { return j.kind || (j.ok ? 'ok' : 'bad'); }
+function jKey(j) { const k = jKind(j); return k === 'ok' ? 'L' + Math.min(3, j.L | 0) : k; }
+function jOk(j) {
+  const k = jKind(j);
+  if (k === 'ok') return jFilter[Math.min(3, j.L | 0)];
+  if (k === 'bad') return $('fBad').checked;
+  if (k === 'miss') return $('fMiss').checked;
+  return $('fNone').checked;
+}
+function keyCol(k) { return k[0] === 'L' ? FCOL[+k[1]] : k === 'bad' ? (netMode ? NETBAD : BADCOL) : k === 'miss' ? MISSCOL : NONECOL; }
+function jCol(j) { return keyCol(jKey(j)); }
+
+function rebuildJumps() {
+  while (jGroup.children.length) { const o = jGroup.children.pop(); o.geometry?.dispose(); o.material?.dispose(); }
+  if (!J) return;
+  const cats = {};   // colour key -> positions
+  const add = (k, ...v) => (cats[k] ||= []).push(...v);
+  const spheres = [], rings = {};
+  J.jumps.forEach((j, i) => {
+    if (!jOk(j) || i === jsel) return;
+    const c = jCol(j), k = jKey(j);
+    if (k === 'none') { spheres.push([Q(...j.takeoff), c]); return; }
+    if ($('fArc').checked && j.arc && j.arc.length > 1) {
+      for (let a = 0; a + 1 < j.arc.length; a++) { const p = Q(...j.arc[a]), q = Q(...j.arc[a + 1]); add(k, p.x, p.y, p.z, q.x, q.y, q.z); }
+    }
+    spheres.push([Q(...j.takeoff), c]);
+    if (j.aim) { const m = Q(...j.aim); for (let s = 0; s < 12; s++) { const a0 = s / 12 * 6.2832, a1 = (s + 1) / 12 * 6.2832;
+      add('r' + k, m.x + Math.cos(a0) * 10, m.y, m.z + Math.sin(a0) * 10, m.x + Math.cos(a1) * 10, m.y, m.z + Math.sin(a1) * 10); } }
+  });
+  const fade = jsel >= 0 ? 0.15 : 1;
+  for (const k in cats) {
+    const ring = k[0] === 'r', kk = ring ? k.slice(1) : k;
+    const col = keyCol(kk);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cats[k], 3));
+    const op = (kk === 'bad' ? (netMode ? 0.8 : 0.5) : kk === 'miss' ? 0.6 : 0.9) * fade;
+    const mat = kk === 'miss' && !ring
+      ? new THREE.LineDashedMaterial({ color: col, dashSize: 10, gapSize: 7, transparent: true, opacity: op, depthWrite: false })
+      : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false });
+    const ls = new THREE.LineSegments(g, mat);
+    if (mat.isLineDashedMaterial) ls.computeLineDistances();
+    ls.frustumCulled = false; ls.renderOrder = 4; jGroup.add(ls);
+  }
+  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(6, 8, 6), new THREE.MeshBasicMaterial({ transparent: fade < 1, opacity: Math.max(fade, .3) }), Math.max(1, spheres.length));
+  const mt = new THREE.Matrix4(); im.count = spheres.length;
+  spheres.forEach(([p, c], i) => { im.setMatrixAt(i, mt.makeTranslation(p.x, p.y, p.z)); im.setColorAt(i, new THREE.Color(c)); });
+  im.frustumCulled = false; im.renderOrder = 4; jGroup.add(im);
+  if (jsel >= 0) addSelected(J.jumps[jsel]);
+  updateJStatus();
+}
+
+function addSelected(j) {
+  const k = jKind(j);
+  const c = new THREE.Color(k === 'ok' ? FCOL[Math.min(3, j.L | 0)] : k === 'miss' ? 0xc8d0da : k === 'none' ? 0x8b949e : 0xff5555);
+  if (j.arc && j.arc.length > 1) {
+    const pts = j.arc.map(p => Q(...p));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(400, pts.length * 2), 2.5, 6, false), new THREE.MeshBasicMaterial({ color: c, depthTest: false }));
+    tube.renderOrder = 6; jGroup.add(tube);
+  }
+  const mk = (p, r, col) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false })); m.position.copy(p); m.renderOrder = 7; jGroup.add(m); };
+  mk(Q(...j.takeoff), 9, c);
+  if (j.aim) { const m = new THREE.Mesh(new THREE.TorusGeometry(12, 1.5, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
+    m.rotation.x = Math.PI / 2; m.position.copy(Q(...j.aim)); m.renderOrder = 7; jGroup.add(m); }
+}
+
+function updateJStatus() {
+  const cnt = [0, 0, 0, 0]; let bad = 0, miss = 0, none = 0;
+  J.jumps.forEach(j => { const k = jKind(j); k === 'ok' ? cnt[Math.min(3, j.L | 0)]++ : k === 'bad' ? bad++ : k === 'miss' ? miss++ : none++; });
+  const ok = cnt.reduce((a, b) => a + b, 0);
+  $('jStatus').textContent = netMode
+    ? `${J.jumps.length} candidates: ${ok} verified (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} fail, ${miss} said no (teacher could), ${none} neither`
+    : `${J.jumps.length} jumps: ${ok} ok (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} failed`;
+}
+
+const KLABEL = { bad: 'fail', miss: 'miss', none: 'no' };
+function renderList() {
+  const f = v => v == null ? '-' : (+v).toFixed(0);
+  const rows = [];
+  J.jumps.forEach((j, i) => { if (!jOk(j)) return;
+    const k = jKind(j);
+    rows.push(`<div class="ji${k === 'ok' ? '' : ' bad'}${i === jsel ? ' sel' : ''}" data-i="${i}"><b style="color:#${jCol(j).toString(16).padStart(6, '0')}">${k === 'ok' ? 'F' + (j.L | 0) : KLABEL[k]}</b>` +
+      `<span>d ${f(j.dist)}</span><span>dz ${f(j.dz)}</span><span>${f(j.holdMs)}ms</span><span>v${f(j.speed)}</span>` +
+      (j.p != null ? `<span>p ${j.p.toFixed(2)}</span>` : '') + `</div>`); });
+  $('jList').innerHTML = rows.join('');
+}
+$('jList').onclick = e => { const el = e.target.closest('.ji'); if (el) selectJump(+el.dataset.i); };
+
+function jInfoText(j) {
+  const f = v => v == null ? '-' : (+v).toFixed(1);
+  const k = jKind(j);
+  if (!netMode) return `${j.from ?? ''} -> ${j.to ?? ''}  Force ${j.L}  ${j.ok ? 'ok' : 'FAILED'}  yaw ${f(j.yaw)}  turn ${f(j.turnMs)}ms  hold ${f(j.holdMs)}ms`;
+  const t = j.teacher ? `teacher: F${j.teacher.L} hold ${j.teacher.holdMs}ms v${j.teacher.speed}` : 'teacher: no';
+  const n = k === 'ok' || k === 'bad'
+    ? `network: F${j.L} ${k === 'ok' ? 'verified' : 'FAILS in sim'} hold ${f(j.holdMs)}ms (predicted ${f(j.predHoldMs)}) v${f(j.speed)} yaw ${f(j.yaw)} turn ${f(j.turnMs)}ms`
+    : `network: no jump (best p ${f(j.p)})${k === 'miss' ? ', replaying the teacher arc' : ''}`;
+  return `#${j.i} ${j.from} -> ${j.to}  p ${j.p?.toFixed(3)}\n${n}\n${t}`;
+}
+
+function selectJump(i) {
+  jsel = i; const j = J.jumps[i];
+  rebuildJumps(); renderList();
+  $('jInfo').textContent = jInfoText(j);
+  const pts = (j.arc && j.arc.length ? j.arc : [j.takeoff, j.aim || j.takeoff]).map(p => Q(...p));
+  const box = new THREE.Box3().setFromPoints(pts), ctr = box.getCenter(new THREE.Vector3());
+  const dist = Math.max(250, box.getSize(new THREE.Vector3()).length() * 1.6);
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(ctr); camera.position.copy(ctr).addScaledVector(dir, dist);
+  replay();
+}
+function replay() { if (jsel >= 0 && J.jumps[jsel].arc?.length) { play = { j: J.jumps[jsel], t0: performance.now(), last: performance.now(), t: 0 }; player.visible = true; } }
+$('jReplay').onclick = replay;
+$('jSpeed').oninput = () => $('jSpeedV').textContent = $('jSpeed').value + 'x';
+function tickPlayer(now) {
+  if (!play) return;
+  play.t += (now - play.last) * +$('jSpeed').value; play.last = now;
+  const arc = play.j.arc, fi = play.t / 8, n = arc.length - 1;
+  if (fi >= n + 60) { play.t = 0; return; }   // short pause at the end, then loop
+  const k = Math.min(fi, n), a = Math.floor(k), b = Math.min(n, a + 1), u = k - a;
+  const p = Q(...arc[a]).lerp(Q(...arc[b]), u);
+  player.position.set(p.x, p.y + 32, p.z);
+}
+
+$('fBad').oninput = $('fArc').oninput = $('fMiss').oninput = $('fNone').oninput = () => { rebuildJumps(); renderList(); };
+function buildFilters() {
+  const box = $('jFilters');
+  for (let l = 0; l < 4; l++) {
+    const lb = document.createElement('label'); lb.innerHTML = `<input type="checkbox" checked><i class="sw" style="background:#${FCOL[l].toString(16).padStart(6, '0')}"></i>F${l}`;
+    lb.firstChild.oninput = e => { jFilter[l] = e.target.checked; rebuildJumps(); renderList(); };
+    box.appendChild(lb);
+  }
+}
+buildFilters();
+fetch(`/data/jumps-${map}.json`).then(r => {
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}).then(d => { Jteach = d; Jteach.jumps = d.jumps || []; if (!netMode) { J = Jteach; rebuildJumps(); renderList(); } })
+  .catch(e => { if (!netMode) $('jStatus').textContent = 'no jumps file yet (' + e.message + ')'; });
+
+// ================= network mode: the trainer's per-epoch proposals on this map =================
+let Jteach = null, gShow = null, gEpochs = [], gHist = [], gShown = -1, pollTimer = null;
+const epCache = new Map();
+function setMode(net) {
+  netMode = net; $('netBox').style.display = net ? '' : 'none';
+  jsel = -1; play = null; player.visible = false; $('jInfo').textContent = '';
+  if (net) { J = null; rebuildJumps(); $('jList').innerHTML = ''; $('jStatus').textContent = 'waiting for the first epoch'; gShown = -1; poll(); pollTimer = setInterval(poll, 3000); }
+  else {
+    clearInterval(pollTimer); pollTimer = null; J = Jteach;
+    if (J) { rebuildJumps(); renderList(); } else { rebuildJumps(); $('jList').innerHTML = ''; $('jStatus').textContent = 'no jumps file yet'; }
+  }
+}
+$('mTeach').onchange = () => setMode(false);
+$('mNet').onchange = () => setMode(true);
+if (new URLSearchParams(location.search).get('mode') === 'network') { $('mNet').checked = true; setMode(true); }
+
+async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status} for ${url.split('/').pop()}`); return r.json(); }
+
+async function poll() {
+  if (!netMode) return;
+  try {
+    let pr;
+    try { pr = await getJSON('/data/progress.json'); } catch (e) { $('nStatus').textContent = 'waiting for the first epoch (no progress.json)'; return; }
+    if (pr.gameShow !== map) {        // a trainer without --game-show (or showing another map): nothing to fetch
+      gHist = []; gEpochs = []; drawChart();
+      $('nStatus').textContent = `waiting for the first epoch (the trainer ${pr.gameShow ? 'shows ' + pr.gameShow : 'runs without --game-show ' + map})`;
+      return;
+    }
+    gHist = (pr.history || []).filter(h => h.gameFound != null);
+    gEpochs = gHist.map(h => h.epoch);
+    const other = '';
+    if (!gEpochs.length) { $('nStatus').textContent = `waiting for the first epoch (${pr.status || 'starting'}${pr.percent != null ? ', ' + pr.percent + '%' : ''})`; drawChart(); return; }
+    if (!gShow) gShow = await getJSON(`/data/game-show-${map}.json`);
+    const sl = $('nEpoch');
+    sl.max = gEpochs.length - 1;
+    if ($('nFollow').checked) sl.value = gEpochs.length - 1;
+    $('nStatus').textContent = `${pr.status || ''}: epoch ${pr.lastEpoch} of ${pr.epochs}, ${gShow.cands.length} of ${gShow.ncands} candidates${other}`;
+    await showEpoch(+sl.value);
+  } catch (e) { $('nStatus').textContent = 'error: ' + e.message; console.warn(e); }
+}
+
+async function showEpoch(si) {
+  const ep = gEpochs[si];
+  if (ep == null || !gShow) return;
+  $('nEpochV').textContent = ep;
+  const h = gHist[si];
+  $('nKept').textContent = `${h.gameKept} (${(100 * h.gameKept / Math.max(1, h.gameFound)).toFixed(0)}% of feasible)`;
+  $('nRef').textContent = h.gameRefused;
+  $('nMiss').textContent = h.gameMissed;
+  $('nFound').textContent = `${h.gameFound} of ${gShow.cands.length}`;
+  drawChart(si);
+  if (ep === gShown) return;
+  let d = epCache.get(ep);
+  if (!d) {
+    try { d = await getJSON(`/data/game-epoch-${String(ep).padStart(3, '0')}.json`); }
+    catch (e) { $('nStatus').textContent = 'waiting for the first epoch (' + e.message + ')'; return; }
+    epCache.set(ep, d);
+    if (epCache.size > 40) epCache.delete(epCache.keys().next().value);
+  }
+  if (!netMode || gEpochs[+$('nEpoch').value] !== ep) return;    // moved on meanwhile
+  if (d.cands.length !== gShow.cands.length) { gShow = null; epCache.clear(); return; }   // a restarted trainer, another sample
+  gShown = ep;
+  J = { jumps: gShow.cands.map((c, i) => netJump(c, d.cands[i] || {})) };
+  rebuildJumps(); renderList();
+  if (jsel >= 0) { $('jInfo').textContent = jInfoText(J.jumps[jsel]); if (play) play.j = J.jumps[jsel]; if (!J.jumps[jsel].arc?.length) { play = null; player.visible = false; } }
+}
+
+function netJump(c, e) {
+  const base = { i: c.i, from: c.from, to: c.to, takeoff: c.takeoff, aim: c.aim, dist: c.dist, dz: c.dz, p: e.p, teacher: c.teacher };
+  if (e.L != null)
+    return { ...base, kind: e.ok ? 'ok' : 'bad', ok: !!e.ok, L: e.L, holdMs: e.holdMs, predHoldMs: e.predHoldMs, speed: e.speed, yaw: e.yaw, turnMs: e.turnMs, arc: e.arc };
+  if (c.teacher)
+    return { ...base, kind: 'miss', ok: false, L: c.teacher.L, holdMs: c.teacher.holdMs, speed: c.teacher.speed, yaw: c.teacher.yaw, turnMs: c.teacher.turnMs, arc: c.teacher.arc };
+  return { ...base, kind: 'none', ok: false, L: 0, arc: null };
+}
+
+$('nEpoch').oninput = () => { $('nFollow').checked = +$('nEpoch').value === gEpochs.length - 1; showEpoch(+$('nEpoch').value); };
+$('nFollow').oninput = () => { if ($('nFollow').checked) poll(); };
+
+function drawChart(si = -1) {
+  const svg = $('nChart'), W = 300, H = 64, pad = 4;
+  if (!gHist.length) { svg.innerHTML = `<text x="4" y="36" fill="#8b949e" font-size="11">no epochs yet</text>`; return; }
+  const n = gHist.length, xs = i => pad + (n === 1 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (n - 1));
+  const ys = v => H - pad - v * (H - 2 * pad);
+  const kept = gHist.map(h => Math.min(1, h.gameKept / Math.max(1, h.gameFound)));
+  const line = kept.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+  const last = kept[kept.length - 1];
+  svg.innerHTML =
+    `<line x1="${pad}" x2="${W - pad}" y1="${ys(0.5)}" y2="${ys(0.5)}" stroke="#30363d" stroke-dasharray="3 3"/>` +
+    `<line x1="${pad}" x2="${W - pad}" y1="${ys(1)}" y2="${ys(1)}" stroke="#30363d"/>` +
+    `<line x1="${pad}" x2="${W - pad}" y1="${ys(0)}" y2="${ys(0)}" stroke="#30363d"/>` +
+    (si >= 0 ? `<line x1="${xs(si)}" x2="${xs(si)}" y1="${pad}" y2="${H - pad}" stroke="#58a6ff" stroke-width="1"/>` : '') +
+    `<polyline points="${line}" fill="none" stroke="#3fb950" stroke-width="1.5"/>` +
+    (n === 1 ? `<circle cx="${xs(0)}" cy="${ys(kept[0])}" r="2.5" fill="#3fb950"/>` : '') +
+    `<text x="${W - pad}" y="12" text-anchor="end" fill="#8b949e" font-size="10">${(100 * last).toFixed(0)}% now</text>`;
+}
+window.__jl = { get J() { return J; }, select: selectJump, setMode };
+
+(function loop(now) { requestAnimationFrame(loop); tickPlayer(performance.now()); controls.update(); renderer.render(scene, camera); })();
+
+fetch(`/data/gamelevel-${map}.json`).then(r => {
+  if (!r.ok) throw new Error(`HTTP ${r.status} for gamelevel-${map}.json`);
+  return r.json();
+}).then(build).catch(e => { $('status').textContent = 'error: ' + e.message; $('status').style.color = 'var(--bad)'; console.error(e); });
+window.__gl = { get data() { return data; }, get solidMesh() { return solidMesh; }, get walkMesh() { return walkMesh; } };
+</script>
+</body>
+</html>

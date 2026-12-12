@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jump farm</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#8a92a6; --gpu:#4fc3f7; --cpu:#ffb74d; --ok:#66bb6a; --bad:#ef5350; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 -apple-system, system-ui, sans-serif; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; gap:32px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .kpi b { font-size:22px; font-variant-numeric:tabular-nums; } .kpi span { color:var(--dim); margin-left:6px; }
+  main { padding:20px 24px; display:grid; grid-template-columns:repeat(auto-fill, minmax(440px, 1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card.off { opacity:.55; }
+  .card h2 { font-size:16px; margin:0 0 2px; display:flex; justify-content:space-between; align-items:center; }
+  .sub { color:var(--dim); font-size:12px; margin-bottom:12px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+  .gpu { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+  .gpuname { font-weight:600; }
+  .meter { height:10px; background:#222733; border-radius:5px; overflow:hidden; margin:4px 0 2px; }
+  .meter > i { display:block; height:100%; border-radius:5px; transition:width .5s; }
+  .row { display:flex; justify-content:space-between; color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; }
+  .row b { color:var(--text); font-weight:600; }
+  canvas { width:100%; height:70px; display:block; margin-top:8px; }
+  .legend { font-size:12px; color:var(--dim); } .legend i { display:inline-block; width:10px; height:3px; vertical-align:middle; margin:0 4px 0 10px; }
+  .ctl { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; display:grid; grid-template-columns:110px 1fr 48px; gap:8px 10px; align-items:center; }
+  .ctl label { color:var(--dim); font-size:13px; }
+  .ctl output { text-align:right; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; }
+  select, button { background:#222733; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
+  button { cursor:pointer; } button.primary { background:#2b5d86; border-color:#3a77a8; }
+  .msg { grid-column:1 / -1; font-size:12px; color:var(--dim); min-height:16px; }
+  .bar { margin:6px 0 10px; } .bar .meter > i { background:var(--ok); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jump farm</h1>
+  <div class="kpi"><b id="kLevels">–</b><span>levels from the farm</span></div>
+  <div class="kpi"><b id="kRate">–</b><span>levels / s now</span></div>
+  <div class="kpi"><b id="kRecords">–</b><span>jumps</span></div>
+  <div class="kpi"><b id="kShards">–</b><span>files written</span></div>
+</header>
+<section class="card" style="margin:20px 24px 0">
+  <h2><span>Big model</span><span class="sub" id="bmState" style="margin:0"></span></h2>
+  <div class="row"><span id="bmEpoch"></span><span><b id="bmPct">–</b> · <span id="bmEta"></span></span></div>
+  <div class="meter" style="height:14px"><i id="bmFill" style="background:var(--gpu);width:0"></i></div>
+  <iframe id="jump3d" style="width:100%;height:760px;border:1px solid var(--line);border-radius:8px;margin-top:12px;background:#0d1117"></iframe>
+</section>
+<section class="card" id="gamesCard" style="margin:16px 24px 0;display:none">
+  <h2><span>Training data from game levels</span></h2>
+  <div id="games"></div>
+</section>
+<main id="cards"></main>
+<script>
+const hist = {};            // host -> [{t, gpu:[util...], rate}]
+const shown = {};           // host -> card element
+const editing = {};         // host -> true while the user moves a control (not overwritten by polling)
+let lastTotal = null;
+const $ = (s, e = document) => e.querySelector(s);
+const fmt = n => n == null ? '–' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
+const eta = s => s == null ? '' : s > 3600 ? (s / 3600).toFixed(1) + ' h' : s > 60 ? Math.round(s / 60) + ' min' : Math.round(s) + ' s';
+const utilColor = u => u == null ? '#555' : u > 85 ? 'var(--ok)' : u > 40 ? 'var(--gpu)' : 'var(--cpu)';
+
+function meter(pct, color) { return `<div class="meter"><i style="width:${Math.max(0, Math.min(100, pct || 0))}%;background:${color}"></i></div>`; }
+
+function hostCard(name) {
+  const el = document.createElement('section');
+  el.className = 'card';
+  el.innerHTML = `
+    <h2><span><span class="dot"></span><span class="hn"></span></span><span class="state sub" style="margin:0"></span></h2>
+    <div class="sub info"></div>
+    <div class="gpu"><div class="row"><span class="gpuname" style="color:var(--text)">Processor <span class="cpun"></span></span><span><b class="cpuu">–</b> busy</span></div><div class="meter cpum"><i style="background:var(--cpu)"></i></div></div>
+    <div class="gpus"></div>
+    <div class="row"><span>GPU workers <b class="rg">–</b> levels/s</span><span>CPU workers <b class="rc">–</b> levels/s</span><span>total <b class="lv">–</b></span></div>
+    <canvas width="800" height="140"></canvas>
+    <div class="legend"><i style="background:var(--gpu)"></i>GPU use %<i style="background:var(--cpu)"></i>CPU use %<i style="background:var(--ok)"></i>levels/s (scaled)</div>
+    <div class="ctl">
+      <label>GPU use</label><input type="range" min="0" max="100" step="5" data-k="gpu_percent"><output></output>
+      <label>CPU cores</label><input type="range" min="0" max="100" step="5" data-k="cpu_percent"><output></output>
+      <label>Priority</label>
+      <select data-k="priority"><option value="low">low</option><option value="below_normal">below normal</option><option value="normal">normal</option><option value="high">high</option></select><span></span>
+      <span></span><span><button class="primary apply">Apply</button> <button class="revert">Revert</button></span><span></span>
+      <div class="msg"></div>
+    </div>`;
+  $('.hn', el).textContent = name;
+  el.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('input', () => {
+    editing[name] = true; r.nextElementSibling.textContent = r.value + '%';
+  }));
+  $('select', el).addEventListener('change', () => { editing[name] = true; });
+  $('.revert', el).onclick = () => { editing[name] = false; $('.msg', el).textContent = ''; };
+  $('.apply', el).onclick = async () => {
+    const body = {};
+    el.querySelectorAll('[data-k]').forEach(c => body[c.dataset.k] = c.dataset.k === 'priority' ? c.value : Number(c.value));
+    $('.msg', el).textContent = 'sending…';
+    try {
+      const r = await fetch('/settings?host=' + encodeURIComponent(name), { method: 'POST', body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      $('.msg', el).textContent = 'sent; the computer takes it within a few seconds, its workers at their next batch';
+      editing[name] = false;
+    } catch (e) { $('.msg', el).textContent = 'not sent: ' + e.message; }
+  };
+  $('#cards').appendChild(el);
+  return el;
+}
+
+function macCard() {
+  const el = document.createElement('section');
+  el.className = 'card';
+  el.innerHTML = `<h2><span><span class="dot" style="background:var(--ok)"></span>This Mac (coordinator)</span></h2>
+    <div class="sub">Local data generation and training. Their hardware use is set when they start, not from here.</div>
+    <div class="gpu"><div class="row"><span class="gpuname" style="color:var(--text)">Processor <span class="mcn"></span></span><span><b class="mcu">–</b> busy</span></div><div class="meter mcm"><i style="background:var(--cpu)"></i></div></div>
+    <div class="gpu"><div class="row"><span class="gpuname" style="color:var(--text)">Apple GPU</span><span><b class="mu">–</b> busy</span></div><div class="meter mgm"><i style="background:var(--gpu)"></i></div></div>
+    <canvas width="800" height="140"></canvas>
+    <div class="legend"><i style="background:var(--gpu)"></i>GPU use %<i style="background:var(--cpu)"></i>CPU use %</div>
+    <table class="jobt" style="width:100%;margin:10px 0;font-size:12px;border-collapse:collapse"></table>
+    <div class="jobs"></div>`;
+  $('#cards').prepend(el);
+  return el;
+}
+
+function spark(canvas, h, scaleRate) {
+  const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  c.clearRect(0, 0, W, H);
+  c.strokeStyle = '#262b36'; c.lineWidth = 1;
+  [0.25, 0.5, 0.75].forEach(f => { c.beginPath(); c.moveTo(0, H * f); c.lineTo(W, H * f); c.stroke(); });
+  if (h.length < 2) return;
+  const n = 300, pts = h.slice(-n), x = i => W - (pts.length - 1 - i) * (W / (n - 1));
+  const line = (get, color) => {
+    c.strokeStyle = color; c.lineWidth = 3; c.beginPath(); let on = false;
+    pts.forEach((p, i) => { const v = get(p); if (v == null) { on = false; return; } const y = H - 4 - (H - 8) * Math.min(1, v); on ? c.lineTo(x(i), y) : c.moveTo(x(i), y); on = true; });
+    c.stroke();
+  };
+  line(p => p.cpu == null ? null : p.cpu / 100, '#ffb74d');
+  line(p => p.gpu == null ? null : p.gpu / 100, '#4fc3f7');
+  if (scaleRate) { const mx = Math.max(0.1, ...pts.map(p => p.rate || 0)); line(p => (p.rate || 0) / mx, '#66bb6a'); }
+}
+
+async function tick() {
+  let s;
+  try { s = await (await fetch('/status', { cache: 'no-store' })).json(); } catch (e) { return; }
+  const now = s.time;
+  $('#kLevels').textContent = fmt(s.levels);
+  $('#kRecords').textContent = fmt(s.records);
+  $('#kShards').textContent = s.shards ?? '–';
+  if (lastTotal) $('#kRate').textContent = ((s.levels - lastTotal.levels) / Math.max(1, now - lastTotal.t)).toFixed(2);
+  lastTotal = { levels: s.levels, t: now };
+
+  const gm = Object.entries(s.games || {});
+  $('#gamesCard').style.display = gm.length ? '' : 'none';
+  $('#games').innerHTML = gm.map(([m, g]) => {
+    const pct = g.total ? 100 * g.done / g.total : 0;
+    return `<div class="bar"><div class="row"><span><b>${m}</b> · ${fmt(g.total)} takeoff spots to try · ${fmt(g.records)} jumps made</span><span><b>${pct.toFixed(1)}%</b> · ${fmt(g.out)} being worked on</span></div>${meter(pct, 'var(--ok)')}</div>`;
+  }).join('');
+  // the big model (its run folder: proto-run-max; trained where the farm's trainer runs)
+  const m = s.mac || {};
+  const bm = (m.train || {})['proto-run-max'];
+  if (bm) {
+    const tr = s.trainer;
+    $('#bmState').textContent = (bm.status || '') + (tr ? ` · on ${tr.host} (last news ${tr.ago} s ago)` : ' · on this Mac');
+    $('#bmPct').textContent = bm.percent != null ? bm.percent.toFixed(1) + '%' : '–';
+    $('#bmFill').style.width = (bm.percent || 0) + '%';
+    $('#bmEpoch').textContent = bm.lastEpoch != null ? `epoch ${bm.lastEpoch + 1} of ${bm.epochs} done` : '';
+    const H = (hist.__bm = hist.__bm || []);
+    if (bm.percent != null) { H.push({ t: now, p: bm.percent }); while (H.length > 2 && now - H[0].t > 600) H.shift(); }
+    const r = H.length > 1 ? (H[H.length - 1].p - H[0].p) / Math.max(1, H[H.length - 1].t - H[0].t) : 0;
+    $('#bmEta').textContent = r > 0 ? 'about ' + eta((100 - bm.percent) / r) + ' left' : '';
+  }
+  shown.__mac = shown.__mac || macCard();
+  const mc = shown.__mac;
+  (hist.__mac = hist.__mac || []).push({ t: now, gpu: m.gpuUtil, cpu: m.cpuUtil });
+  $('.mu', mc).textContent = m.gpuUtil == null ? '–' : m.gpuUtil + '%';
+  $('.mgm i', mc).style.width = (m.gpuUtil || 0) + '%';
+  $('.mcu', mc).textContent = m.cpuUtil == null ? '–' : m.cpuUtil + '%';
+  $('.mcn', mc).textContent = m.cpuCount ? `(${m.cpuCount} cores)` : '';
+  $('.mcm i', mc).style.width = (m.cpuUtil || 0) + '%';
+  const onGpu = { 'making training data': '4 of its workers', 'training': 'yes' };
+  const rows = Object.entries(m.jobs || {}).sort((a, b) => b[1].cpu - a[1].cpu);
+  $('.jobt', mc).innerHTML = '<tr style="color:var(--dim);text-align:left"><th>job</th><th>processes</th><th>CPU (of the Mac)</th><th>on the GPU</th></tr>' +
+    rows.map(([n, j]) => `<tr style="border-top:1px solid var(--line)"><td>${n}</td><td>${j.procs}</td><td><b>${j.cpu}%</b> <span class="meter" style="display:inline-block;width:90px;height:7px;vertical-align:middle;margin:0"><i style="width:${Math.min(100, j.cpu)}%;background:var(--cpu)"></i></span></td><td>${onGpu[n] || '–'}</td></tr>`).join('');
+  spark($('canvas', mc), hist.__mac, false);
+  let jobs = '';
+  for (const [run, g] of Object.entries(m.gen || {}))
+    if (g.percent != null) jobs += `<div class="bar"><div class="row"><span>Generating levels (${run}/${g.out || ''})</span><span><b>${g.percent.toFixed(1)}%</b> · ${fmt(g.levels)}/${fmt(g.of)} · ${eta(g.etaSec)} left</span></div>${meter(g.percent, 'var(--ok)')}</div>`;
+  for (const [run, t] of Object.entries(m.train || {}))
+    if (t.percent != null || t.status) jobs += `<div class="bar"><div class="row"><span>Training (${run})</span><span><b>${t.percent != null ? t.percent.toFixed(1) + '%' : ''}</b> ${t.status || ''} ${t.etaSec ? '· ' + eta(t.etaSec) + ' left' : ''}</span></div>${meter(t.percent, 'var(--gpu)')}</div>`;
+  $('.jobs', mc).innerHTML = jobs || '<div class="sub">nothing running</div>';
+
+  // the farm's computers
+  for (const [name, h] of Object.entries(s.hosts || {})) {
+    const el = shown[name] = shown[name] || hostCard(name);
+    const hb = h.heartbeat;
+    el.classList.toggle('off', !h.online);
+    $('.dot', el).style.background = h.online ? 'var(--ok)' : 'var(--bad)';
+    $('.state', el).textContent = h.online ? (hb ? 'online' : 'online · old worker, restart it for live stats') : `offline (last seen ${eta(h.lastSeen)} ago)`;
+    $('.info', el).textContent = hb
+      ? `${hb.cpuCount} CPU threads · workers: ${hb.workers.gpu} on GPU, ${hb.workers.cpu} on CPU (${hb.alive} running) · torch ${hb.torch}`
+      : `device ${h.device} · ${h.procs} processes`;
+    const gpus = (hb && hb.gpus) || [];
+    $('.gpus', el).innerHTML = gpus.length ? gpus.map(g => `
+      <div class="gpu"><div class="row"><span class="gpuname" style="color:var(--text)">${g.name}</span><span><b>${g.util ?? '–'}%</b> busy</span></div>
+      ${meter(g.util, utilColor(g.util))}
+      <div class="row"><span>memory <b>${fmt(g.memUsed)}</b> / ${fmt(g.memTotal)} MiB</span><span>temp <b>${g.temp ?? '–'}°C</b></span><span>power <b>${g.power != null ? Math.round(g.power) + ' W' : '–'}</b></span></div></div>`).join('')
+      : `<div class="gpu sub">${hb ? (hb.cuda ? 'GPU stats need nvidia-smi (comes with the NVIDIA driver)' : 'no CUDA GPU in use') : 'GPU stats appear once the worker runs the new farm.py'}</div>`;
+    const dr = h.devRate || {};
+    const g = Object.entries(dr).filter(([d]) => d !== 'cpu').reduce((a, [, v]) => a + v, 0);
+    $('.rg', el).textContent = g.toFixed(2);
+    $('.rc', el).textContent = (dr.cpu || 0).toFixed(2);
+    $('.lv', el).textContent = fmt(h.levels) + (h.cands ? ` · ${fmt(h.cands)} game spots (${h.candsPerSec}/s)` : '');
+    const cu = hb ? hb.cpuUtil : null;
+    $('.cpuu', el).textContent = cu == null ? '–' : cu + '%';
+    $('.cpun', el).textContent = hb ? `(${hb.cpuCount} threads · ${hb.workers.cpu} CPU workers, ${hb.workers.gpu} GPU workers)` : '';
+    $('.cpum i', el).style.width = (cu || 0) + '%';
+    const H = hist[name] = hist[name] || [];
+    const prev = H[H.length - 1];
+    H.push({ t: now, gpu: gpus.length ? gpus[0].util : null, cpu: cu, rate: prev ? Math.max(0, (h.levels - prev.levels) / Math.max(1, now - prev.t)) : 0, levels: h.levels });
+    spark($('canvas', el), H, true);
+    if (!editing[name]) {
+      const cfg = h.want || (hb && hb.settings) || null;
+      el.querySelectorAll('[data-k]').forEach(c => {
+        if (!cfg) return;
+        c.value = cfg[c.dataset.k];
+        if (c.type === 'range') c.nextElementSibling.textContent = c.value + '%';
+      });
+      $('.ctl', el).style.opacity = hb ? 1 : 0.5;
+    }
+    el.querySelectorAll('.ctl input, .ctl select, .ctl button').forEach(c => c.disabled = !hb);
+  }
+}
+$('#jump3d').src = `${location.protocol}//${location.hostname}:8792/`;
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>
