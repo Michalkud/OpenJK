@@ -789,6 +789,26 @@ int CoopNav_MeshComponents( const coopNavMesh_t *mesh ) {
 	return mesh ? mesh->numComps : 0;
 }
 
+static unsigned *randomSeed;
+static float RandomFloat( void ) {
+	*randomSeed = *randomSeed * 1103515245u + 12345u;
+	return (float)( ( *randomSeed >> 8 ) & 0xffffff ) / 16777216.0f;
+}
+
+int CoopNav_RandomPoint( coopNavMesh_t *mesh, unsigned *seed, float out[3] ) {
+	if ( !mesh || !seed ) {
+		return 0;
+	}
+	randomSeed = seed;		// (the queries run on the game's thread only)
+	dtPolyRef ref;
+	float pt[3];
+	if ( dtStatusFailed( mesh->query->findRandomPoint( &mesh->filter, RandomFloat, &ref, pt ) ) || !ref ) {
+		return 0;
+	}
+	ToQ( pt, out );
+	return 1;
+}
+
 // the polygon under a spot: first close by (the floor we stand on), then wider
 static dtPolyRef NearestPoly( coopNavMesh_t *m, const float q[3], float *rcPt, float *off ) {
 	float c[3];

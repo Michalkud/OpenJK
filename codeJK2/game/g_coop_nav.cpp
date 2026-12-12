@@ -228,8 +228,11 @@ static void G_CoopNavFinish( void ) {
 		wrote = gi.FS_Write( blob.data(), (int)blob.size(), f ) == (int)blob.size();
 		gi.FS_FCloseFile( f );
 	}
-	gi.Printf( "COOP: navmesh %s: built in %d ms (%d threads; brushes %d patches %d statics %d tris %d, tiles %dx%d, %d failed),"
-		" polys %d; cache %s %d bytes%s\n", nav.map, nav.buildMs, nav.threads, built.brushes, built.patches, built.statics,
+	const int waited = nav.buildMs;
+	nav.buildMs = built.ms;		// (the build itself: the frames may have stood still meanwhile, a guest joining)
+	gi.Printf( "COOP: navmesh %s: built in %d ms (picked up after %d ms; %d threads; brushes %d patches %d statics %d tris %d,"
+		" tiles %dx%d, %d failed), polys %d; cache %s %d bytes%s\n", nav.map, nav.buildMs, waited, nav.threads, built.brushes,
+		built.patches, built.statics,
 		built.triangles, built.tilesX, built.tilesY, built.failedTiles, built.polys, nav.cacheName, nav.cacheBytes,
 		wrote ? "" : " NOT WRITTEN" );
 	G_CoopNavReady( &built );
@@ -299,6 +302,19 @@ void G_CoopNavInfo_f( void ) {
 		nav.state == NAV_STATE_FAILED ? nav.err : "", CoopNav_MeshPolys( nav.mesh ), CoopNav_MeshComponents( nav.mesh ),
 		nav.fromCache ? "loaded in" : "built in", nav.fromCache ? nav.loadMs : nav.buildMs, nav.cacheName, nav.cacheBytes,
 		coop_navmesh->integer );
+	if ( gi.argc() >= 2 && !Q_stricmp( gi.argv( 1 ), "solids" ) ) {		// the entities the mesh walks round
+		std::vector<float> boxes;
+		std::vector<coopNavStatic_t> models;
+		G_CoopNavBoxes( boxes, models );
+		for ( size_t i = 0; i + 6 <= boxes.size(); i += 6 ) {
+			gi.Printf( "COOP: navmesh solid box (%.0f %.0f %.0f) - (%.0f %.0f %.0f)\n", boxes[i], boxes[i + 1], boxes[i + 2],
+				boxes[i + 3], boxes[i + 4], boxes[i + 5] );
+		}
+		for ( size_t i = 0; i < models.size(); i++ ) {
+			gi.Printf( "COOP: navmesh wall model *%d at (%.0f %.0f %.0f)\n", models[i].model, models[i].origin[0],
+				models[i].origin[1], models[i].origin[2] );
+		}
+	}
 }
 
 // ---------------------------------------------------------------- the view (key N)

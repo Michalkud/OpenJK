@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 #include <vector>
 
 int main( int argc, char **argv ) {
@@ -29,6 +30,15 @@ int main( int argc, char **argv ) {
 	if ( !CoopNav_ParseBsp( data.data(), data.size(), &bsp, err, sizeof( err ) ) ) {
 		fprintf( stderr, "parse: %s\n", err );
 		return 1;
+	}
+	if ( getenv( "NAVTOOL_WALLS" ) ) {
+		// as the game adds them: func_wall and func_usable models too (here: all of them, as if solid)
+		for ( const char *cls : { "\"func_wall\"", "\"func_usable\"" } ) {
+			size_t at;
+			while ( ( at = bsp.entities.find( cls ) ) != std::string::npos ) {
+				bsp.entities.replace( at, strlen( cls ), "\"func_static\"" );
+			}
+		}
 	}
 	coopNavConfig_t cfg;
 	CoopNav_DefaultConfig( &cfg );

@@ -78,9 +78,10 @@ static cvar_t *G_CoopPathDebug( void ) {
 
 // ---------------------------------------------------------------- traces
 
-// a trace that a door does not stop (the route goes through doors: they open as we come). Each door it meets is
-// made not solid for the next try (both halves of a double door, a door inside the box at the start too), then
-// solid again.
+// a trace that a door does not stop (the route goes through doors: they open as we come), nor a player or an NPC
+// (they move). Each one it meets is made not solid for the next try (both halves of a double door, a door inside
+// the box at the start too), then solid again. Use a mask with CONTENTS_BODY: the engine clips every entity that
+// is no brush model (a crate, a console, a barrel) as a body box, so without it those would not stop the trace.
 #define PATH_TRACE_DOORS	8
 static void G_CoopPathTrace( trace_t *tr, const vec3_t a, const vec3_t mins, const vec3_t maxs, const vec3_t b, int mask ) {
 	gentity_t *opened[PATH_TRACE_DOORS];
@@ -88,7 +89,12 @@ static void G_CoopPathTrace( trace_t *tr, const vec3_t a, const vec3_t mins, con
 	int numOpened = 0;
 	for ( ;; ) {
 		gi.trace( tr, a, mins, maxs, b, ENTITYNUM_NONE, mask, G2_NOCOLLIDE, 0 );
-		if ( ( tr->fraction >= 1.0f && !tr->startsolid ) || !G_EntIsDoor( tr->entityNum ) || numOpened == PATH_TRACE_DOORS ) {
+		if ( ( tr->fraction >= 1.0f && !tr->startsolid ) || tr->entityNum < 0 || tr->entityNum >= ENTITYNUM_WORLD
+			|| numOpened == PATH_TRACE_DOORS ) {
+			break;
+		}
+		const gentity_t *hit = &g_entities[tr->entityNum];
+		if ( !G_EntIsDoor( tr->entityNum ) && !hit->client && !hit->NPC ) {
 			break;
 		}
 		gentity_t *door = &g_entities[tr->entityNum];
@@ -111,7 +117,7 @@ static struct {
 } walkWhy;
 
 static qboolean G_CoopPathWalkBox( const vec3_t a, const vec3_t b, qboolean crouch ) {
-	const int mask = ( MASK_PLAYERSOLID & ~CONTENTS_BODY );
+	const int mask = MASK_PLAYERSOLID;
 	trace_t tr;
 	vec3_t mins, maxs;
 	VectorCopy( playerMins, mins );
@@ -422,7 +428,7 @@ static int G_CoopPathStub( const vec3_t from, const vec3_t to, float ( *way )[3]
 	VectorCopy( playerMins, mins );
 	mins[2] += STEPSIZE;
 	trace_t tr;
-	G_CoopPathTrace( &tr, from, mins, playerMaxs, end, MASK_PLAYERSOLID & ~CONTENTS_BODY );
+	G_CoopPathTrace( &tr, from, mins, playerMaxs, end, MASK_PLAYERSOLID );
 	if ( tr.startsolid || tr.allsolid ) {
 		VectorCopy( from, tr.endpos );
 	}
@@ -676,18 +682,30 @@ void G_CoopFindPartnerCheck_f( void ) {
 		const int pairs = gi.argc() >= 3 ? atoi( gi.argv( 2 ) ) : 100;
 		unsigned seed = gi.argc() >= 4 ? (unsigned)atoi( gi.argv( 3 ) ) : 12345u;
 		const int numNodes = navigator.GetNumNodes();
-		if ( numNodes < 2 ) {
-			gi.Printf( "COOP: pathcheck: no waypoints to sample\n" );
+		const qboolean onMesh = numNodes < 2 || ( gi.argc() >= 5 && !Q_stricmp( gi.argv( 4 ), "mesh" ) ) ? qtrue : qfalse;
+		if ( onMesh && !mesh ) {
+			gi.Printf( "COOP: pathcheck: no waypoints and no mesh to sample\n" );
 			return;
 		}
+		gi.Printf( "COOP: pathcheck: sampling %s\n", onMesh ? "spots on the mesh" : "waypoints" );
 		for ( int i = 0, tries = 0; i < pairs && tries < pairs * 20; tries++ ) {
-			seed = seed * 1103515245u + 12345u;
-			const int a = (int)( ( seed >> 8 ) % (unsigned)numNodes );
-			seed = seed * 1103515245u + 12345u;
-			const int b = (int)( ( seed >> 8 ) % (unsigned)numNodes );
 			vec3_t pa, pb, from, to;
-			navigator.GetNodePosition( a, pa );
-			navigator.GetNodePosition( b, pb );
+			int a = 0, b = 1;
+			if ( onMesh ) {
+				// (spots on the mesh are feet: up to the player's origin)
+				if ( !CoopNav_RandomPoint( mesh, &seed, pa ) || !CoopNav_RandomPoint( mesh, &seed, pb ) ) {
+					continue;
+				}
+				pa[2] -= playerMins[2];
+				pb[2] -= playerMins[2];
+			} else {
+				seed = seed * 1103515245u + 12345u;
+				a = (int)( ( seed >> 8 ) % (unsigned)numNodes );
+				seed = seed * 1103515245u + 12345u;
+				b = (int)( ( seed >> 8 ) % (unsigned)numNodes );
+				navigator.GetNodePosition( a, pa );
+				navigator.GetNodePosition( b, pb );
+			}
 			const float d = Distance( pa, pb );
 			if ( a == b || d < 256.0f || d > 3072.0f || !G_CoopPathStandAt( pa, from ) || !G_CoopPathStandAt( pb, to ) ) {
 				continue;

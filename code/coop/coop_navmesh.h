@@ -84,6 +84,9 @@ typedef struct {
 int		CoopNav_FindPath( coopNavMesh_t *mesh, const float from[3], const float to[3], float ( *out )[3],
 			unsigned char *areas, int maxOut, coopNavPathInfo_t *info );
 
+// a random spot on the mesh (by area; Quake, feet), from a seed it moves on: for samples. 1 when found.
+int		CoopNav_RandomPoint( coopNavMesh_t *mesh, unsigned *seed, float out[3] );
+
 // the mesh nearest a spot (Quake, feet): 1 and the point on it, within up to `across` sideways and `up` vertically
 int		CoopNav_Nearest( coopNavMesh_t *mesh, const float p[3], float across, float up, float out[3] );
 
