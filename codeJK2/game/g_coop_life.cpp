@@ -864,6 +864,7 @@ static void G_CoopAnswerNeed( void ) {		// host
 		gi.Printf( "COOP: player 2 gets a copy of Kyle's weapons\n" );	// design 22
 		G_CoopSendState( "p2restore", &g_entities[0], 100 );
 	}
+	G_CoopP2ForceResend();	// Luke: the restored state may be a Jan's, without the saber and the Force
 	G_CoopSendKeys();	// the inventory has the key count, not their names: the team's keys are ours
 }
 

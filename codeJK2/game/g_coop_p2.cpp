@@ -21,6 +21,7 @@ int					g_coopP2Char = COOP_P2_NONE;	// both machines: who player 2 is in this l
 static qboolean		g_coopP2Sent;
 static int			g_coopP2ForceSent[NUM_FORCE_POWERS + 1];
 static int			g_coopP2NextForceCheck;
+static int			g_coopCarriedWeapons;		// host: Kyle's weapons in the state he brought into this level (0: none)
 static cvar_t		*coop_lukeForceBonus;
 static int			g_coopStandIn = -1;			// the stand-in (bottom of this file)
 static int			g_coopStandInContents;
@@ -47,6 +48,7 @@ void G_CoopP2Init( void ) {
 	g_coopP2Char = COOP_P2_NONE;
 	g_coopP2Sent = qfalse;
 	g_coopP2NextForceCheck = 0;
+	g_coopCarriedWeapons = 0;
 	memset( g_coopP2ForceSent, -1, sizeof( g_coopP2ForceSent ) );
 	coop_lukeForceBonus = gi.cvar( "coop_lukeForceBonus", "0", CVAR_ARCHIVE );
 	g_coopStandIn = -1;
@@ -587,6 +589,20 @@ qboolean G_CoopP2SendChar( void ) {
 	return qtrue;
 }
 
+// host: a p2restore just went out, and its state can be a Jan's (the saved one: no saber, no Force): Luke gets
+// Kyle's Force and the saber again with the next p2force, which goes after it
+void G_CoopP2ForceResend( void ) {
+	g_coopP2NextForceCheck = 0;
+	memset( g_coopP2ForceSent, -1, sizeof( g_coopP2ForceSent ) );
+}
+
+// Player_RestoreFromPrevLevel: our player got the state carried into this level (a level change, an autosave)
+void G_CoopNoteCarriedWeapons( const gentity_t *ent, int weapons ) {
+	if ( g_coopMode == COOP_MODE_HOST && ent == &g_entities[0] ) {
+		g_coopCarriedWeapons = weapons;
+	}
+}
+
 // host, every frame: decide the character once Kyle is in, tell the guest, keep Luke's Force in step (guest: our skin)
 void G_CoopP2Frame( void ) {
 	if ( g_coopMode == COOP_MODE_GUEST ) {
@@ -608,17 +624,21 @@ void G_CoopP2Frame( void ) {
 		if ( kyle->client->pers.connected != CON_CONNECTED ) {
 			return;
 		}
-		g_coopP2Char = ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ? COOP_P2_LUKE : COOP_P2_JAN;
-		gi.Printf( "COOP: player 2 plays %s (Kyle's weapons 0x%x)\n", G_CoopP2Name(), kyle->client->ps.stats[STAT_WEAPONS] );
+		// the carried weapons too: a spawn point with NOWEAPON (ns_streets) takes them all, the level's start script
+		// gives them back only later, so at the spawn Kyle holds no saber although he brought it
+		const int weapons = kyle->client->ps.stats[STAT_WEAPONS] | g_coopCarriedWeapons;
+		g_coopP2Char = ( weapons & ( 1 << WP_SABER ) ) ? COOP_P2_LUKE : COOP_P2_JAN;
+		gi.Printf( "COOP: player 2 plays %s (Kyle's weapons 0x%x, carried 0x%x)\n", G_CoopP2Name(),
+			kyle->client->ps.stats[STAT_WEAPONS], g_coopCarriedWeapons );
 	} else if ( g_coopP2Char == COOP_P2_JAN && ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ) {
-		// Kyle got the saber in this level (yavin_trial: weapon_saber, getsaber): player 2 is Luke from now on, as at the
-		// start of every later level. The guest keeps its health, armor and weapons (G_CoopBecome), the next p2force
-		// gives it the saber and Kyle's Force, and the puppet here is rebuilt as Luke from its next snapshot
+		// Kyle got the saber in this level (yavin_trial: weapon_saber, getsaber; or a load of ns_streets' level-start
+		// autosave, written before its start script gave the saber back): player 2 is Luke from now on, as at the start
+		// of every later level. The guest keeps its health, armor and weapons (G_CoopBecome), the next p2force gives it
+		// the saber and Kyle's Force, and the puppet here is rebuilt as Luke from its next snapshot
 		G_CoopStandInRelease();
 		g_coopP2Char = COOP_P2_LUKE;
 		g_coopP2Sent = qfalse;
-		g_coopP2NextForceCheck = 0;
-		memset( g_coopP2ForceSent, -1, sizeof( g_coopP2ForceSent ) );
+		G_CoopP2ForceResend();
 		gi.Printf( "COOP: Kyle has the saber now (weapons 0x%x): player 2 plays luke from here on\n", kyle->client->ps.stats[STAT_WEAPONS] );
 	}
 	if ( !G_CoopPartnerInWorld() ) {

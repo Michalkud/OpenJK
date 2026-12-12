@@ -722,6 +722,7 @@ void Player_RestoreFromPrevLevel(gentity_t *ent)
 								&client->ps.saberLockTime
 					);
 			client->ps.saberActive = (saberActive ? qtrue : qfalse);
+			G_CoopNoteCarriedWeapons( ent, client->ps.stats[STAT_WEAPONS] );	// coop: before a NOWEAPON spawn point takes them
 			if ( g_coopMode != COOP_MODE_SOLO && client->ps.stats[STAT_HEALTH] <= 0 )
 			{//coop: the partner changed the level while our player was dead (SP never does): it comes in alive,
 			 // as a revive would make it, not dead in the new level waiting for one (valley after artus_topside)
