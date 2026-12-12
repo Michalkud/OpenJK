@@ -65,7 +65,7 @@ COOP_TEST( owner_forced_player_wins_over_enemy ) {
 	in.forcedPlayer = 0;
 	CHECK_EQ( CoopOwner_Decide( &in ), 1 );
 }
-COOP_TEST( owner_driver_beats_ally_and_does_not_wait ) {
+COOP_TEST( owner_driver_beats_ally_after_a_short_hold ) {
 	coopOwnerInput_t in = OwnerInput( -1, 1 );	// the guest drives an ally (doom_comm's droid after a script's SET_PLAYER_TEAM)
 	in.ally = 1;
 	in.forcedPlayer = 1;

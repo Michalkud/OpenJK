@@ -3294,10 +3294,9 @@ void Q3_SetViewEntity(int entID, const char *name)
 		return;
 	}
 
-	G_CoopScriptViewChange();	//coop: a view still waiting for its NPC (g_coop_act.cpp) gives way to this one
-
 	if ( !name )
 	{
+		G_CoopScriptViewChange();	//coop: a view still waiting for its NPC (g_coop_act.cpp) gives way to none
 		G_ClearViewEntity( self );
 		return;
 	}

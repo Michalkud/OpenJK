@@ -1016,6 +1016,8 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "npcreq",	G_CoopCmd_Npc },
 	{ "npcdie",	G_CoopCmd_Npc },
 	{ "npcclaim",	G_CoopCmd_Npc },
+	{ "npcver",	G_CoopCmd_Npc },
+	{ "npcverreq",	G_CoopCmd_Npc },
 };
 
 void G_Coop_GameCommand( void ) {
@@ -1232,6 +1234,7 @@ static int	g_coopDrivePendingSince;
 static int	g_coopDriving = -1;				// guest: our player looks through it
 static int	g_coopDriveAwaySince;			// guest: the host has it (a script's pull) since, 0: ours
 static int	g_coopDriveBackSince;			// guest: back from such a pull since, 0: away or never was
+static int	g_coopDriveAwayTotal;			// guest: ms away in earlier pulls not yet settled (COOP_DRIVE_SETTLE_MS)
 static int	g_coopViewWait = -1;			// host: our player's view goes into it when it is home
 static int	g_coopViewWaitSince;
 #define COOP_DRIVE_WAIT_MS	5000			// for an NPC to come to the guest, or home for the host's view
@@ -1241,7 +1244,7 @@ static int	g_coopViewWaitSince;
 static void G_CoopDriveInit( void ) {
 	memset( g_coopDriven, 0, sizeof( g_coopDriven ) );
 	g_coopDrivePending = g_coopDriving = g_coopViewWait = -1;
-	g_coopDriveAwaySince = g_coopDriveBackSince = 0;
+	g_coopDriveAwaySince = g_coopDriveBackSince = g_coopDriveAwayTotal = 0;
 }
 
 // G_CoopEntityInit: a new entity in the slot is driven by no one, whoever drove (or waited for) the one before
@@ -1256,7 +1259,7 @@ void G_CoopDriveSlotInit( int n ) {
 	const qboolean driving = (qboolean)( g_coopDriving == n );
 	if ( driving ) {
 		g_coopDriving = -1;
-		g_coopDriveAwaySince = g_coopDriveBackSince = 0;
+		g_coopDriveAwaySince = g_coopDriveBackSince = g_coopDriveAwayTotal = 0;
 	}
 	if ( g_coopDrivePending == n ) {
 		g_coopDrivePending = -1;
@@ -1271,7 +1274,8 @@ void G_CoopDriveSlotInit( int n ) {
 	G_CoopSend( "undrive %d \"a new entity in its slot\"", G_CoopWireNum( n ) );
 }
 
-// Q3_SetViewEntity on our player: a later view (or none) replaces one still waiting for its NPC to come home
+// Q3_SetViewEntity on our player with no view, or a view for our player (G_CoopScriptViewEntity): it replaces one
+// still waiting for its NPC to come home
 void G_CoopScriptViewChange( void ) {
 	if ( g_coopViewWait >= 0 ) {
 		gi.Printf( "COOP: our view into %d no longer waits: a newer view for our player\n", g_coopViewWait );
@@ -1293,19 +1297,23 @@ static const char *G_CoopDriveName( const gentity_t *ent ) {
 
 // Q3_SetViewEntity (host, on our player): qtrue = not our player's view
 qboolean G_CoopScriptViewEntity( gentity_t *self, gentity_t *view ) {
-	if ( g_coopMode != COOP_MODE_HOST || self->s.number != 0 || !view || view->s.number < MAX_CLIENTS
-		|| !G_CoopPartnerInWorld() ) {
+	if ( g_coopMode != COOP_MODE_HOST || self->s.number != 0 ) {
+		return qfalse;
+	}
+	if ( !view || view->s.number < MAX_CLIENTS || !G_CoopPartnerInWorld() ) {
+		G_CoopScriptViewChange();	// our player's view as in SP: an older one waiting gives way
 		return qfalse;
 	}
 	const int n = view->s.number;
 	if ( G_CoopScriptActivator( 0 ) != &g_entities[1] ) {
+		G_CoopScriptViewChange();	// a view for our player: an older one waiting gives way (the guest's do not)
 		if ( g_coopDriven[n] ) {	// we set it off, the guest drives it
 			gi.Printf( "COOP: our view into %d (%s) not taken, the partner drives it\n", n, G_CoopDriveName( view ) );
 			G_CoopCenterPrint( "Obsazeno partnerem" );
 			return qtrue;
 		}
 		if ( view->NPC && view->client && ( !G_CoopOwnsEnt( view ) || G_CoopNpcGiving( view ) ) ) {
-			// the guest just jumped out of it and still runs it: home first (driven: no wait), then the view
+			// the guest just jumped out of it and still runs it: home first (driven: after a short hold), then the view
 			g_coopViewWait = n;
 			g_coopViewWaitSince = level.time;
 			gi.Printf( "COOP: our view into %d (%s) waits for it to come home\n", n, G_CoopDriveName( view ) );
@@ -1452,33 +1460,35 @@ void G_CoopDriveFrame( void ) {
 		const int n = g_coopDriving;
 		const gentity_t *ent = &g_entities[n];
 		const qboolean away = (qboolean)( ent->inuse && ent->NPC && ent->client && !G_CoopOwnsEnt( ent ) );
-		// a host script took it home: we look on, it comes back (driven). A brief return before the next pull does not
-		// restart COOP_DRIVE_AWAY_MS, so a script that keeps pulling it ends the drive all the same.
+		// a host script took it home: we look on, it comes back (driven). COOP_DRIVE_AWAY_MS counts the time away
+		// only, over pulls with brief returns between them, so a script that keeps pulling it ends the drive all the same.
 		if ( away ) {
 			if ( !g_coopDriveAwaySince ) {
 				g_coopDriveAwaySince = level.time;
-				gi.Printf( "COOP: the host took %d (%s) home for a while, we wait for it\n", n, G_CoopDriveName( ent ) );
-			} else if ( g_coopDriveBackSince ) {
-				gi.Printf( "COOP: the host took %d (%s) home again, away since %d ms\n", n, G_CoopDriveName( ent ),
-					level.time - g_coopDriveAwaySince );
+				g_coopDriveBackSince = 0;
+				if ( g_coopDriveAwayTotal ) {
+					gi.Printf( "COOP: the host took %d (%s) home again, away %d ms before\n", n, G_CoopDriveName( ent ),
+						g_coopDriveAwayTotal );
+				} else {
+					gi.Printf( "COOP: the host took %d (%s) home for a while, we wait for it\n", n, G_CoopDriveName( ent ) );
+				}
 			}
-			g_coopDriveBackSince = 0;
 		} else if ( g_coopDriveAwaySince && ent->inuse ) {
-			if ( !g_coopDriveBackSince ) {
-				g_coopDriveBackSince = level.time;
-				gi.Printf( "COOP: %d (%s) is back, we drive it again\n", n, G_CoopDriveName( ent ) );
-			} else if ( level.time - g_coopDriveBackSince >= COOP_DRIVE_SETTLE_MS ) {
-				g_coopDriveAwaySince = g_coopDriveBackSince = 0;	// settled
-			}
+			g_coopDriveAwayTotal += level.time - g_coopDriveAwaySince;
+			g_coopDriveAwaySince = 0;
+			g_coopDriveBackSince = level.time;
+			gi.Printf( "COOP: %d (%s) is back, we drive it again\n", n, G_CoopDriveName( ent ) );
+		} else if ( g_coopDriveBackSince && level.time - g_coopDriveBackSince >= COOP_DRIVE_SETTLE_MS ) {
+			g_coopDriveAwayTotal = g_coopDriveBackSince = 0;	// settled
 		}
 		const char *why = self->client->ps.viewEntity != n ? "our player left it"
 			: !ent->inuse ? "it is gone"
 			: ( ent->NPC && ent->client && ent->health <= 0 ) ? "it was destroyed"
-			: ( away && level.time - g_coopDriveAwaySince > COOP_DRIVE_AWAY_MS ) ? "the host did not give it back"
+			: ( away && g_coopDriveAwayTotal + level.time - g_coopDriveAwaySince > COOP_DRIVE_AWAY_MS ) ? "the host did not give it back"
 			: self->health <= 0 ? "our player died" : NULL;
 		if ( why ) {
 			g_coopDriving = -1;
-			g_coopDriveAwaySince = g_coopDriveBackSince = 0;
+			g_coopDriveAwaySince = g_coopDriveBackSince = g_coopDriveAwayTotal = 0;
 			G_CoopDriveEnd( n, why );
 		}
 	}
@@ -1497,7 +1507,7 @@ void G_CoopDriveFrame( void ) {
 			}
 			G_SetViewEntity( self, ent );
 			g_coopDriving = n;
-			g_coopDriveAwaySince = g_coopDriveBackSince = 0;
+			g_coopDriveAwaySince = g_coopDriveBackSince = g_coopDriveAwayTotal = 0;
 			gi.Printf( "COOP: we drive %d (%s)\n", n, G_CoopDriveName( ent ) );
 		}
 	}
