@@ -159,7 +159,10 @@ def main():
     ap.add_argument("--batch", type=int, default=4096)
     ap.add_argument("--data", default=None, help="where train*.npz and val.npz are (default: --run)")
     ap.add_argument("--grow", action="store_true", help="before each epoch, take in the train*.npz files that appeared since")
+    ap.add_argument("--no-showcase", action="store_true", help="skip the box-level showcase (game-level runs)")
     a = ap.parse_args()
+    if a.no_showcase:
+        SHOWCASE.clear()
     dev = best_device()
     import glob
     loaded = set()
