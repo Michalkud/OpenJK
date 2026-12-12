@@ -103,6 +103,8 @@ $main = Add-MenuItem $main $coopButton
 # the bug reports: the option in the game options (assets2 has the newest of these menus), the button in the Esc menu
 $assets2 = Join-Path $gameData "base\assets2.pk3"
 $trackOption  = "`r`n" + (Read-UiFile "track_option.item")
+# the navmesh view toggle (key N), in the same options panel
+$trackOption += "`r`n" + (Read-UiFile "navmesh_option.item")
 $reportButton = "`r`n" + (Read-UiFile "report_button.item")
 $setup       = Add-MenuItem (Read-PakText $assets2 "ui/setup.menu") $trackOption
 $ingameSetup = Add-MenuItem (Read-PakText $assets2 "ui/ingamesetup.menu") $trackOption
