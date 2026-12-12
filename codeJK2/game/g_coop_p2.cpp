@@ -36,6 +36,7 @@ static int			g_coopNavTask[MAX_GENTITIES];
 static int			g_coopNavGoal[MAX_GENTITIES];
 static void			G_CoopStandInRelease( void );
 static qboolean		G_CoopJanInStory( void );
+static const gentity_t	*G_CoopSavedJanStandIn( void );
 static qboolean		g_coopJanStoryNoted;		// host: the switch to Luke was refused once in this level (the log)
 
 const char *G_CoopP2Name( void ) {
@@ -643,6 +644,13 @@ void G_CoopP2Frame( void ) {
 		g_coopP2Char = ( weapons & ( 1 << WP_SABER ) ) ? COOP_P2_LUKE : COOP_P2_JAN;
 		gi.Printf( "COOP: player 2 plays %s (Kyle's weapons 0x%x, carried 0x%x)\n", G_CoopP2Name(),
 			kyle->client->ps.stats[STAT_WEAPONS], g_coopCarriedWeapons );
+		const gentity_t *jan = g_coopP2Char == COOP_P2_LUKE ? G_CoopSavedJanStandIn() : NULL;
+		if ( jan ) {
+			// a save taken while player 2 played Jan in her story (kejim_post after a cheat's give all): her companion
+			// is still hidden and undying from it, and her triggers wait for player 2 - player 2 stays Jan
+			g_coopP2Char = COOP_P2_JAN;
+			gi.Printf( "COOP: jan (%d) stood in for player 2 when this was saved: player 2 plays jan\n", jan->s.number );
+		}
 	} else if ( g_coopP2Char == COOP_P2_JAN && ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) )
 		&& !G_CoopJanInStory() ) {
 		// Kyle got the saber in this level (yavin_trial: weapon_saber, getsaber; or a load of ns_streets' level-start
@@ -715,22 +723,20 @@ static void G_CoopStandInShow( gentity_t *ent ) {
 }
 
 // player 2 becomes another character (Kyle got the saber): the old stand-in is no longer player 2's and plays by the SP
-// rules again (shown, solid, mortal); the next G_CoopStandIn picks the new character's NPC. After a load the notes of
-// what we did to it are gone (G_CoopP2Init) while the entity is still hidden and undying from the save: what it shows
-// counts too
+// rules again (shown, solid, mortal); the next G_CoopStandIn picks the new character's NPC. After a load the frame notes
+// again that we hide it and keep it undying (G_CoopStandInFrame), but the contents it noted are the hidden ones (0)
 static void G_CoopStandInRelease( void ) {
 	if ( g_coopStandIn >= 0 ) {
 		gentity_t *ent = &g_entities[g_coopStandIn];
 		if ( ent->inuse && ent->NPC && ent->client ) {
-			// (a cutscene actor's EF_NODRAW may be its own: only what we noted counts for it)
-			if ( g_coopStandInHidden || ( G_CoopStandInNamed( ent ) && ( ent->s.eFlags & EF_NODRAW ) ) ) {
+			if ( g_coopStandInHidden ) {
 				if ( !g_coopStandInContents ) {
 					g_coopStandInContents = CONTENTS_BODY;	// noted while hidden (a load): an NPC's own contents
 				}
 				G_CoopStandInShow( ent );
 			}
-			if ( g_coopStandInGod || G_CoopStandInNamed( ent ) ) {
-				ent->flags &= ~FL_GODMODE;	// the companion is undying only while player 2 plays it (design 12)
+			if ( g_coopStandInGod ) {
+				ent->flags &= ~FL_GODMODE;	// undying only while player 2 plays it (design 12)
 			}
 			gi.Printf( "COOP: %s (%d) no longer stands in for player 2\n", ent->targetname ? ent->targetname : ent->NPC_type, ent->s.number );
 		}
@@ -754,9 +760,23 @@ static qboolean G_CoopJanInStory( void ) {
 	}
 	if ( !g_coopJanStoryNoted ) {
 		g_coopJanStoryNoted = qtrue;
-		gi.Printf( "COOP: Kyle has a saber, but %s (%d) is in this level's story: player 2 stays jan\n", ent->NPC_type, ent->s.number );
+		gi.Printf( "COOP: %s (%d) is in this level's story: player 2 stays jan (no switch to luke, a saber stays Kyle's to take)\n",
+			ent->NPC_type, ent->s.number );
 	}
 	return qtrue;
+}
+
+// host, deciding player 2 after a load: the companion Jan as we hide her for player 2 (hidden, undying), from the save
+static const gentity_t *G_CoopSavedJanStandIn( void ) {
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( ent->inuse && ent->NPC && ent->client && ent->NPC_type && !Q_stricmp( ent->NPC_type, "jan" )
+			&& CoopStandIn_IsCompanion( ent->script_targetname, "jan" )
+			&& ( ent->s.eFlags & EF_NODRAW ) && ( ent->flags & FL_GODMODE ) ) {
+			return ent;
+		}
+	}
+	return NULL;
 }
 
 gentity_t *G_CoopStandIn( void ) {
@@ -938,9 +958,9 @@ static void G_CoopStandInFrame( void ) {
 	}
 	const qboolean partner = G_CoopPartnerInWorld();
 	const qboolean hide = (qboolean)( partner && !in_camera );
-	if ( partner && !( ent->flags & FL_GODMODE ) ) {
+	if ( partner ) {
 		ent->flags |= FL_GODMODE;	// never dies while player 2 plays it (design 12: not a mission failure)
-		g_coopStandInGod = qtrue;
+		g_coopStandInGod = qtrue;	// ours, also when a load brought it back with the flag on
 	} else if ( !partner && g_coopStandInGod ) {
 		ent->flags &= ~FL_GODMODE;	// without a guest the SP rules apply
 		g_coopStandInGod = qfalse;
