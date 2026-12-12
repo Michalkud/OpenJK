@@ -50,6 +50,7 @@ typedef struct {
 	int		standheight, crouchheight;
 } coopNpcClient_t;
 
+// the wire format of the NPC state between the two games: bump COOP_PROTOCOL (code/coop/coop_version.h) with any change
 typedef struct {
 	coopNpcEnt_t	ent;
 	coopNpcClient_t	cl;
