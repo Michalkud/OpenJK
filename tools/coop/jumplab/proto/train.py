@@ -133,9 +133,10 @@ def check(lev, P, C, proposals):
         if not pick:
             continue
         L, p, h, s, yaws, tm = pick
-        hf = round(h / sim.FRAME_MS) * sim.FRAME_MS
+        q = sim.DECIDE_MS                       # the bot holds jump in whole server frames (50 ms)
+        hf = max(q, round(h / q) * q)
         y0 = yaws[0]
-        tries = [(hf, s, y0), (hf - sim.FRAME_MS, s, y0), (hf + sim.FRAME_MS, s, y0), (hf, s * 0.9, y0), (hf, min(250.0, s * 1.1), y0), (hf, s, yaws[1])]
+        tries = [(hf, s, y0), (max(q, hf - q), s, y0), (hf + q, s, y0), (hf, s * 0.9, y0), (hf, min(250.0, s * 1.1), y0), (hf, s, yaws[1])]
         for hh, ss, yy in tries:
             plans.append((ci, L, ss, max(0.0, hh), yy, tm if yy != 0 else 0.0))
             owner.append(ci)
@@ -299,7 +300,7 @@ def main():
                         missed += 1
         wjson(os.path.join(a.run, f"epoch-{ep:03d}.json"), ep_out)
         h = {"epoch": ep, "trainRows": int(len(Xt)), "loss": tot / len(Xt), "valLoss": vloss, "acc": acc, "recall": rec, "precision": prec,
-             "holdErrMedMs": herr.median().item() if len(herr) else 0, "holdWithinFrame": (herr <= sim.FRAME_MS).float().mean().item() if len(herr) else 0,
+             "holdErrMedMs": herr.median().item() if len(herr) else 0, "holdWithinFrame": (herr <= sim.DECIDE_MS / 2).float().mean().item() if len(herr) else 0,
              "speedErrMed": serr.median().item() if len(serr) else 0, "yawAcc": yacc, "steerShare": steer_share,
              "showKept": kept, "showRefused": refused, "showTeacher": found, "showRecall": (found - missed) / max(1, found),
              "sec": time.time() - t0}
