@@ -173,6 +173,16 @@ def takeoff_spots(ra, rb, rng):
     return uniq
 
 
+REACH = 600.0        # the widest gap tried: a Force 3 jump with a full run-up carries about 570
+DROP_OUT = 48.0      # a drop off a platform aims this far past its edge
+
+
+def drop_spots(ra):
+    """the middles of a piece's four sides (16 in from the edge), each with the outward direction"""
+    cx, cy = (ra[0] + ra[2]) / 2, (ra[1] + ra[3]) / 2
+    return [(ra[0] + 16, cy, -1.0, 0.0), (ra[2] - 16, cy, 1.0, 0.0), (cx, ra[1] + 16, 0.0, -1.0), (cx, ra[3] - 16, 0.0, 1.0)]
+
+
 def candidates(level, rng, max_per_pair=4):
     """(takeoff piece, target piece) pairs within reach; several takeoff spots each, aimed into the target"""
     B = level["boxes"]
@@ -188,16 +198,33 @@ def candidates(level, rng, max_per_pair=4):
             ra, rb = a["rect"], b["rect"]
             gx = max(rb[0] - ra[2], ra[0] - rb[2], 0)
             gy = max(rb[1] - ra[3], ra[1] - rb[3], 0)
-            if math.hypot(gx, gy) > 420:
+            if math.hypot(gx, gy) > REACH:
                 continue
             n = 0
+            if gx == 0 and gy == 0 and dz < 0:
+                # b is under a (a platform over the floor): step off a's sides onto b
+                for x, y, dx, dy in drop_spots(ra):
+                    if n >= max_per_pair:
+                        break
+                    ax, ay = x + dx * (16 + DROP_OUT), y + dy * (16 + DROP_OUT)
+                    if not (rb[0] + 16 < ax < rb[2] - 16 and rb[1] + 16 < ay < rb[3] - 16):
+                        continue
+                    if not free_at(B, (x, y, a["z"])) or not free_at(B, (ax, ay, b["z"])):
+                        continue
+                    obst, ceil = column_profile(B, x, y, a["z"], ax, ay)
+                    out.append({"from": ia, "to": ib, "takeoff": [x, y, a["z"]], "aim": [ax, ay, b["z"]], "dir": [dx, dy],
+                                "runup": ray_in_rect(ra, x, y, -dx, -dy, 400.0),
+                                "landDepth": ray_in_rect(rb, x + dx * 16.5, y + dy * 16.5, dx, dy, 400.0),
+                                "obst": obst, "ceil": ceil, "dist": 16.0, "dz": dz})
+                    n += 1
+                continue
             for x, y in takeoff_spots(ra, rb, rng):
                 if n >= max_per_pair:
                     break
                 inside = rb[0] - 20 < x < rb[2] + 20 and rb[1] - 20 < y < rb[3] + 20
                 near = rect_nearest(rb, x, y)
                 dist = math.hypot(near[0] - x, near[1] - y)
-                if inside or dist > 440 or not free_at(B, (x, y, a["z"])):
+                if inside or dist > REACH + 20 or not free_at(B, (x, y, a["z"])):
                     continue
                 # aim: the nearest point of b, pushed inside by 40 (or b's middle if it is small)
                 cx, cy = (rb[0] + rb[2]) / 2, (rb[1] + rb[3]) / 2

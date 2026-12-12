@@ -125,7 +125,7 @@ function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.
 addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- state
-let progress = null, show = {}, epochData = null, curSeed = null, curEpoch = 0, selected = null, playing = null, tries = {};
+let progress = null, show = {}, epochData = null, curSeed = null, curEpoch = -1, selected = null, playing = null, tries = {};
 const raycaster = new THREE.Raycaster(); raycaster.params.Line.threshold = 10;
 
 const heightColor = z => { const t = Math.max(0, Math.min(1, z / 450)); return new THREE.Color().setHSL(0.6 - 0.52 * t, 0.75, 0.5); };
