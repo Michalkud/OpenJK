@@ -824,6 +824,13 @@ static dtPolyRef NearestPoly( coopNavMesh_t *m, const float q[3], float *rcPt, f
 	return 0;
 }
 
+int CoopNav_StartPiece( coopNavMesh_t *mesh, const float p[3] ) {
+	float rcPt[3], off;
+	const dtPolyRef ref = mesh ? NearestPoly( mesh, p, rcPt, &off ) : 0;
+	const int idx = ref ? PolyIndex( mesh, ref ) : -1;
+	return idx < 0 || idx >= mesh->numPolys ? -1 : mesh->comp[idx];
+}
+
 int CoopNav_Nearest( coopNavMesh_t *mesh, const float p[3], float across, float up, float out[3] ) {
 	float c[3], pt[3];
 	ToRc( p, c );

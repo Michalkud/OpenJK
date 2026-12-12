@@ -93,6 +93,8 @@ int		CoopNav_Nearest( coopNavMesh_t *mesh, const float p[3], float across, float
 // the connected piece (CoopNav_MeshComponents' numbering) of the mesh nearest a spot (Quake, feet), within up to
 // `across` sideways and `up` vertically: the piece and the point on it (out may be NULL), -1 when there is none
 int		CoopNav_PieceAt( coopNavMesh_t *mesh, const float p[3], float across, float up, float out[3] );
+// the piece a path from p starts in (the planner's own lookup: close by first, then wider); -1 none
+int		CoopNav_StartPiece( coopNavMesh_t *mesh, const float p[3] );
 
 // spots along the mesh's outer edges (no neighbour there: a ledge or a wall), every `step` units: per spot 6 floats,
 // x y z (Quake, feet), the outward horizontal direction nx ny, and its piece. Returns the count.

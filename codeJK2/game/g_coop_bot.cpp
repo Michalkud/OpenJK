@@ -1387,8 +1387,20 @@ static void Bot_JumpRunSpot( const botJumpDef_t *j, vec3_t out ) {
 	}
 	VectorCopy( j->run, out );
 	if ( DistanceHorizontalSquared( j->run, j->to ) < 32 * 32 ) {
+		// back only as far as the player's box fits (a takeoff by a wall: the list's own run-up is all there is)
 		const float yr = DEG2RAD( j->yaw );
-		VectorSet( out, j->to[0] - (float)cos( yr ) * 32, j->to[1] - (float)sin( yr ) * 32, j->to[2] );
+		vec3_t a = { j->to[0], j->to[1], j->to[2] - playerMins[2] + 1 };
+		vec3_t b = { j->to[0] - (float)cos( yr ) * 32, j->to[1] - (float)sin( yr ) * 32, a[2] };
+		trace_t tr;
+		gi.trace( &tr, a, playerMins, playerMaxs, b, ENTITYNUM_NONE, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+		if ( tr.startsolid || tr.allsolid ) {
+			return;
+		}
+		const float back = 32 * tr.fraction - 2;
+		if ( back * back <= DistanceHorizontalSquared( j->run, j->to ) ) {
+			return;							// no further back than the list's own
+		}
+		VectorSet( out, j->to[0] - (float)cos( yr ) * back, j->to[1] - (float)sin( yr ) * back, j->to[2] );
 	}
 }
 
@@ -4163,13 +4175,12 @@ static int G_CoopSimJump( const gentity_t *who, const coopJumpPlan_t *plan, cons
 	return r;
 }
 
-// a landing on the jump's target: a model jump on its piece; a list jump near its landing (just off the eroded mesh is
-// fine, another piece is not)
+// a landing on the jump's target: on its piece, as the planner will see it
 static qboolean Bot_JumpLandOk( const botJumpDef_t *j, const vec3_t feet, char *why, size_t whySize ) {
 	const float off = (float)sqrt( DistanceHorizontalSquared( feet, j->land ) ), dz = feet[2] - j->land[2];
-	const int comp = CoopNav_PieceAt( G_CoopNavMesh( NULL ), feet, 32, 32, NULL );
-	const qboolean ok = j->model ? (qboolean)( comp == j->landComp )
-		: (qboolean)( off <= 48 && fabs( dz ) <= 24 && ( comp == j->landComp || comp < 0 ) );
+	// the piece the next plan starts from (a landing the planner puts back on the piece it jumped from is a loop)
+	const int comp = CoopNav_StartPiece( G_CoopNavMesh( NULL ), feet );
+	const qboolean ok = (qboolean)( comp == j->landComp );
 	if ( why ) {
 		Com_sprintf( why, whySize, "off %.0f dz %.0f piece %d of %d", off, dz, comp, j->landComp );
 	}
@@ -4528,7 +4539,10 @@ static void Bot_JumpStep( gentity_t *self, qboolean onGround, vec3_t angles, int
 		// the run-up's own length limits the speed at the takeoff (the list's speed is the stick's); a run-up start on
 		// the takeoff is a standing start with that stick: no speed to check
 		const float runLen = (float)sqrt( DistanceHorizontalSquared( spot, j->to ) );
-		const float expect = runLen < 8 ? 0 : Bot_JumpSpeedAfter( runLen ) < j->speed ? Bot_JumpSpeedAfter( runLen ) : j->speed;
+		float expect = runLen < 8 ? 0 : Bot_JumpSpeedAfter( runLen ) < j->speed ? Bot_JumpSpeedAfter( runLen ) : j->speed;
+		if ( botJump.simState == BOTSIM_FOUND ) {
+			expect = botJump.simRes.pressSpeed;		// the simulator ran this run-up on this floor (water, slopes)
+		}
 		if ( onGround && along <= ( standing || runLen < 8 ? 12 : 8 ) ) {
 			if ( hspeed < expect * 0.85f - 15 ) {
 				if ( !botJump.retries ) {
