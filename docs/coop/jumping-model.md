@@ -265,7 +265,7 @@ labels, so fix the C++ port first, then `sim.py`, then retrain.
 
 | # | Topic | Game code | Prototype | Effect |
 |---|---|---|---|---|
-| D1 | Air control | `PM_AirMove` calls `PM_CmdScale` but ignores its result: `wishspeed = |forward·fmove + right·smove|`, in command units (127 at full forward). Moving against the velocity multiplies it by `pm_airDecelRate` 1.35 | Air wish speed = run speed s (up to 250) | The sim gives steered and slow jumps about twice the game's air control |
+| D1 | Air control | `PM_AirMove` calls `PM_CmdScale` but ignores its result: wishspeed is the length of `forward·fmove + right·smove`, in command units (127 at full forward). Moving against the velocity multiplies it by `pm_airDecelRate` 1.35 | Air wish speed = run speed s (up to 250) | With air forwardmove = min(127, s), straight jumps match: below 127 the wishes are equal, and above it neither adds speed along the line. Steered jumps faster than 127 still get up to about twice the game's air control in the sim |
 | D2 | Force push on the jump frame | `PM_WalkMove` → `PM_CheckJump` (normal jump: sets vz 225, `PMF_JUMPING`, `PMF_JUMP_HELD`, `groundEntityNum = NONE`) → `PM_AirMove` → `PM_CheckJump` again. `PM_ForceJumpingUp` already returns true there, so the hold branch looks like it runs on the jump frame too: vz = 225 + S/10 | No push on frame 0 | A one-frame tap at Force 1 would peak at ≈ 44.6, not 31.6. Full holds are capped by H either way |
 | D3 | Apex cap after release | For the player (client 0) at level > 0, `PM_AirMove` sets vz = 0 once z − `forceJumpZStart` + vz·dt ≥ H, even with jump released | No cap after release | Early releases at high vz could overshoot H in the sim |
 | D4 | Fall damage | `PM_CrashLand` for the player: delta = (`jumpZStart` − z − max(128, forceJumpHeight[L])) / 2; damage at delta ≥ 50 (`EV_FALL_MEDIUM`), more at ≥ 75. `jumpZStart` is set on every takeoff (`PM_CheckJump`, `PM_GroundTraceMissed`) | Impact speed ≤ 700 at any level | Damage starts at a drop of 228 below the takeoff for Force 0–1, 292 for Force 2 and 484 for Force 3. The sim accepts drops up to about 300 at every level |
@@ -543,9 +543,9 @@ The phases:
 | Phase | What the executor does | Ends when |
 |---|---|---|
 | RUNUP | View yaw = plan yaw (`dir` turned by the yaw class). forwardmove = round(127·speed/250), rightmove 0. The run-up start is `takeoff − yawDir · L`, with L the distance needed to reach the speed (from the C++ sim; ≤ 64 at 250). A standing jump stops first (speed < 10) | Feet within 8 of the takeoff along the line, and speed within ±10% (or ±15 units/s), then press jump. Past the takeoff by 16 without that: FAIL (go back to the run-up start once, then give up) |
-| AIR_HOLD | upmove 127. Keep the yaw. forwardmove 127 in the air (see D1: until the sim matches, air input is "full forward") | Release (upmove 0) when time since takeoff ≥ holdMs, or feet z ≥ releaseZ, whichever comes first. Force 0: one frame |
-| AIR_TURN | From turnMs after takeoff (steered plans): view yaw toward the aim point each usercmd, forwardmove 127 | Landing |
-| LANDED | `groundEntityNum != ENTITYNUM_NONE` after having left the ground | Check: on the target piece (`CoopNav_Nearest` on the landing, the same piece, `|z − target z| < 18`) → CROSSED, else FAILED |
+| AIR_HOLD | upmove 127. Keep the yaw. forwardmove = min(127, round(speed)), and 0 for a standing jump. The game's air wish speed is the command's length (D1), so this gives the sim's air push for straight jumps. Full forward would push a standing or slow jump off its verified landing | Release (upmove 0) when time since takeoff ≥ holdMs, or feet z ≥ releaseZ, whichever comes first. Force 0: one frame |
+| AIR_TURN | From turnMs after takeoff (steered plans): view yaw toward the aim point each usercmd, forwardmove = min(127, round(speed)) | Landing |
+| LANDED | `groundEntityNum != ENTITYNUM_NONE` after having left the ground | Check: on the target piece (`CoopNav_Nearest` on the landing, the same piece, z within 18 of the target z) → CROSSED, else FAILED |
 | FAILED | Timeout: holdMs + 2 s in the air, or 5 s overall (`BOT_HOP_MS`). Death. A landing elsewhere | — |
 
 **Fitting into the existing hop code:**
