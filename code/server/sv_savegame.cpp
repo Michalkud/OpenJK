@@ -290,6 +290,16 @@ void SV_LoadGame_f(void)
 
 qboolean SG_GameAllowedToSaveHere(qboolean inCamera);
 
+// The player state the client was last sent. frames[outgoingSequence & PACKET_MASK] is the slot the next snapshot will
+// fill (SV_BuildClientSnapshot, then Netchan_Transmit counts on): until then it holds the snapshot of PACKET_BACKUP
+// sends ago, 0.8 s at sv_fps 20. Vanilla never noticed (the dead stay dead), but a coop revive brings the host back
+// with health 100 and its saves were refused "while dead" for that long (artus_detention with the guest leading).
+static const playerState_t *SV_NewestSnapshotPS( void )
+{
+	const client_t *host = &svs.clients[0];
+	return &host->frames[( host->netchan.outgoingSequence - 1 ) & PACKET_MASK].ps;
+}
+
 
 //JLF notes
 //	save game will be in charge of creating a new directory
@@ -323,7 +333,7 @@ void SV_SaveGame_f(void)
 	}
 
 
-	if (svs.clients[0].frames[svs.clients[0].netchan.outgoingSequence & PACKET_MASK].ps.stats[STAT_HEALTH] <= 0)
+	if (SV_NewestSnapshotPS()->stats[STAT_HEALTH] <= 0)
 	{
 #ifdef JK2_MODE
 		Com_Printf (S_COLOR_RED "\nCan't savegame while dead!\n");
@@ -1148,7 +1158,7 @@ qboolean SG_GameAllowedToSaveHere(qboolean inCamera)
 			return qfalse;	//		Com_Printf (S_COLOR_RED "Cannot save on holodeck or brig.\n");
 		}
 
-		if (svs.clients[0].frames[svs.clients[0].netchan.outgoingSequence & PACKET_MASK].ps.stats[STAT_HEALTH] <= 0)
+		if (SV_NewestSnapshotPS()->stats[STAT_HEALTH] <= 0)
 		{
 			return qfalse;	//		Com_Printf (S_COLOR_RED "\nCan't savegame while dead!\n");
 		}
