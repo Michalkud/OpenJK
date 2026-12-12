@@ -235,6 +235,7 @@ void		G_CoopBotBadLink_f( void );								// console: bot_badlink <from> <to> <co
 void		G_CoopBotLook_f( void );								// console: bot_look <x> <y> <z> | off
 void		G_CoopBotTap_f( void );									// console: bot_tap <button> [msec]
 void		G_CoopBotStop_f( void );								// console: bot_stop
+void		G_CoopBotJumpCheck_f( void );							// console: bot_jumpcheck [n]
 void		G_CoopBotWeapon_f( void );								// console: bot_weapon <n>
 void		G_CoopBotLinks_f( void );								// console: bot_links <file>
 void		G_CoopBotLink_f( void );								// console: bot_link <from> <to> <kind> <need> <ok> <fail> | none

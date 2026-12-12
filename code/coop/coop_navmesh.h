@@ -94,6 +94,16 @@ int		CoopNav_Nearest( coopNavMesh_t *mesh, const float p[3], float across, float
 // `across` sideways and `up` vertically: the piece and the point on it (out may be NULL), -1 when there is none
 int		CoopNav_PieceAt( coopNavMesh_t *mesh, const float p[3], float across, float up, float out[3] );
 
+// spots along the mesh's outer edges (no neighbour there: a ledge or a wall), every `step` units: per spot 6 floats,
+// x y z (Quake, feet), the outward horizontal direction nx ny, and its piece. Returns the count.
+int		CoopNav_EdgeSpots( coopNavMesh_t *mesh, float step, std::vector<float> &out );
+
+// the nearest point of each other piece (not `fromComp`) within `reach` sideways of p and between `down` below and
+// `up` above it, in front of p (the horizontal direction to it within acos(minDot) of dir[2]); nearest first.
+// Per hit 4 floats: x y z (Quake, feet) and the piece. Returns the count (at most maxOut).
+int		CoopNav_PiecesAhead( coopNavMesh_t *mesh, const float p[3], const float dir[2], float reach, float down, float up,
+			float minDot, int fromComp, int maxOut, std::vector<float> &out );
+
 // the mesh around a spot for drawing it (the coop navmesh view): the nearest maxPolys polygons within radius (and
 // 768 up or down), their outlines' wall edges (no neighbour: where the mesh ends) up to maxEdges, nearest first
 #define COOPNAV_VIEW_REACH		1		// in the same connected piece as the spot (reachable from it)

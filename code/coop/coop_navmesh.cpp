@@ -854,6 +854,116 @@ int CoopNav_PieceAt( coopNavMesh_t *mesh, const float p[3], float across, float 
 	return mesh->comp[idx];
 }
 
+int CoopNav_EdgeSpots( coopNavMesh_t *m, float step, std::vector<float> &out ) {
+	out.clear();
+	if ( !m || step < 1 ) {
+		return 0;
+	}
+	const dtNavMesh *nav = m->nav;
+	for ( int i = 0; i < nav->getMaxTiles(); i++ ) {
+		const dtMeshTile *t = nav->getTile( i );
+		if ( !t || !t->header ) {
+			continue;
+		}
+		for ( int p = 0; p < t->header->polyCount; p++ ) {
+			const dtPoly &poly = t->polys[p];
+			if ( poly.getType() != DT_POLYTYPE_GROUND ) {
+				continue;
+			}
+			const int idx = m->tileBase[i] + p;
+			const int comp = idx >= 0 && idx < m->numPolys ? m->comp[idx] : -1;
+			float c[3] = { 0, 0, 0 };
+			for ( int v = 0; v < poly.vertCount; v++ ) {
+				float q[3];
+				ToQ( &t->verts[poly.verts[v] * 3], q );
+				dtVadd( c, c, q );
+			}
+			dtVscale( c, c, 1.0f / poly.vertCount );
+			for ( int v = 0; v < poly.vertCount; v++ ) {
+				if ( poly.neis[v] ) {
+					continue;
+				}
+				float a[3], b[3];
+				ToQ( &t->verts[poly.verts[v] * 3], a );
+				ToQ( &t->verts[poly.verts[( v + 1 ) % poly.vertCount] * 3], b );
+				const float ex = b[0] - a[0], ey = b[1] - a[1];
+				const float len = sqrtf( ex * ex + ey * ey );
+				if ( len < 1 ) {
+					continue;
+				}
+				float nx = ey / len, ny = -ex / len;		// a side of the edge: the one away from the middle
+				const float mx = ( a[0] + b[0] ) * 0.5f - c[0], my = ( a[1] + b[1] ) * 0.5f - c[1];
+				if ( nx * mx + ny * my < 0 ) {
+					nx = -nx;
+					ny = -ny;
+				}
+				const int n = (int)( len / step ) + 1;
+				for ( int k = 0; k < n; k++ ) {
+					const float f = ( k + 0.5f ) / n;
+					const float s6[6] = { a[0] + ( b[0] - a[0] ) * f, a[1] + ( b[1] - a[1] ) * f, a[2] + ( b[2] - a[2] ) * f, nx, ny,
+						(float)comp };
+					out.insert( out.end(), s6, s6 + 6 );
+				}
+			}
+		}
+	}
+	return (int)( out.size() / 6 );
+}
+
+int CoopNav_PiecesAhead( coopNavMesh_t *m, const float p[3], const float dir[2], float reach, float down, float up,
+	float minDot, int fromComp, int maxOut, std::vector<float> &out ) {
+	out.clear();
+	if ( !m ) {
+		return 0;
+	}
+	const float mid[3] = { p[0], p[1], p[2] + ( up - down ) * 0.5f };
+	float c[3];
+	ToRc( mid, c );
+	const float ext[3] = { reach, ( up + down ) * 0.5f, reach };
+	static dtPolyRef polys[2048];
+	int n = 0;
+	m->query->queryPolygons( c, ext, &m->filter, polys, &n, 2048 );
+	std::vector<std::pair<float, int> > best;		// per piece: (distance, index into hits)
+	std::vector<float> hits;
+	for ( int i = 0; i < n; i++ ) {
+		const int idx = PolyIndex( m, polys[i] );
+		if ( idx < 0 || idx >= m->numPolys || m->comp[idx] == fromComp ) {
+			continue;
+		}
+		float pr[3], cr[3], q[3];
+		ToRc( p, pr );
+		if ( dtStatusFailed( m->query->closestPointOnPoly( polys[i], pr, cr, NULL ) ) ) {
+			continue;
+		}
+		ToQ( cr, q );
+		const float dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
+		const float d = sqrtf( dx * dx + dy * dy );
+		if ( d > reach || dz < -down || dz > up || d < 1 || ( dx * dir[0] + dy * dir[1] ) / d < minDot ) {
+			continue;
+		}
+		const int comp = m->comp[idx];
+		size_t k = 0;
+		for ( ; k < best.size() && (int)hits[best[k].second * 4 + 3] != comp; k++ ) {
+		}
+		if ( k == best.size() ) {
+			best.push_back( std::make_pair( d, (int)( hits.size() / 4 ) ) );
+			const float h[4] = { q[0], q[1], q[2], (float)comp };
+			hits.insert( hits.end(), h, h + 4 );
+		} else if ( d < best[k].first ) {
+			best[k].first = d;
+			float *h = &hits[best[k].second * 4];
+			h[0] = q[0];
+			h[1] = q[1];
+			h[2] = q[2];
+		}
+	}
+	std::sort( best.begin(), best.end() );
+	for ( size_t k = 0; k < best.size() && (int)k < maxOut; k++ ) {
+		out.insert( out.end(), &hits[best[k].second * 4], &hits[best[k].second * 4] + 4 );
+	}
+	return (int)( out.size() / 4 );
+}
+
 int CoopNav_FindPath( coopNavMesh_t *m, const float from[3], const float to[3], float ( *out )[3], unsigned char *areas,
 	int maxOut, coopNavPathInfo_t *info ) {
 	memset( info, 0, sizeof( *info ) );
