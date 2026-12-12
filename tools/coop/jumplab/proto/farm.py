@@ -464,13 +464,12 @@ def set_priority(name):
 _GAMES = {}
 
 
-def game_job(url, job, dev, code_dir):
-    """one block of a game level's candidates: the teacher's labels as training rows"""
+def _game(url, job, code_dir):
+    """a game level's geometry and candidates, downloaded once per coordinator run and kept (two maps at most)"""
     import pickle
     import urllib.request
+    import zlib
     import gamesim
-    import torch
-    dev = torch.device("cpu")                   # the brush sim is launch-bound on GPUs: CPU is faster
     m = job["game"]
     m_key = f"{m}-{job.get('v', 0)}"           # a new coordinator run may have rebuilt the level
     if m_key not in _GAMES:
@@ -483,14 +482,39 @@ def game_job(url, job, dev, code_dir):
                 f.write(body)
             os.replace(cache + f".{os.getpid()}", cache)
         with open(cache, "rb") as f:
-            import zlib
             g = pickle.loads(zlib.decompress(f.read()))
         g["level"]["atlas"] = gamesim.atlas(g["P"])     # left out of the download (rebuilt in ~0.01 s)
         _GAMES[m_key] = g
-    g = _GAMES[m_key]
-    a, b = job["cands"]
-    X, Y = gamesim.game_rows(g["level"], list(range(a, b)), dev, P=g["P"], C=g["C"])
-    return X, Y, [a] * len(X)
+    return _GAMES[m_key]
+
+
+def game_batch(url, jobs, device_name, code_dir):
+    """blocks of one game level's candidates: the teacher's labels as training rows, one (X, Y, S) per job.
+    The brush sim is launch-bound on Apple GPUs (CPU is faster there); on CUDA a batch of blocks runs on the GPU."""
+    import torch
+    import gamesim
+    import sim
+    g = _game(url, jobs[0], code_dir)
+    idx = [i for j in jobs for i in range(*j["cands"])]
+    cuda = device_name.startswith("cuda")
+    lab = None
+    if cuda:
+        try:
+            lab = gamesim.teach_game(g["level"], idx, torch.device(device_name), C=g["C"], chunk_rows=120000)
+        except Exception as e:
+            print(f"{device_name}: labelling on the GPU failed ({e}); this batch on the CPU", flush=True)
+    if lab is None:
+        lab = gamesim.teach_game(g["level"], idx, torch.device("cpu"), C=g["C"])
+    out = []
+    for j in jobs:
+        a, b = j["cands"]
+        X, Y = [], []
+        for ci, L, bb in lab:
+            if a <= ci < b:
+                X.append(sim.features(g["C"][ci], L))
+                Y.append([1.0, bb["holdMs"], bb["speed"], bb["margin"], bb["yaw"], bb["turnMs"]] if bb else [0.0] * 6)
+        out.append((X, Y, [a] * len(X)))
+    return out
 
 
 def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots):
@@ -504,6 +528,7 @@ def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots)
     dev = torch.device(device_name)
     gpu = device_name != "cpu"
     prio = None
+    carry = None
     while True:
         cfg = read_settings()
         if cfg["priority"] != prio:
@@ -516,26 +541,39 @@ def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots)
             continue
         duty = min(1.0, pct / 100 * slots / active) if active else 0
         try:
-            job = json.load(urllib.request.urlopen(f"{url}/job?n={chunk}&host={host}&device={device_name}&procs={procs}", timeout=30))
+            if carry:                               # a job fetched while batching, of another map: do it now
+                job, carry = carry, None
+            else:
+                job = json.load(urllib.request.urlopen(f"{url}/job?n={chunk}&host={host}&device={device_name}&procs={procs}", timeout=30))
             if job.get("wait"):
                 time.sleep(job["wait"])
                 continue
             if job.get("game"):
                 t0 = time.time()
-                X, Y, S = game_job(url, job, dev, sim_dir)
-                buf = io.BytesIO()
-                np.savez_compressed(buf, X=np.array(X, np.float32).reshape(-1, 24), Y=np.array(Y, np.float32).reshape(-1, 6),
-                                    seed=np.array(S, np.int32))
-                for attempt in range(30):
-                    try:
-                        req = urllib.request.Request(f"{url}/result?job={job['job']}&host={host}&device={device_name}", data=buf.getvalue(), method="POST")
-                        urllib.request.urlopen(req, timeout=60).read()
+                jobs = [job]
+                while device_name.startswith("cuda") and len(jobs) < 6:     # a bigger batch keeps the GPU busy
+                    more = json.load(urllib.request.urlopen(f"{url}/job?n={chunk}&host={host}&device={device_name}&procs={procs}", timeout=30))
+                    if more.get("game") != job["game"] or more.get("v") != job.get("v"):
+                        if more.get("job"):
+                            carry = more
                         break
-                    except Exception as e:
-                        print(f"[{idx}] upload failed ({e}); retrying", flush=True)
-                        time.sleep(10)
+                    jobs.append(more)
+                results = game_batch(url, jobs, device_name, sim_dir)
                 took = time.time() - t0
-                print(f"[{idx}] {device_name}: {job['game']} candidates {job['cands'][0]}-{job['cands'][1]} done, {len(X)} rows, {took:.1f} s", flush=True)
+                for jb, (X, Y, S) in zip(jobs, results):
+                    buf = io.BytesIO()
+                    np.savez_compressed(buf, X=np.array(X, np.float32).reshape(-1, 24), Y=np.array(Y, np.float32).reshape(-1, 6),
+                                        seed=np.array(S, np.int32))
+                    for attempt in range(30):
+                        try:
+                            req = urllib.request.Request(f"{url}/result?job={jb['job']}&host={host}&device={device_name}", data=buf.getvalue(), method="POST")
+                            urllib.request.urlopen(req, timeout=60).read()
+                            break
+                        except Exception as e:
+                            print(f"[{idx}] upload failed ({e}); retrying", flush=True)
+                            time.sleep(10)
+                print(f"[{idx}] {device_name}: {job['game']} {len(jobs)} blocks from {jobs[0]['cands'][0]} done, "
+                      f"{sum(b_[1] - b_[0] for b_ in (j_['cands'] for j_ in jobs))} candidates, {took:.1f} s", flush=True)
                 if duty < 1.0:
                     time.sleep(min(120.0, took * (1.0 / max(duty, 0.05) - 1.0)))
                 continue
@@ -739,6 +777,8 @@ def train_remote(url, epochs=30, batch=8192):
 
 
 def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None, train=False, epochs=30):
+    for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        os.environ.setdefault(k, "1")             # one thread per worker process: the workers are the parallelism
     import multiprocessing as mp
     import tempfile, urllib.request
     url = url.rstrip("/")
