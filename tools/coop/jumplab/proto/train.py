@@ -47,8 +47,14 @@ def showcase(run):
         lev = sim.gen_level(seed)
         if os.path.exists(os.path.join(run, f"showcase-{seed}.json")) and os.path.exists(os.path.join(run, f"tries-{seed}.json")):
             P, C = sim.candidates(lev, random.Random(seed))         # written already (same seed: same candidates)
-            out[seed] = (lev, P, C)
-            continue
+            try:
+                with open(os.path.join(run, f"showcase-{seed}.json")) as f:
+                    same = len(json.load(f)["cands"]) == len(C)
+            except Exception:
+                same = False
+            if same:                                                # (a sim.py with other candidates: made again)
+                out[seed] = (lev, P, C)
+                continue
         P, C, (labels, extra) = sim.teach_level(lev, random.Random(seed), keep_tries=True, device=dev)
         best = {}
         for ci, L, b in labels:
@@ -92,7 +98,7 @@ def propose(net, mu, sd, C, dev):
     X = np.array([sim.features(c, L) for c in C for L in range(4)], np.float32)
     with torch.no_grad():
         o = net(torch.tensor((X - mu) / sd, device=dev)).cpu().numpy()
-    p = 1 / (1 + np.exp(-o[:, 0]))
+    p = 1 / (1 + np.exp(-np.clip(o[:, 0], -60, 60)))
     out = []
     for ci in range(len(C)):
         pick = None

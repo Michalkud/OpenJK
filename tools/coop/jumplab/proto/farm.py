@@ -492,7 +492,9 @@ def train_remote(url, epochs=30, batch=8192):
     def sync_down():
         n = 0
         for e in json.loads(get("/trainfiles"))["files"]:
-            dest = os.path.join(data if e["kind"] == "data" else run, e["name"])
+            if e["kind"] != "data":
+                continue                            # the showcase is made here, with this sim.py, and sent up
+            dest = os.path.join(data, e["name"])
             if os.path.exists(dest) and os.path.getsize(dest) == e["size"]:
                 continue
             body = get(("/data/" if e["kind"] == "data" else "/runfile/") + e["name"], 600)
@@ -515,7 +517,7 @@ def train_remote(url, epochs=30, batch=8192):
         for name in sorted(os.listdir(run)) + ["../train.log"]:
             path = os.path.normpath(os.path.join(run, name))
             name = os.path.basename(path)
-            if not TRAIN_RUN_OUT.match(name) or name.startswith(("showcase-", "tries-")) or not os.path.exists(path):
+            if not TRAIN_RUN_OUT.match(name) or not os.path.exists(path):
                 continue
             m = os.path.getmtime(path)
             if sent.get(name) == m:
