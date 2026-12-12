@@ -813,7 +813,7 @@ def game_candidates(level, rng, max_per_pair=4):
                 _, k = dt_.query([x, y])
                 ax_, ay_, az = cb[sel[k]]
                 dz = az - z
-                if dz > 420 or dz < -300:
+                if dz > 420 or dz < -484:              # Force 3 lands drops down to 484 unhurt
                     continue
                 dx, dy = ax_ - x, ay_ - y
                 dl = math.hypot(dx, dy)

@@ -204,7 +204,7 @@ def candidates(level, rng, max_per_pair=4):
             if ia == ib:
                 continue
             dz = b["z"] - a["z"]
-            if dz > 420 or dz < -300:
+            if dz > 420 or dz < -484:              # Force 3 lands drops down to 484 unhurt
                 continue
             ra, rb = a["rect"], b["rect"]
             gx = max(rb[0] - ra[2], ra[0] - rb[2], 0)
