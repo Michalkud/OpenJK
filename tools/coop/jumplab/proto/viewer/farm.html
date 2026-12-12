@@ -61,10 +61,11 @@ function hostCard(name) {
   el.innerHTML = `
     <h2><span><span class="dot"></span><span class="hn"></span></span><span class="state sub" style="margin:0"></span></h2>
     <div class="sub info"></div>
+    <div class="gpu"><div class="row"><span class="gpuname" style="color:var(--text)">Processor <span class="cpun"></span></span><span><b class="cpuu">–</b> busy</span></div><div class="meter cpum"><i style="background:var(--cpu)"></i></div></div>
     <div class="gpus"></div>
     <div class="row"><span>GPU workers <b class="rg">–</b> levels/s</span><span>CPU workers <b class="rc">–</b> levels/s</span><span>total <b class="lv">–</b></span></div>
     <canvas width="800" height="140"></canvas>
-    <div class="legend"><i style="background:var(--gpu)"></i>GPU use %<i style="background:var(--ok)"></i>levels/s (scaled)</div>
+    <div class="legend"><i style="background:var(--gpu)"></i>GPU use %<i style="background:var(--cpu)"></i>CPU use %<i style="background:var(--ok)"></i>levels/s (scaled)</div>
     <div class="ctl">
       <label>GPU use</label><input type="range" min="0" max="100" step="5" data-k="gpu_percent"><output></output>
       <label>CPU cores</label><input type="range" min="0" max="100" step="5" data-k="cpu_percent"><output></output>
@@ -100,9 +101,11 @@ function macCard() {
   el.className = 'card';
   el.innerHTML = `<h2><span><span class="dot" style="background:var(--ok)"></span>This Mac (coordinator)</span></h2>
     <div class="sub">Local data generation and training. Their hardware use is set when they start, not from here.</div>
-    <div class="gpu"><span class="gpuname">Apple GPU</span> <span class="sub mu"></span>${meter(0, 'var(--gpu)')}</div>
+    <div class="gpu"><div class="row"><span class="gpuname" style="color:var(--text)">Processor <span class="mcn"></span></span><span><b class="mcu">–</b> busy</span></div><div class="meter mcm"><i style="background:var(--cpu)"></i></div></div>
+    <div class="gpu"><div class="row"><span class="gpuname" style="color:var(--text)">Apple GPU</span><span><b class="mu">–</b> busy</span></div><div class="meter mgm"><i style="background:var(--gpu)"></i></div></div>
     <canvas width="800" height="140"></canvas>
-    <div class="legend"><i style="background:var(--gpu)"></i>GPU use %</div>
+    <div class="legend"><i style="background:var(--gpu)"></i>GPU use %<i style="background:var(--cpu)"></i>CPU use %</div>
+    <table class="jobt" style="width:100%;margin:10px 0;font-size:12px;border-collapse:collapse"></table>
     <div class="jobs"></div>`;
   $('#cards').prepend(el);
   return el;
@@ -120,6 +123,7 @@ function spark(canvas, h, scaleRate) {
     pts.forEach((p, i) => { const v = get(p); if (v == null) { on = false; return; } const y = H - 4 - (H - 8) * Math.min(1, v); on ? c.lineTo(x(i), y) : c.moveTo(x(i), y); on = true; });
     c.stroke();
   };
+  line(p => p.cpu == null ? null : p.cpu / 100, '#ffb74d');
   line(p => p.gpu == null ? null : p.gpu / 100, '#4fc3f7');
   if (scaleRate) { const mx = Math.max(0.1, ...pts.map(p => p.rate || 0)); line(p => (p.rate || 0) / mx, '#66bb6a'); }
 }
@@ -138,9 +142,16 @@ async function tick() {
   const m = s.mac || {};
   shown.__mac = shown.__mac || macCard();
   const mc = shown.__mac;
-  (hist.__mac = hist.__mac || []).push({ t: now, gpu: m.gpuUtil });
-  $('.mu', mc).textContent = m.gpuUtil == null ? 'not readable' : m.gpuUtil + '% busy';
-  $('.gpu .meter i', mc).style.width = (m.gpuUtil || 0) + '%';
+  (hist.__mac = hist.__mac || []).push({ t: now, gpu: m.gpuUtil, cpu: m.cpuUtil });
+  $('.mu', mc).textContent = m.gpuUtil == null ? '–' : m.gpuUtil + '%';
+  $('.mgm i', mc).style.width = (m.gpuUtil || 0) + '%';
+  $('.mcu', mc).textContent = m.cpuUtil == null ? '–' : m.cpuUtil + '%';
+  $('.mcn', mc).textContent = m.cpuCount ? `(${m.cpuCount} cores)` : '';
+  $('.mcm i', mc).style.width = (m.cpuUtil || 0) + '%';
+  const onGpu = { 'making training data': '4 of its workers', 'training': 'yes' };
+  const rows = Object.entries(m.jobs || {}).sort((a, b) => b[1].cpu - a[1].cpu);
+  $('.jobt', mc).innerHTML = '<tr style="color:var(--dim);text-align:left"><th>job</th><th>processes</th><th>CPU (of the Mac)</th><th>on the GPU</th></tr>' +
+    rows.map(([n, j]) => `<tr style="border-top:1px solid var(--line)"><td>${n}</td><td>${j.procs}</td><td><b>${j.cpu}%</b> <span class="meter" style="display:inline-block;width:90px;height:7px;vertical-align:middle;margin:0"><i style="width:${Math.min(100, j.cpu)}%;background:var(--cpu)"></i></span></td><td>${onGpu[n] || '–'}</td></tr>`).join('');
   spark($('canvas', mc), hist.__mac, false);
   let jobs = '';
   for (const [run, g] of Object.entries(m.gen || {}))
@@ -170,9 +181,13 @@ async function tick() {
     $('.rg', el).textContent = g.toFixed(2);
     $('.rc', el).textContent = (dr.cpu || 0).toFixed(2);
     $('.lv', el).textContent = fmt(h.levels);
+    const cu = hb ? hb.cpuUtil : null;
+    $('.cpuu', el).textContent = cu == null ? '–' : cu + '%';
+    $('.cpun', el).textContent = hb ? `(${hb.cpuCount} threads · ${hb.workers.cpu} CPU workers, ${hb.workers.gpu} GPU workers)` : '';
+    $('.cpum i', el).style.width = (cu || 0) + '%';
     const H = hist[name] = hist[name] || [];
     const prev = H[H.length - 1];
-    H.push({ t: now, gpu: gpus.length ? gpus[0].util : null, rate: prev ? Math.max(0, (h.levels - prev.levels) / Math.max(1, now - prev.t)) : 0, levels: h.levels });
+    H.push({ t: now, gpu: gpus.length ? gpus[0].util : null, cpu: cu, rate: prev ? Math.max(0, (h.levels - prev.levels) / Math.max(1, now - prev.t)) : 0, levels: h.levels });
     spark($('canvas', el), H, true);
     if (!editing[name]) {
       const cfg = h.want || (hb && hb.settings) || null;

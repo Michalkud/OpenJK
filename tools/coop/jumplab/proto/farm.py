@@ -25,7 +25,12 @@ DEFAULT_SETTINGS = {"cpu_percent": 50, "gpu_percent": 100, "priority": "below_no
 
 # ---------------------------------------------------------------- coordinator
 
-def serve(data, port, first_seed):
+TRAIN_DATA = __import__("re").compile(r"^(train[\w-]*|val)\.npz$")
+TRAIN_RUN_IN = __import__("re").compile(r"^(showcase|tries)-\d+\.json$")
+TRAIN_RUN_OUT = __import__("re").compile(r"^(progress\.json|epoch-\d{3}\.json|model\.pt|(showcase|tries)-\d+\.json|train\.log)$")
+
+
+def serve(data, port, first_seed, run=None):
     from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
     import numpy as np
     here = os.path.dirname(os.path.abspath(__file__))
@@ -42,8 +47,47 @@ def serve(data, port, first_seed):
             except Exception:
                 local["gpuUtil"] = None
             time.sleep(2)
+    def mac_jobs_sampler():                    # this Mac's CPU use per job (ps), every 3 s
+        ncpu = os.cpu_count() or 1
+        kinds = (("gen.py", "making training data"), ("train.py", "training"), ("farm.py work", "farm worker"),
+                 ("farm.py serve", "farm coordinator"), ("serve.py", "3D view server"), ("openjo_sp", "game / bots"),
+                 ("supervisor.py", "bot supervisor"), ("dashboard.py", "bot dashboard"))
+        while True:
+            try:
+                out = subprocess.run(["ps", "-Ao", "pid=,ppid=,pcpu=,command="], capture_output=True, text=True, timeout=5).stdout
+                procs = {}
+                for line in out.splitlines():
+                    f = line.split(None, 3)
+                    if len(f) == 4:
+                        procs[int(f[0])] = (int(f[1]), float(f[2]), f[3])
+                total = sum(v[1] for v in procs.values())
+
+                def job_of(pid, depth=0):
+                    if pid not in procs or depth > 6:
+                        return None
+                    cmd = procs[pid][2]
+                    for key, name in kinds:
+                        if key in cmd and "multiprocessing" not in cmd:
+                            return name
+                    return job_of(procs[pid][0], depth + 1)
+                jobs = {}
+                for pid, (pp, cpu, cmd) in procs.items():
+                    name = job_of(pid)
+                    if name:
+                        j = jobs.setdefault(name, {"cpu": 0.0, "procs": 0})
+                        j["cpu"] += cpu
+                        j["procs"] += 1
+                for j in jobs.values():
+                    j["cpu"] = round(j["cpu"] / ncpu, 1)         # share of the whole machine
+                local["cpuUtil"] = round(min(100.0, total / ncpu), 1)
+                local["cpuCount"] = ncpu
+                local["jobs"] = jobs
+            except Exception:
+                pass
+            time.sleep(3)
     if sys.platform == "darwin":
         threading.Thread(target=mac_gpu_sampler, daemon=True).start()
+        threading.Thread(target=mac_jobs_sampler, daemon=True).start()
     st = {"next": first_seed, "out": {}, "X": [], "Y": [], "S": [], "pending": 0, "levels": 0, "records": 0, "hosts": {},
           "shard": len([f for f in os.listdir(data) if f.startswith("train-farm-")]), "started": time.time()}
     for f in os.listdir(data):
@@ -70,7 +114,8 @@ def serve(data, port, first_seed):
             v["heartbeat"] = hb.get(h)
             v["want"] = want.get(h)
             v["online"] = (now - hb[h]["time"] < 20) if h in hb else (now - st["hosts"][h]["last"] < 60)
-        mac = {"gpuUtil": local["gpuUtil"], "gen": {}, "train": {}}
+        mac = {"gpuUtil": local["gpuUtil"], "cpuUtil": local.get("cpuUtil"), "cpuCount": local.get("cpuCount"),
+               "jobs": local.get("jobs", {}), "gen": {}, "train": {}}
         for r in runs:
             for name, key in (("gen-progress.json", "gen"), ("progress.json", "train")):
                 try:
@@ -80,7 +125,8 @@ def serve(data, port, first_seed):
                 except Exception:
                     pass
         p = {"levels": st["levels"], "records": st["records"], "inFlight": len(st["out"]), "hosts": hosts, "time": now,
-             "shards": st["shard"], "started": st["started"], "mac": mac}
+             "shards": st["shard"], "started": st["started"], "mac": mac,
+             "trainer": dict(st["trainer"], ago=round(now - st["trainer"]["last"])) if st.get("trainer") else None}
         with open(os.path.join(data, "farm-progress.json.tmp"), "w") as f:
             json.dump(p, f)
         os.replace(os.path.join(data, "farm-progress.json.tmp"), os.path.join(data, "farm-progress.json"))
@@ -106,6 +152,23 @@ def serve(data, port, first_seed):
                 return self.send(200, open(os.path.join(here, "viewer", "farm.html"), "rb").read(), "text/html; charset=utf-8")
             if path == "/version":
                 return self.send(200, {"version": code_version(here)})
+            if path == "/train.py":
+                return self.send(200, open(os.path.join(here, "train.py"), "rb").read(), "text/x-python")
+            if path == "/trainfiles":                # what a remote trainer needs: the data files and the showcase
+                files = [{"name": f, "size": os.path.getsize(os.path.join(data, f)), "kind": "data"}
+                         for f in sorted(os.listdir(data)) if TRAIN_DATA.match(f)]
+                if run:
+                    files += [{"name": f, "size": os.path.getsize(os.path.join(run, f)), "kind": "run"}
+                              for f in sorted(os.listdir(run)) if TRAIN_RUN_IN.match(f)]
+                return self.send(200, {"files": files})
+            if path.startswith("/data/") and TRAIN_DATA.match(path[6:]):
+                f = os.path.join(data, path[6:])
+                if os.path.exists(f):
+                    return self.send(200, open(f, "rb").read(), "application/octet-stream")
+            if path.startswith("/runfile/") and run and TRAIN_RUN_IN.match(path[9:]):
+                f = os.path.join(run, path[9:])
+                if os.path.exists(f):
+                    return self.send(200, open(f, "rb").read(), "application/json")
             if path == "/job":
                 n = max(1, min(32, int(args.get("n", CHUNK_CPU))))
                 host = args.get("host", self.client_address[0])
@@ -163,6 +226,31 @@ def serve(data, port, first_seed):
                 with lock:
                     want[host] = cur
                 return self.send(200, {"ok": True, "settings": cur})
+            if path == "/trainout":                  # a remote trainer's files, into the run folder the 3D view shows
+                name, session, host = args.get("name", ""), args.get("session", ""), args.get("host", "?")
+                if not run or not TRAIN_RUN_OUT.match(name):
+                    return self.send(400, {"error": "not a training file"})
+                marker = os.path.join(run, ".remote-trainer")
+                try:
+                    with open(marker) as f:
+                        known = f.read().strip()
+                except OSError:
+                    known = ""
+                if known != f"{host} {session}":         # a new remote training: it replaces what ran here
+                    subprocess.run(["pkill", "-f", f"train.py --run {run}"], capture_output=True)
+                    for f in os.listdir(run):
+                        if f.startswith("epoch-") and f.endswith(".json"):
+                            os.remove(os.path.join(run, f))
+                    with open(marker, "w") as f:
+                        f.write(f"{host} {session}")
+                    print(f"remote training from {host} (session {session}) replaces the local one in {run}", flush=True)
+                tmp = os.path.join(run, f".{name}.part")
+                with open(tmp, "wb") as f:
+                    f.write(body)
+                os.replace(tmp, os.path.join(run, name))
+                with lock:
+                    st["trainer"] = {"host": host, "session": session, "last": time.time()}
+                return self.send(200, {"ok": True})
             if path != "/result":
                 return self.send(404, {"error": "no such path"})
             try:
@@ -333,13 +421,34 @@ def nvidia_stats():
         return []
 
 
+_cpu_last = {}
+
+
+def cpu_util():
+    """the whole computer's CPU use in % since the last call (Windows: GetSystemTimes; elsewhere: load / cores)"""
+    try:
+        if os.name == "nt":
+            import ctypes
+            idle, kern, user = (ctypes.c_ulonglong(), ctypes.c_ulonglong(), ctypes.c_ulonglong())
+            ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
+            now = (idle.value, kern.value + user.value)           # kernel time includes idle
+            last = _cpu_last.get("t")
+            _cpu_last["t"] = now
+            if not last or now[1] == last[1]:
+                return None
+            return round(100.0 * (1 - (now[0] - last[0]) / (now[1] - last[1])), 1)
+        return round(min(100.0, 100.0 * os.getloadavg()[0] / (os.cpu_count() or 1)), 1)
+    except Exception:
+        return None
+
+
 def heartbeat(url, host, info, ps):
     """every 3 s: tell the coordinator how this computer is doing; take the settings it wants; update when the code changes"""
     import urllib.request
     while True:
         try:
             cfg = read_settings()
-            body = dict(info, settings=cfg, gpus=nvidia_stats(), alive=sum(1 for p in ps if p.is_alive()))
+            body = dict(info, settings=cfg, gpus=nvidia_stats(), cpuUtil=cpu_util(), alive=sum(1 for p in ps if p.is_alive()))
             req = urllib.request.Request(f"{url}/heartbeat?host={host}", data=json.dumps(body).encode(), method="POST",
                                          headers={"Content-Type": "application/json"})
             r = json.load(urllib.request.urlopen(req, timeout=10))
@@ -362,7 +471,78 @@ def heartbeat(url, host, info, ps):
         time.sleep(3)
 
 
-def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None):
+def train_remote(url, epochs=30, batch=8192):
+    """trains the jump model on this computer's GPU from the coordinator's data; its progress goes back to the
+    coordinator's run folder (the 3D view). New data files come down while it trains (train.py --grow)."""
+    import urllib.request
+    host = socket.gethostname()
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "farm_train")
+    code, data, run = (os.path.join(base, d) for d in ("code", "data", "run"))
+    for d in (code, data, run):
+        os.makedirs(d, exist_ok=True)
+    for f in os.listdir(run):                       # a fresh run: nothing from an earlier one goes up
+        if f.startswith("epoch-") or f in ("progress.json", "model.pt"):
+            os.remove(os.path.join(run, f))
+    session = str(int(time.time()))
+    get = lambda path, timeout=120: urllib.request.urlopen(f"{url}{path}", timeout=timeout).read()
+    for name in ("sim.py", "train.py"):
+        with open(os.path.join(code, name), "wb") as f:
+            f.write(get(f"/{name}"))
+
+    def sync_down():
+        n = 0
+        for e in json.loads(get("/trainfiles"))["files"]:
+            dest = os.path.join(data if e["kind"] == "data" else run, e["name"])
+            if os.path.exists(dest) and os.path.getsize(dest) == e["size"]:
+                continue
+            body = get(("/data/" if e["kind"] == "data" else "/runfile/") + e["name"], 600)
+            with open(dest + ".part", "wb") as f:
+                f.write(body)
+            os.replace(dest + ".part", dest)
+            n += 1
+        return n
+    print(f"trainer: downloading the training data from {url}", flush=True)
+    print(f"trainer: {sync_down()} files", flush=True)
+    log = open(os.path.join(base, "train.log"), "w")
+    proc = subprocess.Popen([sys.executable, "train.py", "--run", run, "--data", data, "--epochs", str(epochs),
+                             "--batch", str(batch), "--grow"], cwd=code, stdout=log, stderr=subprocess.STDOUT)
+    print(f"trainer: training started ({epochs} epochs; log {os.path.join(base, 'train.log')})", flush=True)
+    sent = {}
+    last_down = time.time()
+    while True:
+        done = proc.poll() is not None
+        log.flush()
+        for name in sorted(os.listdir(run)) + ["../train.log"]:
+            path = os.path.normpath(os.path.join(run, name))
+            name = os.path.basename(path)
+            if not TRAIN_RUN_OUT.match(name) or name.startswith(("showcase-", "tries-")) or not os.path.exists(path):
+                continue
+            m = os.path.getmtime(path)
+            if sent.get(name) == m:
+                continue
+            try:
+                with open(path, "rb") as f:
+                    body = f.read()
+                req = urllib.request.Request(f"{url}/trainout?name={name}&host={host}&session={session}", data=body, method="POST")
+                urllib.request.urlopen(req, timeout=120).read()
+                sent[name] = m
+            except Exception as e:
+                print(f"trainer: upload of {name} failed ({e})", flush=True)
+        if done:
+            print(f"trainer: training ended (exit {proc.returncode})", flush=True)
+            return
+        if time.time() - last_down > 60:
+            try:
+                n = sync_down()
+                if n:
+                    print(f"trainer: {n} new data files", flush=True)
+            except Exception as e:
+                print(f"trainer: data sync failed ({e})", flush=True)
+            last_down = time.time()
+        time.sleep(5)
+
+
+def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None, train=False, epochs=30):
     import multiprocessing as mp
     import tempfile, urllib.request
     url = url.rstrip("/")
@@ -397,6 +577,8 @@ def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None):
             "cpuCount": ncpu, "workers": {"gpu": sum(kinds), "cpu": len(kinds) - sum(kinds)}, "torch": torch.__version__,
             "platform": sys.platform, "version": my_version}
     threading.Thread(target=heartbeat, args=(url, host, info, ps), daemon=True).start()
+    if train:
+        threading.Thread(target=train_remote, args=(url, epochs), daemon=True).start()
     print(f"settings {settings_path()}: CPU {cfg['cpu_percent']:g}%, GPU {cfg['gpu_percent']:g}%, priority {cfg['priority']}"
           f"  (edit the file while it runs; Ctrl+C stops)", flush=True)
     for p in ps:
@@ -416,8 +598,10 @@ if __name__ == "__main__":
         ap.add_argument("--data", default=os.path.expanduser("~/jedi-coop/jumplab/data-max"))
         ap.add_argument("--port", type=int, default=8793)
         ap.add_argument("--first-seed", type=int, default=100001)
+        ap.add_argument("--run", default=os.path.expanduser("~/jedi-coop/jumplab/proto-run-max"),
+                        help="where a remote trainer's progress goes (the 3D view's run folder)")
         a = ap.parse_args()
-        serve(os.path.expanduser(a.data), a.port, a.first_seed)
+        serve(os.path.expanduser(a.data), a.port, a.first_seed, os.path.expanduser(a.run))
     elif len(sys.argv) >= 3 and sys.argv[1] == "work":
         import argparse
         ap = argparse.ArgumentParser()
@@ -428,7 +612,17 @@ if __name__ == "__main__":
         ap.add_argument("--cpu", type=float, default=None, help="CPU share in %% (saved in farm_settings.json)")
         ap.add_argument("--gpu", type=float, default=None, help="GPU share in %% (saved in farm_settings.json)")
         ap.add_argument("--priority", choices=["low", "below_normal", "normal", "high"], default=None)
+        ap.add_argument("--train", action="store_true", help="also train the model on this computer's GPU")
+        ap.add_argument("--epochs", type=int, default=30)
         a = ap.parse_args()
-        work(a.url, a.procs, a.gpus, a.cpu, a.gpu, a.priority)
+        work(a.url, a.procs, a.gpus, a.cpu, a.gpu, a.priority, a.train, a.epochs)
+    elif len(sys.argv) >= 3 and sys.argv[1] == "train":
+        import argparse
+        ap = argparse.ArgumentParser()
+        ap.add_argument("cmd")
+        ap.add_argument("url")
+        ap.add_argument("--epochs", type=int, default=30)
+        a = ap.parse_args()
+        train_remote(a.url, a.epochs)
     else:
         print(__doc__)

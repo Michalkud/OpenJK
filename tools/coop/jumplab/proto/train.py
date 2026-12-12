@@ -32,10 +32,17 @@ def wjson(path, obj):
     os.replace(tmp, path)
 
 
+def best_device():
+    """an NVIDIA GPU (CUDA), else the Mac's GPU (MPS), else the CPU"""
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+
+
 def showcase(run):
     """the showcase levels: teacher labels, teacher arcs, all tries (written once)"""
     out = {}
-    dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    dev = best_device()
     for seed in SHOWCASE:
         lev = sim.gen_level(seed)
         if os.path.exists(os.path.join(run, f"showcase-{seed}.json")) and os.path.exists(os.path.join(run, f"tries-{seed}.json")):
@@ -133,19 +140,41 @@ def main():
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--batch", type=int, default=4096)
     ap.add_argument("--data", default=None, help="where train*.npz and val.npz are (default: --run)")
+    ap.add_argument("--grow", action="store_true", help="before each epoch, take in the train*.npz files that appeared since")
     a = ap.parse_args()
-    dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    dev = best_device()
     import glob
-    shards = sorted(glob.glob(os.path.join(a.data or a.run, "train*.npz")))
-    parts = [np.load(f) for f in shards]
-    Xtr, Ytr = np.concatenate([q["X"] for q in parts]), np.concatenate([q["Y"] for q in parts])
+    loaded = set()
+
+    def new_shards():
+        """the train*.npz files not taken in yet (one still being written fails to open: next time)"""
+        xs, ys = [], []
+        for f in sorted(glob.glob(os.path.join(a.data or a.run, "train*.npz"))):
+            if f in loaded:
+                continue
+            try:
+                with np.load(f) as q:
+                    x, y = q["X"], q["Y"]
+            except Exception:
+                continue
+            loaded.add(f)
+            xs.append(x)
+            ys.append(y)
+        return xs, ys
+    xs, ys = new_shards()
+    shards = sorted(loaded)
+    Xtr, Ytr = np.concatenate(xs), np.concatenate(ys)
     va = np.load(os.path.join(a.data or a.run, "val.npz"))
     Xva, Yva = va["X"], va["Y"]
     print(f"{len(shards)} training shards", flush=True)
     mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-3
     mu[-4:], sd[-4:] = 0, 1
     t = lambda x: torch.tensor(x, device=dev)
-    Xt, Yt = t((Xtr - mu) / sd), t(Ytr)
+    # on an NVIDIA card the training rows stay in the computer's memory and go to the card a batch at a time
+    # (the farm's level workers share the card's memory); on the Mac (shared memory) they sit on the GPU
+    store = torch.device("cpu") if dev.type == "cuda" else dev
+    ts = lambda x: torch.tensor(x, device=store)
+    Xt, Yt = ts((Xtr - mu) / sd), ts(Ytr)
     Xv, Yv = t((Xva - mu) / sd), t(Yva)
     print(f"device {dev}, train {len(Xtr)}, val {len(Xva)}, feasible {Ytr[:, 0].mean():.1%}", flush=True)
     prog = {"status": "preparing showcase", "device": str(dev), "train": int(len(Xtr)), "val": int(len(Xva)),
@@ -158,7 +187,12 @@ def main():
     net = Net().to(dev)
     opt = torch.optim.AdamW(net.parameters(), lr=3e-3, weight_decay=1e-4)
     steps = a.epochs * math.ceil(len(Xt) / a.batch)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=steps, pct_start=0.1)
+    if a.grow:      # the data grows, so the schedule follows the epochs: a short warm-up, then cosine down
+        where = {"p": 0.0}
+        sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda _: min(1.0, where["p"] / 0.03 + 0.01) *
+                                                  (0.03 + 0.97 * 0.5 * (1 + math.cos(math.pi * min(1.0, where["p"])))))
+    else:
+        sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=steps, pct_start=0.1)
     bce = nn.BCEWithLogitsLoss()
     ce = nn.CrossEntropyLoss()
     yaw_t = torch.tensor(YAWS, device=dev)
@@ -167,12 +201,24 @@ def main():
     prog["steps"] = steps
     for ep in range(a.epochs):
         t0 = time.time()
+        if a.grow and ep:
+            xs, ys = new_shards()
+            if xs:
+                Xn, Yn = np.concatenate(xs), np.concatenate(ys)
+                Xt = torch.cat([Xt, ts((Xn - mu) / sd)])
+                Yt = torch.cat([Yt, ts(Yn)])
+                prog["train"] = int(len(Xt))
+                print(f"epoch {ep}: {len(xs)} new files, {len(Xn)} more rows, {len(Xt)} in all", flush=True)
+            steps = done_steps + (a.epochs - ep) * math.ceil(len(Xt) / a.batch)
+            prog["steps"] = steps
         net.train()
-        perm = torch.randperm(len(Xt), device=dev)
+        perm = torch.randperm(len(Xt), device=store)
         tot = 0.0
         for i in range(0, len(Xt), a.batch):
             idx = perm[i:i + a.batch]
-            x, y = Xt[idx], Yt[idx]
+            if a.grow:
+                where["p"] = (ep + i / len(Xt)) / a.epochs
+            x, y = Xt[idx].to(dev, non_blocking=True), Yt[idx].to(dev, non_blocking=True)
             o = net(x)
             feas = y[:, 0]
             loss = bce(o[:, 0], feas)
@@ -191,7 +237,7 @@ def main():
             done_steps += 1
             if done_steps % 40 == 0:
                 prog["step"] = done_steps
-                prog["percent"] = round(100.0 * done_steps / steps, 1)
+                prog["percent"] = round(100.0 * (where["p"] if a.grow else done_steps / steps), 1)
                 prog["epochNow"] = ep
                 wjson(os.path.join(a.run, "progress.json"), prog)
         net.eval()
@@ -234,7 +280,7 @@ def main():
                     if not e.get("ok"):
                         missed += 1
         wjson(os.path.join(a.run, f"epoch-{ep:03d}.json"), ep_out)
-        h = {"epoch": ep, "loss": tot / len(Xt), "valLoss": vloss, "acc": acc, "recall": rec, "precision": prec,
+        h = {"epoch": ep, "trainRows": int(len(Xt)), "loss": tot / len(Xt), "valLoss": vloss, "acc": acc, "recall": rec, "precision": prec,
              "holdErrMedMs": herr.median().item() if len(herr) else 0, "holdWithinFrame": (herr <= sim.FRAME_MS).float().mean().item() if len(herr) else 0,
              "speedErrMed": serr.median().item() if len(serr) else 0, "yawAcc": yacc, "steerShare": steer_share,
              "showKept": kept, "showRefused": refused, "showTeacher": found, "showRecall": (found - missed) / max(1, found),
