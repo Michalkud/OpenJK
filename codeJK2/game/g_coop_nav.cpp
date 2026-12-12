@@ -319,8 +319,8 @@ void G_CoopNavInfo_f( void ) {
 
 // ---------------------------------------------------------------- the view (key N)
 
-//   cg_coopNavMeshView 0/1  the view allowed (the options menu, archived; default 1). The view starts hidden.
-//   coop_navview            shows / hides it (default key N); cgame draws it (cg_view.cpp CG_CoopNavDraw)
+//   coop_navview            shows / hides it (default key N, always available); cgame draws it (cg_view.cpp
+//                           CG_CoopNavDraw). The view starts hidden.
 //   coop_navviewDebug 1     a log line a second while shown: what is drawn and what it costs
 
 #define VIEW_RADIUS			1500.0f
@@ -337,17 +337,8 @@ static struct {
 	int				collectUs;
 } view;
 
-static cvar_t *cg_coopNavMeshView;
-
-static qboolean G_CoopNavViewAllowed( void ) {
-	if ( !cg_coopNavMeshView ) {
-		cg_coopNavMeshView = gi.cvar( "cg_coopNavMeshView", "1", CVAR_ARCHIVE );
-	}
-	return (qboolean)( cg_coopNavMeshView->integer != 0 );
-}
-
 qboolean G_CoopNavViewOn( void ) {
-	return (qboolean)( view.on && G_CoopNavViewAllowed() );
+	return view.on;
 }
 
 int G_CoopNavNowUs( void ) {
@@ -357,12 +348,6 @@ int G_CoopNavNowUs( void ) {
 
 // console: coop_navview
 void G_CoopNavView_f( void ) {
-	if ( !G_CoopNavViewAllowed() ) {
-		view.on = qfalse;
-		gi.Printf( "COOP: navview: off in the options (cg_coopNavMeshView 0)\n" );
-		G_CoopCenterPrint( "Navigacni sit je vypnuta v nastaveni" );
-		return;
-	}
 	view.on = (qboolean)!view.on;
 	view.meshVersion = -1;		// collected at once
 	int state = 0;

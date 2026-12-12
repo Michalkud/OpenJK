@@ -81,7 +81,6 @@ def build_menu_pk3(
         )
         main_menu = add_menu_item(read_pk3_text(assets1, "ui/main.menu"), COOP_BUTTON, "ui/main.menu")
         track_option = "\r\n" + read_ui_file(ui_dir, "track_option.item")
-        track_option += "\r\n" + read_ui_file(ui_dir, "navmesh_option.item")  # (the same options panel)
         report_button = "\r\n" + read_ui_file(ui_dir, "report_button.item")
         setup = add_menu_item(read_pk3_text(assets2, "ui/setup.menu"), track_option, "ui/setup.menu")
         ingame_setup = add_menu_item(

@@ -2095,9 +2095,8 @@ static void CG_CoopPathDraw( void ) {
 =================
 CG_CoopNavDraw
 
-coop: the level's navigation mesh around us (key N, codeJK2/game/g_coop_nav.cpp coop_navview; the options menu
-allows it, cg_coopNavMeshView). Its polygons as faint fills (additive): green where we can walk from here, yellow
-to crouch, red where the mesh does not reach from here, blue the guide line's way; its edges where it ends (walls,
+coop: the level's navigation mesh around us (key N, codeJK2/game/g_coop_nav.cpp coop_navview). Its polygons as
+faint fills (additive): green where we can walk from here, yellow to crouch, red where the mesh does not reach from here, blue the guide line's way; its edges where it ends (walls,
 ledges) as lines. The polygons are collected when we have moved a few hundred units; a frame only hands them over.
 =================
 */
