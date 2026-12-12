@@ -50,9 +50,13 @@ builder check").
 
   Player box: mins (-16, -16, -24), maxs (16, 16, 40); crouch maxs z 16.
 - Units are the game's (Quake: x, y, z up). Points are at feet level unless a name says `origin` (feet + 24).
-- Tests: during a task, run only `CoopTests` (it holds every coop unit test, so it is the affected set) or the named
-  Python test. Run the full suite (CoopTests, plus the tools/bot tests if anything imported from there changed) once,
-  in Task 9.
+- Tests: memory `tests-at-the-end` overrides the TDD loop here. During Tasks 1–8, write each task's tests and build
+  them (`CoopTests` and the Python files must compile and import), but do not run test suites, ctest or headless
+  game tests. All of them run once, in Task 9.
+  - These are development measurements, not tests, so they run in their own task: the calibration (Task 4), data
+    generation and training (Tasks 5 and 6), and the recall and timing evals (Task 7), which tune the simulator and
+    the model.
+  - A test step that says "run" below means "build"; Task 9 runs them.
 - Commit messages start with `coop:` or `jumplab:` and end with the `Co-Authored-By: Claude Opus 5.5
   <noreply@anthropic.com>` line.
 - Success targets, verbatim from the spec:
@@ -111,7 +115,9 @@ int   CoopJump_FallDamage( float fallSpeed );		// the game's damage for a landin
     on the ground. Apex rise = 225²/(2·800) ≈ 31.6: `CHECK(fabs(apex - 31.64f) < 1.5f)`. Back on the floor at origin
     z 24 ± 0.5, horizontal move < 0.5.
   - `jump_force_hold_heights`: for Force levels 1, 2 and 3, hold up=127 until vz < 0. The highest rise over takeoff
-    is within 6 units of forceJumpHeight {96, 192, 384}. Level 0 holding stays at ≈ 32.
+    is within 6 units of forceJumpHeight {96, 192, 384}. For Force 0, derive the expected rise from the source:
+    check whether `PM_ForceJumpingUp` lets the hold branch run at level 0 (`forceJumpHeightMax[0]` is 66). Write the
+    reason in a comment; Task 4's calibration has the final say.
   - `jump_hold_longer_goes_higher`: Force 2, holds of 100, 300 and 600 ms give strictly rising apexes.
   - `run_reaches_speed`: from a stand, forward=127 on the ground reaches horizontal speed 250 ± 2 within 1 s.
   - `trace_box_hits_wall`: a sweep at x from 0 to 200 against the box {100,-50,0}–{150,50,200} stops with endpos x =
@@ -119,12 +125,15 @@ int   CoopJump_FallDamage( float fallSpeed );		// the game's damage for a landin
   - `step_up_18_not_19`: running into a 18-high box goes up onto it; a 19-high box stops the run.
   - `ceiling_cuts_jump`: a box over the floor whose underside is at z 80 makes the Force-2 hold rise stop with the
     head at 80 (origin z ≤ 80 − 40 + 0.5).
-  - `fall_damage_matches_game`: `CoopJump_FallDamage` is 0 for a fall from 128 units and > 0 for a fall from 384
-    units. Take the thresholds from `PM_CrashLand`/`PM_DamageForDelta`-style code in `bg_pmove.cpp` and the game's
-    `G_*` fall damage (find where `EV_FALL_*` turns into health loss).
-- [ ] **Step 2: Run to see them fail.** Run
-      `cd build && nice cmake --build . --target CoopTests -j8 && ./tests/coop/CoopTests`. Expected: a compile error
-      (no `coop_jump.h`).
+  - `fall_damage_matches_game`: first read the thresholds in `PM_CrashLand` (`bg_pmove.cpp`) and where `EV_FALL_*`
+    becomes health loss in the game. Then test that the fall height just below the first damaging one gives 0 and
+    just above it gives > 0, with the heights computed from those thresholds, not guessed.
+  - `trace_angled_brush`: a wedge brush (a 45° ramp from planes, not a box) is walked up by a run. A sweep straight
+    down onto its slope stops on the slope's surface ± 0.5. Before writing it, check whether `CoopNav_Geometry` keeps
+    the BSP's bevel brushsides (a box sweep needs them on angled brushes). If it drops them, keep them for the jump
+    world.
+- [ ] **Step 2: Build** `nice cmake --build build --target CoopTests -j8`. Expected: a compile error (no
+      `coop_jump.h`).
 - [ ] **Step 3: Implement `coop_jump.{h,cpp}`.**
   - **Port, do not rewrite.** Port these from `codeJK2/game/bg_pmove.cpp`, keeping the order of operations:
     - `PM_Friction` (ground only), `PM_Accelerate`, `PM_WalkMove`, `PM_AirMove`;
@@ -134,7 +143,7 @@ int   CoopJump_FallDamage( float fallSpeed );		// the game's damage for a landin
     Leave out water, ladders, knockdowns, flips, animations and sounds. Collide only against player-solid brushes.
   - **Trace:** a box-vs-convex-brush sweep, as in `CM_TraceThroughBrush`: plane distances expanded by the box support,
     with SURFACE_CLIP_EPSILON 0.125. Brushes are bucketed in a 256-unit grid over `solidBounds`.
-- [ ] **Step 4: Run the tests and see them pass.** Same command. Expected: `0 failed`.
+- [ ] **Step 4: Build `CoopTests`. Expected: it compiles** (Task 9 runs it).
 - [ ] **Step 5: Commit.** `coop: jump simulator (coop_jump): the game's ground, air and Force-jump moves, box sweep
       against brushes`.
 
@@ -176,9 +185,9 @@ int  CoopJump_ExecStep( coopJumpExec_t *e, const coopJumpPlan_t *p, int now, con
   - `plan_lands_at_other_frame_rates`: a plan that lands on a 96-high, 128-deep box at 16 ms (height-based hold) also
     lands on it at 8 ms and 33 ms (Review Focus 5).
   - `exec_fails_when_not_airborne`: stuck against a wall in the run-up for 3 s gives `COOPJUMP_EXEC_FAILED`.
-- [ ] **Step 2: Run CoopTests. Expected: compile errors for the new names.**
+- [ ] **Step 2: Build CoopTests. Expected: compile errors for the new names.**
 - [ ] **Step 3: Implement the new functions in `coop_jump.cpp`.**
-- [ ] **Step 4: Run CoopTests. Expected: `0 failed`.**
+- [ ] **Step 4: Build CoopTests. Expected: it compiles.**
 - [ ] **Step 5: Move the bot's timing into the executor.**
   - In `Bot_PerformHop`, `COOP_LINK_JUMP` builds a `coopJumpHold_t` as above and keeps `bot.jumpUntil` from
     `CoopJump_HoldKey`.
@@ -190,12 +199,9 @@ int  CoopJump_ExecStep( coopJumpExec_t *e, const coopJumpPlan_t *p, int now, con
     - Force is set with the same code `setForceJump` uses (`g_svcmds.cpp:245`).
     - At the end it logs `Bot_Event("jumpplan done: takeoff %g %g %g vel %g %g %g landed %g %g %g apex %g frames %d
       msec %d phase %s")`. The takeoff numbers are the real origin and velocity in the frame jump was pressed.
-- [ ] **Step 6: Build the game and confirm behaviour is unchanged.**
-  - Run `nice cmake --build build -j8` and install it to `~/jedi-coop/jumplab/app` (`ditto`, `PlistBuddy
-    NSHighResolutionCapable`, `codesign --force --deep -s -`).
-  - Run `playbook.py --sim 8` with `BOT_APP=~/jedi-coop/jumplab/app` and a scratch `BOT_STATE_DIR` on kejim_post and
-    kejim_base, the playbooks that use jump and gap legs, one pair each in parallel.
-  - Expected: the same segments pass as with the `bot` build. Rerun sim failures at 1x before calling it a change.
+- [ ] **Step 6: Build and install the game.** Run `nice cmake --build build -j8`, then install it to
+      `~/jedi-coop/jumplab/app` (`ditto`, `PlistBuddy NSHighResolutionCapable`, `codesign --force --deep -s -`).
+      Expected: exit 0 and `codesign -v` OK. Task 9 checks that the playbooks behave as before.
 - [ ] **Step 7: Commit.** `coop: jump plans and their executor; the bot's link-hop and straight jumps hold through it;
       bot_jumpplan`.
 
@@ -240,14 +246,14 @@ int   CoopNav_AddLinks( coopNavBuilt_t *built, const coopNavLink_t *links, int n
     `CoopNav_FindPath` with a filter that includes jumps finds a full path, but the default filter does not.
   - `links_survive_cache`: after Serialize, Deserialize and CreateMesh, the same holds, and `links`/`linkBlob` are
     equal.
-- [ ] **Step 2: Run CoopTests. Expected: compile errors.**
+- [ ] **Step 2: Build CoopTests. Expected: compile errors.**
 - [ ] **Step 3: Implement.**
   - `BuildTile` keeps `pmesh`/`dmesh` in a per-tile record when `keepPolyMesh` is set. `CoopNav_AddLinks` calls
     `dtCreateNavMeshData` again for the tiles that hold link start points (Detour stores an off-mesh connection in its
     start tile). `CoopNav_FreeBuilt` frees what was kept.
   - `CoopNav_FindPath` gains an optional `int includeJumps` (default 0) on a new overload, so the call sites stay as
     they are.
-- [ ] **Step 4: Run CoopTests. Expected: `0 failed`** (the old navmesh tests included).
+- [ ] **Step 4: Build CoopTests. Expected: it compiles.**
 - [ ] **Step 5: Commit.** `coop: navmesh from geometry, piece queries, jump links as off-mesh connections (cache v4)`.
 
 ### Task 4: Calibration against the real engine (host and guest)
@@ -270,8 +276,8 @@ int   CoopNav_AddLinks( coopNavBuilt_t *built, const coopNavLink_t *links, int n
 - [ ] **Step 1: Write the failing test** `test_parse_jumpplan_event` in `test_gamejump.py`. It parses a sample
       `jumpplan done …` line into a dict with `takeoff`, `vel`, `landed`, `apex`, `frames`, `msec`, and `compare()`
       gives `ok=True` only when the landing is within 8 units horizontally and the apex within 4.
-- [ ] **Step 2: Run** `python3.11 -m pytest tools/coop/jumplab/tests/test_gamejump.py -q`. **Expected: FAIL** (no
-      module).
+- [ ] **Step 2: Check it imports**: `python3.11 -c "import ast,sys;ast.parse(open(sys.argv[1]).read())"
+      tools/coop/jumplab/tests/test_gamejump.py`.
 - [ ] **Step 3: Implement `CoopJumpLab sim`** (BSP from `~/jedi-coop/jumplab/maps/<map>.bsp`, extracted from the
       game's pk3s by `gamejump.py` on first use).
 - [ ] **Step 4: Implement `gamejump.py`.**
@@ -285,8 +291,7 @@ int   CoopNav_AddLinks( coopNavBuilt_t *built, const coopNavLink_t *links, int n
   - It also records the real `msec` per frame. Use the median as `frameMs` from now on, and write it to
     `calib/frame.json`.
 - [ ] **Step 5: Run the test, then calibrate.**
-  - Run the pytest. **Expected: PASS.**
-  - Then run `gamejump.py calibrate --map kejim_post --side host --plans 40` and the same with `--side guest`.
+  - Run `gamejump.py calibrate --map kejim_post --side host --plans 40` and the same with `--side guest`.
   - **Expected:** ≥ 95% pass on each side. Below that, find which part of the port differs (compare the frame-by-frame
     origin the game logs with the simulation's) and fix `coop_jump.cpp`, with a unit test for the case. Rerun until
     it passes.
@@ -338,6 +343,15 @@ int  CoopJumpLinks_Landed( coopNavMesh_t *mesh, const coopJumpWorld_t *w, const 
     - Holds from 0 to 1000 ms in `frameMs` steps (Task 4's `calib/frame.json`), simulated with the height-based hold
       `untilZ = target z + 8`.
     - Label order: margin ≥ 8, then shortest hold, then slowest run, then largest margin.
+    - **Search order, for speed:**
+      - Loop over holds from shortest, then speeds from slowest. For each pair, simulate the 5 directions and keep the
+        largest margin. Stop at the first hold and speed pair that lands with margin ≥ 8: that is the label, so
+        nothing is lost.
+      - **Prefilter, before simulating:** skip a pair when the highest rise at that Force level (from Task 1's tests)
+        is below dz, or when the airtime at that rise times the top speed reachable over `runup` is shorter than the
+        gap.
+      - With the height-based hold, any `maxMs` past the time to reach `untilZ` gives the same arc. Stop the hold
+        loop there.
   - **Teacher threads:** a fixed pool of `hw threads − 2`.
 
 - [ ] **Step 1: Write the failing tests** in `test_jump.cpp`:
@@ -351,13 +365,15 @@ int  CoopJumpLinks_Landed( coopNavMesh_t *mesh, const coopJumpWorld_t *w, const 
     `Landed` (Review Focus 3).
   - `teach_label_order`: two holds that both land with margin ≥ 8 give the shorter one.
   - `candidates_cover_both_ways`: the floor + platform level has candidates floor → platform and platform → floor.
-- [ ] **Step 2: Run CoopTests. Expected: compile errors.**
+- [ ] **Step 2: Build CoopTests. Expected: compile errors.**
 - [ ] **Step 3: Implement `coop_jumplinks.cpp`'s candidates, features, teacher and landing check.**
-- [ ] **Step 4: Run CoopTests. Expected: `0 failed`.**
+- [ ] **Step 4: Build CoopTests. Expected: it compiles.**
 - [ ] **Step 5: Implement the `CoopJumpLab` subcommands.**
   - `CoopJumpLab gen --seed S --out level.json` writes a seeded level built from boxes:
     - a 2048² floor, 6–14 platforms at heights 16–400 and 48–384 wide;
     - gaps from 32 to 400, towers, 1–4 walls or pillars on likely arcs, and 0–3 low roofs;
+    - 0–3 ramps or wedges (angled brushes, as in Task 1's `trace_angled_brush`) and platforms turned 0–45° about z,
+      so the model sees real maps' angles;
     - sometimes a hazard box in a pit.
   - `CoopJumpLab teach --seeds A..B --out data/train.jld` writes records. The format is a 16-byte header (`JLD1`,
     nFeat 24, nOut 5, count), then per record 24 features, the label [feasible, holdMs, runSpeed, landing offset along
@@ -366,6 +382,9 @@ int  CoopJumpLinks_Landed( coopNavMesh_t *mesh, const coopJumpWorld_t *w, const 
     the teacher's links with arcs, and every candidate with its geometry and teacher label, for the viewer and the
     trainer.
   - `CoopJumpLab tries --seed S --cand i` writes every try's arc and ok for one candidate.
+- [ ] **Step 6a: Time the teacher.** Teach seeds 1..100, print records per second, and extrapolate to 4,000 seeds.
+      Over 2 hours: profile (`sample` on the process) and speed up the trace grid or the prefilter before the full
+      run.
 - [ ] **Step 6: Produce data.** Run `nice build/tests/coop/CoopJumpLab teach --seeds 1..4000 --out
       ~/jedi-coop/jumplab/data/train.jld` and seeds 9001..9400 into `val.jld`. **Expected:** both files exist, with
       count > 500k and val > 50k. Print the time taken and records per second.
@@ -409,15 +428,15 @@ uint64_t CoopJump_ModelHash( void );
   - C++ `model_golden_matches`: for all 16 golden rows, `|CoopJump_ModelEval − kJumpGoldenOut| < 1e-4`.
   - Python `test_export_roundtrip`: a 2-epoch run on 2,000 synthetic rows exports a header. Parsing it back and
     running the forward pass in numpy gives the torch outputs within 1e-5.
-- [ ] **Step 2: Run both. Expected: FAIL** (no `CoopJump_ModelEval`; no `train.py`).
+- [ ] **Step 2: Build CoopTests. Expected: a compile error** (no `CoopJump_ModelEval`).
 - [ ] **Step 3: Implement** `CoopJump_ModelEval` (plain loops), `train.py` and `CoopJumpLab check`.
-- [ ] **Step 4: Run both. Expected: PASS.**
+- [ ] **Step 4: Build CoopTests (compiles), and parse `test_train.py`.**
 - [ ] **Step 5: Train for real.** Run `nice python3.11 tools/coop/jumplab/train.py --data ~/jedi-coop/jumplab/data
       --out ~/jedi-coop/jumplab/runs/<date> --export`.
   - **Expected:** on val, recall ≥ 0.97 at p > 0.5 (headroom for the ≥ 95% end-to-end target), and hold within one
     frame on ≥ 90%.
   - Otherwise widen the network (128) or add teacher data, in that order, and record what was tried in the run dir.
-  - Then rebuild and rerun `model_golden_matches`.
+  - Then rebuild CoopTests (Task 9 runs `model_golden_matches`).
 - [ ] **Step 6: Commit.** `jumplab: training on teacher labels, the model compiled into coop_jumpmodel.h`.
 
 ### Task 7: Jump links on the navmesh (model, then check) in the tool and the game
@@ -462,11 +481,10 @@ int  CoopJumpLinks_FromBlob( const std::vector<unsigned char> &blob, std::vector
   - `jumplinks_budget_stops`: with `budgetMs` 1 it returns quickly with `stoppedAtBudget` 1 and only valid links
     (Review Focus 4).
   - `jumplinks_blob_roundtrip`.
-- [ ] **Step 2: Run CoopTests. Expected: failures/compile errors.**
+- [ ] **Step 2: Build CoopTests. Expected: compile errors.**
 - [ ] **Step 3: Implement `coop_jumplinks.cpp`'s find, blob, and the `CoopJumpLab links --eval --seeds 9001..9400`
       report.** The report gives recall against the teacher, re-simulation failures, and hold error in frames.
-- [ ] **Step 4: Run CoopTests, then the eval.**
-  - CoopTests: `0 failed`.
+- [ ] **Step 4: Build CoopTests, then run the eval** (a measurement, see Global Constraints).
   - The eval: recall ≥ 95%, 0 re-simulation failures, and hold within one frame on ≥ 90%.
 - [ ] **Step 5: Game integration.**
   - Build the links on the navmesh worker thread after the tiles, in `g_coop_nav.cpp`. Log `COOP: jumplinks %s:
@@ -477,7 +495,10 @@ int  CoopJumpLinks_FromBlob( const std::vector<unsigned char> &blob, std::vector
   - Run `CoopJumpLab links --bsp` on the largest campaign `.bsp` by file size, plus kejim_post, artus_mine and
     yavin_trial. Each prints `ms`.
   - **Expected:** ≤ 1000 ms on top of the navmesh build.
-  - Then on a headless loopback start of kejim_post (`loopback-test.sh`, port 29690, with this build), the second
+  - On kejim_post and artus_mine, also run `CoopJumpLab links --bsp … --eval`, with the teacher fallback as the
+    reference. Report the model's recall on real maps next to the synthetic one. Below 90%: add the missed shapes to
+    the generator and retrain (Task 6 Step 5) before going on.
+  - Leave this to Task 9: a headless loopback start of kejim_post (`loopback-test.sh`, port 29690, with this build), the second
     start says it loaded from cache, and its navmesh ready time is no slower than the first start's cache-hit time on
     the `bot` build.
 - [ ] **Step 7: Commit.** `coop: jump links on the navmesh: the model proposes, the simulator checks, cached with the
@@ -507,7 +528,7 @@ int  CoopJumpLinks_FromBlob( const std::vector<unsigned char> &blob, std::vector
 - [ ] **Step 1: Write the failing test** `test_routes`. With a temporary run dir holding a progress file and two
       epoch files, and a stub level JSON, each route returns 200 with JSON of the right shape. An unknown epoch gives
       404. A `seed` that is not a number gives 400.
-- [ ] **Step 2: Run** `python3.11 -m pytest tools/coop/jumplab/tests/test_serve.py -q`. **Expected: FAIL.**
+- [ ] **Step 2: Parse the test file** (Task 9 runs it).
 - [ ] **Step 3: Implement the server and the viewer.**
   - **3D panel:**
     - boxes as lit grey blocks; navmesh polygons filled by height (blue low, orange high);
@@ -522,7 +543,7 @@ int  CoopJumpLinks_FromBlob( const std::vector<unsigned char> &blob, std::vector
   - **Teacher tries:** a button on the side card draws all tries for that candidate faint red, with the chosen one
     green.
   - **Level picker:** showcase seeds and real maps (navmesh plus checked links, no brushes).
-- [ ] **Step 4: Run the test (PASS).** Then start the server against the Task 6 run and open
+- [ ] **Step 4: Look at the page.** Start the server against the Task 6 run and open
       `http://127.0.0.1:8791` with Claude in Chrome in a new tab: page reads only, no game window. Check each of
       these, and screenshot the 3D panel and the learning panel:
   - the level draws;
@@ -545,16 +566,21 @@ int  CoopJumpLinks_FromBlob( const std::vector<unsigned char> &blob, std::vector
 
 - [ ] **Step 1: Write the failing test** `test_maptest_pick_is_seeded`: the same seed gives the same 10 links, and a
       map with fewer links gives all of them.
-- [ ] **Step 2: Run it (FAIL), implement `maptest`, run it again (PASS).**
+- [ ] **Step 2: Implement `maptest`.**
 - [ ] **Step 3: Run the real-map tests.**
   - Run `maptest` on kejim_post, artus_mine and yavin_trial, `--side host` and `--side guest`, at 1x, with the pairs
     in parallel on separate ports.
   - **Expected:** ≥ 9 of 10 land for each map and side.
   - Look into any failure with the game's frame log, and fix it with a unit test, as in Task 4.
 - [ ] **Step 4: Run the full suite, once.**
-  - Run `ctest --test-dir build` and `python3.11 -m pytest tools/coop/jumplab/tests -q`.
-  - **Expected:** all pass. Repeat the Task 2 playbook check (kejim_post, kejim_base `--sim 8`), and expect no
-    regressions.
+  - Run `ctest --test-dir build` (every CoopTests test, old and new) and `python3.11 -m pytest tools/coop/jumplab/tests
+    -q`. **Expected:** all pass.
+  - Then the headless tests:
+    - the loopback start of kejim_post twice (from Task 7 Step 6: the second is a cache hit, with no added time);
+    - `playbook.py --sim 8` with `BOT_APP=~/jedi-coop/jumplab/app` and a scratch `BOT_STATE_DIR` on kejim_post and
+      kejim_base (the playbooks with jump and gap legs), in parallel pairs. The same segments must pass as with the
+      `bot` build. Rerun sim failures at 1x.
+  - Fix what fails, then rerun what it can affect.
 - [ ] **Step 5: Windows build.**
   - Run `nice cmake --build build-win64 -j8`.
   - **Expected:** exit 0. `objdump -p` on the game DLL shows only KERNEL32, winpthread and the api-ms CRT imports,
