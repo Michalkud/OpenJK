@@ -30,12 +30,21 @@ per-usercmd executor performs it.
 `docs/superpowers/plans/2026-12-12-jump-learning.md`. Do NOT port from `tools/coop/jumplab/proto/sim.py`: it has the
 seven known errors D1–D7.
 
+## Controller rulings (2026-12-12)
+
+- **Tile size** 176 cells (704 units); see Task 9.
+- **`bot_navmesh` defaults to 0.** Task 18 sets the default to 1 once the Task 17 real-map runs pass on host and guest.
+- **`coop_jumplinksSearch`** (the simulator-checked search proposer) is for tests and development only: default 0,
+  never on in a release. The game uses the trained network.
+- **Tests run once at the end** (Global Constraints). Step lists that say "run the affected tests" mean: build it
+  and move on.
+
 ## Global Constraints
 
 - Never touch `~/jedi-coop/xhn11-OpenJK/install`, `~/jedi-coop/xhn11-home` or `~/jedi-coop/bot-app` (the user plays from them).
 - Never open game windows; tests are headless only (`tools/xhn11/loopback-test.sh` style). Every headless co-op test also runs as the guest (client), not only the host.
 - Builds run under `nice`. Kill only processes you started.
-- While developing, run only the tests the change can affect (follow imports/includes backwards); run the full suite once at the end.
+- **Tests at the end (project rule, overrides the step lists below).** Implementers write every test the task names, build to check that it compiles, and commit. They do not run CoopTests, pytest or headless runs while implementing. All tests run once, in Task 18. The only exceptions are Task 6's calibration runs, which measure the game and are needed to fix the port.
 - No game-derived data in git (the `fork` remote is public): no level geometry, no per-map jump lists, no walkthrough notes. Test fixtures must be synthetic or tiny hand-made geometry.
 - Commit with explicit `git add <paths>`, never `-A`/`-a`. Commit messages start with `coop:` or `jumplab:` and end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Do not touch `tools/coop/jumplab/proto/` (another agent owns it).
@@ -100,8 +109,9 @@ Project rules this plan adds:
   - Its end links only if it lies in the same tile or one of the **8 neighbouring tiles** (`connectExtOffMeshLinks`).
     It must also be within the connection radius horizontally and 18 (climb) vertically of a polygon. Otherwise Detour
     drops it silently.
-  - The tile width is 64 cells × 4 = 256 units. A jump end more than one tile away is impossible without a bigger
-    `tileSize`, so such candidates are dropped and counted.
+  - Detour joins an off-mesh end only in the start's tile or its 8 neighbours. Ruling: raise `cfg->tileSize` from 64
+    to 176 cells (704 units), so every jump end (gap ≤ 650) lands in a neighbour tile. Check that Detour's tile and
+    polygon bits still fit the largest campaign map. Candidates whose end still falls outside are dropped and counted.
   - Per tile, `vertCount + 2 × connections` must stay < 0xffff.
 - **Cache key.** It includes `COOPNAV_VERSION` 4, `COOPJUMP_SIM_VERSION` (bumped by every simulator fix) and the
   proposer's hash (`COOPJUMP_MODEL_HASH`, or the search tag).
