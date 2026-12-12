@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jump Lab - game level</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --dim:#8b949e; --ok:#3fb950; --bad:#f85149; --teach:#58a6ff; --acc:#d29922; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 -apple-system, system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #view { flex:1; position:relative; }
+  #view canvas { display:block; }
+  #hud { position:absolute; left:12px; top:10px; color:var(--dim); font-size:12px; pointer-events:none; }
+  #side { width:340px; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; padding:12px 14px; }
+  h1 { font-size:16px; margin:0 0 2px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:16px 0 6px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:4px; }
+  input[type=range] { flex:1; }
+  .status { color:var(--dim); font-size:12px; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; margin-right:12px; font-size:12px; color:var(--dim); }
+  .sw { width:14px; height:10px; display:inline-block; border-radius:2px; }
+  .card { background:#0d1117; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .card table { width:100%; border-collapse:collapse; }
+  .card td { padding:2px 0; }
+  .card td:first-child { color:var(--dim); width:45%; }
+  .num { font-variant-numeric:tabular-nums; }
+  label { color:var(--dim); font-size:12px; display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<div id="view"><div id="hud">drag: orbit / right-drag: pan / wheel: zoom</div></div>
+<div id="side">
+  <h1 id="mapname">Game level</h1>
+  <div class="status" id="status">loading...</div>
+
+  <h2>Stats</h2>
+  <div class="card"><table>
+    <tr><td>brushes</td><td class="num" id="sBrushes">-</td></tr>
+    <tr><td>plain boxes</td><td class="num" id="sAxial">-</td></tr>
+    <tr><td>walkable surfaces</td><td class="num" id="sWalk">-</td></tr>
+    <tr><td>partly blocked</td><td class="num" id="sPartly">-</td></tr>
+  </table></div>
+
+  <h2>Legend</h2>
+  <div class="legend">
+    <span><i class="sw" style="background:#7d8da1"></i>solid</span>
+    <span><i class="sw" style="background:#a08a78"></i>slanted solid</span>
+    <span><i class="sw" style="background:#3fb950"></i>walkable</span>
+    <span><i class="sw" style="background:#e3b341"></i>walkable, partly blocked</span>
+  </div>
+
+  <h2>Show</h2>
+  <div class="row">
+    <label><input type="checkbox" id="showSolid" checked> solids</label>
+    <label><input type="checkbox" id="showWalk" checked> walkable</label>
+    <label><input type="checkbox" id="tint" checked> tint slanted</label>
+    <label><input type="checkbox" id="wire"> wireframe</label>
+  </div>
+
+  <h2>Height cut</h2>
+  <div class="row">
+    <label><input type="checkbox" id="cutOn" checked> cut level</label>
+    <input type="range" id="cut" min="0" max="1" step="1" value="0">
+  </div>
+  <div class="status num" id="cutVal"></div>
+
+  <h2>Walkable surface</h2>
+  <div class="card"><table id="info"><tr><td colspan="2" class="status">hover a green surface (click to pin)</td></tr></table></div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const Q = (x, y, z) => new THREE.Vector3(x, z, -y);          // Quake (z up) -> three (y up)
+const map = new URLSearchParams(location.search).get('map') || 'kejim_post';
+$('mapname').textContent = map;
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.localClippingEnabled = true;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+const camera = new THREE.PerspectiveCamera(55, 1, 5, 60000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(0.5, 1, 0.3);
+scene.add(sun);
+const sun2 = new THREE.DirectionalLight(0xaaccff, 0.6);
+sun2.position.set(-0.6, 0.3, -0.8);
+scene.add(sun2);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);   // keeps y <= constant
+let solidMesh, walkMesh, triToSurf, data, sel;
+let cMain, cTint, aColor;
+
+function build(d) {
+  data = d;
+  // ---- solids: one merged geometry
+  let nTri = 0;
+  for (const s of d.solids) for (const f of s.faces) if (f.length >= 3) nTri += f.length - 2;
+  const pos = new Float32Array(nTri * 9), nor = new Float32Array(nTri * 9);
+  cMain = new Float32Array(nTri * 9); cTint = new Float32Array(nTri * 9);
+  const base = new THREE.Color(0x7d8da1), slant = new THREE.Color(0xa08a78);
+  let o = 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (const s of d.solids) {
+    for (const f of s.faces) {
+      for (let i = 1; i + 1 < f.length; i++) {
+        a.copy(Q(...f[0])); b.copy(Q(...f[i])); c.copy(Q(...f[i + 1]));
+        n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
+        if (!isFinite(n.x)) n.set(0, 1, 0);
+        for (const v of [a, b, c]) {
+          pos[o] = v.x; pos[o + 1] = v.y; pos[o + 2] = v.z;
+          nor[o] = n.x; nor[o + 1] = n.y; nor[o + 2] = n.z;
+          const t = s.axial ? base : slant;
+          cMain[o] = base.r; cMain[o + 1] = base.g; cMain[o + 2] = base.b;
+          cTint[o] = t.r; cTint[o + 1] = t.g; cTint[o + 2] = t.b;
+          o += 3;
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  aColor = new THREE.BufferAttribute(new Float32Array(cTint), 3);
+  g.setAttribute('color', aColor);
+  solidMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({
+    vertexColors: true, side: THREE.DoubleSide, clippingPlanes: [clip],
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  scene.add(solidMesh);
+
+  // ---- walkable: one merged geometry, triangle -> surface map
+  let wt = 0;
+  for (const w of d.walk) wt += Math.max(0, w.poly.length - 2);
+  const wp = new Float32Array(wt * 9), wc = new Float32Array(wt * 9);
+  triToSurf = new Uint32Array(wt);
+  const green = new THREE.Color(0x3fb950), yellow = new THREE.Color(0xe3b341);
+  let t = 0; o = 0;
+  d.walk.forEach((w, si) => {
+    const col = w.partly ? yellow : green;
+    for (let i = 1; i + 1 < w.poly.length; i++) {
+      for (const p of [w.poly[0], w.poly[i], w.poly[i + 1]]) {
+        const v = Q(p[0], p[1], p[2] + 0.5);
+        wp[o] = v.x; wp[o + 1] = v.y; wp[o + 2] = v.z;
+        wc[o] = col.r; wc[o + 1] = col.g; wc[o + 2] = col.b; o += 3;
+      }
+      triToSurf[t++] = si;
+    }
+  });
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute('position', new THREE.BufferAttribute(wp, 3));
+  wg.setAttribute('color', new THREE.BufferAttribute(wc, 3));
+  walkMesh = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+    depthWrite: false, clippingPlanes: [clip] }));
+  walkMesh.renderOrder = 2;
+  scene.add(walkMesh);
+
+  // ---- stats
+  const st = d.stats || {};
+  const nb = st.brushes ?? d.solids.length, na = st.axial ?? d.solids.filter(s => s.axial).length;
+  $('sBrushes').textContent = nb;
+  $('sAxial').textContent = `${na} (${(100 * na / nb).toFixed(0)}%)`;
+  $('sWalk').textContent = st.walkable ?? d.walk.length;
+  $('sPartly').textContent = d.walk.filter(w => w.partly).length;
+  $('status').textContent = `${nTri} solid triangles, ${wt} walkable triangles`;
+
+  // ---- camera on bounds
+  const [lo, hi] = d.bounds;
+  const bmin = Q(lo[0], lo[1], lo[2]), bmax = Q(hi[0], hi[1], hi[2]);
+  const box = new THREE.Box3(bmin.clone().min(bmax), bmin.clone().max(bmax));
+  const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const r = size.length() / 2;
+  controls.target.copy(ctr);
+  camera.position.copy(ctr).add(new THREE.Vector3(0.6, 0.7, 0.9).normalize().multiplyScalar(r * 1.6));
+  camera.far = r * 8; camera.updateProjectionMatrix();
+
+  // ---- cut slider: default median walkable z + 200
+  const zs = d.walk.map(w => w.z).sort((x, y) => x - y);
+  const med = zs.length ? zs[zs.length >> 1] : (lo[2] + hi[2]) / 2;
+  const sl = $('cut');
+  sl.min = Math.floor(lo[2]); sl.max = Math.ceil(hi[2]);
+  sl.value = Math.min(hi[2], med + 200);
+  updateCut(); updateColors();
+}
+
+function updateCut() {
+  const on = $('cutOn').checked, z = +$('cut').value;
+  clip.constant = on ? z : 1e9;
+  $('cutVal').textContent = on ? `showing everything below z = ${z}` : 'cut off';
+}
+function updateColors() {
+  aColor.array.set($('tint').checked ? cTint : cMain); aColor.needsUpdate = true;
+}
+$('cutOn').oninput = $('cut').oninput = updateCut;
+$('tint').oninput = () => updateColors();
+$('showSolid').oninput = e => solidMesh.visible = e.target.checked;
+$('showWalk').oninput = e => walkMesh.visible = e.target.checked;
+$('wire').oninput = e => solidMesh.material.wireframe = e.target.checked;
+
+// ---- hover / click on walkable surfaces
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let pinned = -1, pendingMove = null;
+const hl = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }));
+hl.renderOrder = 5; hl.visible = false; hl.frustumCulled = false; scene.add(hl);
+
+function showSurface(i) {
+  const w = data.walk[i];
+  const pts = w.poly.map(p => Q(p[0], p[1], p[2] + 0.8));
+  hl.geometry.setFromPoints(pts); hl.visible = true;
+  const f = v => (+v).toFixed(2);
+  $('info').innerHTML =
+    `<tr><td>surface</td><td class="num">#${i}${pinned === i ? ' (pinned)' : ''}</td></tr>` +
+    `<tr><td>z</td><td class="num">${f(w.z)}</td></tr>` +
+    `<tr><td>area</td><td class="num">${f(w.area)}</td></tr>` +
+    `<tr><td>normal</td><td class="num">${w.n.map(f).join(', ')}</td></tr>` +
+    `<tr><td>vertices</td><td class="num">${w.poly.length}</td></tr>` +
+    `<tr><td>blocked samples</td><td>${w.partly ? 'some (yellow)' : 'none'}</td></tr>`;
+}
+function pick(ev) {
+  if (!walkMesh || !walkMesh.visible) return -1;
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObject(walkMesh);
+  for (const h of hits) {
+    if ($('cutOn').checked && h.point.y > clip.constant) continue;
+    return triToSurf[h.faceIndex];
+  }
+  return -1;
+}
+renderer.domElement.addEventListener('pointermove', ev => {
+  if (ev.buttons) return;
+  if (pendingMove) { pendingMove = ev; return; }
+  pendingMove = ev;
+  requestAnimationFrame(() => {
+    const e = pendingMove; pendingMove = null;
+    if (pinned >= 0) return;
+    const i = pick(e);
+    if (i >= 0) showSurface(i);
+  });
+});
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', ev => downAt = [ev.clientX, ev.clientY]);
+renderer.domElement.addEventListener('pointerup', ev => {
+  if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 4) return;
+  const i = pick(ev);
+  if (i < 0 || i === pinned) { pinned = -1; hl.visible = false; $('info').innerHTML = '<tr><td colspan="2" class="status">hover a green surface (click to pin)</td></tr>'; }
+  else { pinned = i; showSurface(i); }
+});
+
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+fetch(`/data/gamelevel-${map}.json`).then(r => {
+  if (!r.ok) throw new Error(`HTTP ${r.status} for gamelevel-${map}.json`);
+  return r.json();
+}).then(build).catch(e => { $('status').textContent = 'error: ' + e.message; $('status').style.color = 'var(--bad)'; console.error(e); });
+window.__gl = { get data() { return data; }, get solidMesh() { return solidMesh; }, get walkMesh() { return walkMesh; } };
+</script>
+</body>
+</html>
