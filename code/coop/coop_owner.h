@@ -3,6 +3,7 @@
 // the JK2 game DLL. Players: 0 host, 1 guest (the host's numbering); owners: COOP_OWNER_* values.
 
 #define COOP_OWNER_HYSTERESIS_MS	2000
+#define COOP_OWNER_DRIVE_HOLD_MS	500		// a driven NPC goes to its driver this long after its last hand-over
 
 typedef struct {
 	int		enemyPlayer;		// -1: no player as enemy, 0: the host's player, 1: the guest's player

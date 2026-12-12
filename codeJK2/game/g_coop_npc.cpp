@@ -27,6 +27,7 @@ extern void		Q3_RemoveEnt( gentity_t *victim );
 #define COOP_NPC_DECIDE_MS		200
 #define COOP_MIG_NONE			0
 #define COOP_MIG_GIVING			1
+#define COOP_NPC_STATE_VERSION	2			// npcgive: bump with any change to coopNpcState_t (2: ent.flags)
 
 typedef struct {
 	int		thinkFunc, painFunc, dieFunc, touchFunc, useFunc;
@@ -56,6 +57,13 @@ typedef struct {
 } coopNpcState_t;
 
 static_assert( std::is_trivially_copyable<gNPC_t>::value, "gNPC_t is migrated raw" );
+// the state is sent raw: no padding the two builds could fill differently (COOP_NPC_STATE_VERSION tells builds apart)
+// (version 1 had 13 ints here and 4 bytes of padding before npc, where flags went: same size, so only the version tells)
+static_assert( sizeof( coopNpcEnt_t ) == 14 * sizeof( int ), "coopNpcEnt_t: ints only, bump COOP_NPC_STATE_VERSION" );
+static_assert( sizeof( coopNpcClient_t ) == 22 * sizeof( int ), "coopNpcClient_t: 4-byte fields only, bump COOP_NPC_STATE_VERSION" );
+static_assert( offsetof( coopNpcState_t, cl ) == sizeof( coopNpcEnt_t ), "no padding before cl" );
+static_assert( offsetof( coopNpcState_t, npc ) == sizeof( coopNpcEnt_t ) + sizeof( coopNpcClient_t ), "no padding before npc" );
+static_assert( sizeof( coopNpcState_t ) == offsetof( coopNpcState_t, npc ) + sizeof( gNPC_t ), "no padding at the end" );
 
 static byte		g_coopMig[MAX_GENTITIES];
 static int		g_coopMigTime[MAX_GENTITIES];
@@ -113,8 +121,11 @@ void G_CoopNpcSlotInit( int n ) {
 // Q3_Set (host): a script set the team, enemy team or notarget of an NPC the guest runs (or is on its way to it)
 void G_CoopNpcScriptSet( const gentity_t *ent, int what ) {
 	const int n = (int)( ent - g_entities );
-	if ( g_coopMode != COOP_MODE_HOST || n < MAX_CLIENTS || !ent->NPC || !ent->client
-		|| ( G_CoopOwnsEnt( ent ) && g_coopMig[n] == COOP_MIG_NONE ) ) {
+	if ( g_coopMode != COOP_MODE_HOST || n < MAX_CLIENTS || !ent->NPC || !ent->client ) {
+		return;
+	}
+	if ( G_CoopOwnsEnt( ent ) && g_coopMig[n] == COOP_MIG_NONE ) {
+		g_coopScriptSets[n] = 0;	// it runs here: the set is in its own state, an older record is stale
 		return;
 	}
 	if ( what == COOP_SET_TEAM ) {
@@ -560,7 +571,8 @@ static void G_CoopGiveNpcAs( gentity_t *ent, qboolean dying ) {
 	G_CoopSendHex( num, (const byte *)&st, sizeof( st ) );
 	char timers[900];
 	TIMER_Export( num, timers, sizeof( timers ) );
-	G_CoopSend( "npcgive %d %d \"%s\" %d", G_CoopWireNum( num ), (int)sizeof( st ), timers, dying ? 1 : 0 );
+	G_CoopSend( "npcgive %d %d \"%s\" %d %d", G_CoopWireNum( num ), (int)sizeof( st ), timers, dying ? 1 : 0,
+		COOP_NPC_STATE_VERSION );
 	g_coopMig[num] = COOP_MIG_GIVING;
 	g_coopMigTime[num] = level.time;
 }
@@ -593,6 +605,14 @@ static void G_CoopCmd_NpcGive( void ) {
 	const int num = atoi( gi.argv( 2 ) );
 	const int len = atoi( gi.argv( 3 ) );
 	gentity_t *ent = G_CoopEntFromNum( num );
+	const int version = gi.argc() > 6 ? atoi( gi.argv( 6 ) ) : 0;	// none: a build before COOP_NPC_STATE_VERSION
+	if ( version != COOP_NPC_STATE_VERSION ) {
+		gi.Printf( "COOP: npc %d not taken: the partner's NPC state is version %d, ours %d (update both games)\n", num, version,
+			COOP_NPC_STATE_VERSION );
+		g_coopRxNum = -1;
+		G_CoopSend( "npctaken %d 0", G_CoopWireNum( num ) );
+		return;
+	}
 	if ( num != g_coopRxNum || len != (int)sizeof( coopNpcState_t ) || g_coopRxLen != len
 		|| !ent || !ent->client || !ent->NPC || num < MAX_CLIENTS ) {
 		gi.Printf( "COOP: npc %d transfer failed (%d of %d bytes)\n", num, g_coopRxLen, len );
@@ -642,6 +662,7 @@ static void G_CoopCmd_NpcTaken( void ) {
 			G_CoopSend( "npcreq %d", G_CoopWireNum( num ) );	// killed here while it was on its way
 		}
 	} else {
+		g_coopScriptSets[num] = 0;		// it stays ours: the sets made while giving are in its own state
 		g_coopRefusedTime[num] = level.time;	// G_CoopNpcRepair waits before it gives it again
 		G_CoopNpcPendingDeath( ent );	// it stays ours
 	}
@@ -691,6 +712,7 @@ static void G_CoopReclaimAll( void ) {
 			continue;
 		}
 		g_coopMig[i] = COOP_MIG_NONE;
+		g_coopScriptSets[i] = 0;		// no guest state comes back: the replica keeps what our scripts set
 		if ( G_CoopOwner( ent ) == COOP_MODE_GUEST && ent->NPC ) {
 			G_CoopSetOwner( ent, COOP_MODE_HOST );
 			G_CoopNpcEnsureGoal( ent );		// none and no free entity: held, G_CoopNpcRepair (G_CoopNpcNewGoal)
