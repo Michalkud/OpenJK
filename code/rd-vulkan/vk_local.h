@@ -200,6 +200,7 @@ typedef enum {
 	TYPE_DOT,
 	TYPE_REFRACTION,
 	TYPE_SSR,						// screen-space reflection overlay: shaders/glsl/ssr.vert, ssr.frag
+	TYPE_NORMAL_MAP,				// normal maps on static lighting (r_normalMaps): shaders/glsl/normalmap.vert, normalmap.frag
 
 	TYPE_SINGLE_TEXTURE_LIGHTING,
 	TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR,
@@ -953,6 +954,9 @@ typedef struct {
 
 		VkShaderModule ssr_vs;
 		VkShaderModule ssr_fs;
+
+		VkShaderModule normalmap_vs;
+		VkShaderModule normalmap_fs;
 	} shaders;
 
 	uint32_t frame_count;

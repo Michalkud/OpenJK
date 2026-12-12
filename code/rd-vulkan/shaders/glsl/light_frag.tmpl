@@ -5,7 +5,7 @@
 
 layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UBO {
 	// light/env parameters:
-	vec4 eyePos;				// vertex
+	vec4 eyePos;				// vertex; w, fragment: the normal map's strength (r_normalMaps)
 	vec4 lightPos;				// vertex: light origin
 	vec4 lightColor;			// fragment: rgb + 1/(r*r)
 	vec4 lightVector;			// fragment: linear dynamic light
@@ -19,6 +19,8 @@ layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UB
 };
 
 layout(set = VK_DESC_TEXTURE0, binding = 0) uniform sampler2D texture0;
+// the shader's normal map, or a flat one (vk_lighting_pass)
+layout(set = VK_DESC_TEXTURE2, binding = 0) uniform sampler2D normalMap;
 #ifdef USE_FOG
 layout(set = VK_DESC_FOG_ONLY, binding = 0) uniform sampler2D fogtexture;
 #endif
@@ -43,6 +45,7 @@ layout (constant_id = 6) const int abs_light = 0;
 
 #define USE_ATEST
 #include "common/utils.glsl"
+#include "common/normalmap.glsl"
 
 void main() {
 #ifdef USE_FOG
@@ -69,6 +72,15 @@ void main() {
 	}
 
 	vec4 lightColorRadius = lightColor;
+
+	// the normal with the normal map (object space, as L and V; V's derivatives are the position's, negated).
+	// The frame needs the normal facing the eye; the result goes back to N's side for abs_light below
+	vec3 Nm = N;
+	if ( eyePos.w > 0.0 ) {
+		vec3 n = normalize( N );
+		float side = dot( n, V.xyz ) < 0.0 ? -1.0 : 1.0;
+		Nm = normal_mapped( normalMap, -V.xyz, n * side, frag_tex_coord, eyePos.w ) * side;
+	}
 
 #ifdef USE_LINE
 	// project fragment on light vector
@@ -98,15 +110,15 @@ void main() {
 #endif
 
 	// Lambertian diffuse reflection term (N.L)
-	float diffuse = dot(N, nL);
+	float diffuse = dot(Nm, nL);
 
 	// specular reflection term (N.H)
-	float specFactor = dot(N, normalize(nL + nV));
+	float specFactor = dot(Nm, normalize(nL + nV));
 
 	if ( abs_light != 0 )
 	{
 		// make sure that light and eye vectors are on the same plane side
-		if ( diffuse * dot(N, nV) <= 0 )
+		if ( dot(N, nL) * dot(N, nV) <= 0 )	// the sides by the geometric normal
 			discard;
 
 		diffuse = abs( diffuse );

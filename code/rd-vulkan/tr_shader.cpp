@@ -3546,6 +3546,56 @@ static void FindLightingStage( const int stage ) {
 
 /*
 ====================
+FindNormalMap
+
+r_normalMaps: the normal map of an opaque shader is <image of its lighting stage>_n (any image format),
+a loose file or packed, made for textures/ (tools/normalmaps). It is drawn after the later of the
+lighting and lightmap stages, before glow and other additive stages (vk_draw_normal_map)
+====================
+*/
+static void FindNormalMap( void )
+{
+	const textureBundle_t *bundle;
+	char name[MAX_QPATH];
+	int i, n;
+
+	shader.normalMap = NULL;
+	shader.normalMapStage = -1;
+
+	if ( r_normalMaps->value <= 0.0f || shader.lightingStage < 0 || shader.isSky || shader.sort > SS_OPAQUE ) {
+		return;
+	}
+
+	bundle = &stages[shader.lightingStage].bundle[shader.lightingBundle];
+	if ( stages[shader.lightingStage].glow || bundle->isLightmap || bundle->numImageAnimations > 1 || !bundle->image[0] ) {
+		return;
+	}
+	if ( Q_stricmpn( bundle->image[0]->imgName, "textures/", 9 ) ) {
+		return;
+	}
+
+	COM_StripExtension( bundle->image[0]->imgName, name, sizeof( name ) );
+	Q_strcat( name, sizeof( name ), "_n" );
+	shader.normalMap = R_FindImageFile( name, IMGFLAG_MIPMAP | IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION );
+	if ( !shader.normalMap ) {
+		return;
+	}
+
+	shader.normalMapStage = shader.lightingStage;
+	for ( i = 0; i < shader.numUnfoggedPasses; i++ ) {
+		if ( !stages[i].active ) {
+			break;
+		}
+		for ( n = 0; n < NUM_TEXTURE_BUNDLES; n++ ) {
+			if ( stages[i].bundle[n].isLightmap && i > shader.normalMapStage ) {
+				shader.normalMapStage = i;
+			}
+		}
+	}
+}
+
+/*
+====================
 FindLightingStage
 
 Set shader.lightingStage and shader.lightingBundle depending from marked .dlight field
@@ -4624,6 +4674,7 @@ shader_t *FinishShader( void )
 
 #ifdef USE_PMLIGHT
 	FindLightingBundle();
+	FindNormalMap();
 #endif
 
 	// try to avoid redundant per-stage computations

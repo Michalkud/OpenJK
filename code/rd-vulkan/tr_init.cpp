@@ -107,6 +107,9 @@ cvar_t	*r_envStrength;
 cvar_t	*r_ssr;
 cvar_t	*r_ssrStrength;
 cvar_t	*r_ssrModels;
+cvar_t	*r_normalMaps;
+cvar_t	*r_normalMapsDirect;
+cvar_t	*r_normalMapsDebug;
 cvar_t	*r_ssrCube;
 cvar_t	*r_ssrCubeSize;
 cvar_t	*r_emissive;
@@ -796,6 +799,13 @@ void R_Register( void )
 	// need r_fbo 1 and no r_ext_multisample, take effect at once
 	r_ssr = ri.Cvar_Get( "r_ssr", "0", CVAR_ARCHIVE_ND );
 	r_ssrStrength = ri.Cvar_Get( "r_ssrStrength", "1", CVAR_ARCHIVE_ND );	// multiplies the reflection
+	// normal maps (<texture>_n.png beside the texture): their strength, 0 = off. Loaded with the shaders,
+	// so turning them on from 0 takes a map load (or vid_restart)
+	r_normalMaps = ri.Cvar_Get( "r_normalMaps", "1.5", CVAR_ARCHIVE_ND );
+	// how much of the static light turns with the normal map: the light grid's directed share times this (1 = as the grid says)
+	r_normalMapsDirect = ri.Cvar_Get( "r_normalMapsDirect", "2", CVAR_ARCHIVE_ND );
+	// 1: the static light from straight above, all of it directed (the relief alone); 2: the factor the pass multiplies by, grey
+	r_normalMapsDebug = ri.Cvar_Get( "r_normalMapsDebug", "0", 0 );
 	r_ssrModels = ri.Cvar_Get( "r_ssrModels", "1.5", CVAR_ARCHIVE_ND );		// reflections on glossy models (stormtrooper armour), its strength; 0 = none
 	// where the screen has nothing to reflect, a cube map drawn around the camera: faces drawn each frame (0 = off, 1..6),
 	// and their size in pixels (vid_restart)

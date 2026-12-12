@@ -103,6 +103,7 @@ const char *vk_shadertype_string( Vk_Shader_Type code ) {
         CASE_STR(TYPE_FOG_ONLY);
         CASE_STR(TYPE_DOT);
         CASE_STR(TYPE_SSR);
+        CASE_STR(TYPE_NORMAL_MAP);
 
         CASE_STR(TYPE_SINGLE_TEXTURE_LIGHTING);
         CASE_STR(TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR);

@@ -1351,6 +1351,103 @@ static void R_LoadLightGrid( const lump_t *l, world_t &worldData ) {
 
 /*
 ================
+R_CreateLightGridImage
+
+r_normalMaps: the light grid as the normal map pass reads it (vk_draw_normal_map, normalmap.frag).
+A texel per grid point: rgb = the direction to the light * its directed share, a = that share,
+directed / (ambient + directed), all styles of the point summed; points in walls are 0 (no direction).
+The grid's z slices are tiles, lightGridCols across
+================
+*/
+static void R_CreateLightGridImage( const world_t &w )
+{
+	const int bx = w.lightGridBounds[0], by = w.lightGridBounds[1], bz = w.lightGridBounds[2];
+	int cols, rows, width, height, x, y, z, i, j, count;
+	byte *pic;
+
+	tr.lightGridImage = NULL;
+	tr.lightGridCols = 0;
+
+	count = 0;
+	for ( i = 0; i < tr.numShaders; i++ ) {
+		if ( tr.shaders[i]->normalMap ) {
+			count++;
+		}
+	}
+	if ( r_normalMaps->value > 0.0f ) {
+		ri.Printf( PRINT_ALL, "r_normalMaps: %d shaders have a normal map\n", count );
+	}
+
+	if ( r_normalMaps->value <= 0.0f || !w.lightGridData || !w.lightGridArray || bx <= 0 || by <= 0 || bz <= 0 ) {
+		return;
+	}
+
+	cols = (int)ceil( sqrt( (double)bz ) );
+	rows = ( bz + cols - 1 ) / cols;
+	width = bx * cols;
+	height = by * rows;
+	if ( width > (int)glConfig.maxTextureSize || height > (int)glConfig.maxTextureSize ) {
+		ri.Printf( PRINT_WARNING, "r_normalMaps: the light grid (%i x %i x %i) does not fit a texture\n", bx, by, bz );
+		return;
+	}
+
+	pic = (byte *)Hunk_AllocateTempMemory( width * height * 4 );
+	for ( i = 0; i < width * height; i++ ) {
+		pic[i * 4 + 0] = pic[i * 4 + 1] = pic[i * 4 + 2] = 128;
+		pic[i * 4 + 3] = 0;
+	}
+
+	for ( z = 0; z < bz; z++ ) {
+		const int tx = ( z % cols ) * bx, ty = ( z / cols ) * by;
+		for ( y = 0; y < by; y++ ) {
+			for ( x = 0; x < bx; x++ ) {
+				const int cell = x + y * bx + z * bx * by;
+				const mgrid_t *data;
+				float ambient = 0.0f, directed = 0.0f, share;
+				int lat, lng;
+				vec3_t dir;
+				byte *out;
+
+				if ( cell >= w.numGridArrayElements ) {
+					continue;
+				}
+				data = w.lightGridData + w.lightGridArray[cell];
+				if ( data->styles[0] == LS_NONE ) {
+					continue;	// in a wall
+				}
+				for ( j = 0; j < MAXLIGHTMAPS && data->styles[j] != LS_NONE; j++ ) {
+					ambient += 0.299f * data->ambientLight[j][0] + 0.587f * data->ambientLight[j][1] + 0.114f * data->ambientLight[j][2];
+					directed += 0.299f * data->directLight[j][0] + 0.587f * data->directLight[j][1] + 0.114f * data->directLight[j][2];
+				}
+				if ( ambient + directed < 1.0f ) {
+					continue;
+				}
+				share = directed / ( ambient + directed );
+
+				// as R_SetupEntityLightingGrid decodes it
+				lat = data->latLong[1] * ( FUNCTABLE_SIZE / 256 );
+				lng = data->latLong[0] * ( FUNCTABLE_SIZE / 256 );
+				dir[0] = tr.sinTable[( lat + ( FUNCTABLE_SIZE / 4 ) ) & FUNCTABLE_MASK] * tr.sinTable[lng];
+				dir[1] = tr.sinTable[lat] * tr.sinTable[lng];
+				dir[2] = tr.sinTable[( lng + ( FUNCTABLE_SIZE / 4 ) ) & FUNCTABLE_MASK];
+
+				out = pic + ( ( ty + y ) * width + tx + x ) * 4;
+				out[0] = (byte)Com_Clamp( 0.0f, 255.0f, dir[0] * share * 127.5f + 128.0f );
+				out[1] = (byte)Com_Clamp( 0.0f, 255.0f, dir[1] * share * 127.5f + 128.0f );
+				out[2] = (byte)Com_Clamp( 0.0f, 255.0f, dir[2] * share * 127.5f + 128.0f );
+				out[3] = (byte)Com_Clamp( 0.0f, 255.0f, share * 255.0f + 0.5f );
+			}
+		}
+	}
+
+	tr.lightGridImage = R_CreateImage( "*lightgrid", pic, width, height,
+		IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION | IMGFLAG_NOSCALE | IMGFLAG_CLAMPTOEDGE );
+	tr.lightGridCols = cols;
+	Hunk_FreeTempMemory( pic );
+}
+
+/*
+================
 R_LoadLightGridArray
 
 ================
@@ -1611,6 +1708,7 @@ void RE_LoadWorldMap_Actual( const char *name, world_t &worldData, int index ) {
 		R_LoadEntities( &header->lumps[LUMP_ENTITIES], worldData );
 		R_LoadLightGrid( &header->lumps[LUMP_LIGHTGRID], worldData );
 		R_LoadLightGridArray( &header->lumps[LUMP_LIGHTARRAY], worldData );
+		R_CreateLightGridImage( worldData );
 
 		// only set tr.world now that we know the entire level has loaded properly
 		tr.world = &worldData;

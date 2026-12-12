@@ -355,6 +355,7 @@ static void vk_push_vertex_input_binding_attribute( const Vk_Pipeline_Def *def )
 
         case TYPE_SINGLE_TEXTURE_LIGHTING:
         case TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR:
+        case TYPE_NORMAL_MAP:	// bound as the lighting pass binds (vk_bind_lighting)
             vk_push_bind( 0, sizeof( vec4_t ) );					// xyz array
             vk_push_bind( 1, sizeof( vec2_t ) );					// st0 array
             vk_push_bind( 2, sizeof( vec4_t ) );					// normals array
@@ -754,6 +755,10 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
             vs_module = &vk.shaders.ssr_vs;
             fs_module = &vk.shaders.ssr_fs;
             break;
+        case TYPE_NORMAL_MAP:
+            vs_module = &vk.shaders.normalmap_vs;
+            fs_module = &vk.shaders.normalmap_fs;
+            break;
         case TYPE_SINGLE_TEXTURE_LIGHTING:
             vs_module = &vk.shaders.vert.light[0];
             fs_module = &vk.shaders.frag.light[0][0];
@@ -939,6 +944,7 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
             case TYPE_COLOR_RED:
             case TYPE_REFRACTION:
             case TYPE_SSR:
+            case TYPE_NORMAL_MAP:
                 break;
             default:
                 // switch to fogged modules

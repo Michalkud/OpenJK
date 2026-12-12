@@ -1433,7 +1433,8 @@ static void vk_set_light_params( vkUniform_t *uniform, const dlight_t *dl ) {
 	radius = dl->radius;
 
 	// vertex data
-	VectorCopy(backEnd.ori.viewOrigin, uniform->eyePos); uniform->eyePos[3] = 0.0f;
+	VectorCopy(backEnd.ori.viewOrigin, uniform->eyePos);
+	uniform->eyePos[3] = MAX( r_normalMaps->value, 0.0f );	// light_frag: the normal map's strength
 	VectorCopy(dl->transformed, uniform->lightPos); uniform->lightPos[3] = 0.0f;
 
 	// fragment data
@@ -2196,6 +2197,9 @@ void vk_lighting_pass( void )
 	vk_select_texture(0);
 	R_BindAnimatedImage(&pStage->bundle[tess.shader->lightingBundle]);
 
+	// light_frag reads a normal map (r_normalMaps): the shader's, or a flat one
+	vk_update_descriptor( VK_DESC_TEXTURE2, ( tess.shader->normalMap && !tess.vbo_model ? tess.shader->normalMap : tr.flatNormalImage )->descriptor_set );
+
 #ifdef USE_VBO
 	if (tess.vbo_world_index == 0)
 #endif
@@ -2475,6 +2479,106 @@ static void vk_draw_ssr( void )
 	vk_draw_geometry( tess.depthRange, qtrue );
 }
 
+/*
+==================
+vk_normal_map_pass
+
+whether this surface gets the normal map pass (vk_draw_normal_map): a shader with a normal map, the world
+or a brush model, in a view of the world (not the glow pass, the lightmap views or the reflection cube)
+==================
+*/
+static qboolean vk_normal_map_pass( qboolean lightmapView )
+{
+	const trRefEntity_t *ent = backEnd.currentEntity;
+
+	if ( !tess.shader->normalMap || tess.shader->normalMapStage < 0 || r_normalMaps->value <= 0.0f || !tr.lightGridImage || !tr.world )
+		return qfalse;
+	if ( backEnd.isGlowPass || backEnd.projection2D || lightmapView || r_lightmap->integer || backEnd.viewParms.ssrCubeFace )
+		return qfalse;
+	if ( tess.vbo_model || ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) )
+		return qfalse;
+	if ( ent && ent != &tr.worldEntity ) {
+		const model_t *model;
+		if ( ent == &backEnd.entity2D || ent->e.reType != RT_MODEL )
+			return qfalse;
+		if ( ent->e.renderfx & ( RF_FORCE_ENT_ALPHA | RF_DISINTEGRATE1 | RF_DISINTEGRATE2 ) )
+			return qfalse;
+		model = R_GetModelByHandle( ent->e.hModel );
+		if ( !model || model->type != MOD_BRUSH )
+			return qfalse;
+	}
+	return qtrue;
+}
+
+/*
+==================
+vk_draw_normal_map
+
+normal maps on static lighting (r_normalMaps): the surface again, after its lighting stage, with
+normalmap.vert/normalmap.frag, which multiply what is drawn by how much more or less light the normal
+map's normal gets from the light grid than the flat surface. Bound as the dynamic light pass binds
+(vk_bind_lighting); the caller binds its own stages' geometry and uniform again after this
+==================
+*/
+static void vk_draw_normal_map( void )
+{
+	const int stage = tess.shader->lightingStage;
+	const int bundle = tess.shader->lightingBundle;
+	const shaderStage_t *pStage = tess.xstages[stage];
+	Vk_Pipeline_Def def;
+	vkUniform_t u;
+	uint32_t pipeline;
+
+	Com_Memset( &def, 0, sizeof( def ) );
+	def.shader_type = TYPE_NORMAL_MAP;
+	def.state_bits = GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_SRC_COLOR | GLS_DEPTHFUNC_EQUAL;	// dst * src * 2
+	if ( r_normalMapsDebug->integer ) {
+		def.state_bits = GLS_DEPTHFUNC_EQUAL;	// the debug views replace the surface
+	}
+	def.face_culling = tess.shader->cullType;
+	def.polygon_offset = (qboolean)tess.shader->polygonOffset;
+	def.mirror = (qboolean)( backEnd.viewParms.portalView == PV_MIRROR );
+	pipeline = vk_find_pipeline_ext( 0, &def, qfalse );
+
+	Com_Memset( &u, 0, sizeof( u ) );
+	VectorCopy( tr.world->lightGridOrigin, u.eyePos );
+	u.eyePos[3] = r_normalMaps->value;
+	VectorCopy( tr.world->lightGridInverseSize, u.lightPos );
+	u.lightPos[3] = (float)tr.lightGridCols;
+	u.lightColor[0] = (float)tr.world->lightGridBounds[0];
+	u.lightColor[1] = (float)tr.world->lightGridBounds[1];
+	u.lightColor[2] = (float)tr.world->lightGridBounds[2];
+	u.lightColor[3] = 0.25f;	// wrap: a surface turned a little from the grid's direction keeps its relief
+	u.lightVector[0] = (float)tr.lightGridImage->width;
+	u.lightVector[1] = (float)tr.lightGridImage->height;
+	u.lightVector[2] = MAX( r_normalMapsDirect->value, 0.0f );
+	u.lightVector[3] = (float)r_normalMapsDebug->integer;
+	VectorCopy( backEnd.viewParms.ori.origin, u.fog.fogDistanceVector );	// the eye, world space
+	if ( backEnd.currentEntity && backEnd.currentEntity != &tr.worldEntity ) {
+		orientationr_t ori;
+		R_RotateForEntity( backEnd.currentEntity, &backEnd.viewParms, &ori );
+		Matrix16Copy( ori.modelMatrix, u.modelMatrix );
+	} else {
+		Matrix16Identity( u.modelMatrix );
+	}
+	vk_push_uniform( &u );
+
+#ifdef USE_VBO
+	if ( tess.vbo_world_index == 0 )
+#endif
+	{
+		ComputeTexCoords( bundle, &pStage->bundle[bundle] );
+	}
+
+	vk_update_descriptor( VK_DESC_TEXTURE0, tess.shader->normalMap->descriptor_set );
+	vk_update_descriptor( VK_DESC_TEXTURE1, tr.lightGridImage->descriptor_set );
+	vk_update_descriptor_offset( VK_DESC_UNIFORM_CAMERA_BINDING, vk.cmd->camera_ubo_offset );
+
+	vk_bind_pipeline( pipeline );
+	vk_bind_lighting( stage, bundle );
+	vk_draw_geometry( tess.depthRange, qtrue );
+}
+
 void RB_StageIteratorGeneric( void )
 {
 	const shaderStage_t		*pStage;
@@ -2488,6 +2592,8 @@ void RB_StageIteratorGeneric( void )
 	qboolean				is_mdv_vbo;
 	qboolean				push_uniform;
 	const qboolean			lightmapView = vk_ddgi_lightmap_view();	// r_ddgiDebug 1..4: the lightmaps alone, as r_lightmap
+	qboolean				normalMapPass;
+	uint32_t				rebind = 0;		// after the normal map pass: the geometry it bound over
 
 #ifdef USE_VBO
 	if (tess.vbo_world_index != 0) {
@@ -2513,6 +2619,7 @@ void RB_StageIteratorGeneric( void )
 	}
 
 	tess_flags = tess.shader->tessFlags;
+	normalMapPass = vk_normal_map_pass( lightmapView );
 
 	fogCollapse = qfalse;
 	is_ghoul2_vbo = qfalse;
@@ -2589,7 +2696,8 @@ void RB_StageIteratorGeneric( void )
 #endif
 		}
 
-		tess_flags |= pStage->tessFlags;
+		tess_flags |= pStage->tessFlags | rebind;
+		rebind = 0;
 
 		// refraction
 #ifdef RF_DISTORTION
@@ -2821,6 +2929,14 @@ void RB_StageIteratorGeneric( void )
 			break;
 
 		tess_flags = 0;
+
+		if ( normalMapPass && (int)stage == tess.shader->normalMapStage ) {
+			vk_draw_normal_map();
+			// it bound its own xyz, texture coordinates and normals (attributes 0..2), recomputed the texture
+			// coordinates of its bundle and pushed its own uniform: the next stages bind and push theirs again
+			rebind = TESS_XYZ | TESS_RGBA0 | TESS_ST0 | ( tess.shader->lightingBundle == 1 ? TESS_ST1 : 0 );
+			push_uniform = qtrue;
+		}
 	}
 
 	if ( push_uniform )

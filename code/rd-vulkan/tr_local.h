@@ -760,6 +760,8 @@ typedef struct shader_s {
 													// or the vk_reflect shader keyword (any sort)
 	qboolean	ssrReflectSet;						// vk_reflect was given
 	float		ssrReflectModel;					// the same on models (r_ssrModels): glossy armour, its own brightness as the mask
+	image_t		*normalMap;							// r_normalMaps: <image of the lighting stage>_n (tangent space, DirectX: green down), or NULL
+	int			normalMapStage;						// the normal map pass is drawn after this stage (the later of the lighting and lightmap stages)
 	qboolean	hasGlow;							// True if this shader has a stage with glow in it (just an optimization).
 
 	int			hasScreenMap;
@@ -1671,6 +1673,9 @@ typedef struct trGlobals_s {
 	image_t					*dlightImage;		// inverse-quare highlight for projective adding
 	image_t					*flareImage;
 	image_t					*whiteImage;		// full of 0xff
+	image_t					*flatNormalImage;	// a flat tangent-space normal (0.5, 0.5, 1): dynamic lights on shaders without a normal map
+	image_t					*lightGridImage;	// r_normalMaps: the light grid's direction, a slice of the grid per tile (R_CreateLightGridImage)
+	int						lightGridCols;		// tiles across lightGridImage
 	image_t					*blackImage;			
 	image_t					*identityLightImage;// full of tr.identityLightByte
 
@@ -1913,6 +1918,9 @@ extern cvar_t	*r_envStrength;
 extern cvar_t	*r_ssr;
 extern cvar_t	*r_ssrStrength;
 extern cvar_t	*r_ssrModels;
+extern cvar_t	*r_normalMaps;
+extern cvar_t	*r_normalMapsDirect;
+extern cvar_t	*r_normalMapsDebug;
 extern cvar_t	*r_ssrCube;
 extern cvar_t	*r_ssrCubeSize;
 extern cvar_t	*r_emissive;

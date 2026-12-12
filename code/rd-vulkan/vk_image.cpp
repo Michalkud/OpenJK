@@ -1769,6 +1769,17 @@ static void R_CreateBuiltinImages( void ) {
 	Com_Memset(data, 255, sizeof(data));
 	tr.whiteImage = R_CreateImage("*white", (byte*)data, 8, 8, IMGFLAG_NONE);
 
+	// flat normal (r_normalMaps): what the dynamic light shader reads where a shader has no normal map
+	for ( x = 0; x < DEFAULT_SIZE; x++ ) {
+		for ( y = 0; y < DEFAULT_SIZE; y++ ) {
+			data[y][x][0] = 128;
+			data[y][x][1] = 128;
+			data[y][x][2] = 255;
+			data[y][x][3] = 255;
+		}
+	}
+	tr.flatNormalImage = R_CreateImage("*flatnormal", (byte*)data, DEFAULT_SIZE, DEFAULT_SIZE, IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION);
+
 	Com_Memset(data, 0, sizeof(data));
 	tr.blackImage = R_CreateImage("*black", (byte*)data, 8, 8, IMGFLAG_NONE);
 
