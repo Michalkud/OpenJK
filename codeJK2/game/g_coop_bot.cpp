@@ -12,6 +12,7 @@
 #include "../../code/coop/coop_navmesh.h"
 #include "../../code/coop/coop_jumpmodel.h"
 #include "../../code/coop/coop_jumpmodel_eval.h"
+#include "../../code/coop/coop_jumpsim.h"
 
 // The coop test bot's body. It drives this machine's own player (entity 0) in place of a human, on the
 // host and on the guest alike: walk to a point, look, fight what it sees, tap buttons, skip cutscenes.
@@ -1290,13 +1291,15 @@ typedef struct {
 	vec3_t		runMesh;				// the mesh's point nearest the run-up start (feet)
 	int			fails, oks;
 	qboolean	disabled;
-	qboolean	model;					// proposed by the jump model in the game (unverified), not from the list
+	qboolean	model;					// proposed in the game (the jump model, or maths): must land on landComp
+	qboolean	math;					// bot_jumps search: proposed from the reach and rise tables (the simulator finds how)
+	qboolean	simOk;					// the simulator found it lands (no movers about): no search next time
 } botJumpDef_t;
 static botJumpDef_t	botJumps[BOT_MAX_JUMPS];
 static int			botNumJumps;
 static qboolean		botJumpsLoaded;		// tried this level
 static int			botJumpsMeshVersion;	// the mesh their pieces were looked up on
-static cvar_t		*bot_jumps, *bot_jumpForce, *bot_jumpSetForce;
+static cvar_t		*bot_jumps, *bot_jumpForce, *bot_jumpSetForce, *bot_jumpSim, *bot_jumpSimMs;
 static std::vector< std::vector<int> > botJumpsByComp;	// by the run-up start's mesh piece
 
 #define BOTJ_NONE		0
@@ -1306,6 +1309,10 @@ static std::vector< std::vector<int> > botJumpsByComp;	// by the run-up start's 
 #define BOTJ_RUNUP		4
 #define BOTJ_AIR		5		// pressed: holding, then off the button, until it lands
 static const char *botJumpPhaseNames[] = { "none", "leg", "approach", "settle", "runup", "air" };
+#define BOTSIM_NONE		0		// not searched yet
+#define BOTSIM_SEARCH	1		// searching (a few ms a frame)
+#define BOTSIM_FOUND	2		// botJump.simRes: the jump as it will go
+#define BOTSIM_OFF		3		// bot_jumpSim 0: run as planned, unchecked
 static struct {
 	int			phase;
 	int			idx;				// botJumps
@@ -1318,6 +1325,15 @@ static struct {
 	int			chain;				// jumps in the plan it heads
 	qboolean	forceSet;			// bot_jumpSetForce: the level to put back
 	int			savedLevel, savedKnown;
+	// bot_jumpSim: the search at the run-up start (Bot_JumpSimSearch)
+	int			simState;			// BOTSIM_*
+	int			simNext, simStage, simRuns, simMs, simMovers, simTries;
+	int			simBest;			// the variant that came down nearest the target (the window search uses it)
+	float		simBestOff;
+	int			goTime;				// the run-up starts then (a moving thing's window)
+	int			simDelay, simPlan;
+	qboolean	simLegWait;
+	coopJumpResult_t	simRes;		// what the simulator says the bot's jump does
 } botJump;
 
 static void Bot_JumpForceRestore( void ) {
@@ -1399,7 +1415,7 @@ static void Bot_JumpsBucket( coopNavMesh_t *mesh ) {
 	}
 }
 
-static void Bot_ModelStart( gentity_t *self, coopNavMesh_t *mesh );
+static void Bot_ModelStart( gentity_t *self, coopNavMesh_t *mesh, qboolean math );
 
 // the list, once the mesh is ready: only the jumps that join two of its pieces are kept (the others never help a
 // plan), the lower Force levels first when more than BOT_MAX_JUMPS do
@@ -1411,8 +1427,8 @@ static void Bot_JumpsLoad( gentity_t *self, coopNavMesh_t *mesh ) {
 	if ( !name[0] ) {
 		return;
 	}
-	if ( !Q_stricmp( name, "model" ) ) {
-		Bot_ModelStart( self, mesh );
+	if ( !Q_stricmp( name, "model" ) || !Q_stricmp( name, "search" ) ) {
+		Bot_ModelStart( self, mesh, (qboolean)!Q_stricmp( name, "search" ) );
 		return;
 	}
 	char *text = NULL;
@@ -1580,6 +1596,7 @@ static int Bot_JumpRoute( const vec3_t from, int fromComp, const vec3_t goal, in
 #define BOT_MODEL_SPOTS_FRAME	96		// edge spots looked at per server frame (most are walls: one trace)
 static struct {
 	qboolean			on, done;
+	qboolean			math;			// bot_jumps search: the tables propose, the simulator finds how (no network)
 	std::vector<float>	spots;			// CoopNav_EdgeSpots, nearest the bot first
 	int					next, count, asked, proposed, walls;
 	std::vector<int>	pairs;			// (from << 16 | to) of each proposal, for the per-pair cap
@@ -1711,7 +1728,23 @@ static qboolean Bot_ModelJump( gentity_t *self, coopNavMesh_t *mesh, const vec3_
 		return qfalse;
 	}
 	botModel.asked++;
-	const int L = Bot_ModelPropose( raw, maxL, out );
+	int L = -1;
+	if ( botModel.math ) {
+		// the lowest level whose full hold rises over the landing and reaches it (the 20 inside the floor: slack);
+		// the simulator finds the run-up, hold and facing at the run-up start
+		const float dist = (float)sqrt( DistanceHorizontalSquared( to, aim ) );
+		for ( int l = 0; l <= maxL && L < 0; l++ ) {
+			if ( coopJumpRise[l] >= dz + 4 && coopJumpReach[l] >= dist - 40 ) {
+				L = l;
+			}
+		}
+		memset( out, 0, sizeof( out ) );
+		out[1] = 2.0f;					// hold: as long as it helps (the search shortens it)
+		out[2] = Bot_JumpSpeedAfter( raw[3] * 256 ) / 250.0f;	// as fast as the floor behind allows
+		out[3] = 1.0f;					// straight
+	} else {
+		L = Bot_ModelPropose( raw, maxL, out );
+	}
 	if ( L < 0 ) {
 		return qfalse;
 	}
@@ -1721,6 +1754,7 @@ static qboolean Bot_ModelJump( gentity_t *self, coopNavMesh_t *mesh, const vec3_
 	}
 	memset( j, 0, sizeof( *j ) );
 	j->model = qtrue;
+	j->math = botModel.math;
 	j->L = L;
 	VectorCopy( to, j->to );
 	VectorCopy( aim, j->aim );
@@ -1764,8 +1798,9 @@ static qboolean Bot_ModelJump( gentity_t *self, coopNavMesh_t *mesh, const vec3_
 	return qtrue;
 }
 
-static void Bot_ModelStart( gentity_t *self, coopNavMesh_t *mesh ) {
+static void Bot_ModelStart( gentity_t *self, coopNavMesh_t *mesh, qboolean math ) {
 	botModel.on = qtrue;
+	botModel.math = math;
 	botModel.done = qfalse;
 	botModel.next = botModel.asked = botModel.proposed = botModel.walls = 0;
 	botModel.pairs.clear();
@@ -1786,9 +1821,10 @@ static void Bot_ModelStart( gentity_t *self, coopNavMesh_t *mesh ) {
 	botModel.count = (int)( botModel.spots.size() / 6 );
 	botNumJumps = 0;
 	botJumpsLoaded = qtrue;
-	gi.Printf( "COOP: bot jumps: the jump model (%s, hash %llx) asks at %d edge spots of the mesh's %d pieces; the bot's Force jump "
-		"level %d, bot_jumpForce %d\n", "coop_jumpmodel.h", (unsigned long long)COOPJUMP_MODEL_HASH, botModel.count,
-		CoopNav_MeshComponents( mesh ), Bot_ForceLevel( self ), bot_jumpForce->integer );
+	gi.Printf( "COOP: bot jumps: %s asks at %d edge spots of the mesh's %d pieces; the bot's Force jump level %d, bot_jumpForce %d\n",
+		botModel.math ? "the reach and rise tables (bot_jumps search)" : va( "the jump model (coop_jumpmodel.h, hash %llx)",
+		(unsigned long long)COOPJUMP_MODEL_HASH ), botModel.count, CoopNav_MeshComponents( mesh ), Bot_ForceLevel( self ),
+		bot_jumpForce->integer );
 }
 
 // a few edge spots a frame: their proposals go into botJumps
@@ -1850,8 +1886,8 @@ static void Bot_ModelStep( gentity_t *self, coopNavMesh_t *mesh ) {
 	}
 	if ( botModel.next >= botModel.count ) {
 		botModel.done = qtrue;
-		gi.Printf( "COOP: bot jumps: the jump model proposed %d jumps (%d candidates asked, %d edge spots, %d walls) in %d ms\n",
-			botModel.proposed, botModel.asked, botModel.count, botModel.walls, gi.Milliseconds() - botModel.startMs );
+		gi.Printf( "COOP: bot jumps: the %s proposed %d jumps (%d candidates asked, %d edge spots, %d walls) in %d ms\n",
+			botModel.math ? "tables" : "jump model", botModel.proposed, botModel.asked, botModel.count, botModel.walls, gi.Milliseconds() - botModel.startMs );
 	}
 }
 
@@ -1859,12 +1895,15 @@ static void Bot_JumpsInit( void ) {
 	bot_jumps = gi.cvar( "bot_jumps", "", 0 );
 	bot_jumpForce = gi.cvar( "bot_jumpForce", "-1", 0 );
 	bot_jumpSetForce = gi.cvar( "bot_jumpSetForce", "0", 0 );
+	bot_jumpSim = gi.cvar( "bot_jumpSim", "1", 0 );
+	bot_jumpSimMs = gi.cvar( "bot_jumpSimMs", "4", 0 );
 	botJump.forceSet = qfalse;
+	botJump.simState = BOTSIM_NONE;
 	botJumpsLoaded = qfalse;
 	botNumJumps = 0;
 	botJumpsByComp.clear();
 	Bot_JumpClear();
-	botModel.on = botModel.done = qfalse;
+	botModel.on = botModel.done = botModel.math = qfalse;
 	botModel.spots.clear();
 	botModel.pairs.clear();
 	botModel.plannedWith = 0;
@@ -1910,6 +1949,9 @@ static qboolean Bot_PlanJumpLeg( gentity_t *self, coopNavMesh_t *mesh, const coo
 	botJump.since = level.time;
 	botJump.retries = 0;
 	botJump.chain = chain;
+	botJump.simState = BOTSIM_NONE;
+	botJump.simTries = botJump.simRuns = botJump.simMs = botJump.simMovers = 0;
+	botJump.goTime = 0;
 	coopNavPathInfo_t li;
 	const int n = CoopNav_FindPath( mesh, feet, j->runMesh, way, botMesh.area, BOT_MESH_MAX, &li );
 	const qboolean walk = (qboolean)( n >= 1 && ( li.status == COOPNAV_PATH_FULL
@@ -4003,10 +4045,343 @@ static void Bot_SwitchLook( const vec3_t eye, vec3_t out ) {
 	}
 }
 
+// ---------------------------------------------------------------- the jump simulator in the game (bot_jumpSim)
+// Before the bot runs a jump it is simulated (coop_jumpsim: the game's movement rules in 8 ms steps, the executor's own
+// 50 ms decisions) from the run-up start, against the world as gi.trace sees it, with the moving brush entities near
+// the jump (lifts, trains, doors on their way) moved to where their trajectories put them at each server frame. When
+// the plan does not land, other plans are tried: Force level (lowest first), hold (shortest first: the first frame, or
+// let go once the feet are 12, 40 or 90 over the landing, or the whole rise), facing (straight first, then 25 and 50
+// off with a turn to the aim at 150 or 350 ms), run-up speed (slowest first). The first that lands on the target, unhurt,
+// is the jump. With movers about and nothing found, later starts are tried (the bot waits for its window). A few ms a
+// server frame (bot_jumpSimMs); the bot stands at the run-up start meanwhile. Nothing here is the bot's own: the
+// player, the Force level and the trace's pass entity are parameters (the guide line can ask the same).
+//   bot_jumpSim 1      on (0: the jump runs as planned, unchecked)
+//   bot_jumpSimMs 4    the search's budget a server frame
+#define BOT_SIM_MASK		( MASK_PLAYERSOLID & ~CONTENTS_BODY )	// people move: they do not block a plan
+#define BOT_SIM_MAX_MOVERS	32
+#define BOT_SIM_MAX_DELAY	4000		// the longest wait for a window
+#define BOT_SIM_DELAY_STEP	100
+extern void EvaluateTrajectory( const trajectory_t *tr, int atTime, vec3_t result );
+static struct {
+	int			passEnt, t0, bucket, n;
+	gentity_t	*ents[BOT_SIM_MAX_MOVERS];
+	vec3_t		saved[BOT_SIM_MAX_MOVERS];
+	int			legEnd;				// the earliest end of a gathered mover's current leg (0: none ends)
+	qboolean	touched;			// the simulated jump touched a gathered mover
+} botSim;
+
+// the moving brush entities whose sweep (now to the end of their current leg) comes near the box
+static int G_CoopSimMovers( const vec3_t mins, const vec3_t maxs ) {
+	botSim.n = 0;
+	botSim.legEnd = 0;
+	for ( int i = 0; i < globals.num_entities && botSim.n < BOT_SIM_MAX_MOVERS; i++ ) {
+		gentity_t *e = &g_entities[i];
+		if ( !e->inuse || e->s.eType != ET_MOVER || !( e->contents & ( CONTENTS_SOLID | CONTENTS_PLAYERCLIP ) )
+			|| e->s.pos.trType == TR_STATIONARY ) {
+			continue;
+		}
+		const int endTime = e->s.pos.trDuration ? e->s.pos.trTime + e->s.pos.trDuration : level.time + BOT_SIM_MAX_DELAY + 6000;
+		vec3_t end;
+		EvaluateTrajectory( &e->s.pos, endTime, end );
+		qboolean near = qtrue;
+		for ( int k = 0; k < 3; k++ ) {
+			float d = end[k] - e->currentOrigin[k];
+			if ( e->s.pos.trType == TR_SINE ) {
+				d = (float)fabs( e->s.pos.trDelta[k] ) * 2;
+			}
+			const float lo = e->absmin[k] + ( d < 0 ? d : 0 ) - ( e->s.pos.trType == TR_SINE ? d : 0 );
+			const float hi = e->absmax[k] + ( d > 0 ? d : 0 );
+			if ( hi < mins[k] || lo > maxs[k] ) {
+				near = qfalse;
+			}
+		}
+		if ( !near ) {
+			continue;
+		}
+		botSim.ents[botSim.n] = e;
+		VectorCopy( e->currentOrigin, botSim.saved[botSim.n++] );
+		if ( e->s.pos.trDuration && ( !botSim.legEnd || endTime < botSim.legEnd ) ) {
+			botSim.legEnd = endTime;
+		}
+	}
+	return botSim.n;
+}
+
+// movers advance once a server frame: placed for the frame the simulated time falls in
+static void G_CoopSimPlace( int bucket ) {
+	for ( int i = 0; i < botSim.n; i++ ) {
+		gentity_t *e = botSim.ents[i];
+		EvaluateTrajectory( &e->s.pos, botSim.t0 + bucket * 50, e->currentOrigin );
+		gi.linkentity( e );
+	}
+}
+
+static void G_CoopSimRestore( void ) {
+	for ( int i = 0; i < botSim.n; i++ ) {
+		VectorCopy( botSim.saved[i], botSim.ents[i]->currentOrigin );
+		gi.linkentity( botSim.ents[i] );
+	}
+}
+
+static void G_CoopSimTrace( void *, const float start[3], const float mins[3], const float maxs[3], const float end[3], int timeMs,
+	coopSimTrace_t *out ) {
+	if ( botSim.n && timeMs / 50 != botSim.bucket ) {
+		botSim.bucket = timeMs / 50;
+		G_CoopSimPlace( botSim.bucket );
+	}
+	trace_t tr;
+	gi.trace( &tr, start, mins, maxs, end, botSim.passEnt, BOT_SIM_MASK, G2_NOCOLLIDE, 0 );
+	for ( int i = 0; i < botSim.n && tr.fraction < 1.0f; i++ ) {
+		if ( botSim.ents[i]->s.number == tr.entityNum ) {
+			botSim.touched = qtrue;
+		}
+	}
+	out->fraction = tr.fraction;
+	VectorCopy( tr.endpos, out->endpos );
+	VectorCopy( tr.plane.normal, out->normal );
+	out->startSolid = tr.startsolid;
+	out->allSolid = tr.allsolid;
+}
+
+// one simulated jump of player `who` from feet (standing), now; movers as G_CoopSimMovers gathered them
+static int G_CoopSimJump( const gentity_t *who, const coopJumpPlan_t *plan, const vec3_t feet, coopJumpResult_t *out ) {
+	coopSimWorld_t w;
+	CoopJumpSim_DefaultWorld( &w );
+	w.trace = G_CoopSimTrace;
+	w.gravity = who->client && who->client->ps.gravity > 0 ? (float)who->client->ps.gravity : g_gravity->value;
+	VectorCopy( playerMins, w.mins );
+	VectorCopy( playerMaxs, w.maxs );
+	botSim.passEnt = who->s.number;
+	botSim.t0 = level.time;
+	botSim.bucket = -1;
+	botSim.touched = qfalse;
+	const float still[3] = { 0, 0, 0 };
+	const int r = CoopJumpSim_Run( &w, plan, feet, still, out );
+	if ( botSim.n ) {
+		G_CoopSimRestore();
+	}
+	return r;
+}
+
+// a landing on the jump's target: a model jump on its piece; a list jump near its landing (just off the eroded mesh is
+// fine, another piece is not)
+static qboolean Bot_JumpLandOk( const botJumpDef_t *j, const vec3_t feet, char *why, size_t whySize ) {
+	const float off = (float)sqrt( DistanceHorizontalSquared( feet, j->land ) ), dz = feet[2] - j->land[2];
+	const int comp = CoopNav_PieceAt( G_CoopNavMesh( NULL ), feet, 32, 32, NULL );
+	const qboolean ok = j->model ? (qboolean)( comp == j->landComp )
+		: (qboolean)( off <= 48 && fabs( dz ) <= 24 && ( comp == j->landComp || comp < 0 ) );
+	if ( why ) {
+		Com_sprintf( why, whySize, "off %.0f dz %.0f piece %d of %d", off, dz, comp, j->landComp );
+	}
+	return ok;
+}
+
+// the run-up start for a facing and speed: back from the takeoff as far as the speed needs (at least 32), on the floor
+static qboolean Bot_SimSpot( const gentity_t *self, const vec3_t to, float yaw, float speed, vec3_t out ) {
+	float need = 0;
+	if ( speed >= 10 ) {
+		need = 32;
+		while ( need < 400 && CoopJumpSim_SpeedAfter( need, 8 ) < speed - 1 ) {
+			need += 4;
+		}
+	}
+	const float yr = DEG2RAD( yaw );
+	vec3_t a = { to[0] - (float)cos( yr ) * need, to[1] - (float)sin( yr ) * need, to[2] - playerMins[2] + 18 }, b;
+	VectorCopy( a, b );
+	b[2] -= 18 + 36;
+	trace_t tr;
+	gi.trace( &tr, a, playerMins, playerMaxs, b, self->s.number, BOT_SIM_MASK, G2_NOCOLLIDE, 0 );
+	if ( tr.startsolid || tr.allsolid || tr.fraction >= 1.0f || tr.plane.normal[2] < 0.7f ) {
+		return qfalse;
+	}
+	VectorCopy( tr.endpos, out );
+	out[2] += playerMins[2];
+	return qtrue;
+}
+
+#define BOT_SIM_HOLDS		5
+#define BOT_SIM_FACINGS		9
+#define BOT_SIM_SPEEDS		3
+#define BOT_SIM_PER_LEVEL	( BOT_SIM_HOLDS * BOT_SIM_FACINGS * BOT_SIM_SPEEDS )
+static const float kSimRelease[BOT_SIM_HOLDS] = { -1, 12, 40, 90, 0 };	// -1 the first frame, 0 the whole rise, else over the landing
+static const float kSimFacing[BOT_SIM_FACINGS][2] = { { 0, 0 }, { -25, 150 }, { 25, 150 }, { -25, 350 }, { 25, 350 },
+	{ -50, 150 }, { 50, 150 }, { -50, 350 }, { 50, 350 } };
+static const float kSimSpeed[BOT_SIM_SPEEDS] = { 120, 180, 250 };
+
+// plan k of a jump: 0 its own, then the search's (qfalse: no such plan, or one the tables rule out)
+static qboolean Bot_SimPlan( const gentity_t *self, const botJumpDef_t *j, int k, int Lmin, int Lmax, coopJumpPlan_t *p,
+	vec3_t spot ) {
+	memset( p, 0, sizeof( *p ) );
+	VectorCopy( j->to, p->to );
+	VectorCopy( j->aim, p->aim );
+	p->forcePoints = self->client->ps.forcePower;
+	p->failBelowZ = ( j->to[2] < j->land[2] ? j->to[2] : j->land[2] ) - 400;
+	const float aimYaw = RAD2DEG( (float)atan2( j->aim[1] - j->to[1], j->aim[0] - j->to[0] ) );
+	if ( k == 0 ) {
+		p->L = Lmin > j->L ? Lmin : j->L;
+		p->L = p->L > Lmax ? Lmax : p->L;
+		p->yaw = j->yaw;
+		p->speed = j->speed;
+		p->holdMs = j->holdMs;
+		p->turnMs = j->turnMs;
+		Bot_JumpRunSpot( j, spot );
+		vec3_t floorSpot;
+		if ( Bot_SimSpot( self, spot, 0, 0, floorSpot ) ) {
+			VectorCopy( floorSpot, spot );		// the list's run-up start, on the floor
+		}
+		return qtrue;
+	}
+	k--;
+	const int L = Lmin + k / BOT_SIM_PER_LEVEL;
+	if ( L > Lmax ) {
+		return qfalse;
+	}
+	k %= BOT_SIM_PER_LEVEL;
+	const int hold = k / ( BOT_SIM_FACINGS * BOT_SIM_SPEEDS ), facing = k / BOT_SIM_SPEEDS % BOT_SIM_FACINGS, speed = k % BOT_SIM_SPEEDS;
+	const float dz = j->land[2] - j->to[2], dist = (float)sqrt( DistanceHorizontalSquared( j->to, j->land ) );
+	if ( coopJumpRise[L] < dz - 2 || dist > coopJumpReach[L] + 64 ) {
+		return qfalse;							// out of this level's reach
+	}
+	if ( kSimRelease[hold] > 0 && dz + kSimRelease[hold] > coopJumpRise[L] ) {
+		return qfalse;							// never that high: the whole rise is another plan
+	}
+	p->L = L;
+	p->yaw = AngleNormalize180( aimYaw + kSimFacing[facing][0] );
+	p->turnMs = (int)kSimFacing[facing][1];
+	p->speed = 250.0f * CoopJumpSim_Stick( kSimSpeed[speed] ) / 127.0f;
+	if ( kSimRelease[hold] < 0 ) {
+		p->holdMs = 50;
+	} else if ( kSimRelease[hold] == 0 ) {
+		p->holdMs = 2000;
+	} else {
+		p->holdMs = 2000;
+		p->useReleaseZ = 1;
+		p->releaseZ = j->land[2] + kSimRelease[hold];
+	}
+	return Bot_SimSpot( self, j->to, p->yaw, p->speed, spot );
+}
+
+#define BOT_SIM_WAITLEG		-2
+
+// the search, a few ms a frame: 1 found (the jump takes the plan; botJump.simRes, goTime), 0 not yet, -1 none lands,
+// BOT_SIM_WAITLEG: only a mover's next leg can tell (botJump.goTime: search again then)
+static int Bot_JumpSimSearch( gentity_t *self, botJumpDef_t *j ) {
+	// the hold flies by the player's real level (bot_jumpSetForce: from the jump's own up to the planner's)
+	const int Lmin = bot_jumpSetForce->integer ? j->L : Bot_ForceLevel( self );
+	const int Lmax = bot_jumpSetForce->integer ? Bot_JumpForce( self ) : Lmin;
+	vec3_t mins, maxs, spot;
+	Bot_JumpRunSpot( j, spot );
+	for ( int k = 0; k < 3; k++ ) {
+		mins[k] = Q_min( Q_min( spot[k], j->to[k] ), j->land[k] ) - 400;
+		maxs[k] = Q_max( Q_max( spot[k], j->to[k] ), j->land[k] ) + 400;
+	}
+	maxs[2] += 100;
+	botJump.simMovers = G_CoopSimMovers( mins, maxs );		// every frame: they moved since
+	if ( botJump.simState != BOTSIM_SEARCH ) {
+		botJump.simState = BOTSIM_SEARCH;
+		botJump.simNext = botJump.simStage = botJump.simRuns = 0;
+		botJump.simBest = 0;
+		botJump.simBestOff = 1e9f;
+		botJump.simLegWait = qfalse;
+	}
+	const int t0 = gi.Milliseconds(), budget = bot_jumpSimMs->integer > 0 ? bot_jumpSimMs->integer : 1;
+	const int plans = 1 + ( Lmax - Lmin + 1 ) * BOT_SIM_PER_LEVEL;
+	vec3_t feet;
+	Bot_JumpFeet( self, feet );
+	for ( int runs = 0; !runs || gi.Milliseconds() - t0 < budget; ) {
+		int k, delay = 0;
+		if ( botJump.simStage == 0 ) {
+			k = botJump.simNext++;
+			if ( k >= plans ) {
+				if ( !botJump.simMovers ) {
+					return -1;
+				}
+				botJump.simStage = 1;			// a later start: the plan, and the one that came nearest
+				botJump.simNext = 0;
+				continue;
+			}
+		} else {
+			const int n = botJump.simNext++;
+			delay = ( n / 2 + 1 ) * BOT_SIM_DELAY_STEP;
+			k = n % 2 ? botJump.simBest : 0;
+			if ( delay > BOT_SIM_MAX_DELAY ) {
+				if ( botJump.simLegWait && botSim.legEnd > level.time ) {
+					botJump.goTime = botSim.legEnd + 100;
+					botJump.simState = BOTSIM_NONE;
+					return BOT_SIM_WAITLEG;
+				}
+				return -1;
+			}
+			if ( n % 2 && !botJump.simBest ) {
+				continue;
+			}
+		}
+		coopJumpPlan_t p;
+		if ( !Bot_SimPlan( self, j, k, Lmin, Lmax, &p, spot ) ) {
+			continue;
+		}
+		if ( DistanceHorizontalSquared( feet, spot ) < 16 * 16 && fabs( feet[2] - spot[2] ) < 18 ) {
+			VectorCopy( feet, spot );			// it stands there: from where it really is
+		}
+		p.startDelayMs = delay + 50;			// the run-up's first stick goes out a frame after the go
+		coopJumpResult_t r;
+		G_CoopSimJump( self, &p, spot, &r );
+		botJump.simRuns++;
+		runs++;
+		if ( r.result != COOPSIM_LANDED || r.hurt ) {
+			continue;
+		}
+		if ( !Bot_JumpLandOk( j, r.land, NULL, 0 ) ) {
+			const float off = (float)sqrt( DistanceHorizontalSquared( r.land, j->land ) );
+			if ( off < botJump.simBestOff ) {
+				botJump.simBestOff = off;
+				botJump.simBest = k;
+			}
+			continue;
+		}
+		if ( botSim.touched && botSim.legEnd && level.time + r.landMs > botSim.legEnd ) {
+			botJump.simLegWait = qtrue;			// it comes down on a mover after its leg ends: where it is then is unknown
+			continue;
+		}
+		// the jump: the plan that lands
+		const int held = ( r.heldMs + 49 ) / 50 * 50;
+		j->L = p.L;
+		j->yaw = p.yaw;
+		j->speed = p.speed;
+		j->turnMs = p.turnMs;
+		j->holdMs = k == 0 ? j->holdMs : held < 50 ? 50 : held;
+		j->apexZ = r.apexZ;
+		if ( k != 0 ) {
+			VectorCopy( spot, j->run );
+		}
+		j->simOk = (qboolean)!botSim.touched;
+		botJump.simRes = r;
+		botJump.simDelay = delay;
+		botJump.goTime = level.time + delay;
+		botJump.simPlan = k;
+		botJump.simState = BOTSIM_FOUND;
+		return 1;
+	}
+	return 0;
+}
+
 // ---------------------------------------------------------------- the jump itself (bot_jumps)
 // From the approach on it owns the bot's input (Bot_Think steps aside: no fight, pit guard, strafe or replan), once a
 // server frame (50 ms), as the jump list's labels were made: run up at the jump's yaw and stick, press at the takeoff,
 // hold holdMs counted from the press, never press again, turn to the aim point from turnMs, then judge the landing.
+// what the simulator said, for the jump's log line
+static const char *Bot_JumpSimText( void ) {
+	const coopJumpResult_t *r = &botJump.simRes;
+	if ( botJump.simState == BOTSIM_FOUND ) {
+		return va( "sim found plan %d after %d runs %d ms: press(%.0f %.0f %.0f) speed %.0f apex %.0f land(%.0f %.0f %.0f) air %d ms "
+			"held %d wait %d movers %d", botJump.simPlan, botJump.simRuns, botJump.simMs, r->pressPos[0], r->pressPos[1], r->pressPos[2],
+			r->pressSpeed, r->apexZ, r->land[0], r->land[1], r->land[2], r->landMs - r->pressMs, r->heldMs, botJump.simDelay,
+			botJump.simMovers );
+	}
+	return va( "sim %s runs %d ms %d", botJump.simState == BOTSIM_OFF ? "off" : botJump.simState == BOTSIM_SEARCH ? "searching"
+		: "not run", botJump.simRuns, botJump.simMs );
+}
+
 static void Bot_JumpEnd( gentity_t *self, qboolean ok, const char *result, qboolean counted ) {
 	botJumpDef_t *j = &botJumps[botJump.idx];
 	vec3_t feet;
@@ -4014,12 +4389,12 @@ static void Bot_JumpEnd( gentity_t *self, qboolean ok, const char *result, qbool
 	const qboolean pressed = (qboolean)( botJump.phase == BOTJ_AIR );
 	gi.Printf( "COOP: bot jump %d L%d: planned to(%.0f %.0f %.0f) land(%.0f %.0f %.0f) apex %.0f | actual press(%.0f %.0f %.0f) "
 		"speed %.0f apex %.0f land(%.0f %.0f %.0f) result %s msec %d | line %d yaw %.1f speed %.0f hold %d turn %d force %d "
-		"pieces %d->%d phase %s src %s%s\n", botJump.idx, j->L, j->to[0], j->to[1], j->to[2], j->land[0], j->land[1], j->land[2], j->apexZ,
+		"pieces %d->%d phase %s src %s%s | %s\n", botJump.idx, j->L, j->to[0], j->to[1], j->to[2], j->land[0], j->land[1], j->land[2], j->apexZ,
 		pressed ? botJump.pressPos[0] : 0, pressed ? botJump.pressPos[1] : 0, pressed ? botJump.pressPos[2] : 0,
 		pressed ? botJump.pressSpeed : 0, pressed ? botJump.apex : 0, feet[0], feet[1], feet[2], result,
 		pressed ? level.time - botJump.pressTime : level.time - botJump.since, j->line, j->yaw, j->speed, j->holdMs, j->turnMs,
-		Bot_ForceLevel( self ), j->fromPiece, j->toPiece, botJumpPhaseNames[botJump.phase], j->model ? "model(unverified)" : "list",
-		counted ? "" : " (not counted)" );
+		Bot_ForceLevel( self ), j->fromPiece, j->toPiece, botJumpPhaseNames[botJump.phase], j->math ? "math" : j->model ? "model" : "list",
+		counted ? "" : " (not counted)", Bot_JumpSimText() );
 	if ( counted ) {
 		if ( ok ) {
 			j->oks++;
@@ -4080,6 +4455,55 @@ static void Bot_JumpStep( gentity_t *self, qboolean onGround, vec3_t angles, int
 			botJump.phase = BOTJ_APPROACH;			// slid off the spot
 			botJump.since = level.time;
 		} else if ( hspeed < 15 && onGround && level.time - botJump.since >= 150 ) {
+			if ( botJump.simState == BOTSIM_FOUND && botJump.simMovers && level.time > botJump.goTime + 50 ) {
+				botJump.simState = BOTSIM_NONE;			// its window went by (back from a retry): look again
+			}
+			if ( botJump.simState != BOTSIM_FOUND && botJump.simState != BOTSIM_OFF ) {
+				if ( !bot_jumpSim->integer ) {
+					botJump.simState = BOTSIM_OFF;
+				} else if ( level.time < botJump.goTime ) {
+					return;								// a mover's next leg
+				} else {
+					if ( botJump.simState == BOTSIM_NONE && !botJump.simTries++ ) {
+						botJump.simMs = 0;
+					}
+					const int t = gi.Milliseconds();
+					const int r = Bot_JumpSimSearch( self, j );
+					botJump.simMs += gi.Milliseconds() - t;
+					if ( r == 0 ) {
+						return;
+					}
+					if ( r == BOT_SIM_WAITLEG && botJump.simTries < 4 ) {
+						Bot_Event( "jump %d: it lands on a mover after its leg ends: waiting %d ms for the next", botJump.idx,
+							botJump.goTime - level.time );
+						return;
+					}
+					if ( r < 0 ) {
+						char why[96];
+						Com_sprintf( why, sizeof( why ), "fail(sim: none of %d plans lands)", botJump.simRuns );
+						j->fails = j->fails > BOT_JUMP_FAILS - 1 ? j->fails : BOT_JUMP_FAILS - 1;	// no use trying again
+						Bot_JumpEnd( self, qfalse, why, qtrue );
+						return;
+					}
+					Bot_Event( "jump %d: simulated plan %d after %d runs (%d ms): L%d speed %.0f yaw %.1f hold %d turn %d, down at "
+						"%.0f %.0f %.0f, wait %d ms, %d movers", botJump.idx, botJump.simPlan, botJump.simRuns, botJump.simMs, j->L,
+						j->speed, j->yaw, j->holdMs, j->turnMs, botJump.simRes.land[0], botJump.simRes.land[1],
+						botJump.simRes.land[2], botJump.simDelay, botJump.simMovers );
+					vec3_t nspot;
+					Bot_JumpRunSpot( j, nspot );
+					if ( DistanceHorizontalSquared( feet, nspot ) > 12 * 12 ) {
+						botJump.phase = BOTJ_APPROACH;	// another run-up start
+						botJump.since = level.time;
+						if ( botJump.simMovers ) {
+							botJump.simState = BOTSIM_NONE;	// timed from there
+						}
+						return;
+					}
+				}
+			}
+			if ( botJump.simState == BOTSIM_FOUND && level.time < botJump.goTime ) {
+				return;									// its window
+			}
 			botJump.phase = BOTJ_RUNUP;
 			botJump.since = level.time;
 			if ( bot_jumpSetForce->integer && !botJump.forceSet ) {
@@ -4150,14 +4574,11 @@ static void Bot_JumpStep( gentity_t *self, qboolean onGround, vec3_t angles, int
 			botJump.apex = feet[2];
 		}
 		if ( onGround && botJump.leftGround ) {
-			const float off = (float)sqrt( DistanceHorizontalSquared( feet, j->land ) ), dz = feet[2] - j->land[2];
-			char why[64];
 			// on the piece it was for (a landing near the spot on another piece, a ledge above, sends the bot round
 			// again); a list jump may come down just off the eroded mesh, a model jump must be on the target piece
-			const int comp = CoopNav_PieceAt( G_CoopNavMesh( NULL ), feet, 32, 32, NULL );
-			const qboolean ok = j->model ? (qboolean)( comp == j->landComp )
-				: (qboolean)( off <= 48 && fabs( dz ) <= 24 && ( comp == j->landComp || comp < 0 ) );
-			Com_sprintf( why, sizeof( why ), "%s(off %.0f dz %.0f piece %d of %d)", ok ? "ok" : "fail", off, dz, comp, j->landComp );
+			char how[64], why[80];
+			const qboolean ok = Bot_JumpLandOk( j, feet, how, sizeof( how ) );
+			Com_sprintf( why, sizeof( why ), "%s(%s)", ok ? "ok" : "fail", how );
 			Bot_JumpEnd( self, ok, why, qtrue );
 			return;
 		}

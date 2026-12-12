@@ -101,6 +101,7 @@ set(JK2SPGameGameFiles
 	"${JK2SPDir}/game/g_coop_nav.cpp"
 	"${SPDir}/coop/coop_navgeom.cpp"
 	"${SPDir}/coop/coop_navmesh.cpp"
+	"${SPDir}/coop/coop_jumpsim.cpp"
 	"${SPDir}/coop/coop_deathcam.cpp"
 	"${SPDir}/coop/coop_revive.cpp"
 	"${SPDir}/coop/coop_script.cpp"
