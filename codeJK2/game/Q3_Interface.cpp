@@ -3306,10 +3306,6 @@ void Q3_SetViewEntity(int entID, const char *name)
 		return;
 	}
 
-	if ( G_CoopScriptViewEntity( self, viewtarget ) )
-	{//coop: the player who set the script off looks through it and drives it (g_coop_act.cpp, design 26)
-		return;
-	}
 	G_SetViewEntity( self, viewtarget );
 }
 
@@ -6817,12 +6813,10 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 
 	case SET_PLAYER_TEAM:
 		Q3_SetPlayerTeam( entID, (char *) data );
-		G_CoopNpcScriptSet( &g_entities[entID], COOP_SET_TEAM );	//coop: kept when the guest's state comes back
 		break;
 
 	case SET_ENEMY_TEAM:
 		Q3_SetEnemyTeam( entID, (char *) data );
-		G_CoopNpcScriptSet( &g_entities[entID], COOP_SET_ENEMYTEAM );
 		break;
 
 	case SET_HEALTH:
@@ -7028,7 +7022,6 @@ static void Q3_Set( int taskID, int entID, const char *type_name, const char *da
 			Q3_SetNoTarget( entID, qtrue);
 		else if(!Q_stricmp("false", ((char *)data)))
 			Q3_SetNoTarget( entID, qfalse);
-		G_CoopNpcScriptSet( &g_entities[entID], COOP_SET_NOTARGET );	//coop: kept when the guest's state comes back
 		break;
 
 	case SET_LEAN:

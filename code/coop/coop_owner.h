@@ -8,8 +8,7 @@ typedef struct {
 	int		enemyPlayer;		// -1: no player as enemy, 0: the host's player, 1: the guest's player
 	int		scripted;			// an ICARUS task runs on it
 	int		ally;				// TEAM_PLAYER
-	int		forcedPlayer;		// -1, or the player a saber lock / grip binds it to, or who drives it (driven)
-	int		driven;				// forcedPlayer drives it (looks through it, design 26): beats ally, does not wait
+	int		forcedPlayer;		// -1, or the player a saber lock / grip binds it to
 	int		pullAll;			// the host wants everything back (save, cutscene, level change)
 	int		currentOwner;		// 1 host, 2 guest
 	int		lastTransferTime;

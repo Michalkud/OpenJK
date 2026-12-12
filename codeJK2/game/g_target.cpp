@@ -840,20 +840,6 @@ void G_CoopScriptAffect( int owner, int target ) {
 	coopScriptRunAt[target] = level.time;
 }
 
-// who set off the script run that gave ent the commands it carries out now (an affect on it): that runner's
-// activator, NULL when unknown (ent's own script, or the runner is gone)
-gentity_t *G_CoopScriptActivator( int ent ) {
-	if ( g_coopMode == COOP_MODE_SOLO || ent < 0 || ent >= MAX_GENTITIES || !coopScriptRunBy[ent] ) {
-		return NULL;
-	}
-	const int root = coopScriptRunBy[ent] - 1;
-	if ( root == ent || root < 0 || root >= MAX_GENTITIES || !g_entities[root].inuse ) {
-		return NULL;
-	}
-	gentity_t *by = g_entities[root].activator;
-	return ( by && by->inuse ) ? by : NULL;
-}
-
 void G_CoopScriptRunOn( int ent ) {
 	if ( g_coopMode == COOP_MODE_SOLO || ent < 0 || ent >= MAX_GENTITIES ) {
 		return;
