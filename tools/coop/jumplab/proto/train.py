@@ -29,6 +29,17 @@ def wjson(path, obj):
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(obj, f, separators=(",", ":"))
+    replace_retry(tmp, path)
+
+
+def replace_retry(tmp, path):
+    """os.replace, again a moment later while another program has the file open (Windows refuses then)"""
+    for i in range(50):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.1)
     os.replace(tmp, path)
 
 
@@ -295,10 +306,15 @@ def main():
         prog["lastEpoch"] = ep
         prog["step"] = done_steps
         prog["percent"] = round(100.0 * done_steps / steps, 1)
+        # checkpoints: every epoch kept (ckpt-NNN.pt), model.pt = the newest, best.pt = the lowest validation loss so far
+        ck = {"state": net.state_dict(), "mu": mu, "sd": sd, "epoch": ep, "valLoss": vloss, "acc": acc,
+              "trainRows": int(len(Xt)), "time": time.time()}
+        for name in [f"ckpt-{ep:03d}.pt", "model.pt"] + (["best.pt"] if vloss <= min(e["valLoss"] for e in prog["history"]) else []):
+            torch.save(ck, os.path.join(a.run, name + ".tmp"))
+            replace_retry(os.path.join(a.run, name + ".tmp"), os.path.join(a.run, name))
         wjson(os.path.join(a.run, "progress.json"), prog)
         print(f"{prog['percent']:5.1f}% ep {ep:2d} loss {h['loss']:.4f} val {vloss:.4f} acc {acc:.3f} rec {rec:.3f} prec {prec:.3f} hold±{h['holdErrMedMs']:.0f}ms yaw {yacc:.2f} (steered {steer_share:.0%}) "
               f"within1f {h['holdWithinFrame']:.2f} show {kept}/{found} refused {refused} ({h['sec']:.1f}s)", flush=True)
-    torch.save({"state": net.state_dict(), "mu": mu, "sd": sd}, os.path.join(a.run, "model.pt"))
     prog["status"] = "done"
     prog["percent"] = 100.0
     prog["finished"] = time.time()
