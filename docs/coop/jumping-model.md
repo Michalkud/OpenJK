@@ -45,7 +45,7 @@ never a jump that fails in the game. This rule must stay in the game version.
 | `tools/coop/jumplab/proto/farm.py` | Spreads data generation over several computers; can also train on a remote GPU |
 | `tools/coop/jumplab/proto/serve.py`, `viewer/index.html` | The 3D view of the showcase levels and of the model's jumps per epoch |
 | `viewer/farm.html` | The farm dashboard (per computer: workers, GPU/CPU use, levels per second) |
-| `tools/coop/jumplab/proto/gamelevel.py`, `viewer/gamelevel.html` | New and not yet committed: reads a real level's BSP brushes and standable surfaces, and shows them in 3D |
+| `tools/coop/jumplab/proto/gamelevel.py`, `viewer/gamelevel.html` | Reads a real level's BSP brushes and standable surfaces, and shows them in 3D (commit d921873c). Work on farm jobs that label real levels (`gamesim.py`) was in progress when this was written |
 
 ### 2.2 Physics in the simulator
 
