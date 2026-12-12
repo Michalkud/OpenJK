@@ -1,3 +1,6 @@
+// (the standard library first: the game headers define things it does not expect)
+#include <queue>
+#include <vector>
 #include "g_headers.h"
 #include "g_local.h"
 #include "g_functions.h"
@@ -291,6 +294,8 @@ static void Bot_MeshClear( void ) {
 	botMesh.nextLook = 0;
 }
 
+static void Bot_JumpsInit( void );
+
 void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
 	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );
@@ -306,6 +311,7 @@ void G_CoopBotInit( void ) {
 	bot_pitGuard = gi.cvar( "bot_pitGuard", "1", 0 );
 	bot_straightTrace = gi.cvar( "bot_straightTrace", "0", 0 );
 	bot_mesh = gi.cvar( "bot_mesh", "1", 0 );
+	Bot_JumpsInit();
 	memset( &bot, 0, sizeof( bot ) );
 	Bot_MeshClear();
 	Bot_RideClear();
@@ -1252,6 +1258,356 @@ static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 	return qtrue;
 }
 
+// ---------------------------------------------------------------- precomputed jumps (bot_jumps)
+// A list of jumps across the gaps between the navigation mesh's pieces (proposed by the jump network, verified by the
+// Python jump simulator; one per line, see the format below), loaded at map start. Where the mesh's way to the goal
+// stops at a gap (its pieces do not join), the plan goes over the pieces with the jumps as one-way edges: walk the mesh
+// to the first jump's run-up start, run up, jump as planned, plan again from where it landed.
+//
+//   J <L> <run xyz> <to xyz> <land xyz> <yawDeg> <speed> <holdMs> <turnMs> <aim xyz> <apexZ> <fromPiece> <toPiece>
+//
+// feet positions; L the Force jump level needed; run the run-up start, to the takeoff, land the verified landing; yaw
+// the facing at takeoff; speed 0..250 (stick round(127*speed/250)); holdMs the jump held; turnMs 0 none, else from then
+// on face the aim point; apexZ the highest feet z. The piece ids are the list maker's (logs only).
+//
+//   bot_jumps <file>     the list (a game path, or an absolute one); "" none
+//   bot_jumpForce <n>    the Force jump level the planner assumes (-1: the player's own)
+//   bot_jumpSetForce 1   test only: the player's Force jump level is set to each jump's own L while it runs (the jumps
+//                        were verified at that level; the hold flies differently at another), put back after
+#define BOT_MAX_JUMPS		4096
+#define BOT_JUMP_FAILS		2			// failures that disable a jump
+typedef struct {
+	int			L;
+	vec3_t		run, to, land, aim;		// feet
+	float		yaw, speed, apexZ;
+	int			holdMs, turnMs;
+	int			fromPiece, toPiece;		// the file's own (logs only)
+	int			line;
+	int			runComp, landComp;		// the mesh's pieces at the run-up start and the landing (-1: off the mesh)
+	vec3_t		runMesh;				// the mesh's point nearest the run-up start (feet)
+	int			fails, oks;
+	qboolean	disabled;
+} botJumpDef_t;
+static botJumpDef_t	botJumps[BOT_MAX_JUMPS];
+static int			botNumJumps;
+static qboolean		botJumpsLoaded;		// tried this level
+static int			botJumpsMeshVersion;	// the mesh their pieces were looked up on
+static cvar_t		*bot_jumps, *bot_jumpForce, *bot_jumpSetForce;
+static std::vector< std::vector<int> > botJumpsByComp;	// by the run-up start's mesh piece
+
+#define BOTJ_NONE		0
+#define BOTJ_LEG		1		// walking the mesh to the run-up start (the usual walk)
+#define BOTJ_APPROACH	2		// straight to the run-up start, slowing down
+#define BOTJ_SETTLE		3		// standing there, facing the jump's way
+#define BOTJ_RUNUP		4
+#define BOTJ_AIR		5		// pressed: holding, then off the button, until it lands
+static const char *botJumpPhaseNames[] = { "none", "leg", "approach", "settle", "runup", "air" };
+static struct {
+	int			phase;
+	int			idx;				// botJumps
+	int			since;				// when the phase began
+	int			retries;			// back to the run-up start for a slow run-up
+	int			pressTime;
+	qboolean	released, leftGround, pressSeen;
+	vec3_t		pressPos;			// feet, at the first usercmd with the press
+	float		pressSpeed, apex;
+	int			chain;				// jumps in the plan it heads
+	qboolean	forceSet;			// bot_jumpSetForce: the level to put back
+	int			savedLevel, savedKnown;
+} botJump;
+
+static void Bot_JumpForceRestore( void ) {
+	if ( botJump.forceSet && g_entities[0].client ) {
+		playerState_t *ps = &g_entities[0].client->ps;
+		ps->forcePowerLevel[FP_LEVITATION] = botJump.savedLevel;
+		ps->forcePowersKnown = ( ps->forcePowersKnown & ~( 1 << FP_LEVITATION ) ) | ( botJump.savedKnown & ( 1 << FP_LEVITATION ) );
+	}
+	botJump.forceSet = qfalse;
+}
+
+static void Bot_JumpClear( void ) {
+	Bot_JumpForceRestore();
+	botJump.phase = BOTJ_NONE;
+	botJump.idx = -1;
+}
+
+static int Bot_JumpForce( const gentity_t *self ) {
+	return bot_jumpForce->integer >= 0 ? bot_jumpForce->integer : Bot_ForceLevel( self );
+}
+
+static void Bot_JumpFeet( const gentity_t *self, vec3_t feet ) {
+	VectorCopy( self->currentOrigin, feet );
+	feet[2] += playerMins[2];
+}
+
+static int Bot_JumpStick( float speed ) {
+	const int f = (int)floor( 127.0f * speed / 250.0f + 0.5f );
+	return f < 0 ? 0 : f > 127 ? 127 : f;
+}
+
+int G_CoopNavVersion( void );
+
+// the mesh's pieces at a jump's ends
+static void Bot_JumpPieces( coopNavMesh_t *mesh, botJumpDef_t *j ) {
+	// the mesh is eroded (the player's box off the walls): a takeoff by an edge is off it, so wide
+	j->runComp = CoopNav_PieceAt( mesh, j->run, 64, 64, j->runMesh );
+	if ( j->runComp < 0 ) {
+		j->runComp = CoopNav_PieceAt( mesh, j->to, 64, 64, j->runMesh );
+	}
+	j->landComp = CoopNav_PieceAt( mesh, j->land, 48, 48, NULL );
+}
+
+static void Bot_JumpsBucket( coopNavMesh_t *mesh ) {
+	botJumpsMeshVersion = G_CoopNavVersion();
+	botJumpsByComp.assign( CoopNav_MeshComponents( mesh ) > 0 ? CoopNav_MeshComponents( mesh ) : 0, std::vector<int>() );
+	for ( int i = 0; i < botNumJumps; i++ ) {
+		const botJumpDef_t *j = &botJumps[i];
+		if ( j->runComp >= 0 && j->runComp < (int)botJumpsByComp.size() && j->landComp >= 0 && j->landComp != j->runComp ) {
+			botJumpsByComp[j->runComp].push_back( i );
+		}
+	}
+}
+
+// the list, once the mesh is ready: only the jumps that join two of its pieces are kept (the others never help a
+// plan), the lower Force levels first when more than BOT_MAX_JUMPS do
+static void Bot_JumpsLoad( gentity_t *self, coopNavMesh_t *mesh ) {
+	botJumpsLoaded = qtrue;
+	botNumJumps = 0;
+	botJumpsByComp.clear();
+	const char *name = bot_jumps->string;
+	if ( !name[0] ) {
+		return;
+	}
+	char *text = NULL;
+	if ( name[0] == '/' ) {
+		FILE *f = fopen( name, "rb" );
+		if ( f ) {
+			fseek( f, 0, SEEK_END );
+			const long len = ftell( f );
+			fseek( f, 0, SEEK_SET );
+			text = (char *)malloc( len + 1 );
+			text[fread( text, 1, len, f )] = 0;
+			fclose( f );
+		}
+	} else {
+		void *fsBuf = NULL;
+		const long len = gi.FS_ReadFile( name, &fsBuf );
+		if ( len > 0 && fsBuf ) {
+			text = (char *)malloc( len + 1 );
+			memcpy( text, fsBuf, len );
+			text[len] = 0;
+		}
+		if ( fsBuf ) {
+			gi.FS_FreeFile( fsBuf );
+		}
+	}
+	if ( !text ) {
+		gi.Printf( "COOP: bot jumps: cannot read %s\n", name );
+		return;
+	}
+	std::vector<botJumpDef_t> all;
+	int lines = 0, bad = 0, same = 0, off = 0, lineNo = 0;
+	for ( char *p = text; p && *p; ) {
+		char *e = strchr( p, '\n' );
+		if ( e ) {
+			*e = 0;
+		}
+		lineNo++;
+		if ( p[0] == 'J' && p[1] == ' ' ) {
+			botJumpDef_t j;
+			memset( &j, 0, sizeof( j ) );
+			lines++;
+			if ( sscanf( p + 2, "%d %f %f %f %f %f %f %f %f %f %f %f %d %d %f %f %f %f %d %d", &j.L,
+				&j.run[0], &j.run[1], &j.run[2], &j.to[0], &j.to[1], &j.to[2], &j.land[0], &j.land[1], &j.land[2],
+				&j.yaw, &j.speed, &j.holdMs, &j.turnMs, &j.aim[0], &j.aim[1], &j.aim[2], &j.apexZ, &j.fromPiece, &j.toPiece ) != 20
+				|| j.L < 0 || j.L > 3 ) {
+				bad++;
+			} else {
+				j.line = lineNo;
+				Bot_JumpPieces( mesh, &j );
+				if ( j.runComp < 0 || j.landComp < 0 ) {
+					off++;
+				} else if ( j.runComp == j.landComp ) {
+					same++;
+				} else {
+					all.push_back( j );
+				}
+			}
+		}
+		p = e ? e + 1 : NULL;
+	}
+	free( text );
+	for ( int L = 0; L <= 3; L++ ) {
+		for ( size_t i = 0; i < all.size() && botNumJumps < BOT_MAX_JUMPS; i++ ) {
+			if ( all[i].L == L ) {
+				botJumps[botNumJumps++] = all[i];
+			}
+		}
+	}
+	Bot_JumpsBucket( mesh );
+	gi.Printf( "COOP: bot jumps: %d loaded from %s (%d lines: %d join two of the mesh's %d pieces, %d within one, %d off the mesh, "
+		"%d over the %d cap, %d bad); the bot's Force jump level %d, bot_jumpForce %d\n", botNumJumps, name, lines, (int)all.size(),
+		CoopNav_MeshComponents( mesh ), same, off, (int)all.size() - botNumJumps, BOT_MAX_JUMPS, bad, Bot_ForceLevel( self ),
+		bot_jumpForce->integer );
+}
+
+// the mesh was built again: its pieces again
+static void Bot_JumpsOnMesh( coopNavMesh_t *mesh ) {
+	if ( botJumpsMeshVersion == G_CoopNavVersion() ) {
+		return;
+	}
+	for ( int i = 0; i < botNumJumps; i++ ) {
+		Bot_JumpPieces( mesh, &botJumps[i] );
+	}
+	Bot_JumpsBucket( mesh );
+}
+
+static qboolean Bot_JumpUsable( const botJumpDef_t *j, int force ) {
+	return (qboolean)( !j->disabled && j->L <= force && j->runComp >= 0 && j->landComp >= 0 && j->runComp != j->landComp );
+}
+
+// Dijkstra over the jumps (a node: "just landed from jump j"): the first jump of the cheapest chain from the bot's
+// piece to the goal's, -1 none. cost: the straight line to the run-up start + 100 + 300 a Force level.
+static int Bot_JumpRoute( const vec3_t from, int fromComp, const vec3_t goal, int goalComp, int force, int *chain ) {
+	static float dist[BOT_MAX_JUMPS];
+	static int first[BOT_MAX_JUMPS], hops[BOT_MAX_JUMPS];
+	static qboolean done[BOT_MAX_JUMPS];
+	std::priority_queue< std::pair<float, int>, std::vector< std::pair<float, int> >, std::greater< std::pair<float, int> > > open;
+	for ( int i = 0; i < botNumJumps; i++ ) {
+		dist[i] = 1e30f;
+		done[i] = qfalse;
+	}
+	if ( fromComp < 0 || fromComp >= (int)botJumpsByComp.size() ) {
+		return -1;
+	}
+	for ( size_t n = 0; n < botJumpsByComp[fromComp].size(); n++ ) {
+		const int i = botJumpsByComp[fromComp][n];
+		const botJumpDef_t *j = &botJumps[i];
+		if ( Bot_JumpUsable( j, force ) ) {
+			dist[i] = Distance( from, j->run ) + 100 + 300.0f * j->L;
+			first[i] = i;
+			hops[i] = 1;
+			open.push( std::make_pair( dist[i], i ) );
+		}
+	}
+	float best = 1e30f;
+	int bestFirst = -1;
+	while ( !open.empty() ) {
+		const std::pair<float, int> top = open.top();
+		open.pop();
+		const int i = top.second;
+		if ( done[i] || top.first > dist[i] ) {
+			continue;
+		}
+		if ( dist[i] >= best ) {
+			break;
+		}
+		done[i] = qtrue;
+		const botJumpDef_t *ji = &botJumps[i];
+		if ( ji->landComp == goalComp ) {
+			const float total = dist[i] + Distance( ji->land, goal );
+			if ( total < best ) {
+				best = total;
+				bestFirst = first[i];
+				*chain = hops[i];
+			}
+		}
+		const std::vector<int> &next = botJumpsByComp[ji->landComp];
+		for ( size_t n = 0; n < next.size(); n++ ) {
+			const int k = next[n];
+			const botJumpDef_t *jk = &botJumps[k];
+			if ( done[k] || !Bot_JumpUsable( jk, force ) ) {
+				continue;
+			}
+			const float d = dist[i] + Distance( ji->land, jk->run ) + 100 + 300.0f * jk->L;
+			if ( d < dist[k] ) {
+				dist[k] = d;
+				first[k] = first[i];
+				hops[k] = hops[i] + 1;
+				open.push( std::make_pair( d, k ) );
+			}
+		}
+	}
+	return bestFirst;
+}
+
+static void Bot_JumpsInit( void ) {
+	bot_jumps = gi.cvar( "bot_jumps", "", 0 );
+	bot_jumpForce = gi.cvar( "bot_jumpForce", "-1", 0 );
+	bot_jumpSetForce = gi.cvar( "bot_jumpSetForce", "0", 0 );
+	botJump.forceSet = qfalse;
+	botJumpsLoaded = qfalse;
+	botNumJumps = 0;
+	botJumpsByComp.clear();
+	Bot_JumpClear();
+}
+
+// a jump under way that ends for no fault of its own (a new goal, a cutscene): not counted
+static void Bot_JumpAbort( const char *why ) {
+	if ( botJump.phase >= BOTJ_APPROACH ) {
+		gi.Printf( "COOP: bot jump %d L%d: aborted (%s) in %s\n", botJump.idx, botJumps[botJump.idx].L, why,
+			botJumpPhaseNames[botJump.phase] );
+	}
+	Bot_JumpClear();
+}
+
+// the mesh's way to the goal stops at a gap: the jumps' way over the pieces. Its first leg (the walk to the first
+// jump's run-up start) goes into botMesh; way is Bot_PlanMesh's buffer.
+static qboolean Bot_PlanJumpLeg( gentity_t *self, coopNavMesh_t *mesh, const coopNavPathInfo_t *info, float ( *way )[3],
+	char *why, size_t whySize ) {
+	why[0] = 0;
+	if ( !botJumpsLoaded ) {
+		Bot_JumpsLoad( self, mesh );
+	}
+	if ( !botNumJumps || info->startComp < 0 || info->goalComp < 0 || info->startComp == info->goalComp ) {
+		return qfalse;
+	}
+	Bot_JumpsOnMesh( mesh );
+	vec3_t feet, goalFeet;
+	Bot_JumpFeet( self, feet );
+	VectorCopy( bot.goal, goalFeet );
+	goalFeet[2] += playerMins[2];
+	int chain = 0;
+	const int force = Bot_JumpForce( self );
+	const int ji = Bot_JumpRoute( feet, info->startComp, goalFeet, info->goalComp, force, &chain );
+	if ( ji < 0 ) {
+		Com_sprintf( why, whySize, "navigation mesh: pieces %d -> %d do not join, no jump joins them at Force %d", info->startComp,
+			info->goalComp, force );
+		return qfalse;
+	}
+	const botJumpDef_t *j = &botJumps[ji];
+	botJump.phase = BOTJ_LEG;
+	botJump.idx = ji;
+	botJump.since = level.time;
+	botJump.retries = 0;
+	botJump.chain = chain;
+	coopNavPathInfo_t li;
+	const int n = CoopNav_FindPath( mesh, feet, j->runMesh, way, botMesh.area, BOT_MESH_MAX, &li );
+	const qboolean walk = (qboolean)( n >= 1 && ( li.status == COOPNAV_PATH_FULL
+		|| ( li.status == COOPNAV_PATH_PARTIAL && li.startComp == li.goalComp ) ) );
+	if ( walk && DistanceHorizontalSquared( feet, j->run ) > 48 * 48 ) {
+		for ( int i = 0; i < n; i++ ) {
+			VectorCopy( way[i], botMesh.pts[i] );
+			botMesh.pts[i][2] -= playerMins[2];
+		}
+		botMesh.num = n;
+		botMesh.more = (qboolean)( li.status != COOPNAV_PATH_FULL || n >= BOT_MESH_MAX );
+	} else {
+		botJump.phase = BOTJ_APPROACH;		// by its run-up start already (or no walk there: straight at it)
+	}
+	Com_sprintf( why, whySize, "jump %d L%d (line %d, %d of a chain to piece %d), run-up %.0f %.0f %.0f, %d corners", ji, j->L,
+		j->line, chain, info->goalComp, j->run[0], j->run[1], j->run[2], botMesh.num );
+	Bot_Event( "jump route: pieces %d -> %d over %s", info->startComp, info->goalComp, why );
+	return qtrue;
+}
+
+// the jump's run-up start as an origin (for the walk there)
+static void Bot_JumpRunOrigin( vec3_t out ) {
+	const botJumpDef_t *j = &botJumps[botJump.idx];
+	VectorCopy( j->speed < 10 ? j->to : j->run, out );
+	out[2] -= playerMins[2];
+}
+
 static const char *botMeshStatusWords[] = { "", "found", "its pieces do not join", "no mesh under us", "no mesh under the goal", "failed" };
 
 static const char *Bot_MeshStatusWords( int status ) {
@@ -1262,6 +1618,9 @@ static const char *Bot_MeshStatusWords( int status ) {
 // the way to the goal over the mesh into botMesh; qfalse and why (for the no-route event) when there is none
 static qboolean Bot_PlanMesh( gentity_t *self, char *why, size_t whySize ) {
 	Bot_MeshClear();
+	if ( botJump.phase == BOTJ_LEG ) {
+		Bot_JumpClear();				// planned again (the jump's walk was cut short, or a replan)
+	}
 	if ( !bot_mesh->integer ) {
 		Q_strncpyz( why, "bot_mesh 0", whySize );
 		return qfalse;
@@ -1284,6 +1643,12 @@ static qboolean Bot_PlanMesh( gentity_t *self, char *why, size_t whySize ) {
 	// a partial way within one connected piece was cut short (the search's own limit): walked, then planned again
 	const qboolean cut = (qboolean)( info.status == COOPNAV_PATH_PARTIAL && info.startComp >= 0 && info.startComp == info.goalComp );
 	if ( ( info.status != COOPNAV_PATH_FULL && !cut ) || n < 1 ) {
+		if ( info.status == COOPNAV_PATH_PARTIAL && Bot_PlanJumpLeg( self, mesh, &info, way, why, whySize ) ) {
+			return qtrue;				// over a gap: walk to the first jump's run-up (bot_jumps)
+		}
+		if ( info.status == COOPNAV_PATH_PARTIAL && strstr( why, "no jump joins" ) ) {
+			return qfalse;
+		}
 		Com_sprintf( why, whySize, "navigation mesh: %s", Bot_MeshStatusWords( info.status ) );
 		return qfalse;
 	}
@@ -1350,7 +1715,12 @@ static void Bot_MeshSteer( gentity_t *self, vec3_t out ) {
 	if ( level.time >= botMesh.nextLook && botMesh.at < botMesh.num ) {
 		// cut corners: the goal itself or the farthest of the next corners a walk gets to
 		botMesh.nextLook = level.time + 250;
-		if ( !botMesh.more && bot.blockDoor == ENTITYNUM_NONE && Bot_StepWalk( self, self->currentOrigin, bot.goal ) ) {
+		vec3_t target;
+		VectorCopy( bot.goal, target );
+		if ( botJump.phase == BOTJ_LEG ) {
+			Bot_JumpRunOrigin( target );		// the walk ends at the jump's run-up start, not at the goal
+		}
+		if ( !botMesh.more && bot.blockDoor == ENTITYNUM_NONE && Bot_StepWalk( self, self->currentOrigin, target ) ) {
 			bot.hops += botMesh.num - botMesh.at;
 			botMesh.at = botMesh.num;
 		} else {
@@ -1369,6 +1739,11 @@ static void Bot_MeshSteer( gentity_t *self, vec3_t out ) {
 		if ( !Bot_PlanMesh( self, why, sizeof( why ) ) ) {
 			Bot_Event( "the navigation mesh's way ends here: %s", why );
 		}
+	}
+	if ( botJump.phase == BOTJ_LEG && botMesh.at >= botMesh.num && !botMesh.more ) {
+		botJump.phase = BOTJ_APPROACH;			// at the run-up: the jump takes over (Bot_JumpStep)
+		botJump.since = level.time;
+		Bot_JumpRunOrigin( out );
 	}
 	if ( botMesh.at < botMesh.num ) {
 		VectorCopy( botMesh.pts[botMesh.at], out );
@@ -1413,6 +1788,9 @@ static void Bot_MeshDoors( void ) {
 
 // a route from where we stand to the goal; sets the goal's status
 static void Bot_Plan( gentity_t *self ) {
+	if ( botJump.phase >= BOTJ_APPROACH ) {
+		return;							// a jump under way plans again once it is over
+	}
 	BotLinks_Build( self );				// once per level: the extra links between the graph's pieces
 	bot.pathLen = bot.pathAt = 0;
 	Bot_MeshClear();
@@ -1541,6 +1919,7 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 	}
 	botRide.active = qfalse;			// a new goal ends any ride
 	botStraight.active = qfalse;		// and a straight run
+	Bot_JumpAbort( "a new goal" );		// and a jump
 	Bot_SwitchDrop();					// and any switch press
 	memset( botSwitchOpens, 0, sizeof( botSwitchOpens ) );
 	VectorCopy( point, bot.goal );
@@ -2724,7 +3103,7 @@ static void Bot_LearnWalk( gentity_t *self ) {
 // a planned drop or jump under way: it goes over an edge on purpose (the pit guard lets it)
 static qboolean Bot_Leaping( void ) {
 	const botLink_t *hop = bot.hopAt >= 0 && bot.hopAt == bot.pathAt && bot.hopAt < bot.pathLen ? Bot_PathLink( bot.hopAt ) : NULL;
-	return (qboolean)( hop && ( hop->kind == COOP_LINK_DROP || hop->kind == COOP_LINK_JUMP ) );
+	return (qboolean)( ( hop && ( hop->kind == COOP_LINK_DROP || hop->kind == COOP_LINK_JUMP ) ) || botJump.phase >= BOTJ_APPROACH );
 }
 
 // the point the path goes to after the steer point (qfalse: the steer point is the goal)
@@ -3296,6 +3675,180 @@ static void Bot_SwitchLook( const vec3_t eye, vec3_t out ) {
 	}
 }
 
+// ---------------------------------------------------------------- the jump itself (bot_jumps)
+// From the approach on it owns the bot's input (Bot_Think steps aside: no fight, pit guard, strafe or replan), once a
+// server frame (50 ms), as the jump list's labels were made: run up at the jump's yaw and stick, press at the takeoff,
+// hold holdMs counted from the press, never press again, turn to the aim point from turnMs, then judge the landing.
+static void Bot_JumpEnd( gentity_t *self, qboolean ok, const char *result, qboolean counted ) {
+	botJumpDef_t *j = &botJumps[botJump.idx];
+	vec3_t feet;
+	Bot_JumpFeet( self, feet );
+	const qboolean pressed = (qboolean)( botJump.phase == BOTJ_AIR );
+	gi.Printf( "COOP: bot jump %d L%d: planned to(%.0f %.0f %.0f) land(%.0f %.0f %.0f) apex %.0f | actual press(%.0f %.0f %.0f) "
+		"speed %.0f apex %.0f land(%.0f %.0f %.0f) result %s msec %d | line %d yaw %.1f speed %.0f hold %d turn %d force %d "
+		"pieces %d->%d phase %s%s\n", botJump.idx, j->L, j->to[0], j->to[1], j->to[2], j->land[0], j->land[1], j->land[2], j->apexZ,
+		pressed ? botJump.pressPos[0] : 0, pressed ? botJump.pressPos[1] : 0, pressed ? botJump.pressPos[2] : 0,
+		pressed ? botJump.pressSpeed : 0, pressed ? botJump.apex : 0, feet[0], feet[1], feet[2], result,
+		pressed ? level.time - botJump.pressTime : level.time - botJump.since, j->line, j->yaw, j->speed, j->holdMs, j->turnMs,
+		Bot_ForceLevel( self ), j->fromPiece, j->toPiece, botJumpPhaseNames[botJump.phase], counted ? "" : " (not counted)" );
+	if ( counted ) {
+		if ( ok ) {
+			j->oks++;
+		} else if ( ++j->fails >= BOT_JUMP_FAILS && !j->disabled ) {
+			j->disabled = qtrue;
+			gi.Printf( "COOP: bot jump %d disabled (%d failures)\n", botJump.idx, j->fails );
+		}
+	}
+	Bot_JumpClear();
+	bot.stallSince = bot.progressTime = level.time;
+	bot.stallStep = 0;
+	VectorCopy( self->currentOrigin, bot.progressFrom );
+	bot.faceMoveUntil = 0;
+	Q_strncpyz( bot.how, "mesh", sizeof( bot.how ) );
+	if ( counted && self->health > 0 && bot.goalStatus == BOT_GOAL_MOVING ) {
+		Bot_Plan( self );			// on from where it came down
+	}
+}
+
+static void Bot_JumpStep( gentity_t *self, qboolean onGround, vec3_t angles, int *forward, int *right, int *up ) {
+	botJumpDef_t *j = &botJumps[botJump.idx];
+	const playerState_t *ps = &self->client->ps;
+	vec3_t feet;
+	Bot_JumpFeet( self, feet );
+	const float hspeed = (float)sqrt( ps->velocity[0] * ps->velocity[0] + ps->velocity[1] * ps->velocity[1] );
+	const int f = Bot_JumpStick( j->speed );
+	const qboolean standing = (qboolean)( j->speed < 10 );
+	const float *spot = standing ? j->to : j->run;		// a standing jump stands at its takeoff
+	const vec3_t fwd = { (float)cos( DEG2RAD( j->yaw ) ), (float)sin( DEG2RAD( j->yaw ) ), 0 };
+	bot.faceMoveUntil = level.time + 1000;				// no enemy turns the view
+	bot.jumpUntil = bot.crouchUntil = bot.strafeUntil = bot.autoUseUntil = 0;
+	bot.stallSince = bot.progressTime = level.time;
+	VectorCopy( self->currentOrigin, bot.progressFrom );
+	Q_strncpyz( bot.how, "jump", sizeof( bot.how ) );
+	angles[PITCH] = angles[ROLL] = 0;
+	*forward = *right = *up = 0;
+	const float d = (float)sqrt( DistanceHorizontalSquared( feet, spot ) );
+	switch ( botJump.phase ) {
+	case BOTJ_APPROACH: {
+		if ( level.time - botJump.since > 8000 ) {
+			Bot_JumpEnd( self, qfalse, "fail(approach timed out)", qtrue );
+			return;
+		}
+		if ( d <= 10 ) {
+			botJump.phase = BOTJ_SETTLE;
+			botJump.since = level.time;
+			angles[YAW] = j->yaw;
+			return;
+		}
+		angles[YAW] = RAD2DEG( (float)atan2( spot[1] - feet[1], spot[0] - feet[0] ) );
+		*forward = CoopMove_ApproachSpeed( d, 8 );
+		return;
+	}
+	case BOTJ_SETTLE:
+		angles[YAW] = j->yaw;
+		if ( d > 20 ) {
+			botJump.phase = BOTJ_APPROACH;			// slid off the spot
+			botJump.since = level.time;
+		} else if ( hspeed < 15 && onGround && level.time - botJump.since >= 150 ) {
+			botJump.phase = BOTJ_RUNUP;
+			botJump.since = level.time;
+			if ( bot_jumpSetForce->integer && !botJump.forceSet ) {
+				playerState_t *wps = &self->client->ps;
+				botJump.forceSet = qtrue;
+				botJump.savedLevel = wps->forcePowerLevel[FP_LEVITATION];
+				botJump.savedKnown = wps->forcePowersKnown;
+				wps->forcePowerLevel[FP_LEVITATION] = j->L;
+				if ( j->L > 0 ) {
+					wps->forcePowersKnown |= 1 << FP_LEVITATION;
+				} else {
+					wps->forcePowersKnown &= ~( 1 << FP_LEVITATION );
+				}
+			}
+		} else if ( level.time - botJump.since > 3000 ) {
+			Bot_JumpEnd( self, qfalse, "fail(could not stand still at the run-up start)", qtrue );
+		}
+		return;
+	case BOTJ_RUNUP: {
+		angles[YAW] = j->yaw;
+		const float along = ( j->to[0] - feet[0] ) * fwd[0] + ( j->to[1] - feet[1] ) * fwd[1];
+		if ( onGround && along <= ( standing ? 12 : 8 ) ) {
+			if ( hspeed < j->speed * 0.85f - 15 ) {
+				if ( !botJump.retries ) {
+					botJump.retries++;
+					botJump.phase = BOTJ_APPROACH;
+					botJump.since = level.time;
+					Bot_Event( "jump %d: run-up too slow at the takeoff (%.0f of %.0f): back to its start", botJump.idx, hspeed, j->speed );
+					return;
+				}
+				char why[64];
+				Com_sprintf( why, sizeof( why ), "fail(run-up too slow: %.0f of %.0f)", hspeed, j->speed );
+				Bot_JumpEnd( self, qfalse, why, qtrue );
+				return;
+			}
+			// the press: forwardmove >= 0, rightmove 0, upmove 127 (upmove was 0 the frame before)
+			*forward = f;
+			*up = 127;
+			botJump.phase = BOTJ_AIR;
+			botJump.since = botJump.pressTime = level.time;
+			botJump.released = botJump.leftGround = botJump.pressSeen = qfalse;
+			VectorCopy( feet, botJump.pressPos );			// the usercmd that carries the press puts the real one
+			botJump.pressSpeed = hspeed;
+			botJump.apex = feet[2];
+			return;
+		}
+		if ( along < -16 ) {
+			Bot_JumpEnd( self, qfalse, "fail(past the takeoff without a press)", qtrue );
+			return;
+		}
+		if ( level.time - botJump.since > 5000 ) {
+			Bot_JumpEnd( self, qfalse, "fail(run-up timed out)", qtrue );
+			return;
+		}
+		*forward = f;
+		return;
+	}
+	case BOTJ_AIR: {
+		const int elapsed = level.time - botJump.pressTime;
+		if ( !onGround ) {
+			botJump.leftGround = qtrue;
+		}
+		if ( feet[2] > botJump.apex ) {
+			botJump.apex = feet[2];
+		}
+		if ( onGround && botJump.leftGround ) {
+			const float off = (float)sqrt( DistanceHorizontalSquared( feet, j->land ) ), dz = feet[2] - j->land[2];
+			char why[64];
+			const qboolean ok = (qboolean)( off <= 48 && fabs( dz ) <= 24 );
+			Com_sprintf( why, sizeof( why ), "%s(off %.0f dz %.0f)", ok ? "ok" : "fail", off, dz );
+			Bot_JumpEnd( self, ok, why, qtrue );
+			return;
+		}
+		if ( onGround && elapsed >= 300 ) {
+			Bot_JumpEnd( self, qfalse, "fail(never left the ground)", qtrue );
+			return;
+		}
+		if ( elapsed > j->holdMs + 3000 ) {
+			Bot_JumpEnd( self, qfalse, "fail(timed out in the air)", qtrue );
+			return;
+		}
+		if ( !botJump.released && elapsed < j->holdMs ) {
+			*up = 127;
+		} else {
+			botJump.released = qtrue;					// never pressed again in the air
+		}
+		*forward = f;
+		angles[YAW] = j->yaw;
+		if ( j->turnMs > 0 && elapsed >= j->turnMs ) {
+			angles[YAW] = RAD2DEG( (float)atan2( j->aim[1] - feet[1], j->aim[0] - feet[0] ) );
+		}
+		return;
+	}
+	default:
+		Bot_JumpClear();
+		return;
+	}
+}
+
 static void Bot_Think( void ) {
 	gentity_t *self = &g_entities[0];
 	gclient_t *client = self->client;
@@ -3311,6 +3864,9 @@ static void Bot_Think( void ) {
 	} else {
 		botWalk.from = -1;
 	}
+	if ( in_camera && botJump.phase >= BOTJ_APPROACH ) {
+		Bot_JumpAbort( "a cutscene" );
+	}
 	if ( in_camera ) {
 		// a cutscene: a press of use (off, then on) asks to skip it. Once the skip runs, no more presses: the game
 		// takes the next press as "stop skipping".
@@ -3319,6 +3875,10 @@ static void Bot_Think( void ) {
 		}
 		bot.stallSince = bot.progressTime = level.time;
 	} else if ( self->health <= 0 ) {
+		if ( botJump.phase >= BOTJ_APPROACH ) {
+			Bot_JumpEnd( self, qfalse, "fail(died)", qtrue );
+		}
+		Bot_JumpClear();
 		Bot_SwitchDrop();
 		if ( !bot.deadSeen ) {
 			Bot_DeathSeen( self );
@@ -3351,6 +3911,16 @@ static void Bot_Think( void ) {
 		if ( onGround ) {
 			VectorCopy( self->currentOrigin, bot.lastGround );
 			bot.groundZ = self->currentOrigin[2] + playerMins[2];
+		}
+		if ( !botJumpsLoaded && bot_jumps->string[0] ) {
+			coopNavMesh_t *mesh = G_CoopNavMesh( NULL );
+			if ( mesh ) {
+				Bot_JumpsLoad( self, mesh );	// map start (once the mesh is ready): the list and the bot's Force level
+			}
+		}
+		if ( botJump.phase >= BOTJ_APPROACH && !botStraight.active ) {
+			Bot_JumpStep( self, onGround, angles, &forward, &right, &up );
+			goto botCmd;					// the jump owns the input: no fight, strafe, pit guard or replan
 		}
 		if ( bot.enemy != bot.fightEnemy ) {
 			bot.fightEnemy = bot.enemy;
@@ -3813,6 +4383,7 @@ static void Bot_Think( void ) {
 		}
 	}
 
+botCmd:
 	VectorCopy( angles, bot.cmdAngles );
 	bot.cmdForward = forward;
 	bot.cmdRight = right;
@@ -3828,6 +4399,19 @@ qboolean G_Coop_BotUserCmd( usercmd_t *cmd, float *viewangles ) {
 		return qfalse;
 	}
 	const playerState_t *ps = &g_entities[0].client->ps;
+	if ( botJump.phase == BOTJ_AIR ) {
+		// the press as it goes out (the server frame that asked for it may be a few units before), and the apex per usercmd
+		const float z = ps->origin[2] + playerMins[2];
+		if ( !botJump.pressSeen && bot.cmdUp > 0 ) {
+			botJump.pressSeen = qtrue;
+			VectorCopy( ps->origin, botJump.pressPos );
+			botJump.pressPos[2] = z;
+			botJump.pressSpeed = (float)sqrt( ps->velocity[0] * ps->velocity[0] + ps->velocity[1] * ps->velocity[1] );
+		}
+		if ( z > botJump.apex ) {
+			botJump.apex = z;
+		}
+	}
 	for ( int i = 0; i < 3; i++ ) {
 		viewangles[i] = AngleNormalize180( bot.cmdAngles[i] - SHORT2ANGLE( ps->delta_angles[i] ) );
 	}
@@ -4314,6 +4898,7 @@ void G_CoopBotTap_f( void ) {
 // bot_stop: no goal, no look point
 void G_CoopBotStop_f( void ) {
 	botStraight.active = qfalse;
+	Bot_JumpAbort( "bot_stop" );
 	bot.goalStatus = BOT_GOAL_NONE;
 	Bot_SwitchDrop();
 	bot.lookSet = qfalse;

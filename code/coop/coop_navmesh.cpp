@@ -836,6 +836,24 @@ int CoopNav_Nearest( coopNavMesh_t *mesh, const float p[3], float across, float 
 	return 1;
 }
 
+int CoopNav_PieceAt( coopNavMesh_t *mesh, const float p[3], float across, float up, float out[3] ) {
+	float c[3], pt[3];
+	ToRc( p, c );
+	const float ext[3] = { across, up, across };
+	dtPolyRef ref = 0;
+	if ( !mesh || dtStatusFailed( mesh->query->findNearestPoly( c, ext, &mesh->filter, &ref, pt ) ) || !ref ) {
+		return -1;
+	}
+	const int idx = PolyIndex( mesh, ref );
+	if ( idx < 0 || idx >= mesh->numPolys ) {
+		return -1;
+	}
+	if ( out ) {
+		ToQ( pt, out );
+	}
+	return mesh->comp[idx];
+}
+
 int CoopNav_FindPath( coopNavMesh_t *m, const float from[3], const float to[3], float ( *out )[3], unsigned char *areas,
 	int maxOut, coopNavPathInfo_t *info ) {
 	memset( info, 0, sizeof( *info ) );

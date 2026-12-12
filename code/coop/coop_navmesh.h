@@ -90,6 +90,10 @@ int		CoopNav_RandomPoint( coopNavMesh_t *mesh, unsigned *seed, float out[3] );
 // the mesh nearest a spot (Quake, feet): 1 and the point on it, within up to `across` sideways and `up` vertically
 int		CoopNav_Nearest( coopNavMesh_t *mesh, const float p[3], float across, float up, float out[3] );
 
+// the connected piece (CoopNav_MeshComponents' numbering) of the mesh nearest a spot (Quake, feet), within up to
+// `across` sideways and `up` vertically: the piece and the point on it (out may be NULL), -1 when there is none
+int		CoopNav_PieceAt( coopNavMesh_t *mesh, const float p[3], float across, float up, float out[3] );
+
 // the mesh around a spot for drawing it (the coop navmesh view): the nearest maxPolys polygons within radius (and
 // 768 up or down), their outlines' wall edges (no neighbour: where the mesh ends) up to maxEdges, nearest first
 #define COOPNAV_VIEW_REACH		1		// in the same connected piece as the spot (reachable from it)
