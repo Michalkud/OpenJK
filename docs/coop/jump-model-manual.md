@@ -233,7 +233,8 @@ pieces are 8-unit rasters of standable faces (normal z ≥ 0.7, the box fits); t
 takeoff piece and not over the target; the aim is the target cell nearest the takeoff that is at least 40 inside;
 spots are the cell nearest the target's middle, nearest a random target cell, nearest the target, and one random
 within 260, merged within 24, at most 4 per pair. Drops start 12–20 in from the edge (96 apart), aim 64 out
-(16 + `DROP_OUT` 48), and need a target surface 8–300 below.
+(16 + `DROP_OUT` 48), and need a target surface 8–484 below (300 until commit 105fe3a7: the shipped models were
+trained on drops to 300 only; the next data run includes drops to 484).
 
 ### 3.2 Outputs: 10 floats, and the decode
 
@@ -516,7 +517,7 @@ Then add a row to the Models table (1.1).
 | A landing on a slope too steep to stand on (normal z < 0.7) counts as a failure | Some real landings are labelled "cannot" |
 | Training candidates come from rasterised BSP surfaces; game candidates will come from navmesh polygons (eroded by the radius, 20) | The C++ features must reproduce the training ones: real edges, not mesh edges ([jumping-model.md 3b](jumping-model.md)). The Task 8 fixture should come from the same candidate code the model was trained on |
 | `train.check` and the training simulator change inputs only every 50 ms | A per-usercmd executor can release up to 50 ms sooner; the C++ verify decides |
-| Drops deeper than about 300 are not candidates on game levels (`gamesim.py:735`, `:773`) | Force 3 drops of 300–484 are missing from the game data |
+| The shipped models were trained without game-level drops deeper than 300 (fixed in `gamesim.py` by 105fe3a7) | Retrain on new data before relying on Force 3 drops of 300–484 |
 | Special jumps, per-map gravity, crouch in the air, the origin-z-0 quirk are not in the Python simulator ([jump-physics.md 5](jump-physics.md) rows 8, 12, 15, 16) | The C++ port must handle gravity and the z-0 quirk; the executor avoids special jumps |
 | The tall-wall quirk in the obstacle profile (3.1) | Tall walls are invisible to the network |
 
@@ -530,15 +531,13 @@ Checked against the code on 2026-12-12. Fix these in the docs or the plan when y
 |---|---|---|
 | jumping-model.md 2.2, 2.4, 2.6 | 16 ms frames; no push on the press frame; `MAX_IMPACT` 700; speeds 90/170; hold within one 16 ms frame | `sim.py`: `FRAME_MS` 8, `DECIDE_MS` 50, push on the press frame, fall damage from the drop below the takeoff (`hurt_rule`), `SPEEDS` 88.6/169.3 |
 | jumping-model.md 2.7 | Variants hold ± 1 frame | `train.check`: ± 50 ms (one server frame) |
-| jumping-model.md 3b step 4 | Normalise inside `CoopJump_Features` | `CoopJump_ModelEval` normalises; features must be raw. Normalising twice breaks every answer |
 | jumping-model.md 3c | `export_model.py --model RUN/model.pt --out …`; `COOPJUMP_MODEL_FRAME_MS 16` | `--val` is required; export `best.pt`; the header says 8 |
 | jumping-model.md 2.1 | `gamesim.py` work "in progress" | Done; the farm uses it |
 | jump-physics.md header, section 4 | jk2v.py in a scratchpad path; "sim" columns | `tools/coop/jumplab/jk2v.py`. The "sim" columns describe `sim.py` before the D1–D7 fixes |
 | Plan, Spec line | "Do NOT port from `sim.py`: it has the seven known errors D1–D7" | `sim.py` now models them. Still port from jump-physics.md: `sim.py` uses axis moves, not slides |
-| Plan Task 3, HOLD and AIR rows | forwardmove = `min(127, round(speed))` | Training uses `round(127·speed/250)` in the air (`sim.stick`). At 88.6 the plan gives 89 instead of 45, about twice the air control the model saw. jumping-model.md 3f is right |
-| Plan Task 7 | Create `coop_jumpmodel.h` as a placeholder (`TRAINED 0`, `FRAME_MS 16`) | The trained header exists. Do not overwrite it; keep a placeholder for model-less builds only (for example in the test data). `export_model.py` writes no `COOPJUMP_MODEL_FEATURE_VERSION`; Task 7's `static_assert` needs it added to the exporter |
-| Plan Tasks 8 and 10 | Port `sim.candidates`' rectangle metrics; aim = nearest mesh point pushed 20 toward the poly centre | The trained model used `gamesim.game_candidates`: raster cells, aim = nearest cell ≥ 40 inside, dist − 4, 4-unit marches (3.1) |
-| Reach and dz limits | `sim.py`: gap 600, dz +420/−484. jumping-model.md 3e and plan Task 10: 650, +400/−480 | `gamesim.py`: `REACH_G` 620, +420, and drops cut at −300 (`:735`, `:773`) although commit a88f0cac meant −484 |
+| Plan Task 7 | `static_assert` on `COOPJUMP_MODEL_FEATURE_VERSION` | `export_model.py` writes no feature version yet; add it to the exporter. (The plan now says to keep the trained header, 105fe3a7) |
+| Plan Tasks 8 and 10 (body text) | Port `sim.candidates`' rectangle metrics; aim = nearest mesh point pushed 20 toward the poly centre | The trained model used `gamesim.game_candidates`: raster cells, aim = nearest cell ≥ 40 inside, dist − 4, 4-unit marches (3.1). Both tasks now carry a note that the Python rules win (105fe3a7) |
+| Reach and dz limits | `sim.py`: gap 600, dz +420/−484. jumping-model.md 3e and plan Task 10: 650, +400/−480 | `gamesim.py`: `REACH_G` 620, +420, −484 (since 105fe3a7) |
 | `jumpgame` branch | — | Lacks commit 5c5ac0ae (the trained header). Merge `jumplab` first |
 
 ---
