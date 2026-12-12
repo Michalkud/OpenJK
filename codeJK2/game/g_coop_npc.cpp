@@ -35,6 +35,7 @@ typedef struct {
 	int		painDebounceTime, attackDebounceTime;
 	int		takedamage;
 	int		clipmask, mass;			// physics: a replica has neither until it runs here
+	int		flags;					// FL_NOTARGET & co.: a host script's set on a replica is in no snapshot of the owner
 } coopNpcEnt_t;
 
 typedef struct {
@@ -74,6 +75,12 @@ static coopNpcDeath_t	g_coopDeath[MAX_GENTITIES];
 static byte		g_coopRepair[MAX_GENTITIES];	// no goal entity or blade (G_CoopNpcNoteRepair); cleared when G_CoopNpcRepair is done
 static qboolean	g_coopRepairAny;
 static int		g_coopRefusedTime[MAX_GENTITIES];	// the partner answered npctaken 0 (no free entity there)
+// host: what a script set on an NPC the guest runs (G_CoopNpcScriptSet). The guest's state overwrites the replica's
+// fields when it comes back (G_CoopNpcUnpack), its snapshots the flags: put back on arrival (doom_comm's
+// bust_the_droid makes the droid the guest drives TEAM_PLAYER and targetable, and that pulls it home: scripted).
+static byte		g_coopScriptSets[MAX_GENTITIES];
+static int		g_coopScriptTeam[MAX_GENTITIES], g_coopScriptEnemyTeam[MAX_GENTITIES];
+static qboolean	g_coopScriptNoTarget[MAX_GENTITIES];
 #define COOP_NPC_REFUSED_RETRY_MS	5000
 
 // receiving
@@ -92,6 +99,7 @@ void G_CoopNpcInit( void ) {
 	g_coopRepairAny = qfalse;
 	memset( g_coopDeath, 0, sizeof( g_coopDeath ) );
 	memset( g_coopRefusedTime, 0, sizeof( g_coopRefusedTime ) );
+	memset( g_coopScriptSets, 0, sizeof( g_coopScriptSets ) );
 }
 
 // G_CoopEntityInit: a new entity in the slot inherits no kill or repair of the one before
@@ -99,6 +107,46 @@ void G_CoopNpcSlotInit( int n ) {
 	g_coopDeath[n].pending = g_coopDeath[n].kill = g_coopDeath[n].remove = qfalse;
 	g_coopRepair[n] = 0;
 	g_coopRefusedTime[n] = 0;
+	g_coopScriptSets[n] = 0;
+}
+
+// Q3_Set (host): a script set the team, enemy team or notarget of an NPC the guest runs (or is on its way to it)
+void G_CoopNpcScriptSet( const gentity_t *ent, int what ) {
+	const int n = (int)( ent - g_entities );
+	if ( g_coopMode != COOP_MODE_HOST || n < MAX_CLIENTS || !ent->NPC || !ent->client
+		|| ( G_CoopOwnsEnt( ent ) && g_coopMig[n] == COOP_MIG_NONE ) ) {
+		return;
+	}
+	if ( what == COOP_SET_TEAM ) {
+		g_coopScriptTeam[n] = ent->client->playerTeam;
+	} else if ( what == COOP_SET_ENEMYTEAM ) {
+		g_coopScriptEnemyTeam[n] = ent->client->enemyTeam;
+	} else if ( what == COOP_SET_NOTARGET ) {
+		g_coopScriptNoTarget[n] = (qboolean)( ( ent->flags & FL_NOTARGET ) != 0 );
+	} else {
+		return;
+	}
+	g_coopScriptSets[n] |= what;
+}
+
+// the NPC is back on the host: what the host's scripts set while the guest ran it wins over the guest's state
+static void G_CoopNpcScriptSetsBack( gentity_t *ent ) {
+	const int n = ent->s.number;
+	if ( !g_coopScriptSets[n] ) {
+		return;
+	}
+	if ( g_coopScriptSets[n] & COOP_SET_TEAM ) {
+		ent->client->playerTeam = (team_t)g_coopScriptTeam[n];
+	}
+	if ( g_coopScriptSets[n] & COOP_SET_ENEMYTEAM ) {
+		ent->client->enemyTeam = (team_t)g_coopScriptEnemyTeam[n];
+	}
+	if ( g_coopScriptSets[n] & COOP_SET_NOTARGET ) {
+		ent->flags = g_coopScriptNoTarget[n] ? ( ent->flags | FL_NOTARGET ) : ( ent->flags & ~FL_NOTARGET );
+	}
+	gi.Printf( "COOP: npc %d (%s) back with what our scripts set meanwhile (team %d, enemy team %d, notarget %d)\n", n,
+		ent->NPC_type, ent->client->playerTeam, ent->client->enemyTeam, ( ent->flags & FL_NOTARGET ) ? 1 : 0 );
+	g_coopScriptSets[n] = 0;
 }
 
 // an NPC without its goal entity or blade: G_CoopNpcRepair makes them when an entity frees
@@ -383,6 +431,7 @@ static void G_CoopNpcPack( gentity_t *ent, coopNpcState_t *st ) {
 	st->ent.takedamage = ent->takedamage;
 	st->ent.clipmask = ent->clipmask;
 	st->ent.mass = ent->mass;
+	st->ent.flags = ent->flags;
 	gclient_t *cl = ent->client;
 	st->cl.playerTeam = cl->playerTeam;
 	st->cl.enemyTeam = cl->enemyTeam;
@@ -434,6 +483,7 @@ static void G_CoopNpcUnpack( gentity_t *ent, const coopNpcState_t *st ) {
 	ent->takedamage = (qboolean)st->ent.takedamage;
 	ent->clipmask = st->ent.clipmask ? st->ent.clipmask : MASK_NPCSOLID;
 	ent->mass = st->ent.mass;
+	ent->flags = st->ent.flags;
 	gclient_t *cl = ent->client;
 	cl->playerTeam = (team_t)st->cl.playerTeam;
 	cl->enemyTeam = (team_t)st->cl.enemyTeam;
@@ -565,6 +615,9 @@ static void G_CoopCmd_NpcGive( void ) {
 		return;
 	}
 	G_CoopNpcUnpack( ent, (const coopNpcState_t *)g_coopRxState );
+	if ( g_coopMode == COOP_MODE_HOST ) {
+		G_CoopNpcScriptSetsBack( ent );
+	}
 	TIMER_Import( ent, gi.argv( 4 ) );
 	G_CoopSetOwner( ent, g_coopMode );
 	g_coopMig[num] = COOP_MIG_NONE;
@@ -751,6 +804,11 @@ void G_CoopNpcFrame( void ) {
 		if ( ent->client->ps.saberLockTime > level.time ) {
 			in.forcedPlayer = G_CoopPlayerIndex( G_CoopEntFromNum( ent->client->ps.saberLockEnemy ) );
 		}
+		const int driver = G_CoopNpcDriver( ent );	// a player looks through it and drives it: it runs on his usercmd
+		in.driven = driver >= 0;
+		if ( driver >= 0 ) {
+			in.forcedPlayer = driver;
+		}
 		in.pullAll = g_coopPullAll;
 		in.currentOwner = G_CoopOwner( ent );
 		in.lastTransferTime = g_coopMigTime[i];
@@ -771,7 +829,7 @@ void G_CoopNpcFrame( void ) {
 			said[i] = state;
 			gi.Printf( "COOP: npc %d (%s) goes to the %s: enemy %s%s%s%s, %d ms since its last hand-over, players %.0f / %.0f away\n",
 				i, ent->NPC_type, want == COOP_MODE_HOST ? "host" : "guest", G_CoopWho( ent->enemy ), in.scripted ? ", scripted" : "",
-				in.dead ? ", dead" : "", in.forcedPlayer >= 0 ? ", locked" : "", level.time - g_coopMigTime[i],
+				in.dead ? ", dead" : "", in.forcedPlayer >= 0 ? ( driver >= 0 ? ", driven" : ", locked" ) : "", level.time - g_coopMigTime[i],
 				Distance( ent->currentOrigin, g_entities[0].currentOrigin ),
 				g_entities[1].inuse ? Distance( ent->currentOrigin, g_entities[1].currentOrigin ) : -1.0f );
 		}
@@ -1032,8 +1090,9 @@ extern void CG_CoopLerpOrigin( int num, vec3_t out );	// cg_main.cpp
 void G_CoopNpcInfo_f( void ) {
 	extern bool in_camera;
 	const gentity_t *p = &g_entities[1];
-	gi.Printf( "COOP: in_camera %d, player 0 health %d flags 0x%x origin %.0f %.0f %.0f\n", in_camera ? 1 : 0, g_entities[0].health,
-		g_entities[0].flags, g_entities[0].currentOrigin[0], g_entities[0].currentOrigin[1], g_entities[0].currentOrigin[2] );
+	gi.Printf( "COOP: in_camera %d, player 0 health %d flags 0x%x origin %.0f %.0f %.0f view %d\n", in_camera ? 1 : 0, g_entities[0].health,
+		g_entities[0].flags, g_entities[0].currentOrigin[0], g_entities[0].currentOrigin[1], g_entities[0].currentOrigin[2],
+		g_entities[0].client ? g_entities[0].client->ps.viewEntity : -1 );
 	if ( p->inuse && p->client ) {
 		gi.Printf( "COOP: light partner %.1f player0 %.1f\n", p->lightLevel, g_entities[0].lightLevel );
 		gi.Printf( "COOP: partner health %d team %d flags 0x%x svFlags 0x%x contents 0x%x linked %d takedamage %d eFlags 0x%x origin %.0f %.0f %.0f eye %.0f %.0f %.0f\n",
