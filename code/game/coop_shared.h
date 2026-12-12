@@ -44,7 +44,8 @@ typedef struct coopEntExtra_s {
 
 static_assert( std::is_trivially_copyable<coopEntExtra_t>::value, "coopEntExtra_t is replicated raw" );
 static_assert( sizeof( coopEntExtra_t ) % 4 == 0, "the delta codec works on 32-bit words" );
-// the layout is the wire format between a Mac and a Windows build: change these two with the struct, on purpose
+// the layout is the wire format between a Mac and a Windows build: change these two with the struct, on purpose,
+// and bump COOP_PROTOCOL (code/coop/coop_version.h) so builds with the old layout refuse to join
 static_assert( sizeof( coopEntExtra_t ) == 360, "coopEntExtra_t changed size: the other platform's build must change with it" );
 static_assert( offsetof( coopEntExtra_t, beamEnd ) == 348, "coopEntExtra_t's layout changed: the other platform's build must change with it" );
 static_assert( std::is_trivially_copyable<entityState_t>::value, "coop replicates entityState_t raw" );

@@ -1,5 +1,10 @@
 #include "coop_local.h"
 #include "coop_leave.h"
+#include "coop_version.h"
+#include "../ui/ui_shared.h"
+#include "../client/client.h"
+
+extern void UI_SetActiveMenu( const char *menuname, const char *menuID );
 
 
 coopLink_t	coop;
@@ -8,6 +13,7 @@ static cvar_t *coop_role;
 static cvar_t *coop_simLoss, *coop_simLatency, *coop_autotestCount;
 static cvar_t *coop_onlink;
 static cvar_t *coop_password;
+static cvar_t *coop_simProtocol;
 
 coopRole_t	Coop_Role( void )		{ return coop.role; }
 qboolean	Coop_IsLinked( void )	{ return (qboolean)( coop.state == COOP_LINK_ACTIVE ); }
@@ -34,6 +40,100 @@ static void Coop_CloseLink( const char *reason, qboolean notifyPeer ) {
 	} else {
 		NET_IP_Close();
 		Coop_Reset( COOP_ROLE_NONE, COOP_LINK_IDLE );
+	}
+}
+
+// ---------------------------------------------------------------- protocol version (coop_version.h)
+
+// coop_simProtocol (testing): 0 our COOP_PROTOCOL, >0 pretend to run that version, -1 act like a build from before
+// the check (send no version, check none)
+static qboolean Coop_VersionChecked( void ) {
+	return (qboolean)( coop_simProtocol->integer != -1 );
+}
+
+static int Coop_OwnProtocol( void ) {
+	return coop_simProtocol->integer > 0 ? coop_simProtocol->integer : COOP_PROTOCOL;
+}
+
+// " <version>", appended to coopConnect, coopAccept and coopInfo (older builds read none of their arguments past the
+// ones they knew), or "" when acting like a build from before the check
+static const char *Coop_VersionArg( void ) {
+	static char arg[16];
+	if ( !Coop_VersionChecked() ) {
+		return "";
+	}
+	Com_sprintf( arg, sizeof( arg ), " %d", Coop_OwnProtocol() );
+	return arg;
+}
+
+// Why a join failed, for the player at this machine and not only the log. Kept until Coop_TellFrame can show it:
+// packet handlers can run inside a nested Com_EventLoop, where the menus must not be touched, and the host may be
+// loading, in its menus or in a video (kejim_post's opening crawl).
+#define COOP_TELL_KEEP_MS	60000
+static char	coopTellPending[MAX_STRING_CHARS];
+static int	coopTellSince;
+static char	coopTellLast[MAX_STRING_CHARS];
+static int	coopTellLastTime;
+
+static void Coop_TellRefusal( const char *text ) {
+	if ( coop.state == COOP_LINK_ACTIVE ) {
+		return;	// a stray sender must not put a center print on a host in the middle of a game
+	}
+	const int now = Sys_Milliseconds();
+	const qboolean repeat = (qboolean)( coop.role == COOP_ROLE_HOST && !strcmp( text, coopTellLast )
+		&& now - coopTellLastTime < 3000 );
+	coopTellLastTime = now;	// sliding: the guest sends coopConnect again every second until it hears back
+	if ( repeat ) {
+		return;
+	}
+	Q_strncpyz( coopTellLast, text, sizeof( coopTellLast ) );
+	Q_strncpyz( coopTellPending, text, sizeof( coopTellPending ) );
+	coopTellSince = now;
+}
+
+// a new session (link up, coop_host, coop_connect, coop_disconnect): an old refusal must not show in it
+static void Coop_TellCancel( void ) {
+	coopTellPending[0] = 0;
+	coopTellLast[0] = 0;
+}
+
+// coop_name / coop_password for a quoted wire argument (CoopVersion_SafeArg); one buffer each, both go in one line
+static const char *Coop_SafeName( void ) {
+	static char buf[MAX_STRING_CHARS];
+	CoopVersion_SafeArg( coop_name->string, buf, sizeof( buf ) );
+	return buf;
+}
+
+static const char *Coop_SafePassword( void ) {
+	static char buf[MAX_STRING_CHARS];
+	CoopVersion_SafeArg( coop_password->string, buf, sizeof( buf ) );
+	return buf;
+}
+
+static void Coop_TellFrame( void ) {
+	if ( !coopTellPending[0] ) {
+		return;
+	}
+	if ( Sys_Milliseconds() - coopTellSince > COOP_TELL_KEEP_MS ) {
+		Com_Printf( "COOP: no screen to show the refusal on for %d s, dropped\n", COOP_TELL_KEEP_MS / 1000 );
+		coopTellPending[0] = 0;
+		return;
+	}
+	if ( Coop_LocalMapReady() && cls.state == CA_ACTIVE && !CL_IsRunningInGameCinematic() ) {
+		char screen[MAX_STRING_CHARS];
+		CoopVersion_ScreenText( coopTellPending, screen, sizeof( screen ) );	// a center print does not wrap
+		coopTellPending[0] = 0;
+		SV_SendServerCommand( NULL, "cp \"%s\"", screen );
+		Com_Printf( "COOP: sent to the screen as a center print\n" );
+	} else if ( !Coop_LocalMapRunning() && coop.role != COOP_ROLE_HOST && cls.state == CA_DISCONNECTED ) {
+		// the guest joins from the menus ("Pripojit" closes them, the main menu comes back): the main menu's error
+		// popup shows com_errorMessage, but only when the menu is activated (UI_MainMenu)
+		Cvar_Set( "com_errorMessage", coopTellPending );
+		coopTellPending[0] = 0;
+		UI_SetActiveMenu( "mainMenu", NULL );
+		const menuDef_t *focus = Menu_GetFocused();
+		Com_Printf( "COOP: on screen: menu \"%s\" open, com_errorMessage \"%s\"\n", focus ? focus->window.name : "none",
+			Cvar_VariableString( "com_errorMessage" ) );
 	}
 }
 
@@ -130,6 +230,7 @@ qboolean Coop_LocalMapReady( void ) {
 }
 
 static void Coop_LinkUp( netadr_t from ) {
+	Coop_TellCancel();
 	Cvar_Set( "coop_peername", coop.peerName );	// cgame shows it over the partner (design 27)
 	CoopNetchan_Setup( coop.role == COOP_ROLE_HOST ? NS_SERVER : NS_CLIENT, &coop.chan, from );
 	coop.peer = from;
@@ -137,7 +238,7 @@ static void Coop_LinkUp( netadr_t from ) {
 	coop.lastReceived = Sys_Milliseconds();
 	coop.lastSent = 0;
 	Com_Printf( "COOP: link up (%s, peer \"%s\")\n", NET_AdrToString( from ), coop.peerName );
-	Coop_AddReliable( va( "hello \"%s\"", coop_name->string ) );
+	Coop_AddReliable( va( "hello \"%s\"", Coop_SafeName() ) );
 	if ( coop_autotest->integer > 0 ) {
 		coop.testPending = Coop_TestClamp( coop_autotest->integer );
 		coop.testRepeats = coop_autotestCount->integer < 1 ? 1 : coop_autotestCount->integer;
@@ -173,6 +274,7 @@ static void Coop_Host_f( void ) {
 		return;
 	}
 	Coop_Reset( COOP_ROLE_HOST, COOP_LINK_LISTENING );
+	Coop_TellCancel();
 	Com_Printf( "COOP: hosting on UDP port %d\n", NET_IP_LocalPort() );
 }
 
@@ -181,6 +283,7 @@ static void Coop_Host_f( void ) {
 #define COOP_FIND_MS	1500
 static int	coopFindUntil;
 static int	coopFound;
+static qboolean	coopFoundSameVersion;	// coop_connectaddr holds a host with our version
 
 static void Coop_Find_f( void ) {
 	if ( coop.state != COOP_LINK_IDLE ) {
@@ -199,6 +302,7 @@ static void Coop_Find_f( void ) {
 	NET_OutOfBandPrint( NS_CLIENT, adr, "coopDiscover" );
 	coopFindUntil = Sys_Milliseconds() + COOP_FIND_MS;
 	coopFound = 0;
+	coopFoundSameVersion = qfalse;
 	Com_Printf( "COOP: looking for games on the LAN...\n" );
 }
 
@@ -245,6 +349,7 @@ static void Coop_Connect_f( void ) {
 		return;
 	}
 	Coop_Reset( COOP_ROLE_GUEST, COOP_LINK_CONNECTING );
+	Coop_TellCancel();
 	coop.peer = adr;
 	coop.challenge = ( ( rand() << 16 ) ^ rand() ^ Sys_Milliseconds() ) & 0x7fffffff;
 	coop.connectStart = Sys_Milliseconds();
@@ -252,6 +357,7 @@ static void Coop_Connect_f( void ) {
 }
 
 static void Coop_Disconnect_f( void ) {
+	Coop_TellCancel();
 	if ( coop.state == COOP_LINK_IDLE ) {
 		return;
 	}
@@ -319,37 +425,54 @@ static void Coop_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 	const char *c = Cmd_Argv( 0 );
 
 	if ( coop.role == COOP_ROLE_HOST && !Q_stricmp( c, "coopDiscover" ) ) {
-		NET_OutOfBandPrint( NS_SERVER, from, "coopInfo \"%s\" \"%s\" %d", coop_name->string,
-			sv_mapname ? sv_mapname->string : "", coop.state == COOP_LINK_ACTIVE ? 1 : 0 );
+		NET_OutOfBandPrint( NS_SERVER, from, "coopInfo \"%s\" \"%s\" %d%s", Coop_SafeName(),
+			sv_mapname ? sv_mapname->string : "", coop.state == COOP_LINK_ACTIVE ? 1 : 0, Coop_VersionArg() );
 		return;
 	}
 	if ( coopFindUntil && coop.state == COOP_LINK_IDLE && !Q_stricmp( c, "coopInfo" ) ) {
 		const char *adr = NET_AdrToString( from );
-		Com_Printf( "COOP: found \"%s\" at %s, map %s%s\n", Cmd_Argv( 1 ), adr, Cmd_Argv( 2 ),
-			atoi( Cmd_Argv( 3 ) ) ? ", full" : "" );
-		if ( !coopFound++ ) {
-			Cvar_Set( "coop_connectaddr", adr );
+		const int version = CoopVersion_Parse( Cmd_Argv( 4 ) );	// none from builds before the check
+		const qboolean same = (qboolean)( !Coop_VersionChecked() || !CoopVersion_Refusal( version, Coop_OwnProtocol() ) );
+		Com_Printf( "COOP: found \"%s\" at %s, map %s%s%s\n", Cmd_Argv( 1 ), adr, Cmd_Argv( 2 ),
+			atoi( Cmd_Argv( 3 ) ) ? ", full" : "",
+			same ? "" : va( ", different version (coop protocol %d, ours %d) - update both games", version, Coop_OwnProtocol() ) );
+		if ( !coopFound++ || ( same && !coopFoundSameVersion ) ) {
+			Cvar_Set( "coop_connectaddr", adr );	// the first host, or the first one that can play with us
+			coopFoundSameVersion = same;
 		}
 		return;
 	}
 	if ( coop.role == COOP_ROLE_HOST && !Q_stricmp( c, "coopConnect" ) ) {
-		// no version, build or game data checks: players build on different platforms
+		// coopConnect <challenge> "name" "password" <version>. No build id or game data checks: the players build on
+		// different platforms. The explicit protocol version (coop_version.h) says whether the builds can talk.
 		const int challenge = atoi( Cmd_Argv( 1 ) );
-		if ( coop_password->string[0] && strcmp( Cmd_Argv( 3 ), coop_password->string ) ) {
-			NET_OutOfBandPrint( NS_SERVER, from, "coopReject \"wrong password\"" );
+		if ( Coop_VersionChecked() ) {
+			const int guestVersion = CoopVersion_Parse( Cmd_Argv( 4 ) );	// none from builds before the check
+			const char *why = CoopVersion_Refusal( Coop_OwnProtocol(), guestVersion );
+			if ( why ) {
+				NET_OutOfBandPrint( NS_SERVER, from, "coopReject \"%s\"", why );
+				Com_Printf( "COOP: refused \"%s\" at %s: %s (coop protocol %d, ours %d)\n", Cmd_Argv( 2 ),
+					NET_AdrToString( from ), why, guestVersion, Coop_OwnProtocol() );
+				Coop_TellRefusal( why );
+				return;
+			}
+		}
+		if ( coop_password->string[0] && strcmp( Cmd_Argv( 3 ), Coop_SafePassword() ) ) {	// the guest sends it made safe too
+			NET_OutOfBandPrint( NS_SERVER, from, "coopReject \"Spatne heslo\"" );
 			return;
 		}
 		if ( coop.state == COOP_LINK_ACTIVE ) {
 			if ( NET_CompareAdr( from, coop.peer ) && challenge == coop.challenge ) {
-				NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"", challenge, coop_name->string );	// our accept was lost
+				NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"%s", challenge, Coop_SafeName(),
+					Coop_VersionArg() );	// our accept was lost
 			} else {
-				NET_OutOfBandPrint( NS_SERVER, from, "coopReject \"game is full\"" );
+				NET_OutOfBandPrint( NS_SERVER, from, "coopReject \"Hra je plna - partner uz je pripojen\"" );
 			}
 			return;
 		}
 		coop.challenge = challenge;
-		Q_strncpyz( coop.peerName, Cmd_Argv( 2 ), sizeof( coop.peerName ) );
-		NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"", challenge, coop_name->string );
+		CoopVersion_SafeArg( Cmd_Argv( 2 ), coop.peerName, sizeof( coop.peerName ) );
+		NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"%s", challenge, Coop_SafeName(), Coop_VersionArg() );
 		Coop_LinkUp( from );
 		return;
 	}
@@ -359,12 +482,32 @@ static void Coop_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 	}
 	if ( coop.state == COOP_LINK_CONNECTING ) {
 		if ( !Q_stricmp( c, "coopAccept" ) && atoi( Cmd_Argv( 1 ) ) == coop.challenge ) {
-			Q_strncpyz( coop.peerName, Cmd_Argv( 2 ), sizeof( coop.peerName ) );
+			// coopAccept <challenge> "name" <version>
+			const int hostVersion = CoopVersion_Parse( Cmd_Argv( 3 ) );	// none from builds before the check
+			const char *why = Coop_VersionChecked() ? CoopVersion_Refusal( hostVersion, Coop_OwnProtocol() ) : NULL;
+			if ( why ) {
+				// a host from before the check linked up when it accepted: tell it now, so it does not wait out its
+				// timeout on a dead link (it closes on coopDisconnect from its peer); twice, one may be lost
+				char reason[MAX_STRING_CHARS];
+				Q_strncpyz( reason, why, sizeof( reason ) );
+				NET_OutOfBandPrint( NS_CLIENT, from, "coopDisconnect \"%s\"", reason );
+				NET_OutOfBandPrint( NS_CLIENT, from, "coopDisconnect \"%s\"", reason );
+				Com_Printf( "COOP: left host \"%s\" at %s: %s (coop protocol %d, ours %d)\n", Cmd_Argv( 2 ),
+					NET_AdrToString( from ), reason, hostVersion, Coop_OwnProtocol() );
+				NET_IP_Close();
+				Coop_Reset( COOP_ROLE_NONE, COOP_LINK_IDLE );
+				Coop_TellRefusal( reason );
+				return;
+			}
+			CoopVersion_SafeArg( Cmd_Argv( 2 ), coop.peerName, sizeof( coop.peerName ) );
 			Coop_LinkUp( from );
 		} else if ( !Q_stricmp( c, "coopReject" ) ) {
-			Com_Printf( "COOP: rejected: %s\n", Cmd_Argv( 1 ) );
+			char reason[MAX_STRING_CHARS];
+			Q_strncpyz( reason, Cmd_Argv( 1 ), sizeof( reason ) );
+			Com_Printf( "COOP: rejected: %s\n", reason );
 			NET_IP_Close();
 			Coop_Reset( COOP_ROLE_NONE, COOP_LINK_IDLE );
+			Coop_TellRefusal( reason );
 		}
 		return;
 	}
@@ -540,6 +683,7 @@ void Coop_Frame( void ) {
 	lastFrame = now;
 	Coop_ReportFrame();
 	Coop_FindFrame( now );
+	Coop_TellFrame();
 	if ( coop.localLoading && Coop_LocalMapReady() ) {
 		coop.localLoading = qfalse;
 		if ( coop.state == COOP_LINK_ACTIVE ) {
@@ -553,8 +697,8 @@ void Coop_Frame( void ) {
 			NET_IP_Close();
 			Coop_Reset( COOP_ROLE_NONE, COOP_LINK_IDLE );
 		} else if ( now - coop.lastSent >= COOP_CONNECT_RESEND_MS ) {
-			NET_OutOfBandPrint( NS_CLIENT, coop.peer, "coopConnect %d \"%s\" \"%s\"",
-				coop.challenge, coop_name->string, coop_password->string );
+			NET_OutOfBandPrint( NS_CLIENT, coop.peer, "coopConnect %d \"%s\" \"%s\"%s",
+				coop.challenge, Coop_SafeName(), Coop_SafePassword(), Coop_VersionArg() );
 			coop.lastSent = now;
 		}
 		return;
@@ -590,6 +734,7 @@ void Coop_Init( void ) {
 	coop_timeout	= Cvar_Get( "coop_timeout", "20", 0 );
 	coop_debug		= Cvar_Get( "coop_debug", "0", 0 );
 	coop_password	= Cvar_Get( "coop_password", "", 0 );
+	coop_simProtocol	= Cvar_Get( "coop_simProtocol", "0", 0 );	// testing: >0 pretend to run that coop protocol, -1 one from before the version check
 	Cvar_Get( "coop_connectaddr", "", CVAR_ARCHIVE );		// the Coop menu's host address	// host: required from the guest; guest: sent to the host
 	coop_autotest	= Cvar_Get( "coop_autotest", "0", 0 );	// >0: send a coop_test payload of that size on link up
 	coop_autotestCount	= Cvar_Get( "coop_autotestCount", "1", 0 );	// packets in a row that carry the coop_autotest payload

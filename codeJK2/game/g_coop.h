@@ -49,6 +49,8 @@ void		G_CoopEntInfo_f( void );								// console: coop_entinfo <num>
 int			G_CoopWireNum( int entNum );							// our entity number in the partner's numbering
 qboolean	G_CoopPartnerInWorld( void );
 void		G_CoopSend( const char *fmt, ... );						// "<name> <args>", dropped when the partner is not here
+qboolean	G_CoopSendChecked( const char *text );					// G_CoopSend of a ready line: qfalse dropped (queue full, ...)
+qboolean	G_CoopNpcMigrationAllowed( void );						// host: the guest can take NPCs (and give them back)
 void		G_Coop_GameCommand( void );								// game export: argv(1) is the name
 void		G_CoopGTest_f( void );									// console: coop_gtest <text>
 // interactions across the ownership boundary (g_coop_act.cpp, design 7, 16-19)
@@ -130,6 +132,7 @@ const char	*G_CoopP2Name( void );									// "jan" / "luke"
 qboolean	G_CoopP2HasForce( void );
 qboolean	G_CoopP2SendChar( void );								// host: p2char now, qfalse while undecided
 void		G_CoopP2Restrict( gentity_t *ent );						// guest as Jan: no saber, no Force
+qboolean	G_CoopJanTakesSaber( const gentity_t *item );			// host: Jan's puppet touched a saber Kyle has not got: Kyle takes it
 void		G_CoopP2ForceResend( void );								// host: p2force again (after a p2restore)
 void		G_CoopNoteCarriedWeapons( const gentity_t *ent, int weapons );	// host: Kyle's carried weapons (the choice of player 2)
 qboolean	G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out );
@@ -193,6 +196,7 @@ void		G_CoopClaimLoaded( void );									// ReadLevel: guns the guest sat in are
 // a script's view entity (SET_VIEWENTITY on "kyle": the kejim_base mouse droid) goes to the player who set it off
 qboolean	G_CoopScriptViewEntity( gentity_t *self, gentity_t *view );	// Q3_SetViewEntity: qtrue = coop took care of it
 void		G_CoopDriveFrame( void );								// G_RunFrame: hand-over of the view and the end of a drive
+void		G_CoopScriptViewChange( void );							// Q3_SetViewEntity on player 0: no older view waits
 void		G_CoopDriveSlotInit( int n );							// G_CoopEntityInit: a new entity is driven by no one
 int			G_CoopNpcDriver( const gentity_t *ent );				// the player (0 host, 1 guest) driving this NPC, -1 none
 gentity_t	*G_CoopScriptActivator( int ent );						// g_target.cpp: who set off the run that gave ent its commands

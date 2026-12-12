@@ -19,8 +19,11 @@ int CoopOwner_Decide( const coopOwnerInput_t *in ) {
 	if ( want == in->currentOwner ) {
 		return want;
 	}
-	if ( in->pullAll || in->scripted || in->dead || driven ) {
-		return want;	// these do not wait (a driver gets it back at once after a script's pull)
+	if ( in->pullAll || in->scripted || in->dead ) {
+		return want;	// these do not wait
+	}
+	if ( driven ) {	// to its driver after a short hold: a script that pulls it again and again does not bounce it each frame
+		return in->now - in->lastTransferTime < COOP_OWNER_DRIVE_HOLD_MS ? in->currentOwner : want;
 	}
 	if ( in->inAttack || in->now - in->lastTransferTime < COOP_OWNER_HYSTERESIS_MS ) {
 		return in->currentOwner;

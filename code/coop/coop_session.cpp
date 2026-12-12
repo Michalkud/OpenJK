@@ -117,15 +117,16 @@ int Coop_PartnerInWorld( void ) {
 	return coop.role == COOP_ROLE_HOST ? Coop_HostGuestInWorld() : Coop_GuestInWorld();
 }
 
-void Coop_SendGameCommand( const char *text ) {
+int Coop_SendGameCommand( const char *text ) {
 	if ( !Coop_PartnerInWorld() ) {
-		return;
+		return 0;
 	}
 	if ( (int)strlen( text ) + 2 > COOP_MAX_WIRE_CMD_LEN || Coop_ReliableFree() < 4 ) {
 		Com_Printf( "COOP: game command dropped (%s): %s\n", Coop_ReliableFree() < 4 ? "queue full" : "too long", text );
-		return;
+		return 0;
 	}
 	Coop_AddReliable( va( "g %s", text ) );
+	return 1;
 }
 
 qboolean Coop_HostGuestInWorld( void ) {

@@ -290,7 +290,10 @@ void SV_LoadGame_f(void)
 
 qboolean SG_GameAllowedToSaveHere(qboolean inCamera);
 
-// outgoingSequence points at the slot for the next snapshot; the previous slot is the newest one sent.
+// The player state the client was last sent. frames[outgoingSequence & PACKET_MASK] is the slot the next snapshot will
+// fill (SV_BuildClientSnapshot, then Netchan_Transmit counts on): until then it holds the snapshot of PACKET_BACKUP
+// sends ago, 0.8 s at sv_fps 20. Vanilla never noticed (the dead stay dead), but a coop revive brings the host back
+// with health 100 and its saves were refused "while dead" for that long (artus_detention with the guest leading).
 static const playerState_t *SV_NewestSnapshotPS( void )
 {
 	const client_t *host = &svs.clients[0];
