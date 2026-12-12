@@ -5479,7 +5479,10 @@ extern vmCvar_t	cg_thirdPersonAlpha;
 
 				if (/*( cent->currentState.eFlags & EF_FIRING || cent->currentState.eFlags & EF_ALT_FIRING ) &&*/ effect )
 				{
-					if ( cent->gent && cent->gent->NPC )
+					// coop: only the local player gets the client-bolted flash, which is drawn with a
+					// first-person depth hack; the partner's puppet (a client without NPC) gets a world
+					// flash like an NPC, so walls hide it
+					if ( ( cent->gent && cent->gent->NPC ) || cent->currentState.clientNum != cg.snap->ps.clientNum )
 					{
 						theFxScheduler.PlayEffect( effect, cent->gent->client->renderInfo.muzzlePoint,
 														cent->gent->client->renderInfo.muzzleDir );
