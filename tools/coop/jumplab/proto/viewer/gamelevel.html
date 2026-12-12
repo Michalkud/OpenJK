@@ -63,6 +63,32 @@
   <h2>Opacity</h2>
   <div class="row"><label>solids</label><input type="range" id="solidOp" min="0.05" max="1" step="0.05" value="0.35"></div>
 
+  <h2>Network</h2>
+  <div class="row">
+    <label><input type="radio" name="jmode" id="mTeach" checked> Teacher sample</label>
+    <label><input type="radio" name="jmode" id="mNet"> Network (training)</label>
+  </div>
+  <div id="netBox" style="display:none">
+    <div class="status" id="nStatus">waiting for the first epoch</div>
+    <div class="row"><label>epoch</label><input type="range" id="nEpoch" min="0" max="0" step="1" value="0"><span class="num" id="nEpochV">-</span></div>
+    <div class="row"><label><input type="checkbox" id="nFollow" checked> follow latest</label>
+      <label><input type="checkbox" id="fMiss" checked> missed</label>
+      <label><input type="checkbox" id="fNone"> no-jump dots</label></div>
+    <div class="card"><table>
+      <tr><td>kept (verified)</td><td class="num" id="nKept">-</td></tr>
+      <tr><td>refused (sim says no)</td><td class="num" id="nRef">-</td></tr>
+      <tr><td>missed (teacher could)</td><td class="num" id="nMiss">-</td></tr>
+      <tr><td>teacher-feasible</td><td class="num" id="nFound">-</td></tr>
+    </table>
+    <svg id="nChart" width="300" height="64" style="display:block;margin-top:6px"></svg>
+    <div class="status">kept % of teacher-feasible, per epoch</div></div>
+    <div class="legend" style="margin-top:6px">
+      <span><i class="sw" style="background:#3fb950"></i>verified (Force colour)</span>
+      <span><i class="sw" style="background:#ff4040"></i>proposed, fails</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(90deg,#9aa4b0 0 4px,transparent 4px 7px)"></i>missed (teacher arc)</span>
+    </div>
+  </div>
+
   <h2>Jumps</h2>
   <div class="status" id="jStatus">loading jumps...</div>
   <div class="row" id="jFilters"></div>
@@ -71,7 +97,7 @@
   <div class="jl" id="jList"></div>
   <div class="row" style="margin-top:6px"><button id="jReplay">replay</button>
     <label>speed</label><input type="range" id="jSpeed" min="0.25" max="2" step="0.25" value="1"><span class="num" id="jSpeedV">1x</span></div>
-  <div class="status num" id="jInfo"></div>
+  <div class="status num" id="jInfo" style="white-space:pre-line"></div>
 
   <h2>Height cut</h2>
   <div class="row">
@@ -301,8 +327,20 @@ function updateOpacity() {
 }
 $('solidOp').oninput = updateOpacity;
 
-function jOk(j) { return j.ok ? jFilter[Math.min(3, j.L | 0)] : $('fBad').checked; }
-function jCol(j) { return j.ok ? FCOL[Math.min(3, j.L | 0)] : BADCOL; }
+// a jump's kind: ok (verified), bad (fails), miss (network: teacher could, network didn't), none (network: neither)
+const NETBAD = 0xff4040, MISSCOL = 0x9aa4b0, NONECOL = 0x444c56;
+let netMode = false;
+function jKind(j) { return j.kind || (j.ok ? 'ok' : 'bad'); }
+function jKey(j) { const k = jKind(j); return k === 'ok' ? 'L' + Math.min(3, j.L | 0) : k; }
+function jOk(j) {
+  const k = jKind(j);
+  if (k === 'ok') return jFilter[Math.min(3, j.L | 0)];
+  if (k === 'bad') return $('fBad').checked;
+  if (k === 'miss') return $('fMiss').checked;
+  return $('fNone').checked;
+}
+function keyCol(k) { return k[0] === 'L' ? FCOL[+k[1]] : k === 'bad' ? (netMode ? NETBAD : BADCOL) : k === 'miss' ? MISSCOL : NONECOL; }
+function jCol(j) { return keyCol(jKey(j)); }
 
 function rebuildJumps() {
   while (jGroup.children.length) { const o = jGroup.children.pop(); o.geometry?.dispose(); o.material?.dispose(); }
@@ -312,7 +350,8 @@ function rebuildJumps() {
   const spheres = [], rings = {};
   J.jumps.forEach((j, i) => {
     if (!jOk(j) || i === jsel) return;
-    const c = jCol(j), k = j.ok ? 'L' + (j.L | 0) : 'bad';
+    const c = jCol(j), k = jKey(j);
+    if (k === 'none') { spheres.push([Q(...j.takeoff), c]); return; }
     if ($('fArc').checked && j.arc && j.arc.length > 1) {
       for (let a = 0; a + 1 < j.arc.length; a++) { const p = Q(...j.arc[a]), q = Q(...j.arc[a + 1]); add(k, p.x, p.y, p.z, q.x, q.y, q.z); }
     }
@@ -323,9 +362,14 @@ function rebuildJumps() {
   const fade = jsel >= 0 ? 0.15 : 1;
   for (const k in cats) {
     const ring = k[0] === 'r', kk = ring ? k.slice(1) : k;
-    const col = kk === 'bad' ? BADCOL : FCOL[+kk[1]];
+    const col = keyCol(kk);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cats[k], 3));
-    const ls = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: (kk === 'bad' ? 0.5 : 0.9) * fade, depthWrite: false }));
+    const op = (kk === 'bad' ? (netMode ? 0.8 : 0.5) : kk === 'miss' ? 0.6 : 0.9) * fade;
+    const mat = kk === 'miss' && !ring
+      ? new THREE.LineDashedMaterial({ color: col, dashSize: 10, gapSize: 7, transparent: true, opacity: op, depthWrite: false })
+      : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false });
+    const ls = new THREE.LineSegments(g, mat);
+    if (mat.isLineDashedMaterial) ls.computeLineDistances();
     ls.frustumCulled = false; ls.renderOrder = 4; jGroup.add(ls);
   }
   const im = new THREE.InstancedMesh(new THREE.SphereGeometry(6, 8, 6), new THREE.MeshBasicMaterial({ transparent: fade < 1, opacity: Math.max(fade, .3) }), Math.max(1, spheres.length));
@@ -337,7 +381,8 @@ function rebuildJumps() {
 }
 
 function addSelected(j) {
-  const c = new THREE.Color(j.ok ? FCOL[Math.min(3, j.L | 0)] : 0xff5555);
+  const k = jKind(j);
+  const c = new THREE.Color(k === 'ok' ? FCOL[Math.min(3, j.L | 0)] : k === 'miss' ? 0xc8d0da : k === 'none' ? 0x8b949e : 0xff5555);
   if (j.arc && j.arc.length > 1) {
     const pts = j.arc.map(p => Q(...p));
     const curve = new THREE.CatmullRomCurve3(pts);
@@ -351,27 +396,42 @@ function addSelected(j) {
 }
 
 function updateJStatus() {
-  const cnt = [0, 0, 0, 0]; let bad = 0;
-  J.jumps.forEach(j => j.ok ? cnt[Math.min(3, j.L | 0)]++ : bad++);
+  const cnt = [0, 0, 0, 0]; let bad = 0, miss = 0, none = 0;
+  J.jumps.forEach(j => { const k = jKind(j); k === 'ok' ? cnt[Math.min(3, j.L | 0)]++ : k === 'bad' ? bad++ : k === 'miss' ? miss++ : none++; });
   const ok = cnt.reduce((a, b) => a + b, 0);
-  $('jStatus').textContent = `${J.jumps.length} jumps: ${ok} ok (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} failed`;
+  $('jStatus').textContent = netMode
+    ? `${J.jumps.length} candidates: ${ok} verified (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} fail, ${miss} missed, ${none} neither`
+    : `${J.jumps.length} jumps: ${ok} ok (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} failed`;
 }
 
+const KLABEL = { bad: 'fail', miss: 'miss', none: 'no' };
 function renderList() {
-  const f = v => (+v).toFixed(0);
+  const f = v => v == null ? '-' : (+v).toFixed(0);
   const rows = [];
   J.jumps.forEach((j, i) => { if (!jOk(j)) return;
-    rows.push(`<div class="ji${j.ok ? '' : ' bad'}${i === jsel ? ' sel' : ''}" data-i="${i}"><b style="color:#${jCol(j).toString(16).padStart(6, '0')}">${j.ok ? 'F' + (j.L | 0) : 'fail'}</b>` +
-      `<span>d ${f(j.dist)}</span><span>dz ${f(j.dz)}</span><span>${f(j.holdMs)}ms</span><span>v${f(j.speed)}</span></div>`); });
+    const k = jKind(j);
+    rows.push(`<div class="ji${k === 'ok' ? '' : ' bad'}${i === jsel ? ' sel' : ''}" data-i="${i}"><b style="color:#${jCol(j).toString(16).padStart(6, '0')}">${k === 'ok' ? 'F' + (j.L | 0) : KLABEL[k]}</b>` +
+      `<span>d ${f(j.dist)}</span><span>dz ${f(j.dz)}</span><span>${f(j.holdMs)}ms</span><span>v${f(j.speed)}</span>` +
+      (j.p != null ? `<span>p ${j.p.toFixed(2)}</span>` : '') + `</div>`); });
   $('jList').innerHTML = rows.join('');
 }
 $('jList').onclick = e => { const el = e.target.closest('.ji'); if (el) selectJump(+el.dataset.i); };
 
+function jInfoText(j) {
+  const f = v => v == null ? '-' : (+v).toFixed(1);
+  const k = jKind(j);
+  if (!netMode) return `${j.from ?? ''} -> ${j.to ?? ''}  Force ${j.L}  ${j.ok ? 'ok' : 'FAILED'}  yaw ${f(j.yaw)}  turn ${f(j.turnMs)}ms  hold ${f(j.holdMs)}ms`;
+  const t = j.teacher ? `teacher: F${j.teacher.L} hold ${j.teacher.holdMs}ms v${j.teacher.speed}` : 'teacher: no';
+  const n = k === 'ok' || k === 'bad'
+    ? `network: F${j.L} ${k === 'ok' ? 'verified' : 'FAILS in sim'} hold ${f(j.holdMs)}ms (predicted ${f(j.predHoldMs)}) v${f(j.speed)} yaw ${f(j.yaw)} turn ${f(j.turnMs)}ms`
+    : `network: no jump (best p ${f(j.p)})${k === 'miss' ? ', replaying the teacher arc' : ''}`;
+  return `#${j.i} ${j.from} -> ${j.to}  p ${j.p?.toFixed(3)}\n${n}\n${t}`;
+}
+
 function selectJump(i) {
   jsel = i; const j = J.jumps[i];
   rebuildJumps(); renderList();
-  const f = v => v == null ? '-' : (+v).toFixed(1);
-  $('jInfo').textContent = `${j.from ?? ''} -> ${j.to ?? ''}  Force ${j.L}  ${j.ok ? 'ok' : 'FAILED'}  yaw ${f(j.yaw)}  turn ${f(j.turnMs)}ms  hold ${f(j.holdMs)}ms`;
+  $('jInfo').textContent = jInfoText(j);
   const pts = (j.arc && j.arc.length ? j.arc : [j.takeoff, j.aim || j.takeoff]).map(p => Q(...p));
   const box = new THREE.Box3().setFromPoints(pts), ctr = box.getCenter(new THREE.Vector3());
   const dist = Math.max(250, box.getSize(new THREE.Vector3()).length() * 1.6);
@@ -392,7 +452,7 @@ function tickPlayer(now) {
   player.position.set(p.x, p.y + 32, p.z);
 }
 
-$('fBad').oninput = $('fArc').oninput = () => { rebuildJumps(); renderList(); };
+$('fBad').oninput = $('fArc').oninput = $('fMiss').oninput = $('fNone').oninput = () => { rebuildJumps(); renderList(); };
 function buildFilters() {
   const box = $('jFilters');
   for (let l = 0; l < 4; l++) {
@@ -405,9 +465,105 @@ buildFilters();
 fetch(`/data/jumps-${map}.json`).then(r => {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
-}).then(d => { J = d; J.jumps = d.jumps || []; rebuildJumps(); renderList(); })
-  .catch(e => { $('jStatus').textContent = 'no jumps file yet (' + e.message + ')'; });
-window.__jl = { get J() { return J; }, select: selectJump };
+}).then(d => { Jteach = d; Jteach.jumps = d.jumps || []; if (!netMode) { J = Jteach; rebuildJumps(); renderList(); } })
+  .catch(e => { if (!netMode) $('jStatus').textContent = 'no jumps file yet (' + e.message + ')'; });
+
+// ================= network mode: the trainer's per-epoch proposals on this map =================
+let Jteach = null, gShow = null, gEpochs = [], gHist = [], gShown = -1, pollTimer = null;
+const epCache = new Map();
+function setMode(net) {
+  netMode = net; $('netBox').style.display = net ? '' : 'none';
+  jsel = -1; play = null; player.visible = false; $('jInfo').textContent = '';
+  if (net) { J = null; rebuildJumps(); $('jList').innerHTML = ''; $('jStatus').textContent = 'waiting for the first epoch'; gShown = -1; poll(); pollTimer = setInterval(poll, 3000); }
+  else {
+    clearInterval(pollTimer); pollTimer = null; J = Jteach;
+    if (J) { rebuildJumps(); renderList(); } else { rebuildJumps(); $('jList').innerHTML = ''; $('jStatus').textContent = 'no jumps file yet'; }
+  }
+}
+$('mTeach').onchange = () => setMode(false);
+$('mNet').onchange = () => setMode(true);
+
+async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status} for ${url.split('/').pop()}`); return r.json(); }
+
+async function poll() {
+  if (!netMode) return;
+  try {
+    let pr;
+    try { pr = await getJSON('/data/progress.json'); } catch (e) { $('nStatus').textContent = 'waiting for the first epoch (no progress.json)'; return; }
+    if (pr.gameShow !== map) {        // a trainer without --game-show (or showing another map): nothing to fetch
+      gHist = []; gEpochs = []; drawChart();
+      $('nStatus').textContent = `waiting for the first epoch (the trainer ${pr.gameShow ? 'shows ' + pr.gameShow : 'runs without --game-show ' + map})`;
+      return;
+    }
+    gHist = (pr.history || []).filter(h => h.gameFound != null);
+    gEpochs = gHist.map(h => h.epoch);
+    const other = '';
+    if (!gEpochs.length) { $('nStatus').textContent = `waiting for the first epoch (${pr.status || 'starting'}${pr.percent != null ? ', ' + pr.percent + '%' : ''})`; drawChart(); return; }
+    if (!gShow) gShow = await getJSON(`/data/game-show-${map}.json`);
+    const sl = $('nEpoch');
+    sl.max = gEpochs.length - 1;
+    if ($('nFollow').checked) sl.value = gEpochs.length - 1;
+    $('nStatus').textContent = `${pr.status || ''}: epoch ${pr.lastEpoch} of ${pr.epochs}, ${gShow.cands.length} of ${gShow.ncands} candidates${other}`;
+    await showEpoch(+sl.value);
+  } catch (e) { $('nStatus').textContent = 'error: ' + e.message; console.warn(e); }
+}
+
+async function showEpoch(si) {
+  const ep = gEpochs[si];
+  if (ep == null || !gShow) return;
+  $('nEpochV').textContent = ep;
+  const h = gHist[si];
+  $('nKept').textContent = `${h.gameKept} (${(100 * h.gameKept / Math.max(1, h.gameFound)).toFixed(0)}% of feasible)`;
+  $('nRef').textContent = h.gameRefused;
+  $('nMiss').textContent = h.gameMissed;
+  $('nFound').textContent = `${h.gameFound} of ${gShow.cands.length}`;
+  drawChart(si);
+  if (ep === gShown) return;
+  let d = epCache.get(ep);
+  if (!d) {
+    try { d = await getJSON(`/data/game-epoch-${String(ep).padStart(3, '0')}.json`); }
+    catch (e) { $('nStatus').textContent = 'waiting for the first epoch (' + e.message + ')'; return; }
+    epCache.set(ep, d);
+    if (epCache.size > 40) epCache.delete(epCache.keys().next().value);
+  }
+  if (!netMode || gEpochs[+$('nEpoch').value] !== ep) return;    // moved on meanwhile
+  if (d.cands.length !== gShow.cands.length) { gShow = null; epCache.clear(); return; }   // a restarted trainer, another sample
+  gShown = ep;
+  J = { jumps: gShow.cands.map((c, i) => netJump(c, d.cands[i] || {})) };
+  rebuildJumps(); renderList();
+  if (jsel >= 0) { $('jInfo').textContent = jInfoText(J.jumps[jsel]); if (play) play.j = J.jumps[jsel]; if (!J.jumps[jsel].arc?.length) { play = null; player.visible = false; } }
+}
+
+function netJump(c, e) {
+  const base = { i: c.i, from: c.from, to: c.to, takeoff: c.takeoff, aim: c.aim, dist: c.dist, dz: c.dz, p: e.p, teacher: c.teacher };
+  if (e.L != null)
+    return { ...base, kind: e.ok ? 'ok' : 'bad', ok: !!e.ok, L: e.L, holdMs: e.holdMs, predHoldMs: e.predHoldMs, speed: e.speed, yaw: e.yaw, turnMs: e.turnMs, arc: e.arc };
+  if (c.teacher)
+    return { ...base, kind: 'miss', ok: false, L: c.teacher.L, holdMs: c.teacher.holdMs, speed: c.teacher.speed, yaw: c.teacher.yaw, turnMs: c.teacher.turnMs, arc: c.teacher.arc };
+  return { ...base, kind: 'none', ok: false, L: 0, arc: null };
+}
+
+$('nEpoch').oninput = () => { $('nFollow').checked = +$('nEpoch').value === gEpochs.length - 1; showEpoch(+$('nEpoch').value); };
+$('nFollow').oninput = () => { if ($('nFollow').checked) poll(); };
+
+function drawChart(si = -1) {
+  const svg = $('nChart'), W = 300, H = 64, pad = 4;
+  if (!gHist.length) { svg.innerHTML = `<text x="4" y="36" fill="#8b949e" font-size="11">no epochs yet</text>`; return; }
+  const n = gHist.length, xs = i => pad + (n === 1 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (n - 1));
+  const ys = v => H - pad - v * (H - 2 * pad);
+  const kept = gHist.map(h => Math.min(1, h.gameKept / Math.max(1, h.gameFound)));
+  const line = kept.map((v, i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+  const last = kept[kept.length - 1];
+  svg.innerHTML =
+    `<line x1="${pad}" x2="${W - pad}" y1="${ys(0.5)}" y2="${ys(0.5)}" stroke="#30363d" stroke-dasharray="3 3"/>` +
+    `<line x1="${pad}" x2="${W - pad}" y1="${ys(1)}" y2="${ys(1)}" stroke="#30363d"/>` +
+    `<line x1="${pad}" x2="${W - pad}" y1="${ys(0)}" y2="${ys(0)}" stroke="#30363d"/>` +
+    (si >= 0 ? `<line x1="${xs(si)}" x2="${xs(si)}" y1="${pad}" y2="${H - pad}" stroke="#58a6ff" stroke-width="1"/>` : '') +
+    `<polyline points="${line}" fill="none" stroke="#3fb950" stroke-width="1.5"/>` +
+    (n === 1 ? `<circle cx="${xs(0)}" cy="${ys(kept[0])}" r="2.5" fill="#3fb950"/>` : '') +
+    `<text x="${W - pad}" y="12" text-anchor="end" fill="#8b949e" font-size="10">${(100 * last).toFixed(0)}% now</text>`;
+}
+window.__jl = { get J() { return J; }, select: selectJump, setMode };
 
 (function loop(now) { requestAnimationFrame(loop); tickPlayer(performance.now()); controls.update(); renderer.render(scene, camera); })();
 

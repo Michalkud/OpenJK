@@ -152,6 +152,126 @@ def check(lev, P, C, proposals):
     return {ci: (plans[k], r) for ci, (k, r) in first.items()}
 
 
+CPU = torch.device("cpu")      # the brush simulator: CPU (MPS is very slow for it)
+
+
+def game_show_load(run, data, mapname, n):
+    """the game-level showcase (written once): the farm's candidate list for the map (its saved level when --data has
+    it, else built with the farm's seed), a fixed sample of n, the teacher's lowest working Force level + plan + arc"""
+    import pickle, zlib
+    import gamesim
+    t0 = time.time()
+    import glob
+    dirs = [data] + sorted({os.path.dirname(os.path.realpath(f)) for f in glob.glob(os.path.join(data, "*.npz"))})
+    blob = next((b for b in (os.path.join(d, f"gamelevel-{mapname}.pkl.z") for d in dirs) if os.path.exists(b)), None)
+    if blob:                                    # the farm's saved level (also behind symlinked training files)
+        with open(blob, "rb") as f:
+            g = pickle.loads(zlib.decompress(f.read()))
+        level, C = g["level"], g["C"]
+        level["atlas"] = gamesim.atlas(g["P"])
+    else:
+        level = gamesim.load_game_level(mapname)
+        _, C = gamesim.game_candidates(level, random.Random(zlib.crc32(mapname.encode())))
+    idx = sorted(random.Random(7).sample(range(len(C)), min(n, len(C))))
+    S = [C[i] for i in idx]
+    path = os.path.join(run, f"game-show-{mapname}.json")
+    doc = None
+    try:                                        # written by an earlier start: the same sample, teacher kept
+        with open(path) as f:
+            old = json.load(f)
+        if old.get("idx") == idx and old.get("ncands") == len(C):
+            doc = old
+    except Exception:
+        pass
+    if doc is None:
+        best = {}
+        for ci, L, b in gamesim.teach_game(level, list(range(len(S))), CPU, C=S):
+            if b and ci not in best:            # labels come L0..L3: the first that works is the lowest
+                best[ci] = (L, b)
+        plans = [(ci, L, b["speed"], b["holdMs"], b["yaw"], b["turnMs"]) for ci, (L, b) in sorted(best.items())]
+        res = game_check_plans(level, S, plans)
+        cands = []
+        for ci, c in enumerate(S):
+            cands.append({"i": idx[ci], "from": c["from"], "to": c["to"], "takeoff": [round(v, 1) for v in c["takeoff"]],
+                          "aim": [round(v, 1) for v in c["aim"]], "dist": round(c["dist"], 1), "dz": round(c["dz"], 1),
+                          "teacher": None})
+        for (ci, L, s, h, yw, tm), r in zip(plans, res):
+            cands[ci]["teacher"] = {"L": L, "holdMs": round(h), "speed": round(s), "yaw": yw, "turnMs": tm,
+                                    "replayOk": r["ok"], "arc": r["arc"]}
+        doc = {"map": mapname, "ncands": len(C), "idx": idx, "cands": cands}
+        wjson(path, doc)
+    found = sum(1 for c in doc["cands"] if c["teacher"])
+    print(f"game showcase {mapname}: {len(S)} of {len(C)} candidates, teacher can do {found} ({time.time() - t0:.1f}s)", flush=True)
+    return {"map": mapname, "level": level, "C": S, "teach": [c["teacher"] is not None for c in doc["cands"]]}
+
+
+def game_check_plans(level, C, plans):
+    """gamesim.simulate_game on (ci, L, speed, holdMs, yaw, turnMs) plans, hold mode, landing checked like
+    gamesim.game_label -> [{"ok", "margin", "arc"}]"""
+    import gamesim
+    if not plans:
+        return []
+    n = len(plans)
+    start = np.zeros((n, 3), np.float32); vel = np.zeros((n, 3), np.float32); wish = np.zeros((n, 2), np.float32)
+    lv = np.zeros(n, np.int64); hold = np.zeros(n, np.float32); aim = np.zeros((n, 2), np.float32)
+    turn = np.zeros(n, np.float32); kz = np.zeros(n, np.float32); to = np.zeros(n, np.int64)
+    for k, (ci, L, s, h, yaw, tm) in enumerate(plans):
+        c = C[ci]
+        d = sim.rot(c["dir"], yaw)
+        start[k] = c["takeoff"]; vel[k, :2] = d * s; wish[k] = d * sim.stick(s)
+        lv[k] = L; hold[k] = h; aim[k] = c["aim"][:2]; turn[k] = tm; to[k] = c["to"]
+        kz[k] = min(c["takeoff"][2], c["aim"][2]) - gamesim.KILL_BELOW
+    r = gamesim.simulate_game(level, start, vel, wish, lv, hold_ms=hold, record=True, device=CPU, aim=aim,
+                              turn_ms=turn, kill_z=kz)
+    landed, pos, hurt = r["landed"].numpy(), r["pos"].numpy(), r["hurt"].numpy()
+    path = r["path"].numpy()
+    sd, zs = gamesim.lookup(level["atlas"], to, pos[:, 0], pos[:, 1])
+    ok = landed.astype(bool) & ~hurt.astype(bool) & (np.abs(pos[:, 2] - zs) <= gamesim.ZTOL) & (sd >= sim.MARGIN - 16)
+    return [{"ok": bool(ok[k]), "margin": float(sd[k] + 16) if ok[k] else 0.0, "arc": sim.trim_arc(path[:, k, :])}
+            for k in range(n)]
+
+
+def game_show_epoch(gs, net, mu, sd, dev):
+    """the network's proposals on the game showcase, checked by the brush simulator (hold +-1 server frame)"""
+    C = gs["C"]
+    pr = propose(net, mu, sd, C, dev)
+    plans, owner = [], []
+    q = sim.DECIDE_MS
+    for ci, (pick, _) in enumerate(pr):
+        if not pick:
+            continue
+        L, p, h, s, yaws, tm = pick
+        hf = max(q, round(h / q) * q)
+        for hh in (hf, hf - q, hf + q) if L > 0 else (hf,):
+            if hh >= q:
+                plans.append((ci, L, s, float(hh), yaws[0], tm if yaws[0] != 0 else 0.0))
+                owner.append(ci)
+    nt = torch.get_num_threads()
+    torch.set_num_threads(min(nt, 4))          # (fastest on a busy Mac: 2.9 s vs 4.2 s with 10 threads)
+    try:
+        res = game_check_plans(gs["level"], C, plans)
+    finally:
+        torch.set_num_threads(nt)
+    first = {}
+    for k, ci in enumerate(owner):
+        if ci not in first or (res[k]["ok"] and not res[first[ci]]["ok"]):
+            first[ci] = k
+    items, kept, refused, missed = [], 0, 0, 0
+    for ci, (pick, bp) in enumerate(pr):
+        e = {"p": round(bp, 3)}
+        if pick:
+            k = first[ci]
+            plan, r = plans[k], res[k]
+            e.update({"L": pick[0], "holdMs": round(plan[3]), "speed": round(plan[2]), "yaw": plan[4], "turnMs": plan[5],
+                      "ok": r["ok"], "arc": r["arc"], "predHoldMs": round(pick[2])})
+            kept += r["ok"]
+            refused += not r["ok"]
+        if gs["teach"][ci] and not e.get("ok"):
+            missed += 1
+        items.append(e)
+    return items, {"gameKept": kept, "gameRefused": refused, "gameMissed": missed, "gameFound": sum(gs["teach"])}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default=os.path.expanduser("~/jedi-coop/jumplab/proto-run"))
@@ -160,6 +280,8 @@ def main():
     ap.add_argument("--data", default=None, help="where train*.npz and val.npz are (default: --run)")
     ap.add_argument("--grow", action="store_true", help="before each epoch, take in the train*.npz files that appeared since")
     ap.add_argument("--no-showcase", action="store_true", help="skip the box-level showcase (game-level runs)")
+    ap.add_argument("--game-show", default=None, metavar="MAP", help="also show the model's jumps on this game map each epoch")
+    ap.add_argument("--game-show-n", type=int, default=300, help="how many of the map's candidates the game showcase checks")
     a = ap.parse_args()
     if a.no_showcase:
         SHOWCASE.clear()
@@ -203,6 +325,12 @@ def main():
             "epochs": a.epochs, "frameMs": sim.FRAME_MS, "showcase": SHOWCASE, "history": [], "started": time.time()}
     wjson(os.path.join(a.run, "progress.json"), prog)
     shows = showcase(a.run)
+    gshow = None
+    if a.game_show:
+        prog["status"] = f"preparing the {a.game_show} showcase"
+        prog["gameShow"] = a.game_show
+        wjson(os.path.join(a.run, "progress.json"), prog)
+        gshow = game_show_load(a.run, a.data or a.run, a.game_show, a.game_show_n)
     prog["status"] = "training"
     wjson(os.path.join(a.run, "progress.json"), prog)
     torch.manual_seed(1)
@@ -307,6 +435,14 @@ def main():
              "speedErrMed": serr.median().item() if len(serr) else 0, "yawAcc": yacc, "steerShare": steer_share,
              "showKept": kept, "showRefused": refused, "showTeacher": found, "showRecall": (found - missed) / max(1, found),
              "sec": time.time() - t0}
+        if gshow:
+            tg = time.time()
+            items, cnt = game_show_epoch(gshow, net, mu, sd, dev)
+            wjson(os.path.join(a.run, f"game-epoch-{ep:03d}.json"), {"map": gshow["map"], "epoch": ep, "cands": items})
+            h.update(cnt)
+            h["gameSec"] = round(time.time() - tg, 2)
+            print(f"  game {gshow['map']}: kept {cnt['gameKept']} refused {cnt['gameRefused']} missed {cnt['gameMissed']} "
+                  f"of {cnt['gameFound']} ({h['gameSec']:.1f}s)", flush=True)
         prog["history"].append(h)
         prog["lastEpoch"] = ep
         prog["step"] = done_steps
