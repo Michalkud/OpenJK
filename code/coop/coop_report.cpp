@@ -280,6 +280,7 @@ static void Coop_BindReportKey( void ) {
 	Coop_BindDefault( "F8", "coop_report" );
 	Coop_BindDefault( "h", "coop_findpartner" );		// free in JK2's default.cfg (as are i j k n o t u y)
 	Coop_BindDefault( "j", "coop_topartner" );
+	Coop_BindDefault( "n", "coop_navview" );			// the navigation mesh view (cg_coopNavMeshView allows it)
 }
 
 void Coop_ReportFrame( void ) {		// every frame, linked or not
