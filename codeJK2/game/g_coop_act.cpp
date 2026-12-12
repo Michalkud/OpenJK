@@ -973,6 +973,12 @@ static void G_CoopCmd_Echo( void ) {
 	gi.Printf( "COOP: game command echo %s\n", gi.argv( 2 ) );
 }
 
+static void G_CoopCmd_SealWait( void ) {	// guest
+	if ( g_coopMode == COOP_MODE_GUEST ) {
+		G_CoopSealWaitCmd();
+	}
+}
+
 static void G_CoopCmd_Cam( void ) {
 	G_CoopCamCommand( gi.argv( 1 ) );
 }
@@ -1010,6 +1016,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "trig",	G_CoopCmd_Trigger },
 	{ "secret",	G_CoopCmd_Secret },
 	{ "busy",	G_CoopCmd_Busy },
+	{ "sealwait",	G_CoopCmd_SealWait },
 	{ "release",	G_CoopCmd_Release },
 	{ "drive",	G_CoopCmd_Drive },
 	{ "undrive",	G_CoopCmd_Undrive },

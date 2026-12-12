@@ -335,6 +335,11 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 		return;
 	}
 
+	if ( G_CoopSealHold( self, other ) )
+	{//coop: a trap that shuts the way behind the players waits until both are past it (g_coop_seal.cpp)
+		return;
+	}
+
 	multi_trigger( self, other );
 }
 

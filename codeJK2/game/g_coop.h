@@ -215,6 +215,12 @@ void		G_CoopSkipBegin( qboolean hasScript );					// G_StartCinematicSkip
 void		G_CoopSkipEnd( void );									// G_StopCinematicSkip, ClientThink when the camera is off
 void		G_CoopSkipScriptNamed( const char *script );			// Q3_SetCinematicSkipScript
 void		G_CoopSkipFrame( void );								// G_RunFrame (host): run a skip script named after the skip began
+// traps that shut the way behind the players fire once both are past them (g_coop_seal.cpp, coop_seal.h, issue #7)
+void		G_CoopSealInit( void );									// G_CoopInitGame
+qboolean	G_CoopSealHold( gentity_t *self, gentity_t *other );	// Touch_Multi (host): qtrue = held, not set off now
+void		G_CoopSealFrame( void );								// G_RunFrame (host): held traps fire once both are past
+void		G_CoopCrossNow_f( void );								// console: coop_crossnow (held traps fire now)
+void		G_CoopSealWaitCmd( void );								// guest: "sealwait", the hint to wait for the partner
 void		G_CoopCenterPrint( const char *text );					// local only: coop messages (Czech, no diacritics: the fonts lack them)
 void		G_CoopNpcInfo_f( void );								// console: coop_npcinfo
 void		G_CoopDropPuppet_f( void );								// console: coop_droppuppet (testing)
