@@ -176,16 +176,19 @@ Outputs (10 floats):
 **Proposal rule (`train.propose`).** Take the lowest Force level with p > 0.5. Use its hold, speed, top yaw (keeping
 the second-best yaw as a fallback) and turn class.
 
-**Saved model.** `train.py` writes `RUN/model.pt` once, after the last epoch:
+**Saved model.** `train.py` saves a checkpoint after every epoch, so a crash loses at most one epoch:
 
-    torch.save({"state": net.state_dict(), "mu": mu, "sd": sd}, "model.pt")
+- `RUN/ckpt-NNN.pt`, one per epoch;
+- `RUN/model.pt`, the latest epoch;
+- `RUN/best.pt`, the epoch with the lowest validation loss so far. Export this one (3c).
+
+Each is a dict `{state, mu, sd, epoch, valLoss, acc, trainRows, time}`, written to a `.tmp` file and then renamed
+(with retries, because Windows can lock the target for a moment).
 
 - **Keys:** `f.0.weight` [128, 24], `f.0.bias` [128], `f.2.weight` [128, 128], `f.2.bias`, `f.4.weight` [128, 128],
   `f.4.bias`, `f.6.weight` [10, 128], `f.6.bias` [10]. Weights are [out, in].
 - **mu and sd** are numpy float32 arrays of 24. Torch 2.6 refuses them with its default `weights_only=True`, so load
   with `torch.load(path, map_location="cpu", weights_only=False)`. This was checked.
-- **No checkpoint yet.** No `model.pt` exists: the big run was at epoch 23 of 30 when this was written. Add a "save
-  the best epoch" step before export (section 5).
 
 ### 2.7 The check (network proposes, simulator verifies)
 
@@ -260,7 +263,9 @@ levels, about 66,000 questions. Figures at epoch 17 of 30:
 
 ### 2.11 Differences from the game found while writing this document
 
-These come from reading `bg_pmove.cpp`. They are open until calibration (section 4) measures them. Each one changes
+These come from reading `bg_pmove.cpp`. `docs/coop/jump-physics.md` confirms all seven from the code, with
+`file:line` references, the per-usercmd algorithm and the exact change to `sim.py` for each; read it before changing
+the simulator. They stay open until calibration (section 4) measures them. Each one changes
 labels, so fix the C++ port first, then `sim.py`, then retrain.
 
 | # | Topic | Game code | Prototype | Effect |
@@ -284,7 +289,7 @@ labels, so fix the C++ port first, then `sim.py`, then retrain.
 | Teacher and data in C++ (`CoopJumpLab`) through the Recast navmesh of box levels | Changed: Python/torch, boxes only, pieces are box tops. A C++ teacher is no longer needed for data. The C++ simulator is still needed in the game, for checking |
 | `coop_jump` engine-free module, brush sweep over `coopNavGeometry_t` | Holds (section 3a) |
 | Weights compiled into a generated header; model hash in the cache key | Holds (section 3c) |
-| Links as Detour off-mesh connections in `coop_navmesh` | Deferred. The bot plans over waypoints and `BotLinks`, not over the navmesh (issue #20). Links go into `BotLinks` first (section 3e) |
+| Links as Detour off-mesh connections in `coop_navmesh` | Holds, and it is now the plan (decided 2026-12-12). The bot walks navmesh paths; every jump between navmesh pieces is an off-mesh connection, and the network finds how to cross it (section 3e). This needs bots walking on Detour (issue #20) |
 | Calibration: landing within 8 horizontally and apex within 4, on ≥ 95% of plans, host and guest | Holds, and it is now the first job: D1–D7 |
 | Link building ≤ 1 s on a fresh build, nothing added on a cache hit | Holds |
 | Patches: drop links whose arc passes within 32 of a patch triangle | Holds for the worker-thread check. The main-thread recheck with `gi.trace` (3d) covers patches exactly |
@@ -300,16 +305,17 @@ The flow at a glance:
 level load (navmesh worker thread, no gi.*)
   navmesh built or loaded (g_coop_nav.cpp)
   -> jump world from the same BSP geometry (brushes)
-  -> candidates (takeoff spot, target piece) from mesh edges
-  -> features (3b) -> MLP (3c) -> proposals
-  -> simulator check against brushes (3a) -> verified plans
+  -> off-mesh candidates: every pair of navmesh pieces within jump reach (geometry only, 3e)
+  -> per candidate: features (3b) -> MLP (3c) -> proposal
+  -> simulator check against brushes (3a) -> verified plan, or none
+  -> verified candidates become Detour off-mesh connections (3e)
   -> cached with the navmesh
 main thread, a few per frame
-  -> recheck each plan with gi.trace (patches, entities) -> drop failures
-  -> add as BotLinks (kind JUMP) with a plan index (3e)
+  -> recheck each plan with gi.trace (patches, entities) -> disable failures
 bot
-  -> Bot_PlanPath picks a jump link -> executor (3f) runs it per usercmd
-  -> success / failure -> BotLinks_Note, replan
+  -> Detour path (walking + off-mesh jumps) -> walk the straight path
+  -> at an off-mesh connection: executor (3f) runs its plan per usercmd
+  -> success / failure -> count it, disable after repeated failures, replan
   -> stuck: live query from where it stands (3g)
 ```
 
@@ -479,42 +485,84 @@ New engine-free code goes in `code/coop/coop_jumplinks.{h,cpp}`.
 
 8. **Fallback.** Without a trained model (placeholder header), build no links. The bot keeps its current rules.
 
-### 3e. Path planning with jump links
+### 3e. Path planning: navmesh paths plus off-mesh jump connections
 
-Today the bot plans with Dijkstra over the NPC waypoints (`navigator`) plus extra links (`Bot_PlanPath`,
-`g_coop_bot.cpp`). An extra link is a `botLink_t` (`g_coop_botlinks.h`):
+Decided 2026-12-12. The bot's route is computed on the navmesh, by Detour's A* (`findPath`, then
+`findStraightPath`). The walking parts are plain geometry and need no learning. Where the route has to leave one
+navmesh piece for another (a gap, a ledge, a drop, a platform), it uses an **off-mesh connection**, and the network
+says how to cross it. So:
 
-- its cost is `CoopMove_Cost` (jump: flat + 100 + 300·needForce);
-- it is usable when `CoopMove_LinkUsable` holds: the player's `FP_LEVITATION` level ≥ needForce, and the link has
-  not failed ≥ 3 times and more than twice as often as it worked.
+- **The navmesh finds the route.** Walking is exact and cheap, as today.
+- **Off-mesh connections join the pieces.** Each one says "a jump can go from here to there". All of them are known
+  to the planner.
+- **The network finds the jump** for each connection: whether it can be crossed at all, at which Force level, and
+  how (speed, facing, hold, turn). The simulator checks every answer (2.7).
 
-The navmesh only feeds the guide line (`g_coop_path.cpp`). Bots walking on Detour is parked in issue #20.
+**1. Candidates (geometry only, no network).** At level load, after `CoopNav_Build`:
 
-**First step (do this).** Each kept jump link becomes a `botLink_t`:
+- the pieces are the mesh's connected components (`CoopNav_MeshComponents`), split where the floor height jumps (3b);
+- for every pair of pieces (A, B) with some point of B within jump reach of A's boundary edges (gap ≤ 650, dz
+  −480..+400, the Force 3 limits from `jump-physics.md`; tighten them after calibration), take up to 4 takeoff spots
+  (the spot rules of 3d step 2);
+- inside one piece, keep a candidate only as a real shortcut (walking ≥ 3× and ≥ 256 longer than the jump).
+
+This is a few thousand candidates on a large map. It costs geometry queries only.
+
+**2. The network and the check.** For each candidate, ask the model from the lowest Force level up and stop at the
+first p > 0.5 (3c), then verify the proposal with the C++ sim (3d step 4). About 15 µs for the network and a few
+hundred µs for the simulator per candidate; spread over the worker threads.
+
+There are two ways to schedule this. Both give the same connections; they differ only in when the work happens.
+
+| | All at load (recommended first) | On demand |
+|---|---|---|
+| When | On the navmesh worker thread, right after the build, within the 900 ms budget (3d step 5) | The first time the A* search reaches a connection, inside the query filter's `passFilter` |
+| Result | Every connection is verified or disabled before the bot moves | Connections start as "unknown" and are settled during play; the answers are remembered |
+| Cache | Stored with the navmesh; nothing to do on a cache hit | The settled flags are written back to the cache when the level ends |
+| Risk | Load time on the biggest maps | A search can stall for a few ms the first time it meets many unknown connections |
+
+Start with "all at load". Switch the overflow to on demand if the budget stops it on real maps.
+
+**3. Putting the connections into Detour.** Off-mesh connections live in the tile data, so they are added when the
+tiles are built (`dtNavMeshCreateParams.offMeshCon*` at `dtCreateNavMeshData`). To avoid a second tile build after the
+network runs, add **every candidate** as a connection, then switch them on or off with polygon flags
+(`dtNavMesh::setPolyFlags` on the connection's polygon), which needs no rebuild:
 
 | Field | Value |
 |---|---|
-| kind | `COOP_LINK_JUMP` |
-| from | the waypoint nearest the run-up start, with a clear walk to it (`Bot_NearestNode`-style test) |
-| to | the waypoint nearest the landing, with a clear walk from it |
-| needForce | the plan's Force level |
-| takeoff | the plan's takeoff point |
-| cost | `CoopMove_Cost(COOP_LINK_JUMP, flat, rise, level)` |
-| source | a new value, 3 (from the model) |
+| start vertex | the run-up start of the plan (on the mesh; the takeoff itself is on the real edge, which the eroded mesh may not reach). For an unsettled candidate: the takeoff spot pulled back onto the mesh |
+| end vertex | the landing point on B (on the mesh) |
+| radius | 32 |
+| direction | one-way (`offMeshConDir` 0): a jump up is not a jump down |
+| area | `COOPNAV_AREA_JUMP0`..`COOPNAV_AREA_JUMP3`, one per Force level, so each level has its own cost |
+| flags | `COOPNAV_FLAG_JUMP_UNKNOWN` before the check; after it `COOPNAV_FLAG_JUMP` plus `COOPNAV_FLAG_FORCE1..3` for the level, or 0 (disabled) when no jump works |
+| userId | index into a side table of `coopJumpPlan_t` (the verified plan) |
 
-- **Where the plan lives.** Add `short plan` to `botLink_t`, an index into a side table of `coopJumpPlan_t` (-1 for
-  the old links). Mind the caps: `BOT_MAX_LINKS` 2048 and `LINK_MAX_NODES` 1024.
-- **Supervisor memory.** `BotLinks_Write` must print the plan fields, so the supervisor's link memory
-  (`tools/coop/bot/linkmem.py` on `bot`) can keep and resend them.
-- **The guide line is unchanged.** It does not use jump links.
+- **Cost.** Set the area costs so a jump costs about what `CoopMove_Cost` charges today: flat + 100 + 300·needForce.
+- **Force level.** Each bot's query filter includes `COOPNAV_FLAG_FORCE1..L` only up to its `FP_LEVITATION` level, so
+  a bot never plans a jump it cannot make.
+- **The default filter** (`CoopNav_FindPath`, used by the guide line) excludes the jump flags, so the guide line is
+  unchanged.
+- **Cache.** Off-mesh connections are part of the tile data, so they serialise with the tiles. Add the plan table
+  and the flags. Raise `COOPNAV_VERSION` from 3 to 4 and XOR `COOPJUMP_MODEL_HASH` into `nav.key` (3d step 6).
 
-**Later (with issue #20).** Detour off-mesh connections:
+**4. Following the path.** `findStraightPath` marks the corner where an off-mesh connection starts with
+`DT_STRAIGHTPATH_OFFMESH_CONNECTION` and gives the connection's polygon ref.
 
-- set `params.offMeshCon*` at `dtCreateNavMeshData`, which means rebuilding the tiles the links start in;
-- give them a jump area and flag, which `CoopNav_FindPath`'s default filter excludes;
-- serialise them in the cache.
+- The bot walks the corners as usual until that corner, which is the run-up start.
+- `dtNavMesh::getOffMeshConnectionByRef(ref)->userId` gives the plan. The executor (3f) runs it.
+- On a landing on B, the bot continues with the next corner.
+- On a failure, count it on the connection. After 3 failures, and more than twice as many failures as successes
+  (the rule `CoopMove_LinkUsable` uses today), clear its flags and replan.
+- The main-thread gi.trace recheck (3d step 7) clears the flags of plans that fail there.
 
-`coop_navmesh` has none of this today. It is the old plan's Task 3 and still holds as written there.
+**What this needs first.** Today the bot plans over the NPC waypoints plus `BotLinks` (`Bot_PlanPath`,
+`g_coop_bot.cpp`); the navmesh only feeds the guide line (`g_coop_path.cpp`). Bots walking on Detour paths is issue #20.
+It is now a prerequisite, not a later step. Keep the waypoint planner as the fallback for maps where the navmesh
+fails to build, and for links the navmesh cannot express (doors, lifts, ladders), until the Detour walker covers them.
+
+**Caps.** Detour's tile and polygon limits count off-mesh connections as polygons. Keep at most 4 per (A, B) pair and
+check the largest campaign map stays within the tile's polygon bits.
 
 ### 3f. The bot doing a jump (`g_coop_bot.cpp`)
 
@@ -575,8 +623,7 @@ When the bot is stuck (`BOT_GOAL_STUCK` or `BOT_GOAL_NOPATH`), or off the graph:
 - build candidates from where it stands to pieces within reach toward the goal, at most 64;
 - ask the model and verify with the gi.trace back-end on the main thread, at most about 3 ms per frame, spread over
   frames;
-- turn the best verified plan into a start link (`BOT_LINK_START`, `botStarts`), as `BotLinks_FromPoint` does for its
-  measured links today.
+- run the best verified plan at once with the executor (3f), then replan on the navmesh from where it lands.
 
 The result is a jump plan valid for this spot only. Do not store it, unless it works and the supervisor saves it as a
 learnt link.
@@ -688,8 +735,8 @@ The feature parity data comes from a small script, `tools/coop/jumplab/proto/dum
    feature version in the header.
 5. **Retrain.** Accuracy plateaued at epoch ~14 on box data. Try new data first, then a wider net (256 wide). Keep
    recall ≥ 97% and hold within one frame ≥ 90% on validation.
-6. **Save the best epoch.** `train.py` writes `model.pt` only at the end. Save `best.pt` (by validation loss) each
-   epoch, then export it (3c).
+6. **Export the best epoch.** Done: `train.py` saves `ckpt-NNN.pt`, `model.pt` and `best.pt` every epoch (2.6).
+   Export `best.pt` with `export_model.py` and check it with `parity_test.cpp` (3c).
 
 ---
 
@@ -707,8 +754,8 @@ messages start with `coop:` or `jumplab:`.
 | 4 | `sim.py` matched to the calibrated physics, brush collision, real-level data, retrain, best checkpoint (section 5) | `tools/coop/jumplab/proto/*.py` | Python unit tests for sim parity with the C++ sim on the 4.3 cases; validation figures as in 2.8 |
 | 5 | Features in C++ | `code/coop/coop_jumplinks.{h,cpp}` (`CoopJump_Features`); `tools/coop/jumplab/proto/dump_features.py`; `tests/coop/data/jump_features.json` | `features_match_python` |
 | 6 | Export and forward pass | `tools/coop/jumplab/export_model.py` (+ `tests/test_export.py`); `code/coop/coop_jumpmodel.h` (generated; a placeholder first); `code/coop/coop_jump.cpp` | `jump_model_golden`, `test_export_roundtrip` |
-| 7 | Candidates, model, verification, budget, cache; main-thread gi.trace recheck | `code/coop/coop_jumplinks.cpp`; `code/coop/coop_navmesh.{h,cpp}` (cache v4: links + plans); `codeJK2/game/g_coop_nav.cpp` | `jumplinks_all_resimulate`, `jumplinks_budget_stops`, `jumplinks_drop_near_patch`; timing on the largest campaign `.bsp` |
-| 8 | Jump links into the bot's planner | `codeJK2/game/g_coop_botlinks.{h,cpp}` (plan index, source 3, `BotLinks_Write`); `codeJK2/game/g_coop_bot.cpp` (`Bot_PerformHop` → executor); `tools/coop/bot/linkmem.py` on `bot` if the memory format changes | Headless: `bot_goto` across a gap that only a jump link joins, host and guest |
+| 7 | Off-mesh candidates, model, verification, budget; connections in the tiles with flags; cache; main-thread gi.trace recheck | `code/coop/coop_jumplinks.cpp`; `code/coop/coop_navmesh.{h,cpp}` (`offMeshCon*`, jump areas and flags, cache v4: plans + flags); `codeJK2/game/g_coop_nav.cpp` | `jumplinks_all_resimulate`, `jumplinks_budget_stops`, `jumplinks_drop_near_patch`; timing on the largest campaign `.bsp` |
+| 8 | Bots walk Detour paths (issue #20), with off-mesh connections run by the executor | `code/coop/coop_navmesh.{h,cpp}` (a path query with a per-bot filter that returns straight-path flags and refs); `codeJK2/game/g_coop_bot.cpp` (navmesh route, waypoint fallback, executor at off-mesh corners, failure counts) | Headless: `bot_goto` across a gap that only an off-mesh jump joins, host and guest; a bot with Force 1 does not plan a Force 2 jump |
 | 9 | Live queries when stuck | `codeJK2/game/g_coop_bot.cpp`, `g_coop_botlinks.cpp` (`BotLinks_FromPoint`) | Headless: a bot placed on a platform with no waypoint link off it gets down or across |
 | 10 | N view arcs, `coop_jumplinks_dump`, real-map tests, full suite, Windows build, review | `codeJK2/cgame/cg_view.cpp`; `g_coop_nav.cpp`; `gamejump.py maptest` | 4.4 targets; `ctest`; pytest; playbooks at `--sim 8` as before; the mingw build adds no new DLL imports; review by a Fable agent before merging |
 
