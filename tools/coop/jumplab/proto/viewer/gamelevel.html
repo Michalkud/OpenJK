@@ -482,6 +482,7 @@ function setMode(net) {
 }
 $('mTeach').onchange = () => setMode(false);
 $('mNet').onchange = () => setMode(true);
+if (new URLSearchParams(location.search).get('mode') === 'network') { $('mNet').checked = true; setMode(true); }
 
 async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status} for ${url.split('/').pop()}`); return r.json(); }
 

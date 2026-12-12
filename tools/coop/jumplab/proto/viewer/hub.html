@@ -23,6 +23,7 @@
   <b>Jump Lab</b>
   <button data-tab="train">Training: all maps</button>
   <button data-tab="kejim">Training: kejim_post only</button>
+  <button data-tab="net3d">Network learning on kejim_post (3D)</button>
   <button data-tab="jumps">Jumps in 3D (kejim_post)</button>
   <button data-tab="cpu">Computers (CPU / GPU)</button>
   <a id="open" target="_blank">open this tab alone ↗</a>
@@ -34,6 +35,7 @@ const host = location.hostname;
 const TABS = {
   train: `http://${host}:8792/`,
   kejim: `http://${host}:8795/`,
+  net3d: `http://${host}:8795/gamelevel.html?mode=network`,
   jumps: `http://${host}:8792/gamelevel.html`,
   cpu:   `http://${host}:8793/`,
 };
