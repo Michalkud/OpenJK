@@ -1,0 +1,206 @@
+{
+ "map": "yavin_final",
+ "generated": "2026-12-09 00:37:37",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": null,
+ "dump": "~/jedi-coop/bot-runs/20261208-120126-24209/yavin_final-host-ents.jsonl",
+ "notes": [
+  "no target_level_change in the map",
+  "walk map: 0 waypoint links no player can walk dropped, 4 walks between waypoint pieces added (bot-state/nav/yavin_final.walk.json)",
+  "walkthrough: 1 of 8 steps matched a task, 5 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in yavin_final/start"
+  },
+  {
+   "id": "t2",
+   "title": "Cut through rocks blocking the entrance with the saber, run through the falling-rocks room, climb the ramp/ledge into the tunnel. Secret...",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Fire-torch gauntlet at the top: use Push (puts out torches) or Force Speed to run through.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Desann's chamber has three entrances: right is a deadly illusion wall/pit, center is a mirror/illusion, take the left.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "The left corridor is blocked by fire. A leaking pipe above is the hint: cut the pipe (saber throw) to drop water and douse the fire.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Drop through the hole beyond. Block puzzle: push the marked wall block so passages recede; a knee-high sign/switch on the wall opens...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Break the breakable wall at (-8583 5185 -1066)",
+   "kind": "shoot",
+   "ent": {
+    "num": 122,
+    "index": 159,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    -8583,
+    5185,
+    -1066
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 122,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "walkthrough": 7,
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t8",
+   "title": "Break the breakable wall at (-8592 5247 -1090)",
+   "kind": "shoot",
+   "ent": {
+    "num": 120,
+    "index": 157,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    -8592,
+    5247,
+    -1090
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 120,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "walkthrough": 7,
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t9",
+   "title": "Break the breakable wall at (-8543 5218 -1073)",
+   "kind": "shoot",
+   "ent": {
+    "num": 121,
+    "index": 158,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    -8543,
+    5218,
+    -1073
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 121,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "walkthrough": 7,
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t10",
+   "title": "Break the breakable wall at (-8560 5279 -1047)",
+   "kind": "shoot",
+   "ent": {
+    "num": 119,
+    "index": 156,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    -8560,
+    5279,
+    -1047
+   ],
+   "needs": [
+    "t9"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 119,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "walkthrough": 7,
+   "note": "the waypoints run through it; reached on foot only after: Break the breakable wall at (-8543 5218 -1073)"
+  },
+  {
+   "id": "t11",
+   "title": "Complete the objective YAVIN_FINAL_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 51,
+   "objectiveName": "YAVIN_FINAL_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 51,
+    "status": 1
+   },
+   "note": "no script this level reaches sets YAVIN_FINAL_OBJ1 succeeded; no level script of the stock game does (the same without coop)"
+  }
+ ]
+}

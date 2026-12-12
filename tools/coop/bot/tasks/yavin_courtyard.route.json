@@ -1,0 +1,184 @@
+{
+ "map": "yavin_courtyard",
+ "kind": "route",
+ "generated": "2026-12-09 11:32:57",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/yavin_courtyard.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    602,
+    -778,
+    -488
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the run destroy elevator NPCs",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the run destroy elevator NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 54,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -64,
+    230,
+    -476
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift broken ele",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "29",
+   "off": [
+    -64,
+    320,
+    -132
+   ],
+   "timeout": 60,
+   "text": "Ride the lift broken ele",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -386,
+    948,
+    88
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (-608 3732 0): it opens and sets off desann exits (run desann exits)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -802,
+    2116,
+    56
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (-608 3732 0): it opens and sets off desann exits (run desann exits)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1282,
+    2724,
+    32
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (-608 3732 0): it opens and sets off desann exits (run desann exits)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -602,
+    3220,
+    -16
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (-608 3732 0): it opens and sets off desann exits (run desann exits)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -602,
+    3684,
+    -32
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk up to the door at (-608 3732 0): it opens and sets off desann exits (run desann exits)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective YAVIN_COURTYARD_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 49,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -434,
+    4652,
+    -32
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for yavin_final: walk into the trigger for the level exit to yavin_final",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -576,
+    5280,
+    -188
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for yavin_final: walk into the trigger for the level exit to yavin_final",
+   "task": "t14"
+  }
+ ]
+}

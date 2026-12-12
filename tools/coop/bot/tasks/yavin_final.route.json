@@ -1,0 +1,287 @@
+{
+ "map": "yavin_final",
+ "kind": "route",
+ "generated": "2026-12-09 00:37:37",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/yavin_final.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -8568,
+    5104,
+    -1072
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (-8583 5185 -1066)",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look -8583 5185 -1066",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t7"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (-8583 5185 -1066): broken",
+   "until": {
+    "type": "ent",
+    "num": 122,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -8568,
+    5104,
+    -1072
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (-8592 5247 -1090)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t8"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look -8592 5247 -1090",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t8"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t8"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t8"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t8"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (-8592 5247 -1090): broken",
+   "until": {
+    "type": "ent",
+    "num": 120,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -8568,
+    5104,
+    -1072
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (-8543 5218 -1073)",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look -8543 5218 -1073",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t9"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (-8543 5218 -1073): broken",
+   "until": {
+    "type": "ent",
+    "num": 121,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -8567,
+    5119,
+    -1072
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (-8560 5279 -1047)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look -8560 5279 -1047",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t10"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (-8560 5279 -1047): broken",
+   "until": {
+    "type": "ent",
+    "num": 119,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t10",
+   "optional": true
+  }
+ ]
+}

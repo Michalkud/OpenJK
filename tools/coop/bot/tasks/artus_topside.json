@@ -1,0 +1,601 @@
+{
+ "map": "artus_topside",
+ "generated": "2026-12-09 03:46:08",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "valley",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/artus_topside-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 10 walks between waypoint pieces added (bot-state/nav/artus_topside.walk.json)",
+  "walkthrough: 6 of 14 steps matched a task, 6 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in artus_topside/intro"
+  },
+  {
+   "id": "t2",
+   "title": "Press use at the switch for main atst el (t33)",
+   "kind": "use",
+   "ent": {
+    "num": 261,
+    "index": 429,
+    "classname": "trigger_multiple",
+    "targetname": "ele_trig"
+   },
+   "at": [
+    2548,
+    2680,
+    476
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t3",
+   "title": "Walk into the trigger for atst timer (run atst timer)",
+   "kind": "touch",
+   "ent": {
+    "num": 168,
+    "index": 186,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    2404,
+    2740,
+    560
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 503,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 1,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t4",
+   "title": "Ride the lift main atst el",
+   "kind": "walk",
+   "ent": {
+    "num": 173,
+    "index": 192,
+    "classname": "func_static",
+    "targetname": "main_atst_el"
+   },
+   "at": [
+    2880,
+    2496,
+    80
+   ],
+   "needs": [
+    "t2"
+   ],
+   "confidence": "entity",
+   "note": "a platform artus_topside/main_atst_el moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t5",
+   "title": "Kill 6 of the 6 enemies counted by last stand death (st17, st18, st22, st24)",
+   "kind": "kill",
+   "ent": {
+    "num": 126,
+    "index": 132,
+    "classname": "target_counter",
+    "targetname": "last_stand_death"
+   },
+   "at": [
+    1597,
+    3993,
+    1016
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 1,
+   "note": "a target_counter: 6 deaths fire reinforcements (run reinforcements); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t6",
+   "title": "Press use at the switch for atst el3 (t26)",
+   "kind": "use",
+   "ent": {
+    "num": 249,
+    "index": 413,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    2336,
+    280,
+    156
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t7",
+   "title": "Take the shield_key key from the imperial (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": null,
+    "index": 161,
+    "classname": "NPC_Imperial",
+    "targetname": null
+   },
+   "at": [
+    2956,
+    252,
+    128
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 1,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t8",
+   "title": "Press use at the switch for switch sound (t21)",
+   "kind": "use",
+   "ent": {
+    "num": 240,
+    "index": 402,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    3552,
+    280,
+    156
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t9",
+   "title": "Use the shield_key security panel to open the door shield door",
+   "kind": "use",
+   "ent": {
+    "num": 151,
+    "index": 162,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    2896,
+    -560,
+    152
+   ],
+   "needs": [
+    "t7"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 205,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 1
+  },
+  {
+   "id": "t10",
+   "title": "Press use at the switch for atst el1 (t30)",
+   "kind": "use",
+   "ent": {
+    "num": 258,
+    "index": 424,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    3040,
+    54,
+    372
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t11",
+   "title": "Ride the lift atst el1",
+   "kind": "walk",
+   "ent": {
+    "num": 174,
+    "index": 193,
+    "classname": "func_static",
+    "targetname": "atst_el1"
+   },
+   "at": [
+    2944,
+    72,
+    624
+   ],
+   "needs": [
+    "t10"
+   ],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "a platform artus_topside/atst_el1 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t12",
+   "title": "Ride the lift atst el3",
+   "kind": "walk",
+   "ent": {
+    "num": 263,
+    "index": 432,
+    "classname": "func_static",
+    "targetname": "atst_el3"
+   },
+   "at": [
+    2424,
+    120,
+    312
+   ],
+   "needs": [
+    "t6"
+   ],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "a platform artus_topside/atst_el3 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t13",
+   "title": "Ride the lift atst el2",
+   "kind": "walk",
+   "ent": {
+    "num": 262,
+    "index": 431,
+    "classname": "func_static",
+    "targetname": "atst_el2"
+   },
+   "at": [
+    3464,
+    120,
+    312
+   ],
+   "needs": [
+    "t8"
+   ],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "a platform artus_topside/atst_el2 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t14",
+   "title": "A second AT-ST exits a bay door. Rush left to a laser cannon and shoot it (about 10 s before prisoners die); use leftover ammo on the...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t15",
+   "title": "Shoot troopers below.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t16",
+   "title": "Get misc_ion_cannon#537(ion_cannon2) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 283,
+    "index": 537,
+    "classname": "misc_ion_cannon",
+    "targetname": "ion_cannon2"
+   },
+   "at": [
+    6172,
+    1238,
+    730
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires misc_ion_cannon#537(ion_cannon2); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t17",
+   "title": "Press use at the switch for gate el (t18)",
+   "kind": "use",
+   "ent": {
+    "num": 231,
+    "index": 391,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    8032,
+    2148,
+    724
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t18",
+   "title": "Kill the droid_atst (spawn squad2)",
+   "kind": "kill",
+   "ent": {
+    "num": 167,
+    "index": 185,
+    "classname": "NPC_Droid_ATST",
+    "targetname": "spawn_squad2"
+   },
+   "at": [
+    1622,
+    4182,
+    448
+   ],
+   "needs": [
+    "t5",
+    "t16",
+    "t3"
+   ],
+   "confidence": "entity",
+   "walkthrough": 5,
+   "note": "its death fires target_scriptrunner#175(run_prisoners_safe)"
+  },
+  {
+   "id": "t19",
+   "title": "Kill the droid_atst (atst1)",
+   "kind": "kill",
+   "ent": {
+    "num": null,
+    "index": 190,
+    "classname": "NPC_Droid_ATST",
+    "targetname": "atst1"
+   },
+   "at": [
+    4750,
+    2014,
+    112
+   ],
+   "needs": [
+    "t16"
+   ],
+   "confidence": "entity",
+   "walkthrough": 5,
+   "note": "its death fires target_counter#159(atst_death); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t20",
+   "title": "Walk into the trigger for reinforcements2 (run reinforcements2)",
+   "kind": "touch",
+   "ent": {
+    "num": 162,
+    "index": 174,
+    "classname": "trigger_once",
+    "targetname": "defend_trig"
+   },
+   "at": [
+    6128,
+    2356,
+    276
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 162,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "walkthrough": 6,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t21",
+   "title": "Kill the droid_atst (spawn squad3)",
+   "kind": "kill",
+   "ent": {
+    "num": 166,
+    "index": 184,
+    "classname": "NPC_Droid_ATST",
+    "targetname": "spawn_squad3"
+   },
+   "at": [
+    7862,
+    2766,
+    128
+   ],
+   "needs": [
+    "t20",
+    "t16"
+   ],
+   "confidence": "entity",
+   "walkthrough": 7,
+   "note": "its death fires target_counter#159(atst_death)"
+  },
+  {
+   "id": "t22",
+   "title": "Pass the ion cannons (don't attack yet). Clear the room with two troopers and rack; enter the big hold with unmanned AT-STs and shoot...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t23",
+   "title": "Use lifts to ground, take the dead Remnant's security card, open crates, thermal-detonator guards in the next room and anteroom.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t24",
+   "title": "In the last room press the switch that lowers the ion cannon shields. Use the laser cannons overlooking the canyon to destroy the ion...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t25",
+   "title": "Return to the large garage and the top-floor cubicle anteroom (mind the tripmine). The locked door is now open. Destroy the drone facing...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 13,
+   "note": "walkthrough step 13; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t26",
+   "title": "Walk into the trigger for tom stormtroopers (t556)",
+   "kind": "touch",
+   "ent": {
+    "num": 63,
+    "index": 65,
+    "classname": "trigger_once",
+    "targetname": "t559"
+   },
+   "at": [
+    3476,
+    640,
+    694
+   ],
+   "needs": [
+    "t21",
+    "t19",
+    "t18",
+    "t16"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 190,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t27",
+   "title": "Ride the lift gate el",
+   "kind": "walk",
+   "ent": {
+    "num": 175,
+    "index": 194,
+    "classname": "func_static",
+    "targetname": "gate_el"
+   },
+   "at": [
+    7992,
+    2248,
+    140
+   ],
+   "needs": [
+    "t17"
+   ],
+   "confidence": "entity",
+   "note": "a platform artus_topside/gate_el moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t28",
+   "title": "Complete the objective ARTUS_TOPSIDE_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    6172,
+    1238,
+    730
+   ],
+   "needs": [
+    "t16"
+   ],
+   "confidence": "guess",
+   "objective": 10,
+   "objectiveName": "ARTUS_TOPSIDE_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 10,
+    "status": 1
+   },
+   "note": "nothing found that fires misc_ion_cannon#537(ion_cannon2); target_counter#157(ion_death) needs 2 uses, 1 ways in: some are used more than once; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t29",
+   "title": "Complete the objective ARTUS_TOPSIDE_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 11,
+   "objectiveName": "ARTUS_TOPSIDE_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 11,
+    "status": 1
+   },
+   "note": "no script this level reaches sets ARTUS_TOPSIDE_OBJ2 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t30",
+   "title": "Leave the level for valley: walk into the trigger for end cinematic (run end cinematic)",
+   "kind": "exit",
+   "ent": {
+    "num": 142,
+    "index": 153,
+    "classname": "trigger_once",
+    "targetname": "extraction_trig"
+   },
+   "at": [
+    1784,
+    344,
+    872
+   ],
+   "needs": [
+    "t21",
+    "t19",
+    "t18",
+    "t16"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "valley"
+   },
+   "walkthrough": 14,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

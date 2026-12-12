@@ -1,0 +1,1273 @@
+{
+ "map": "cairn_bay",
+ "kind": "route",
+ "generated": "2026-12-09 10:13:40",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/cairn_bay.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2628,
+    260,
+    536
+   ],
+   "look": [
+    -2607,
+    201,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t399",
+   "task": "t6",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 215,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2752,
+    48,
+    600
+   ],
+   "look": [
+    -2736,
+    -6,
+    640
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t401",
+   "task": "t7",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 286,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -3808,
+    -128,
+    600
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t379",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4150,
+    -82,
+    600
+   ],
+   "look": [
+    -4176,
+    -8,
+    640
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t379",
+   "task": "t8",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 285,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4286,
+    140,
+    536
+   ],
+   "look": [
+    -4312,
+    203,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch (t2)",
+   "task": "t9",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 217,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4494,
+    354,
+    536
+   ],
+   "look": [
+    -4568,
+    390,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the luke trooper NPCs",
+   "task": "t10",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 221,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -3808,
+    -128,
+    600
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for t487",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -2784,
+    -128,
+    600
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for t487",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2270,
+    390,
+    536
+   ],
+   "look": [
+    -2296,
+    416,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for t487",
+   "task": "t11",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 219,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1440,
+    -448,
+    1200
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for exitbay",
+   "task": "t12",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for exitbay: done",
+   "until": {
+    "type": "ent",
+    "num": 28,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1542,
+    -1488,
+    536
+   ],
+   "look": [
+    -1636,
+    -1488,
+    544
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "task": "t13",
+   "optional": true,
+   "text": "switch off the 4 turrets by it (turoff) before: Press use at the switch for count2two"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1660,
+    -1622,
+    576
+   ],
+   "look": [
+    -1660,
+    -1720,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for count2two",
+   "task": "t13",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 406,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2282,
+    -1814,
+    536
+   ],
+   "look": [
+    -2342,
+    -1836,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch (t442)",
+   "task": "t14",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 503,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2280,
+    -1792,
+    536
+   ],
+   "to": [
+    -2440,
+    -1792,
+    536
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for the door t431",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2638,
+    -1598,
+    536
+   ],
+   "look": [
+    -2660,
+    -1528,
+    560
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t431",
+   "task": "t15",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 448,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2366,
+    -1326,
+    536
+   ],
+   "look": [
+    -2382,
+    -1307,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch (t441)",
+   "task": "t16",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 502,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2256,
+    -1256,
+    536
+   ],
+   "to": [
+    -2400,
+    -1280,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2400,
+    -1280,
+    537
+   ],
+   "to": [
+    -2528,
+    -1312,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2528,
+    -1312,
+    537
+   ],
+   "to": [
+    -2576,
+    -1376,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2576,
+    -1376,
+    537
+   ],
+   "to": [
+    -2608,
+    -1520,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2608,
+    -1520,
+    537
+   ],
+   "to": [
+    -2608,
+    -1552,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2608,
+    -1552,
+    537
+   ],
+   "to": [
+    -2592,
+    -1568,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2592,
+    -1568,
+    537
+   ],
+   "to": [
+    -2576,
+    -1696,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2576,
+    -1696,
+    537
+   ],
+   "to": [
+    -2496,
+    -1760,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2496,
+    -1760,
+    537
+   ],
+   "to": [
+    -2352,
+    -1784,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2352,
+    -1784,
+    537
+   ],
+   "to": [
+    -2320,
+    -1784,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2320,
+    -1784,
+    537
+   ],
+   "to": [
+    -2296,
+    -1776,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2296,
+    -1776,
+    537
+   ],
+   "to": [
+    -2144,
+    -1616,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2144,
+    -1616,
+    537
+   ],
+   "to": [
+    -2080,
+    -1528,
+    536
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -2056,
+    -2096,
+    536
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1652,
+    -2090,
+    576
+   ],
+   "look": [
+    -1652,
+    -1992,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for count2two",
+   "task": "t17",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 196,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2280,
+    -1792,
+    536
+   ],
+   "to": [
+    -2440,
+    -1792,
+    536
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for brokedoor (eldoors)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2440,
+    -1792,
+    536
+   ],
+   "to": [
+    -2320,
+    -1792,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for brokedoor (eldoors)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2320,
+    -1792,
+    537
+   ],
+   "to": [
+    -2096,
+    -1808,
+    537
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for brokedoor (eldoors)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -2096,
+    -1808,
+    537
+   ],
+   "to": [
+    -1872,
+    -1856,
+    473
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for brokedoor (eldoors)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -1872,
+    -1856,
+    473
+   ],
+   "to": [
+    -1856,
+    -1856,
+    472
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for brokedoor (eldoors)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1528,
+    -1856,
+    472
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for brokedoor (eldoors)",
+   "task": "t18",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for brokedoor (eldoors): done",
+   "until": {
+    "type": "ent",
+    "num": 411,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4198,
+    -1864,
+    760
+   ],
+   "look": [
+    -4226,
+    -1908,
+    795
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t405",
+   "task": "t19",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 379,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4496,
+    -1996,
+    760
+   ],
+   "look": [
+    -4496,
+    -1898,
+    796
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for act squad13",
+   "task": "t20",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 396,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4496,
+    -2228,
+    760
+   ],
+   "look": [
+    -4496,
+    -2326,
+    796
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for act squad13",
+   "task": "t21",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 364,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -4960,
+    -1760,
+    640
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t404",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -5093,
+    -1677,
+    648
+   ],
+   "look": [
+    -5108,
+    -1625,
+    664
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t404",
+   "task": "t22",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 273,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t23",
+   "optional": true,
+   "text": "Press use at the switch for main el2 (t475): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2611,
+    -768,
+    624
+   ],
+   "look": [
+    -2592,
+    -800,
+    624
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for main el2 (t475)",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -3456,
+    -704,
+    592
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for main el1 (t471)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t24",
+   "optional": true,
+   "text": "Press use at the switch for main el1 (t471): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4301,
+    -768,
+    624
+   ],
+   "look": [
+    -4320,
+    -800,
+    624
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for main el1 (t471)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -4224,
+    -862,
+    612
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift main el1",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "101",
+   "off": [
+    -3928,
+    -960,
+    1448
+   ],
+   "timeout": 60,
+   "text": "Ride the lift main el1",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -3928,
+    -790,
+    1448
+   ],
+   "look": [
+    -3928,
+    -692,
+    1452
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for pickdoor (t15)",
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -3718,
+    100,
+    960
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_door#271(bd2a) to happen (unknown how)",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -2688,
+    -862,
+    612
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift main el2",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "534",
+   "off": [
+    -2984,
+    -960,
+    1448
+   ],
+   "timeout": 60,
+   "text": "Ride the lift main el2",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -5032,
+    -726,
+    572
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 8 of the 8 enemies counted by betabay death (betabay)",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 8 of the 8 enemies counted by betabay death (betabay): dead",
+   "task": "t29",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -5376,
+    -941,
+    1032
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get trigger_multiple#1480 to happen (unknown how)",
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -5376,
+    -464,
+    1000
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 4 of the 4 enemies counted by reborn death (reborn1, reborn2, reborn3, reborn4)",
+   "task": "t31",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 4 of the 4 enemies counted by reborn death (reborn1, reborn2, reborn3, reborn4): dead",
+   "task": "t31",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t40",
+   "optional": true,
+   "text": "Press use at the switch for the door t403: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -4642,
+    -1264,
+    536
+   ],
+   "look": [
+    -4568,
+    -1292,
+    576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t403",
+   "task": "t40",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 222,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective CAIRN_BAY_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 32,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "ent",
+    "num": 121,
+    "at": [
+     -320,
+     -2056,
+     -1056
+    ],
+    "within": 48
+   },
+   "timeout": 60,
+   "task": "t43",
+   "optional": true,
+   "text": "Leave the level for cairn_assembly: walk into the trigger for end level (t437): the lift brokel3 down at the exit (cairn_bay/elevators1 switches it on only there)"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "after": 0.3,
+   "task": "t43",
+   "at": [
+    -344,
+    -2064,
+    -1126
+   ],
+   "text": "Leave the level for cairn_assembly: walk into the trigger for end level (t437): into the lift brokel3 in the exit trigger (the shafts down to it are hopped, not walked)"
+  },
+  {
+   "do": "jump",
+   "who": "guest",
+   "after": 1.0,
+   "task": "t43",
+   "at": [
+    -296,
+    -2064,
+    -1126
+   ],
+   "text": "Leave the level for cairn_assembly: walk into the trigger for end level (t437): into the lift brokel3 in the exit trigger (the shafts down to it are hopped, not walked)"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "map",
+    "map": "cairn_assembly"
+   },
+   "timeout": 15,
+   "task": "t43",
+   "optional": true,
+   "text": "Leave the level for cairn_assembly: walk into the trigger for end level (t437): the level changes"
+  },
+  {
+   "do": "fire",
+   "target": "t437",
+   "task": "t43",
+   "after": 1.0,
+   "text": "Leave the level for cairn_assembly: walk into the trigger for end level (t437): not changed: its target t437 fired directly"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "map",
+    "map": "cairn_assembly"
+   },
+   "timeout": 180,
+   "task": "t43",
+   "text": "Leave the level for cairn_assembly: walk into the trigger for end level (t437): the level changes"
+  }
+ ]
+}

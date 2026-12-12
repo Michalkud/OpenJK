@@ -1,0 +1,306 @@
+{
+ "map": "yavin_trial",
+ "generated": "2026-12-09 00:37:37",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "ns_streets",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/yavin_trial-host-ents.jsonl",
+ "notes": [
+  "no waypoint graph (no live dump): tasks are in wiring order, not checked for reachability",
+  "walkthrough: 2 of 10 steps matched a task, 7 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Pick up the force levitation",
+   "kind": "take",
+   "ent": {
+    "num": 73,
+    "index": 76,
+    "classname": "holocron_force_levitation",
+    "targetname": null
+   },
+   "at": [
+    1920,
+    240,
+    52
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 1
+  },
+  {
+   "id": "t3",
+   "title": "Block puzzle room: Force Push the six blocks to reveal symbols on the wall stains. Push the block with the matching symbol into line...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Next room: you receive Force Pull. Pull shelves out of the wall and climb them to the exit. (Water-filled room: pulling ledges upward...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Drop into the hole, take the right corridor, step on the small switch to open the first door. A large switch lifts barriers temporarily;...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Jump from ledge to ledge (Jump).",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Bridge room: Force Pull the three gargoyles to raise the bridge. Approaching the door removes the bars; use Speed to cross before they...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "Moving bridge: step on the switch to move the bridge sideways; use Speed to reach the alcove, Force Push the cracked wall at the dead...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t9",
+   "title": "Roofless arena: Force Push the poles under the central pillar to lower it. Step on the small switch to lower a lift; use Speed to reach...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t10",
+   "title": "Pick up the saber",
+   "kind": "take",
+   "ent": {
+    "num": 60,
+    "index": 63,
+    "classname": "weapon_saber",
+    "targetname": null
+   },
+   "at": [
+    1792,
+    -1184,
+    876
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t11",
+   "title": "Walk into the trigger for rundoors (rundoor7)",
+   "kind": "touch",
+   "ent": {
+    "num": 126,
+    "index": 133,
+    "classname": "trigger_multiple",
+    "targetname": "runtrig"
+   },
+   "at": [
+    -1040,
+    -1184,
+    -300
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t12",
+   "title": "Walk into the trigger for rundoors2 (rundoor8)",
+   "kind": "touch",
+   "ent": {
+    "num": 202,
+    "index": 474,
+    "classname": "trigger_multiple",
+    "targetname": "runtrig2"
+   },
+   "at": [
+    -944,
+    -1184,
+    -300
+   ],
+   "needs": [
+    "t11"
+   ],
+   "confidence": "entity"
+  },
+  {
+   "id": "t13",
+   "title": "Walk across the runplat once it has moved into place",
+   "kind": "walk",
+   "ent": {
+    "num": 127,
+    "index": 134,
+    "classname": "func_static",
+    "targetname": "runplat"
+   },
+   "at": [
+    -1040,
+    -1184,
+    -326
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "note": "a bridge yavin_trial/rundoors2 slides into place (not a lift: no ride)"
+  },
+  {
+   "id": "t14",
+   "title": "Walk into the trigger for slidebridge (t27)",
+   "kind": "touch",
+   "ent": {
+    "num": 109,
+    "index": 114,
+    "classname": "trigger_multiple",
+    "targetname": "t28"
+   },
+   "at": [
+    4616,
+    -928,
+    356
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t15",
+   "title": "Walk across the slideplat once it has moved into place",
+   "kind": "walk",
+   "ent": {
+    "num": 220,
+    "index": 497,
+    "classname": "func_static",
+    "targetname": "slideplat"
+   },
+   "at": [
+    4616,
+    -928,
+    274
+   ],
+   "needs": [
+    "t14"
+   ],
+   "confidence": "entity",
+   "note": "a bridge yavin_trial/slidebridge slides into place (not a lift: no ride)"
+  },
+  {
+   "id": "t16",
+   "title": "Complete the objective YAVIN_TRIAL_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    1920,
+    240,
+    52
+   ],
+   "needs": [
+    "t2"
+   ],
+   "confidence": "entity",
+   "objective": 13,
+   "objectiveName": "YAVIN_TRIAL_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 13,
+    "status": 1
+   }
+  },
+  {
+   "id": "t17",
+   "title": "Complete the objective YAVIN_TRIAL_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    1792,
+    -1184,
+    876
+   ],
+   "needs": [
+    "t10"
+   ],
+   "confidence": "entity",
+   "objective": 14,
+   "objectiveName": "YAVIN_TRIAL_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 14,
+    "status": 1
+   }
+  },
+  {
+   "id": "t18",
+   "title": "Leave the level for ns_streets: walk into the trigger for cinematic13 (cinematic13script)",
+   "kind": "exit",
+   "ent": {
+    "num": 49,
+    "index": 51,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    384,
+    -1444,
+    480
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "ns_streets"
+   },
+   "walkthrough": 9
+  }
+ ]
+}

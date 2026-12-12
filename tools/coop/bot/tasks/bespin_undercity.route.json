@@ -1,0 +1,454 @@
+{
+ "map": "bespin_undercity",
+ "kind": "route",
+ "generated": "2026-12-09 04:01:35",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/bespin_undercity.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    -736,
+    -772
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_door#285(lift1) to happen (unknown how)",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    -736,
+    -560
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for open combustiondoor (t265)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    -416,
+    -560
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for open combustiondoor (t265)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1930,
+    128,
+    -560
+   ],
+   "look": [
+    2032,
+    128,
+    -544
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for open combustiondoor (t265)",
+   "task": "t10",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 83,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    -800,
+    12536
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the t179 NPCs",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the t179 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 284,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    -836,
+    13560
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the reborn (t179)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the reborn (t179): dead",
+   "task": "t12",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    -960,
+    13528
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for the t198 NPCs",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    -1136,
+    13528
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for the t198 NPCs",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2432,
+    -1136,
+    13528
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for the t198 NPCs",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2688,
+    -896,
+    13528
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the t198 NPCs",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the t198 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 128,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2816,
+    -768,
+    13568
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 2 of the 2 enemies counted by count carbon door (t198)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3024,
+    -648,
+    13568
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 2 of the 2 enemies counted by count carbon door (t198)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3392,
+    -768,
+    13568
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 2 of the 2 enemies counted by count carbon door (t198)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3648,
+    -768,
+    13592
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 2 of the 2 enemies counted by count carbon door (t198)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 2 of the 2 enemies counted by count carbon door (t198): dead",
+   "task": "t14",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 215,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3648,
+    -768,
+    13592
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the t199 NPCs",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the t199 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 123,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3648,
+    -512,
+    13592
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill the reborn (t199)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3648,
+    -320,
+    13720
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill the reborn (t199)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3648,
+    -232,
+    13720
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the reborn (t199)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the reborn (t199): dead",
+   "task": "t16",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 229,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 40
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4762,
+    -212,
+    13848
+   ],
+   "look": [
+    4856,
+    -212,
+    13872
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for open droiddoor (t256)",
+   "task": "t18",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective BESPIN_UNDERCITY_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 25,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective BESPIN_UNDERCITY_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 26,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Leave the level for bespin_streets: walk into the trigger for level change (t229): it starts switched off; waiting for activate_droid",
+   "until": {
+    "type": "ent",
+    "num": 582,
+    "svflag_clear": 2
+   },
+   "timeout": 20,
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "fire",
+   "target": "activate_droid",
+   "unless": {
+    "type": "ent",
+    "num": 582,
+    "svflag_clear": 2
+   },
+   "timeout": 2,
+   "after": 35.0,
+   "text": "Leave the level for bespin_streets: walk into the trigger for level change (t229): still switched off: activate_droid fired directly",
+   "task": "t21"
+  },
+  {
+   "do": "wait",
+   "text": "Leave the level for bespin_streets: walk into the trigger for level change (t229): switched on",
+   "until": {
+    "type": "ent",
+    "num": 582,
+    "svflag_clear": 2
+   },
+   "timeout": 40,
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    4700,
+    216,
+    13840
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for bespin_streets: walk into the trigger for level change (t229)",
+   "task": "t21"
+  }
+ ]
+}

@@ -1,0 +1,143 @@
+{
+ "map": "doom_detention",
+ "segments": [
+  {
+   "id": "s01a_corridor",
+   "text": "from the start east through the corridor (squad1 troopers and officers)",
+   "steps": [
+    {
+     "do": "goto",
+     "at": [32, -896, 216],
+     "radius": 64,
+     "timeout": 60,
+     "text": "past the squad1 trigger"
+    },
+    {
+     "do": "goto",
+     "at": [2432, -896, 216],
+     "radius": 64,
+     "timeout": 90,
+     "text": "through the corridor east, fighting squad1"
+    }
+   ],
+   "done": {
+    "type": "near",
+    "at": [2432, -896, 216],
+    "within": 160
+   },
+   "timeout": 240
+  },
+  {
+   "id": "s01_to_hangar1_ctrl",
+   "text": "from the corridor end into Hangar 1 and along its west side to the control room",
+   "steps": [
+    {
+     "do": "goto",
+     "at": [3584, -672, 208],
+     "radius": 64,
+     "timeout": 60,
+     "text": "into Hangar 1 floor, west of the suction"
+    },
+    {
+     "do": "goto",
+     "at": [3520, 512, 208],
+     "radius": 64,
+     "timeout": 60,
+     "text": "west side, past the first bay"
+    },
+    {
+     "do": "goto",
+     "at": [
+      3696,
+      1568,
+      216
+     ],
+     "radius": 64,
+     "timeout": 60,
+     "text": "to the control room by the switches"
+    }
+   ],
+   "done": {
+    "type": "near",
+    "at": [
+     3696,
+     1568,
+     216
+    ],
+    "within": 160
+   },
+   "timeout": 300
+  },
+  {
+   "id": "s02_hangardoor1",
+   "text": "press the switch that opens the Hangar 1 floor doors (hangardoor1) and arms hangarlift1",
+   "steps": [
+    {
+     "do": "use",
+     "who": "host",
+     "at": [
+      3448,
+      1492,
+      216
+     ],
+     "look": [
+      3448,
+      1440,
+      224
+     ],
+     "radius": 16,
+     "text": "the hangardoor1 switch (trigger_once facing south)",
+     "until": {
+      "type": "ent",
+      "num": 213,
+      "from": [
+       4032,
+       416,
+       168
+      ],
+      "by": 64
+     },
+     "until_timeout": 8
+    }
+   ],
+   "done": {
+    "type": "ent",
+    "num": 213,
+    "from": [
+     4032,
+     416,
+     168
+    ],
+    "by": 64
+   },
+   "timeout": 120
+  },
+  {
+   "id": "s03_hangarlift1_down",
+   "text": "ride hangarlift1 down through the opened floor doors to the lower hangar",
+   "steps": [
+    {
+     "do": "ride",
+     "mover": "hangarlift1",
+     "off": [
+      4320,
+      512,
+      -488
+     ],
+     "timeout": 90,
+     "text": "lift down"
+    }
+   ],
+   "done": {
+    "type": "near",
+    "at": [
+     4320,
+     512,
+     -488
+    ],
+    "within": 160
+   },
+   "timeout": 180
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+ "map": "yavin_trial",
+ "segments": [
+  {
+   "id": "s01_push",
+   "text": "from the start through the left door into the Force Push room",
+   "steps": [
+    {"do": "console", "who": "host", "cmd": "bot_straight 290 140 64 walk", "text": "guest-led: north first, around the partner standing west of it"},
+    {"do": "wait", "seconds": 4},
+    {"do": "console", "who": "host", "cmd": "bot_straight -100 150 64 walk", "text": "host west"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "host", "cmd": "bot_straight -380 192 64 walk", "text": "host to the left door"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "host", "cmd": "bot_straight -700 150 64 walk"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "host", "cmd": "bot_straight -700 150 64 walk"},
+    {"do": "wait", "seconds": 3},
+    {"do": "console", "who": "host", "cmd": "bot_straight -900 110 64 walk"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "host", "cmd": "bot_straight -1072 80 52 walk", "text": "host to the holocron"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "guest", "cmd": "bot_straight 60 90 64 walk", "text": "guest west"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "guest", "cmd": "bot_straight -100 150 64 walk"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "guest", "cmd": "bot_straight -380 192 64 walk", "text": "guest to the left door"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "guest", "cmd": "bot_straight -600 170 64 walk"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "guest", "cmd": "bot_straight -900 110 64 walk", "text": "guest into the push room"},
+    {"do": "wait", "seconds": 5},
+    {"do": "console", "who": "guest", "cmd": "bot_straight -950 100 64 walk"},
+    {"do": "wait", "seconds": 4}
+   ],
+   "done": {"type": "near", "at": [-1010, 90, 60], "within": 180},
+   "timeout": 220
+  },
+  {
+   "id": "s02_hall",
+   "text": "north through the door into the spinner hall",
+   "steps": [
+    {"do": "goto", "who": "host", "at": [-990, 420, 52], "radius": 80, "timeout": 60, "text": "host to the north door"},
+    {"do": "goto", "who": "guest", "at": [-930, 420, 52], "radius": 80, "timeout": 60, "text": "guest to the north door"},
+    {"do": "goto", "who": "host", "at": [-990, 640, 52], "radius": 80, "timeout": 60},
+    {"do": "goto", "who": "guest", "at": [-930, 640, 52], "radius": 80, "timeout": 60}
+   ],
+   "done": {"type": "near", "at": [-960, 640, 52], "within": 150},
+   "timeout": 200
+  }
+ ]
+}

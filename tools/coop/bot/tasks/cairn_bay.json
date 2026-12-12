@@ -1,0 +1,858 @@
+{
+ "map": "cairn_bay",
+ "generated": "2026-12-09 10:13:40",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "cairn_assembly",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/cairn_bay-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 13 walks between waypoint pieces added (bot-state/nav/cairn_bay.walk.json)",
+  "waypoints 90 and 83 joined: a walk over the brushes gets across (toward: Press use at the switch for switch (t441))",
+  "walkthrough: 3 of 15 steps matched a task, 12 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in cairn_bay/garbage_scow"
+  },
+  {
+   "id": "t2",
+   "title": "After the arrival cutscene (Kyle rides in on an ore hauler) you start next to the hauler in a small bay. Heal (Force Heal) if needed....",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Two short corridors/doors lead off this bay, each with small side rooms holding a security console that shows the main docking bay. One...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Enter the main docking bay (many stormtroopers, two gun emplacements/gunners). Kill the gunners first (deflect fire back, or use cover...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Return to the corridor with the previously locked door; it is now open. A stormtrooper there is killed by Luke Skywalker (cutscene)....",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Press use at the switch for the door t399",
+   "kind": "use",
+   "ent": {
+    "num": 197,
+    "index": 231,
+    "classname": "trigger_multiple",
+    "targetname": "t399_trig"
+   },
+   "at": [
+    -2607,
+    201,
+    576
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 215,
+    "passable": true
+   }
+  },
+  {
+   "id": "t7",
+   "title": "Press use at the switch for the door t401",
+   "kind": "use",
+   "ent": {
+    "num": 308,
+    "index": 737,
+    "classname": "trigger_multiple",
+    "targetname": "t401_trig"
+   },
+   "at": [
+    -2736,
+    -6,
+    640
+   ],
+   "needs": [
+    "t6"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 286,
+    "passable": true
+   }
+  },
+  {
+   "id": "t8",
+   "title": "Press use at the switch for the door t379",
+   "kind": "use",
+   "ent": {
+    "num": 316,
+    "index": 745,
+    "classname": "trigger_multiple",
+    "targetname": "t379_trig"
+   },
+   "at": [
+    -4176,
+    -8,
+    640
+   ],
+   "needs": [
+    "t6",
+    "t7"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 285,
+    "passable": true
+   }
+  },
+  {
+   "id": "t9",
+   "title": "Press use at the switch for switch (t2)",
+   "kind": "use",
+   "ent": {
+    "num": 216,
+    "index": 298,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -4312,
+    203,
+    576
+   ],
+   "needs": [
+    "t6",
+    "t7",
+    "t8"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 217,
+    "passable": true
+   }
+  },
+  {
+   "id": "t10",
+   "title": "Press use at the switch for the luke trooper NPCs",
+   "kind": "use",
+   "ent": {
+    "num": 220,
+    "index": 302,
+    "classname": "trigger_multiple",
+    "targetname": "luke_door_trig"
+   },
+   "at": [
+    -4568,
+    390,
+    576
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 221,
+    "passable": true
+   },
+   "walkthrough": 5
+  },
+  {
+   "id": "t11",
+   "title": "Press use at the switch for t487",
+   "kind": "use",
+   "ent": {
+    "num": 218,
+    "index": 300,
+    "classname": "trigger_multiple",
+    "targetname": "t400_trig"
+   },
+   "at": [
+    -2296,
+    416,
+    576
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 219,
+    "passable": true
+   }
+  },
+  {
+   "id": "t12",
+   "title": "Walk into the trigger for exitbay",
+   "kind": "touch",
+   "ent": {
+    "num": 28,
+    "index": 29,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -1392,
+    -448,
+    1216
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 28,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t13",
+   "title": "Press use at the switch for count2two",
+   "kind": "use",
+   "ent": {
+    "num": 406,
+    "index": 858,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -1660,
+    -1656,
+    576
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 406,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t14",
+   "title": "Press use at the switch for switch (t442)",
+   "kind": "use",
+   "ent": {
+    "num": 495,
+    "index": 1283,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -2342,
+    -1836,
+    576
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 503,
+    "passable": true
+   }
+  },
+  {
+   "id": "t15",
+   "title": "Press use at the switch for the door t431",
+   "kind": "use",
+   "ent": {
+    "num": 458,
+    "index": 1054,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -2660,
+    -1528,
+    560
+   ],
+   "needs": [
+    "t14"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 448,
+    "passable": true
+   }
+  },
+  {
+   "id": "t16",
+   "title": "Press use at the switch for switch (t441)",
+   "kind": "use",
+   "ent": {
+    "num": 490,
+    "index": 1278,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -2382,
+    -1307,
+    576
+   ],
+   "needs": [
+    "t15"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 502,
+    "passable": true
+   },
+   "note": "reached on foot only after: Press use at the switch for the door t431"
+  },
+  {
+   "id": "t17",
+   "title": "Press use at the switch for count2two",
+   "kind": "use",
+   "ent": {
+    "num": 159,
+    "index": 185,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -1652,
+    -2056,
+    576
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 196,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t18",
+   "title": "Walk into the trigger for brokedoor (eldoors)",
+   "kind": "touch",
+   "ent": {
+    "num": 411,
+    "index": 863,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -1448,
+    -1856,
+    512
+   ],
+   "needs": [
+    "t17"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 411,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "reached on foot only after: Press use at the switch for count2two"
+  },
+  {
+   "id": "t19",
+   "title": "Press use at the switch for the door t405",
+   "kind": "use",
+   "ent": {
+    "num": 385,
+    "index": 834,
+    "classname": "trigger_multiple",
+    "targetname": "door_trig1"
+   },
+   "at": [
+    -4226,
+    -1908,
+    795
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 379,
+    "passable": true
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t20",
+   "title": "Press use at the switch for act squad13",
+   "kind": "use",
+   "ent": {
+    "num": 396,
+    "index": 845,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -4496,
+    -1962,
+    796
+   ],
+   "needs": [
+    "t19"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 396,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t21",
+   "title": "Press use at the switch for act squad13",
+   "kind": "use",
+   "ent": {
+    "num": 364,
+    "index": 813,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -4496,
+    -2262,
+    796
+   ],
+   "needs": [
+    "t19"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 364,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t22",
+   "title": "Press use at the switch for the door t404",
+   "kind": "use",
+   "ent": {
+    "num": 378,
+    "index": 827,
+    "classname": "trigger_multiple",
+    "targetname": "door_trig2"
+   },
+   "at": [
+    -5108,
+    -1625,
+    664
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 273,
+    "passable": true
+   }
+  },
+  {
+   "id": "t23",
+   "title": "Press use at the switch for main el2 (t475)",
+   "kind": "use",
+   "ent": {
+    "num": 540,
+    "index": 1356,
+    "classname": "trigger_multiple",
+    "targetname": "side2trig"
+   },
+   "at": [
+    -2592,
+    -800,
+    624
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "walkthrough": 5
+  },
+  {
+   "id": "t24",
+   "title": "Press use at the switch for main el1 (t471)",
+   "kind": "use",
+   "ent": {
+    "num": 532,
+    "index": 1346,
+    "classname": "trigger_multiple",
+    "targetname": "side1trig"
+   },
+   "at": [
+    -4320,
+    -800,
+    624
+   ],
+   "needs": [
+    "t21"
+   ],
+   "confidence": "entity",
+   "walkthrough": 5
+  },
+  {
+   "id": "t25",
+   "title": "Ride the lift main el1",
+   "kind": "walk",
+   "ent": {
+    "num": 101,
+    "index": 118,
+    "classname": "func_static",
+    "targetname": "main_el1"
+   },
+   "at": [
+    -4224,
+    -896,
+    1416
+   ],
+   "needs": [
+    "t24"
+   ],
+   "confidence": "entity",
+   "walkthrough": 6,
+   "note": "a platform cairn_bay/main_el1 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t26",
+   "title": "Press use at the switch for pickdoor (t15)",
+   "kind": "use",
+   "ent": {
+    "num": 194,
+    "index": 228,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -3928,
+    -756,
+    1452
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t27",
+   "title": "Get func_door#271(bd2a) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 212,
+    "index": 271,
+    "classname": "func_door",
+    "targetname": "bd2a"
+   },
+   "at": [
+    -3718,
+    100,
+    960
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_door#271(bd2a); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t28",
+   "title": "Ride the lift main el2",
+   "kind": "walk",
+   "ent": {
+    "num": 534,
+    "index": 1349,
+    "classname": "func_static",
+    "targetname": "main_el2"
+   },
+   "at": [
+    -2688,
+    -896,
+    1416
+   ],
+   "needs": [
+    "t23"
+   ],
+   "confidence": "entity",
+   "walkthrough": 6,
+   "note": "a platform cairn_bay/main_el2 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t29",
+   "title": "Kill 8 of the 8 enemies counted by betabay death (betabay)",
+   "kind": "kill",
+   "ent": {
+    "num": 692,
+    "index": 177,
+    "classname": "target_counter",
+    "targetname": "betabay_death"
+   },
+   "at": [
+    -5032,
+    -726,
+    572
+   ],
+   "needs": [
+    "t10"
+   ],
+   "confidence": "entity",
+   "walkthrough": 6,
+   "note": "a target_counter: 8 deaths fire attack of the reborn (run attack of the reborn); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t30",
+   "title": "Get trigger_multiple#1480 to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 553,
+    "index": 1480,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -5376,
+    -941,
+    1032
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "trigger_multiple#1480 is for NPCs only: an NPC walks into it; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t31",
+   "title": "Kill 4 of the 4 enemies counted by reborn death (reborn1, reborn2, reborn3, reborn4)",
+   "kind": "kill",
+   "ent": {
+    "num": 89,
+    "index": 100,
+    "classname": "target_counter",
+    "targetname": "reborn_death"
+   },
+   "at": [
+    -5376,
+    -451,
+    1000
+   ],
+   "needs": [
+    "t29"
+   ],
+   "confidence": "entity",
+   "walkthrough": 6,
+   "note": "a target_counter: 4 deaths fire cinematic25 spawner (run luke leaves)"
+  },
+  {
+   "id": "t32",
+   "title": "Use two consoles: the left console cycles lit lights clockwise (one light per bay door, labelled by direction/symbol; bottom-right/east...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t33",
+   "title": "Ride the lift down quickly and go through the opened bay door before it closes.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t34",
+   "title": "Kill stormtroopers inside the small bay. Jump on top of the Imperial ship/shuttle, then jump to the catwalk above. Both catwalk doors...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t35",
+   "title": "On the wall above, there is a large vent grate. Break it with the saber and enter (objective updates: way out of hangar found)....",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t36",
+   "title": "Vent maze: always drop down to lower levels. Press the nearby switch at each forcefield to switch it off. A Reborn in the ducts (Force...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t37",
+   "title": "Kill the Imperial officers/stormtroopers. Inside the control room there are consoles/booths with three panels: two open the large door...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 12,
+   "note": "walkthrough step 12; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t38",
+   "title": "Go through the opened large door to a room of elevator shafts with drone guns (disabled if you hit all panels). Take the only empty shaft.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 13,
+   "note": "walkthrough step 13; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t39",
+   "title": "Shaft hopping: jump from shaft to shaft (elevator tops and small doorways). Shaft 1 (right), look left/up, jump in; wait for lift to...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 14,
+   "note": "walkthrough step 14; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t40",
+   "title": "Press use at the switch for the door t403",
+   "kind": "use",
+   "ent": {
+    "num": 340,
+    "index": 783,
+    "classname": "trigger_multiple",
+    "targetname": "sidedoor"
+   },
+   "at": [
+    -4568,
+    -1292,
+    576
+   ],
+   "needs": [
+    "t31"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 222,
+    "passable": true
+   }
+  },
+  {
+   "id": "t41",
+   "title": "Complete the objective CAIRN_BAY_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    -1392,
+    -448,
+    1216
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "objective": 32,
+   "objectiveName": "CAIRN_BAY_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 32,
+    "status": 1
+   }
+  },
+  {
+   "id": "t42",
+   "title": "Complete the objective CAIRN_BAY_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 31,
+   "objectiveName": "CAIRN_BAY_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 31,
+    "status": 1
+   },
+   "note": "no script this level reaches sets CAIRN_BAY_OBJ1 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t43",
+   "title": "Leave the level for cairn_assembly: walk into the trigger for end level (t437)",
+   "kind": "exit",
+   "ent": {
+    "num": 119,
+    "index": 137,
+    "classname": "trigger_once",
+    "targetname": "t438"
+   },
+   "at": [
+    -320,
+    -2068,
+    -1112
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "cairn_assembly"
+   },
+   "walkthrough": 15,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

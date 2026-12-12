@@ -1,0 +1,408 @@
+{
+ "map": "ns_streets",
+ "generated": "2026-12-08 18:11:59",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "ns_hideout",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/ns_streets-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 9 walks between waypoint pieces added (bot-state/nav/ns_streets.walk.json)",
+  "walkthrough: 1 of 14 steps matched a task, 12 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Snipers see you from far away: keep moving; use blasters around corners (lightsaber does not block everything). Do not melee Gran...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Enter the bar and talk to the bartender, flashing your lightsaber; he hits a switch that drops the shutters/locks the bar and starts a...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Alternative description (cheatbook): go backstage, climb to the private lounge, press the switch by the desk to reopen the downstairs...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Outside, use a sniper scope/rifle to clear snipers across the street. Cross the bridge; two Weequay appear after the walkway. Enter the...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Press the switch in the room to run a lift; two Weequay come off it. Beware an ambush behind a false wall.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Force Push enemies/box off the ledge; jump the chasm to the next building (Jump).",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "Shoot explosive crates, run past sniper fire, take the lift.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t9",
+   "title": "Go left and up. Jump onto the glass roof of the central oval building, break in, and press the switch that extends a walkway/bridge...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t10",
+   "title": "Ignore the two big buttons across the street for now (not active yet).",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t11",
+   "title": "Corridor: Force Push crates to open the slit and the lift control; ride the lift up.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t12",
+   "title": "Glass walkway / roof: at the purple lightning pool, equip the lightsaber and bunnyhop left to a ledge then the roof (secret there). Next...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 12,
+   "note": "walkthrough step 12; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t13",
+   "title": "Force Pull the second gantry closer so you can jump to it (prompt appears only at the edge of the first gantry; quicksave).",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 13,
+   "note": "walkthrough step 13; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t14",
+   "title": "Walk into the trigger for cinematic15 start (cinematic15 start)",
+   "kind": "touch",
+   "ent": {
+    "num": 136,
+    "index": 152,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    492,
+    -980,
+    -208
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 136,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t15",
+   "title": "Get func_wall#153(block_ramp) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 137,
+    "index": 153,
+    "classname": "func_wall",
+    "targetname": "block_ramp"
+   },
+   "at": [
+    64,
+    -988,
+    -148
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_wall#153(block_ramp)"
+  },
+  {
+   "id": "t16",
+   "title": "Get func_wall#2247(block_ramp) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 765,
+    "index": 2247,
+    "classname": "func_wall",
+    "targetname": "block_ramp"
+   },
+   "at": [
+    1153,
+    -1089,
+    -200
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_wall#2247(block_ramp)"
+  },
+  {
+   "id": "t17",
+   "title": "Press use at the switch for the door minidoor",
+   "kind": "use",
+   "ent": {
+    "num": 894,
+    "index": 2531,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    1010,
+    -744,
+    170
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 125,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t18",
+   "title": "Walk into the trigger for obj2 end (obj2 end)",
+   "kind": "touch",
+   "ent": {
+    "num": 885,
+    "index": 2522,
+    "classname": "trigger_once",
+    "targetname": "t_ob2"
+   },
+   "at": [
+    472,
+    -204,
+    -32
+   ],
+   "needs": [
+    "t14"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 885,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t19",
+   "title": "Press use at the switch for the ld NPCs",
+   "kind": "use",
+   "ent": {
+    "num": 293,
+    "index": 499,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    592,
+    -976,
+    -220
+   ],
+   "needs": [
+    "t17"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 353,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t20",
+   "title": "Walk into the trigger for obj3 end (obj3)",
+   "kind": "touch",
+   "ent": {
+    "num": 887,
+    "index": 2524,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -816,
+    -944,
+    1024
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 887,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t21",
+   "title": "Complete the objective NS_STREETS_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    472,
+    -204,
+    -32
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "objective": 16,
+   "objectiveName": "NS_STREETS_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 16,
+    "status": 1
+   }
+  },
+  {
+   "id": "t22",
+   "title": "Complete the objective NS_STREETS_OBJ3",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    -816,
+    -944,
+    1024
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "objective": 17,
+   "objectiveName": "NS_STREETS_OBJ3",
+   "done": {
+    "type": "objective",
+    "id": 17,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t23",
+   "title": "Complete the objective NS_STREETS_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 15,
+   "objectiveName": "NS_STREETS_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 15,
+    "status": 1
+   },
+   "note": "no script this level reaches sets NS_STREETS_OBJ1 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t24",
+   "title": "Leave the level for ns_hideout: walk into the trigger for the level exit to ns_hideout",
+   "kind": "exit",
+   "ent": {
+    "num": 209,
+    "index": 230,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -816,
+    -1936,
+    1056
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "ns_hideout"
+   },
+   "walkthrough": 14,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

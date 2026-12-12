@@ -1,0 +1,649 @@
+{
+ "map": "artus_topside",
+ "kind": "route",
+ "generated": "2026-12-09 03:46:08",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/artus_topside.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    2582,
+    2648,
+    448
+   ],
+   "look": [
+    2548,
+    2680,
+    476
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for main atst el (t33)",
+   "task": "t2",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2404,
+    2740,
+    560
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for atst timer (run atst timer)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for atst timer (run atst timer): done",
+   "until": {
+    "type": "ent",
+    "num": 503,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "173",
+   "off": [
+    3032,
+    2312,
+    108
+   ],
+   "timeout": 60,
+   "text": "Ride the lift main atst el",
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1616,
+    3928,
+    1048
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 6 of the 6 enemies counted by last stand death (st17, st18, st22, st24)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 6 of the 6 enemies counted by last stand death (st17, st18, st22, st24): dead",
+   "task": "t5",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    2366,
+    242,
+    128
+   ],
+   "look": [
+    2336,
+    280,
+    156
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for atst el3 (t26)",
+   "task": "t6",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t7",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2956,
+    252,
+    128
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the shield_key key from the imperial (kill it first)",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3522,
+    242,
+    128
+   ],
+   "look": [
+    3552,
+    280,
+    156
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (t21)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2944,
+    -288,
+    96
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Use the shield_key security panel to open the door shield door",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    2917,
+    -525,
+    128
+   ],
+   "look": [
+    2896,
+    -560,
+    152
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the shield_key security panel to open the door shield door",
+   "task": "t9",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 205,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3040,
+    54,
+    342
+   ],
+   "look": [
+    3040,
+    54,
+    372
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for atst el1 (t30)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "174",
+   "off": [
+    2832,
+    104,
+    656
+   ],
+   "timeout": 60,
+   "text": "Ride the lift atst el1",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "263",
+   "off": [
+    2456,
+    152,
+    128
+   ],
+   "timeout": 60,
+   "text": "Ride the lift atst el3",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3389,
+    153,
+    124
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift atst el2",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "262",
+   "off": [
+    3368,
+    24,
+    340
+   ],
+   "timeout": 60,
+   "text": "Ride the lift atst el2",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    6172,
+    1238,
+    730
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get misc_ion_cannon#537(ion_cannon2) to happen (unknown how)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    7248,
+    1560,
+    696
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for gate el (t18)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    8002,
+    2144,
+    696
+   ],
+   "look": [
+    8032,
+    2148,
+    724
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for gate el (t18)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1712,
+    4184,
+    440
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the droid_atst (spawn squad2)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the droid_atst (spawn squad2): dead",
+   "task": "t18",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 150
+  },
+  {
+   "do": "kill_npc",
+   "name": "prisoner_atst",
+   "unless": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 2,
+   "task": "t18",
+   "text": "Kill the droid_atst (spawn squad2): still alive after the fight"
+  },
+  {
+   "do": "wait",
+   "text": "Kill the droid_atst (spawn squad2): dead",
+   "task": "t18",
+   "optional": false,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4750,
+    2014,
+    112
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the droid_atst (atst1)",
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the droid_atst (atst1): dead",
+   "task": "t19",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 150
+  },
+  {
+   "do": "kill_npc",
+   "name": "atst1",
+   "unless": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 2,
+   "task": "t19",
+   "text": "Kill the droid_atst (atst1): still alive after the fight"
+  },
+  {
+   "do": "wait",
+   "text": "Kill the droid_atst (atst1): dead",
+   "task": "t19",
+   "optional": false,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    6128,
+    2356,
+    276
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for reinforcements2 (run reinforcements2)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for reinforcements2 (run reinforcements2): done",
+   "until": {
+    "type": "ent",
+    "num": 162,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    6856,
+    2552,
+    104
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Kill the droid_atst (spawn squad3)",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    7728,
+    2832,
+    120
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the droid_atst (spawn squad3)",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the droid_atst (spawn squad3): dead",
+   "task": "t21",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 150
+  },
+  {
+   "do": "kill_npc",
+   "name": null,
+   "unless": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 2,
+   "task": "t21",
+   "text": "Kill the droid_atst (spawn squad3): still alive after the fight"
+  },
+  {
+   "do": "wait",
+   "text": "Kill the droid_atst (spawn squad3): dead",
+   "task": "t21",
+   "optional": false,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3480,
+    648,
+    656
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for tom stormtroopers (t556)",
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for tom stormtroopers (t556): done",
+   "until": {
+    "type": "ent",
+    "num": 190,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    7888,
+    2144,
+    696
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift gate el",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "175",
+   "off": [
+    7944,
+    2200,
+    172
+   ],
+   "timeout": 60,
+   "text": "Ride the lift gate el",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective ARTUS_TOPSIDE_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 10,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    600,
+    654
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "task": "t30",
+   "optional": true,
+   "text": "Leave the level for valley: walk into the trigger for end cinematic (run end cinematic): through the trigger that spawns the end cutscene's cinematic9_jan, cinematic9_jan2, cinematic9_desann"
+  },
+  {
+   "do": "wait",
+   "text": "Leave the level for valley: walk into the trigger for end cinematic (run end cinematic): it starts switched off; waiting for run_extraction_point",
+   "until": {
+    "type": "ent",
+    "num": 142,
+    "svflag_clear": 2
+   },
+   "timeout": 20,
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "fire",
+   "target": "run_extraction_point",
+   "unless": {
+    "type": "ent",
+    "num": 142,
+    "svflag_clear": 2
+   },
+   "timeout": 2,
+   "after": 35.0,
+   "text": "Leave the level for valley: walk into the trigger for end cinematic (run end cinematic): still switched off: run_extraction_point fired directly",
+   "task": "t30"
+  },
+  {
+   "do": "wait",
+   "text": "Leave the level for valley: walk into the trigger for end cinematic (run end cinematic): switched on",
+   "until": {
+    "type": "ent",
+    "num": 142,
+    "svflag_clear": 2
+   },
+   "timeout": 40,
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    1784,
+    344,
+    872
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for valley: walk into the trigger for end cinematic (run end cinematic)",
+   "task": "t30"
+  }
+ ]
+}

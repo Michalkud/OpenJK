@@ -1,0 +1,432 @@
+{
+ "map": "cairn_reactor",
+ "generated": "2026-12-09 10:05:59",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "cairn_dock1",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/cairn_reactor-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 0 walks between waypoint pieces added (bot-state/nav/cairn_reactor.walk.json)",
+  "walkthrough: 2 of 14 steps matched a task, 12 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "walkthrough": 5,
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Start in the beam corridors. Wait for the first beam to switch off, slip between the two beams; wait for the second, pass. Force Push...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Wait for the long beam to turn off, use Force Speed down the hall, take the left turn. Push the next Reborn into a beam.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Use Force Speed past the next beam, go left then right; kill the Reborn.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Near the first beam look left for a pink energy device/target; destroy it by throwing the lightsaber. Do the same to the next two pink...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Press the button on the central generator structure; this shuts off the beams.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Return to the hole (right, left, right, past a body, left). A Reborn drops; kill it. Climb the pipes into the room above.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "Platform room: jump platform to platform when the beams are inactive, staying on the outer edges. Use the right platform to reach the...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t9",
+   "title": "Huge reactor room: avoid the central spinning object. Drop onto pipes, then a lower ledge, kill the Stormtrooper, follow pipes and...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t10",
+   "title": "Spinning-beam rooms: cross using pipes and ledges; in the second room Force Push the platform clear and time jumps over the safe...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t11",
+   "title": "Large room: kill the Reborn and shooters, take the elevator down, kill the guard, press the button to start the platform transport. A...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t12",
+   "title": "Take the elevator up, kill guards, go through the door, kill two troopers, go to the elevator on the other side, kill officers, press...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 12,
+   "note": "walkthrough step 12; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t13",
+   "title": "Ride the elevators down (larger one lowest). Kill officers; one officer drops the security card (keycard); kill the Force-pushing Reborn.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 13,
+   "note": "walkthrough step 13; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t14",
+   "title": "Walk into the trigger for navsuc (marionettes)",
+   "kind": "touch",
+   "ent": {
+    "num": 86,
+    "index": 104,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    36,
+    716,
+    740
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 86,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t15",
+   "title": "Press use at the switch for the door t868",
+   "kind": "use",
+   "ent": {
+    "num": 466,
+    "index": 1122,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    106,
+    824,
+    520
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 153,
+    "passable": true
+   }
+  },
+  {
+   "id": "t16",
+   "title": "Press use at the switch for el6 (t733)",
+   "kind": "use",
+   "ent": {
+    "num": 275,
+    "index": 762,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    736,
+    1172,
+    240
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t17",
+   "title": "Ride the lift el6",
+   "kind": "walk",
+   "ent": {
+    "num": 128,
+    "index": 153,
+    "classname": "func_static",
+    "targetname": "el6"
+   },
+   "at": [
+    576,
+    1088,
+    408
+   ],
+   "needs": [
+    "t16"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_reactor/el6 moves between 2 stops"
+  },
+  {
+   "id": "t18",
+   "title": "Press use at the switch for el2 (t717)",
+   "kind": "use",
+   "ent": {
+    "num": 235,
+    "index": 667,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    684,
+    3492,
+    304
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t19",
+   "title": "Ride the lift el2",
+   "kind": "walk",
+   "ent": {
+    "num": 229,
+    "index": 661,
+    "classname": "func_static",
+    "targetname": "el2"
+   },
+   "at": [
+    640,
+    3392,
+    1104
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_reactor/el2 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t20",
+   "title": "Press use at the switch for el3 (t721)",
+   "kind": "use",
+   "ent": {
+    "num": 245,
+    "index": 679,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -556,
+    3488,
+    304
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t21",
+   "title": "Ride the lift el3",
+   "kind": "walk",
+   "ent": {
+    "num": 239,
+    "index": 673,
+    "classname": "func_static",
+    "targetname": "el3"
+   },
+   "at": [
+    -512,
+    3392,
+    1104
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_reactor/el3 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t22",
+   "title": "Press use at the switch for el5 (t729)",
+   "kind": "use",
+   "ent": {
+    "num": 266,
+    "index": 715,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    188,
+    5516,
+    1184
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t23",
+   "title": "Ride the lift el5",
+   "kind": "walk",
+   "ent": {
+    "num": 260,
+    "index": 709,
+    "classname": "func_static",
+    "targetname": "el5"
+   },
+   "at": [
+    272,
+    5472,
+    200
+   ],
+   "needs": [
+    "t22"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_reactor/el5 moves between 2 stops"
+  },
+  {
+   "id": "t24",
+   "title": "Complete the objective CAIRN_REACTOR_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    36,
+    716,
+    740
+   ],
+   "needs": [
+    "t14"
+   ],
+   "confidence": "entity",
+   "objective": 35,
+   "objectiveName": "CAIRN_REACTOR_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 35,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t25",
+   "title": "Complete the objective CAIRN_REACTOR_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 34,
+   "objectiveName": "CAIRN_REACTOR_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 34,
+    "status": 1
+   },
+   "note": "no script this level reaches sets CAIRN_REACTOR_OBJ1 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t26",
+   "title": "Leave the level for cairn_dock1: walk into the trigger for the level exit to cairn_dock1",
+   "kind": "exit",
+   "ent": {
+    "num": 84,
+    "index": 101,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    64,
+    5872,
+    2244
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "cairn_dock1"
+   },
+   "walkthrough": 14,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

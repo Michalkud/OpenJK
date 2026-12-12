@@ -1,0 +1,204 @@
+{
+ "map": "yavin_swamp",
+ "generated": "2026-12-09 11:32:53",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "yavin_canyon",
+ "dump": "~/jedi-coop/bot-runs/20261208-120126-24209/yavin_swamp-host-ents.jsonl",
+ "notes": [
+  "walk map: 3 waypoint links no player can walk dropped, 13 walks between waypoint pieces added (bot-state/nav/yavin_swamp.walk.json)",
+  "walkthrough: 1 of 10 steps matched a task, 8 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in cinematics/cinematic33"
+  },
+  {
+   "id": "t2",
+   "title": "After the intro cutscene head forward through the fog. Kill or disarm the first swamptrooper and go up the canyon.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Three shadowtroopers (two drop from the tree/rock): pull/bait them one at a time to a side nook and use Grip/Speed/saber.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Climb rocks past more cloaked shadowtroopers; kill stormtroopers in the water.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Pass the lander, jump onto the flat rock to the cave, snipe troopers, cross the lake. Kill the probe droid and troopers near the ruins.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "In the pair of valleys take the west one; enter the hole in the brick/block wall, fight a shadowtrooper in the dark tunnel, climb the...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Past the ruins, enter a new canyon with swamptroopers; an allied rebel stands on a lander.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "A rebel/AT-ST fight: the AT-ST ends the stretch (use DEMP2/Merr-Sonn rockets or stay close to the wall). The Xbox/console split (\"Swamp...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t9",
+   "title": "Enter the crashed lander / go through the opening at the top of the ramp. Level ends.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t10",
+   "title": "Walk into the trigger for kyle conv3",
+   "kind": "touch",
+   "ent": {
+    "num": 11,
+    "index": 17,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    4644,
+    4076,
+    2912
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 11,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t11",
+   "title": "Complete the objective YAVIN_SWAMP_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4644,
+    4076,
+    2912
+   ],
+   "needs": [
+    "t10"
+   ],
+   "confidence": "entity",
+   "objective": 46,
+   "objectiveName": "YAVIN_SWAMP_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 46,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t12",
+   "title": "Complete the objective YAVIN_SWAMP_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 45,
+   "objectiveName": "YAVIN_SWAMP_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 45,
+    "status": 1
+   },
+   "note": "no script this level reaches sets YAVIN_SWAMP_OBJ1 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t13",
+   "title": "Leave the level for yavin_canyon: walk into the trigger for the level exit to yavin_canyon",
+   "kind": "exit",
+   "ent": {
+    "num": 150,
+    "index": 297,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    5698,
+    3834,
+    2833
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "yavin_canyon"
+   },
+   "walkthrough": 5,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

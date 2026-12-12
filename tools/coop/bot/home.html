@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jedi Outcast co-op: overview</title>
+<style>
+  :root { --space:#0f1c2e; --hull:#172a43; --lift:#1e3554; --seam:#2a4264; --text:#dfe8f3; --dim:#8ea3bd; --kyle:#5fb0ff;
+          --warn:#f3bd55; --pass:#62cf90; --fail:#f26b62; --idle:#3a5273; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--space); color:var(--text); font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;
+         font-variant-numeric:tabular-nums; }
+  nav { display:flex; gap:20px; padding:14px 28px; border-bottom:1px solid var(--seam); }
+  nav a { color:var(--dim); } nav a[aria-current] { color:var(--text); font-weight:600; }
+  a { color:var(--kyle); }
+  main { max-width:1080px; margin:0 auto; padding:36px 28px 72px; }
+  h1 { font-size:40px; line-height:1.1; font-weight:600; letter-spacing:-.02em; margin:0; }
+  h2 { font-size:21px; font-weight:600; margin:48px 0 14px; }
+  p { margin:0; } #sub { margin-top:8px; color:var(--dim); font-size:18px; max-width:65ch; }
+  :focus-visible { outline:2px solid var(--kyle); outline-offset:2px; }
+
+  .steps { list-style:none; margin:28px 0 0; padding:0; display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+  .steps li { background:var(--hull); padding:12px 16px; color:var(--dim); border-top:4px solid var(--seam); }
+  .steps li:first-child { border-radius:8px 0 0 8px; } .steps li:last-child { border-radius:0 8px 8px 0; }
+  .steps b { display:block; font-weight:600; } .steps span { font-size:14px; }
+  .steps .past { border-top-color:var(--pass); }
+  .steps .now { background:var(--lift); color:var(--text); border-top-color:var(--kyle); }
+
+  .rounds { display:grid; gap:14px; }
+  .round { display:grid; grid-template-columns:130px 1fr; gap:4px 16px; align-items:center; }
+  .round b { font-weight:600; }
+  .bar { display:flex; gap:2px; height:22px; }
+  .bar i { display:block; border-radius:3px; min-width:4px; }
+  .round p { grid-column:2; color:var(--dim); font-size:15px; }
+  .works { background:var(--pass); } .suspect { background:var(--warn); } .broken { background:var(--fail); } .none { background:var(--idle); }
+
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-weight:600; color:var(--dim); font-size:14px; padding:6px 12px; }
+  td { padding:9px 12px; border-top:1px solid var(--seam); vertical-align:top; }
+  tbody tr.row { cursor:pointer; } tbody tr.row:hover { background:var(--hull); }
+  td.n { color:var(--dim); width:40px; text-align:right; padding-right:0; }
+  td button { all:unset; cursor:pointer; font-weight:600; } td button:focus-visible { outline:2px solid var(--kyle); outline-offset:2px; }
+  .v { white-space:nowrap; } .v::before { display:inline-block; width:1.4em; font-weight:700; }
+  .v-works::before { content:"✓"; color:var(--pass); } .v-suspect::before { content:"?"; color:var(--warn); }
+  .v-broken::before { content:"✕"; color:var(--fail); } .v-testing::before { content:"▸"; color:var(--kyle); }
+  .v-none { color:var(--dim); } .v-none::before { content:"–"; }
+  .old { opacity:.65; }
+  .better { color:var(--pass); } .worse { color:var(--fail); } .why { color:var(--dim); font-size:15px; overflow-wrap:anywhere; }
+  .detail td { background:var(--hull); padding:14px 20px 18px 52px; }
+  .detail ul { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:4px 20px; }
+  .detail p { margin-top:10px; color:var(--dim); font-size:15px; }
+  .scroll { overflow-x:auto; }
+  @media (max-width:720px) { h1 { font-size:30px; } .steps { grid-template-columns:1fr; } .steps li { border-radius:0 !important; }
+    .round { grid-template-columns:1fr; } .round p { grid-column:1; } main { padding:24px 16px 48px; } }
+</style>
+</head>
+<body>
+<nav><a href="/" aria-current="page">Overview</a><a href="/bugs">Bugs</a><a href="/details">Bot details</a></nav>
+<main>
+  <h1 id="head">Loading…</h1>
+  <p id="sub"></p>
+  <ol class="steps" id="steps"></ol>
+  <h2>Progress from round to round</h2>
+  <div class="rounds" id="rounds"></div>
+  <h2>Levels</h2>
+  <div class="scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(k => k != null && k !== '')); return e; };
+const WORD = {works: 'Works', suspect: 'Unsure', broken: 'Broken', testing: 'Testing now', waiting: 'Waiting',
+              'not tested': 'Not tested', 'tool error': 'Test failed', 'not played': 'Not tested'};
+const KIND = v => ['works', 'suspect', 'broken', 'testing'].includes(v) ? v : v === 'tool error' ? 'suspect' : 'none';
+const RANK = {works: 2, suspect: 1, broken: 0};
+const CHECKS = [['join', 'Both players join'], ['respawn', 'Jan dies and comes back'], ['load', 'Save and load'],
+                ['tour', 'Places and switches visited'], ['exit', 'The exit works'], ['arrive', 'Both reach the next level']];
+let seen = '', open = new Set(), data;
+
+const count = (r, ...vs) => data.campaign.filter(m => vs.includes(r.levels[m].verdict)).length;
+
+function verdictCell(level, old) {
+  const v = level ? level.verdict : 'not tested';
+  return el('td', {className: old ? 'old' : ''}, el('span', {className: `v v-${KIND(v)}`}, level && level.again ? 'Testing again' : WORD[v] || v));
+}
+
+function draw() {
+  const rs = data.rounds, last = rs[rs.length - 1], total = data.campaign.length;
+  const works = last ? count(last, 'works') : 0, tested = last ? total - count(last, 'testing', 'waiting', 'not tested', 'not played') : 0;
+  const openBugs = Object.values(data.bugs).flat().filter(b => !['fixed', 'no bug'].includes(b.state)).length;
+
+  $('head').textContent = !last ? 'No level has been tested yet' : last.running ? `${works} of ${tested} tested levels work` : `${works} of ${total} levels work`;
+  const sub = !last ? 'The first round has not started.' : last.running ? `Round ${last.number} is running: ${tested} of ${total} levels tested.`
+    : data.stage === 'ready' ? 'The game is ready to play together.' : `Round ${last.number} is done.`;
+  $('sub').replaceChildren(`${sub} `, el('a', {href: '/bugs'}, `${openBugs} ${openBugs === 1 ? 'bug' : 'bugs'} to sort out`), data.note ? `. ${data.note}` : '.');
+
+  const now = last && last.running ? (last.number > 1 ? 2 : 0) : data.stage === 'ready' ? 3 : last ? 1 : 0;
+  $('steps').replaceChildren(...[['Test every level', 'Bots play all 25 levels'], ['Fix the bugs', 'Claude repairs what broke'],
+    ['Test again', 'The same test, to see what improved'], ['Play together', 'You and your brother']].map(([a, b], i) =>
+    el('li', {className: i === now ? 'now' : i < now ? 'past' : '', ariaCurrent: i === now ? 'step' : null}, el('b', {}, a), el('span', {}, b))));
+
+  $('rounds').replaceChildren(...rs.map((r, i) => {
+    const parts = [['works', count(r, 'works'), 'work'], ['suspect', count(r, 'suspect', 'tool error'), 'unsure'], ['broken', count(r, 'broken'), 'broken']];
+    const rest = total - parts.reduce((a, p) => a + p[1], 0);
+    if (rest) parts.push(['none', rest, r.running ? 'to go' : 'not tested']);
+    const prev = rs[i - 1];
+    const gain = prev && !r.running ? count(r, 'works') - count(prev, 'works') : 0;
+    const text = parts.filter(p => p[1]).map(p => `${p[1]} ${p[2]}`).join(', ') + (gain ? `. ${Math.abs(gain)} ${gain > 0 ? 'more' : 'fewer'} than round ${prev.number} work` : '')
+      + (r.minutes ? `. Took ${Math.round(r.minutes)} min` : '') + (r.stopped ? '. Stopped early' : '') + '.';
+    const bar = el('div', {className: 'bar', role: 'img', ariaLabel: text});
+    for (const [k, n, w] of parts) if (n) { const s = el('i', {className: k, title: `${n} ${w}`}); s.style.flexGrow = n; bar.append(s); }
+    return el('div', {className: 'round'}, el('b', {}, `Round ${r.number}`), bar, el('p', {}, text));
+  }));
+  if (!rs.length) $('rounds').textContent = 'The first round will appear here.';
+
+  const shown = rs.slice(-3);
+  $('thead').replaceChildren(el('tr', {}, el('th'), el('th', {}, 'Level'), ...shown.map(r => el('th', {}, `Round ${r.number}`)),
+    shown.length > 1 ? el('th', {}, 'Change') : '', el('th', {}, 'What is wrong, or happening now')));
+  const rows = [];
+  data.campaign.forEach((m, i) => {
+    const cells = shown.map(r => r.levels[m]), cur = cells[cells.length - 1] || {}, prev = cells[cells.length - 2];
+    let change = el('td');
+    if (prev && cur.verdict in RANK && prev.verdict in RANK && cur.verdict !== prev.verdict) {
+      const up = RANK[cur.verdict] > RANK[prev.verdict];
+      change = el('td', {className: up ? 'better' : 'worse'}, up ? (cur.verdict !== 'works' ? 'Better' : prev.verdict === 'broken' ? 'Fixed' : 'Now works') : 'Got worse');
+    }
+    const bugs = (data.bugs[m] || []).filter(b => !['fixed', 'no bug'].includes(b.state));
+    const why = el('td', {className: 'why'});
+    if (bugs.length) why.append(el('a', {href: `/bugs?level=${m}`, onclick: ev => ev.stopPropagation()}, bugs.length === 1 ? bugs[0].plain : `${bugs.length} bugs`));
+    else if (cur.why && cur.why.length) why.append(cur.why[0]);
+    if (cur.now && cur.now.step) why.replaceChildren(`Now: ${cur.now.step}${cur.now.of ? ` (${cur.now.done} of ${cur.now.of} places)` : ''}`);
+    const flip = () => { open.has(m) ? open.delete(m) : open.add(m); draw(); };
+    rows.push(el('tr', {className: 'row', onclick: flip}, el('td', {className: 'n'}, String(i + 1)),
+      el('td', {}, el('button', {ariaExpanded: String(open.has(m))}, data.names[m] || m)),
+      ...cells.map((c, k) => verdictCell(c, k < cells.length - 1)), shown.length > 1 ? change : '', why));
+    if (open.has(m)) {
+      const st = cur.stages || {}, items = CHECKS.map(([k, name]) => {
+        const s = st[k], bad = s === 'failed' || s === 'not left' || s === 'skip', none = s == null || s === 'not checked';
+        return el('li', {}, el('span', {className: `v v-${none ? 'none' : bad ? (s === 'skip' ? 'suspect' : 'broken') : 'works'}`},
+          name + (k === 'tour' && s ? `: ${s.replace('/', ' of ')}` : none ? ': not tested' : '')));
+      });
+      const box = el('td', {colSpan: 3 + shown.length + (shown.length > 1 ? 1 : 0)}, el('ul', {}, ...items));
+      for (const w of cur.why || []) box.append(el('p', {}, w));
+      rows.push(el('tr', {className: 'detail'}, box));
+    }
+  });
+  const focus = document.activeElement && document.activeElement.textContent;
+  $('tbody').replaceChildren(...rows);
+  if (focus) for (const b of $('tbody').querySelectorAll('button')) if (b.textContent === focus) b.focus();
+}
+
+async function load() {
+  try {
+    const r = await fetch('/api/rounds'); if (!r.ok) throw 0;
+    const text = await r.text();
+    if (text === seen) return;
+    seen = text; data = JSON.parse(text); draw();
+  } catch (e) { $('sub').textContent = 'The dashboard is not answering. Trying again…'; seen = ''; }
+}
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>

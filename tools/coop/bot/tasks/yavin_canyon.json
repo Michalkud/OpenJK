@@ -1,0 +1,182 @@
+{
+ "map": "yavin_canyon",
+ "generated": "2026-12-09 11:32:54",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "yavin_courtyard",
+ "dump": "~/jedi-coop/bot-runs/20261208-120126-24209/yavin_canyon-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 0 walks between waypoint pieces added (bot-state/nav/yavin_canyon.walk.json)",
+  "walkthrough: 1 of 7 steps matched a task, 6 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in yavin_canyon/force-weapons_y2"
+  },
+  {
+   "id": "t2",
+   "title": "Start near an open AT-ST (extra-sturdy, usable). Option: climb in, use side cannons/missiles and run over stormtroopers. A second spare...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "At the watery flat, laser cannons and a rocket launcher guard the way. Park behind a wall and kill the cannons/gunners on foot...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Climb the platform where the cannons were; a shadowtrooper appears at the second cannon.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Move into the next canyon; keep firing while moving; kill the AT-ST/AT between the towers (Merr-Sonn/DEMP2 rockets).",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Reach a lander with parked AT-STs, jump boulders to a dark cave; kill the shadowtrooper guarding the cave mouth (lure with saber throw).",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Enter the cave, turn right and drop into the chasm/hole. Level ends.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "Walk into the trigger for obj end (obj end)",
+   "kind": "touch",
+   "ent": {
+    "num": 10,
+    "index": 9,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    5017,
+    -5350,
+    3436
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 10,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t9",
+   "title": "Complete the objective YAVIN_SWAMP_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    5017,
+    -5350,
+    3436
+   ],
+   "needs": [
+    "t8"
+   ],
+   "confidence": "entity",
+   "objective": 46,
+   "objectiveName": "YAVIN_SWAMP_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 46,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t10",
+   "title": "Complete the objective YAVIN_CANYON_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 47,
+   "objectiveName": "YAVIN_CANYON_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 47,
+    "status": 1
+   },
+   "note": "no script this level reaches sets YAVIN_CANYON_OBJ1 succeeded; yavin_courtyard/initplayer sets it at the next level"
+  },
+  {
+   "id": "t11",
+   "title": "Leave the level for yavin_courtyard: walk into the trigger for the level exit to yavin_courtyard",
+   "kind": "exit",
+   "ent": {
+    "num": 166,
+    "index": 290,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    4806,
+    -5430,
+    2737
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "yavin_courtyard"
+   },
+   "walkthrough": 5,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "map": "valley",
+ "kind": "route",
+ "generated": "2026-12-09 00:37:34",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/valley.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "wait",
+   "text": "Wait: the level goes on to yavin_temple by itself",
+   "until": {
+    "type": "map",
+    "map": "yavin_temple"
+   },
+   "timeout": 240,
+   "task": "t3"
+  }
+ ]
+}

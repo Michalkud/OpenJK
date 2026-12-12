@@ -1,0 +1,408 @@
+{
+ "map": "bespin_undercity",
+ "generated": "2026-12-09 04:01:35",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "bespin_streets",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/bespin_undercity-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 1 walks between waypoint pieces added (bot-state/nav/bespin_undercity.walk.json)",
+  "walkthrough: 3 of 11 steps matched a task, 8 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Start on a narrow outer ledge at the bottom of the city. Walk around to a metal grate and cut it with the saber. Step well away from the...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "At the top, kill the Weequay/Rodian/Gran (circle-strafing or Force Push). The exit door is locked while the lift is moving; it unlocks...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Go through the rooms, kill guards. (optional) side lifts lead to dead-end rooms with items and a hangar with bacta.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Reach the combustion chamber/incinerator room. An Ugnaught operator sits behind glass at a panel. Use Jedi Mind Trick on him (he opens...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Next door: large circular shaft with glowing pipe rings. The rings burn when lit. Wait for a lift to align with a ring; when it is...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Through the door, ride the elevator up to a short corridor and a room with three grated pipes. Cut the grate of the LEFT pipe (left of...",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "Exit onto a platform at the bottom of a tall shaft. White streaks and roar mean an updraft; jump into it to rise to the next platform....",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t9",
+   "title": "Get func_door#285(lift1) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 173,
+    "index": 285,
+    "classname": "func_door",
+    "targetname": "lift1"
+   },
+   "at": [
+    1920,
+    -736,
+    -772
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_door#285(lift1); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t10",
+   "title": "Press use at the switch for open combustiondoor (t265)",
+   "kind": "use",
+   "ent": {
+    "num": 73,
+    "index": 80,
+    "classname": "trigger_multiple",
+    "targetname": "t268"
+   },
+   "at": [
+    1968,
+    128,
+    -544
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 83,
+    "passable": true
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t11",
+   "title": "Walk into the trigger for the t179 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 284,
+    "index": 1340,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    1920,
+    -800,
+    12536
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 284,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t12",
+   "title": "Kill the reborn (t179)",
+   "kind": "kill",
+   "ent": {
+    "num": 730,
+    "index": 2444,
+    "classname": "NPC_Reborn",
+    "targetname": "t179"
+   },
+   "at": [
+    1920,
+    -744,
+    13560
+   ],
+   "needs": [
+    "t11"
+   ],
+   "confidence": "entity",
+   "walkthrough": 8,
+   "note": "its death fires target_scriptrunner#2443(reborn_dead)"
+  },
+  {
+   "id": "t13",
+   "title": "Walk into the trigger for the t198 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 128,
+    "index": 144,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    2704,
+    -872,
+    13568
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 128,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t14",
+   "title": "Kill 2 of the 2 enemies counted by count carbon door (t198)",
+   "kind": "kill",
+   "ent": {
+    "num": 29,
+    "index": 30,
+    "classname": "target_counter",
+    "targetname": "count_carbon_door"
+   },
+   "at": [
+    3552,
+    -768,
+    13592
+   ],
+   "needs": [
+    "t13",
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 215,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 8,
+   "note": "a target_counter: 2 deaths fire the door carbon door"
+  },
+  {
+   "id": "t15",
+   "title": "Walk into the trigger for the t199 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 123,
+    "index": 140,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    3528,
+    -764,
+    13696
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 123,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t16",
+   "title": "Kill the reborn (t199)",
+   "kind": "kill",
+   "ent": {
+    "num": 724,
+    "index": 2424,
+    "classname": "NPC_Reborn",
+    "targetname": "t199"
+   },
+   "at": [
+    3648,
+    -272,
+    13720
+   ],
+   "needs": [
+    "t15",
+    "t12",
+    "t14"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 229,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 8,
+   "note": "its deathscript runs bespin_undercity/support_carbon; its death fires func_door#1193(reenforce_carbon)"
+  },
+  {
+   "id": "t17",
+   "title": "Follow the hallway (platform gaps have low gravity/updrafts) to the carbonite chamber (numbered #14 or #17 depending on source). Another...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t18",
+   "title": "Press use at the switch for open droiddoor (t256)",
+   "kind": "use",
+   "ent": {
+    "num": 579,
+    "index": 2243,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    4792,
+    -212,
+    13872
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 10,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t19",
+   "title": "Complete the objective BESPIN_UNDERCITY_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4792,
+    -212,
+    13872
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "objective": 25,
+   "objectiveName": "BESPIN_UNDERCITY_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 25,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t20",
+   "title": "Complete the objective BESPIN_UNDERCITY_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4792,
+    -212,
+    13872
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "objective": 26,
+   "objectiveName": "BESPIN_UNDERCITY_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 26,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t21",
+   "title": "Leave the level for bespin_streets: walk into the trigger for level change (t229)",
+   "kind": "exit",
+   "ent": {
+    "num": 582,
+    "index": 2246,
+    "classname": "trigger_once",
+    "targetname": "t257"
+   },
+   "at": [
+    4700,
+    216,
+    13840
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "bespin_streets"
+   },
+   "walkthrough": 11,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

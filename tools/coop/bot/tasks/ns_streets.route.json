@@ -1,0 +1,662 @@
+{
+ "map": "ns_streets",
+ "kind": "route",
+ "generated": "2026-12-08 18:11:59",
+ "draft": true,
+ "note": "drafted by taskgen.py from tasks/ns_streets.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "console",
+   "who": "both",
+   "cmd": "bot_look 748 -980 -216",
+   "after": 0.3,
+   "text": "Walk into the trigger for cinematic15 start (cinematic15 start): facing its way",
+   "task": "t14"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    492,
+    -980,
+    -232
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "Walk into the trigger for cinematic15 start (cinematic15 start)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for cinematic15 start (cinematic15 start): done",
+   "until": {
+    "type": "ent",
+    "num": 136,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 10,
+   "task": "t14",
+   "optional": false
+  },
+  {
+   "do": "console",
+   "who": "both",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "Walk into the trigger for cinematic15 start (cinematic15 start): looking about again",
+   "task": "t14"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    64,
+    -988,
+    -148
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_wall#153(block_ramp) to happen (unknown how)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1153,
+    -1089,
+    -200
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_wall#2247(block_ramp) to happen (unknown how)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1504,
+    -400,
+    28
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door minidoor",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1062,
+    -740,
+    160
+   ],
+   "look": [
+    1010,
+    -744,
+    170
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door minidoor",
+   "task": "t17",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 125,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    520,
+    -224,
+    24
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for obj2 end (obj2 end)",
+   "task": "t18",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for obj2 end (obj2 end): done",
+   "until": {
+    "type": "ent",
+    "num": 885,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    554,
+    -976,
+    -232
+   ],
+   "look": [
+    656,
+    -976,
+    -220
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the ld NPCs",
+   "task": "t19",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 353,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    712,
+    -976,
+    -232
+   ],
+   "to": [
+    672,
+    -1056,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    672,
+    -1056,
+    -231
+   ],
+   "to": [
+    608,
+    -1056,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    608,
+    -1056,
+    -231
+   ],
+   "to": [
+    560,
+    -992,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    560,
+    -992,
+    -231
+   ],
+   "to": [
+    544,
+    -976,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    544,
+    -976,
+    -231
+   ],
+   "to": [
+    480,
+    -976,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    480,
+    -976,
+    -231
+   ],
+   "to": [
+    448,
+    -1008,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    448,
+    -1008,
+    -231
+   ],
+   "to": [
+    448,
+    -1072,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    448,
+    -1072,
+    -231
+   ],
+   "to": [
+    464,
+    -1136,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    464,
+    -1136,
+    -231
+   ],
+   "to": [
+    592,
+    -1200,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    592,
+    -1200,
+    -231
+   ],
+   "to": [
+    640,
+    -1200,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    640,
+    -1200,
+    -231
+   ],
+   "to": [
+    800,
+    -1168,
+    -231
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    800,
+    -1168,
+    -231
+   ],
+   "to": [
+    840,
+    -1024,
+    -232
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    376,
+    -864,
+    -232
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    144,
+    -1604,
+    -104
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    104,
+    -632,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    592,
+    -368,
+    24
+   ],
+   "to": [
+    520,
+    -224,
+    24
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -32,
+    -608,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk into the trigger for obj3 end (obj3)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -32,
+    -224,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Complete the objective NS_STREETS_OBJ2",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective NS_STREETS_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 16,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    -864,
+    2664,
+    1150
+   ],
+   "after": 0.2,
+   "task": "t20",
+   "text": "Onto the dumpster (func_static 26, script 'car') by its start trigger (walkthrough step 14; the bots do not do the gantry jumps): it leaves on its own"
+  },
+  {
+   "do": "jump",
+   "who": "guest",
+   "at": [
+    -864,
+    2570,
+    1150
+   ],
+   "task": "t20",
+   "text": "Onto the dumpster (func_static 26, script 'car') by its start trigger, ahead of the host (it leaves 0.7 s after the trigger)"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "ent",
+    "num": 26,
+    "from": [
+     -876,
+     2624,
+     1046
+    ],
+    "by": 48
+   },
+   "timeout": 15,
+   "task": "t20",
+   "text": "the dumpster leaves with the bots on it (start_car -> ns_streets/scrap_run)"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "ent",
+    "num": 26,
+    "at": [
+     -876,
+     1824,
+     1030
+    ],
+    "within": 48
+   },
+   "timeout": 20,
+   "task": "t20",
+   "optional": true,
+   "text": "the dumpster stops by the first big button (c2, 3 s)"
+  },
+  {
+   "do": "fire",
+   "target": "good1",
+   "after": 1.0,
+   "task": "t20",
+   "text": "Force Push the first big button as the dumpster stops by it (the bots cannot): its target good1 (ns_streets/scrap_run_branch2) fired directly"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "ent",
+    "num": 26,
+    "at": [
+     -876,
+     672,
+     1022
+    ],
+    "within": 48
+   },
+   "timeout": 20,
+   "task": "t20",
+   "optional": true,
+   "text": "the dumpster stops by the second big button (c5, 3 s)"
+  },
+  {
+   "do": "fire",
+   "target": "good2",
+   "after": 1.0,
+   "task": "t20",
+   "text": "Force Push the second big button as the dumpster stops by it (the bots cannot): its target good2 (ns_streets/scrap_run_last_branch) fired directly"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "ent",
+    "num": 887,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 30,
+   "task": "t20",
+   "text": "Walk into the trigger for obj3 end (obj3): done, riding the dumpster through it"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "objective",
+    "id": 17,
+    "status": 1
+   },
+   "timeout": 10,
+   "task": "t22",
+   "optional": true,
+   "text": "Complete the objective NS_STREETS_OBJ3"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "map",
+    "map": "ns_hideout"
+   },
+   "timeout": 30,
+   "task": "t24",
+   "optional": true,
+   "text": "Leave the level for ns_hideout: the dumpster carries the bots through the level exit trigger"
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -816,
+    -1936,
+    1056
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for ns_hideout: walk into the trigger for the level exit to ns_hideout",
+   "task": "t24"
+  }
+ ]
+}

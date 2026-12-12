@@ -1,0 +1,1047 @@
+{
+ "map": "cairn_dock1",
+ "generated": "2026-12-08 18:13:23",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "doom_comm",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/cairn_dock1-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 1 walks between waypoint pieces added (bot-state/nav/cairn_dock1.walk.json)",
+  "walkthrough: 3 of 12 steps matched a task, 9 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Go through the blast door; collect supplies from the small side rooms (armory on the left).",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Press use at the switch for the door t816",
+   "kind": "use",
+   "ent": {
+    "num": 521,
+    "index": 1522,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    6674,
+    -5392,
+    488
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 397,
+    "passable": true
+   }
+  },
+  {
+   "id": "t4",
+   "title": "Press use at the switch for the door t802",
+   "kind": "use",
+   "ent": {
+    "num": 478,
+    "index": 1472,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    6888,
+    -4796,
+    488
+   ],
+   "needs": [
+    "t3"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 395,
+    "passable": true
+   }
+  },
+  {
+   "id": "t5",
+   "title": "Break the window at (7120 -5000 528)",
+   "kind": "shoot",
+   "ent": {
+    "num": 389,
+    "index": 923,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    7120,
+    -5000,
+    528
+   ],
+   "needs": [
+    "t3",
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 389,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "note": "the waypoints run through it; reached on foot only after: Press use at the switch for the door t802"
+  },
+  {
+   "id": "t6",
+   "title": "Press use at the switch for the door t803",
+   "kind": "use",
+   "ent": {
+    "num": 485,
+    "index": 1479,
+    "classname": "trigger_multiple",
+    "targetname": "t835"
+   },
+   "at": [
+    7940,
+    -4884,
+    388
+   ],
+   "needs": [
+    "t3",
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 474,
+    "passable": true
+   }
+  },
+  {
+   "id": "t7",
+   "title": "Walk into the trigger for shadow attack (run shadow attack)",
+   "kind": "touch",
+   "ent": {
+    "num": 75,
+    "index": 71,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    8184,
+    -4852,
+    712
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 75,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "walkthrough": 2,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t8",
+   "title": "Kill 2 of the 2 enemies counted by shadow death (shadow1, shadow2)",
+   "kind": "kill",
+   "ent": {
+    "num": 770,
+    "index": 72,
+    "classname": "target_counter",
+    "targetname": "shadow_death"
+   },
+   "at": [
+    8564,
+    -4848,
+    80
+   ],
+   "needs": [
+    "t7"
+   ],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "a target_counter: 2 deaths fire kyle conv2 (squad1)"
+  },
+  {
+   "id": "t9",
+   "title": "Press use at the switch for the door t804",
+   "kind": "use",
+   "ent": {
+    "num": 491,
+    "index": 1485,
+    "classname": "trigger_multiple",
+    "targetname": "st_door_trig"
+   },
+   "at": [
+    9134,
+    -4884,
+    384
+   ],
+   "needs": [
+    "t8"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 475,
+    "passable": true
+   }
+  },
+  {
+   "id": "t10",
+   "title": "Break the window at (9312 -4696 528)",
+   "kind": "shoot",
+   "ent": {
+    "num": 390,
+    "index": 931,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    9312,
+    -4696,
+    528
+   ],
+   "needs": [
+    "t9"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 390,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "note": "opens the way on to: Press use at the switch for the door t804 (the waypoints stop at func_glass#931); reached on foot only after: Press use at the switch for the door t804"
+  },
+  {
+   "id": "t11",
+   "title": "Break the window at (9312 -5000 528)",
+   "kind": "shoot",
+   "ent": {
+    "num": 391,
+    "index": 932,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    9312,
+    -5000,
+    528
+   ],
+   "needs": [
+    "t9"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 391,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "note": "opens the way on to: Press use at the switch for the door t804 (the waypoints stop at func_glass#932); reached on foot only after: Press use at the switch for the door t804"
+  },
+  {
+   "id": "t12",
+   "title": "Take the key1 key from the imperial (squad1) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": 102,
+    "index": 103,
+    "classname": "NPC_Imperial",
+    "targetname": "squad1"
+   },
+   "at": [
+    9532,
+    -4636,
+    464
+   ],
+   "needs": [
+    "t8",
+    "t9"
+   ],
+   "confidence": "entity",
+   "walkthrough": 3,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t13",
+   "title": "Use the key1 security panel to open the door t814",
+   "kind": "use",
+   "ent": {
+    "num": 103,
+    "index": 104,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    6672,
+    -4312,
+    488
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 396,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 3
+  },
+  {
+   "id": "t14",
+   "title": "Stealth start: take the elevator down, through the next door. Do not let anyone reach the red alarm control. Kill the ~2 guards; kill...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t15",
+   "title": "When it is quiet, go left of the control into the vent and follow it to the end (ignore side openings).",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t16",
+   "title": "Take the elevator, go right, jump the gap to the building from the ledge, crawl through the hole. Shoot the officer on the balcony...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t17",
+   "title": "Use the upper console to switch off the generator electric field; hurry behind the generators before power returns; kill guards on the...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t18",
+   "title": "Take the officer's security key (found by the elevator), go past boxes into the landing area. Wait near the alarm control on the right...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t19",
+   "title": "Take a keycard from a box and open the door. Ride the elevator, press the button (a third console lowers the guard platform);...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t20",
+   "title": "Continue through the next door and down the elevator, through the unlocked door. Go around electric pipes, shoot the guards across the...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t21",
+   "title": "Next room: skip the door. Jump on the left pillar / slanted wall and enter the hole. Do not drop yet (an officer behind glass in an...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t22",
+   "title": "Press use at the switch for the door t817",
+   "kind": "use",
+   "ent": {
+    "num": 528,
+    "index": 1529,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    6668,
+    -3616,
+    488
+   ],
+   "needs": [
+    "t13"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 401,
+    "passable": true
+   }
+  },
+  {
+   "id": "t23",
+   "title": "Press use at the switch for dock e1 (t781)",
+   "kind": "use",
+   "ent": {
+    "num": 461,
+    "index": 1436,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    6856,
+    -3496,
+    116
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t24",
+   "title": "Press use at the switch for the door t818",
+   "kind": "use",
+   "ent": {
+    "num": 534,
+    "index": 1535,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    6670,
+    -3222,
+    48
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 202,
+    "passable": true
+   }
+  },
+  {
+   "id": "t25",
+   "title": "Press use at the switch for dock e5 (t808)",
+   "kind": "use",
+   "ent": {
+    "num": 500,
+    "index": 1495,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    7096,
+    -1896,
+    -268
+   ],
+   "needs": [
+    "t24"
+   ],
+   "confidence": "entity"
+  },
+  {
+   "id": "t26",
+   "title": "Ride the lift dock el5",
+   "kind": "walk",
+   "ent": {
+    "num": 502,
+    "index": 1498,
+    "classname": "func_static",
+    "targetname": "dock_el5"
+   },
+   "at": [
+    7232,
+    -1852,
+    -4
+   ],
+   "needs": [
+    "t25",
+    "t24"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_dock1/dock_e5 moves between 2 stops"
+  },
+  {
+   "id": "t27",
+   "title": "Press use at the switch for the door t819",
+   "kind": "use",
+   "ent": {
+    "num": 540,
+    "index": 1541,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    6988,
+    -1381,
+    -272
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 209,
+    "passable": true
+   }
+  },
+  {
+   "id": "t28",
+   "title": "Press use at the switch for the door t820",
+   "kind": "use",
+   "ent": {
+    "num": 546,
+    "index": 1547,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    7274,
+    -968,
+    -272
+   ],
+   "needs": [
+    "t27"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 208,
+    "passable": true
+   }
+  },
+  {
+   "id": "t29",
+   "title": "Press use at the switch for dock e6 (t812)",
+   "kind": "use",
+   "ent": {
+    "num": 508,
+    "index": 1505,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    7104,
+    -470,
+    -268
+   ],
+   "needs": [
+    "t27",
+    "t28"
+   ],
+   "confidence": "entity"
+  },
+  {
+   "id": "t30",
+   "title": "Ride the lift dock el6",
+   "kind": "walk",
+   "ent": {
+    "num": 510,
+    "index": 1508,
+    "classname": "func_static",
+    "targetname": "dock_el6"
+   },
+   "at": [
+    6976,
+    -512,
+    -4
+   ],
+   "needs": [
+    "t29",
+    "t27",
+    "t28"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_dock1/dock_e6 moves between 2 stops"
+  },
+  {
+   "id": "t31",
+   "title": "Ride the lift dock el1",
+   "kind": "walk",
+   "ent": {
+    "num": 463,
+    "index": 1439,
+    "classname": "func_static",
+    "targetname": "dock_el1"
+   },
+   "at": [
+    6840,
+    -3424,
+    436
+   ],
+   "needs": [
+    "t23",
+    "t13",
+    "t22"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_dock1/dock_e1 moves between 2 stops"
+  },
+  {
+   "id": "t32",
+   "title": "Press use at the switch for dock e4 (t793)",
+   "kind": "use",
+   "ent": {
+    "num": 433,
+    "index": 1402,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    4426,
+    -3112,
+    1460
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t33",
+   "title": "Ride the lift dock el4",
+   "kind": "walk",
+   "ent": {
+    "num": 435,
+    "index": 1405,
+    "classname": "func_static",
+    "targetname": "dock_el4"
+   },
+   "at": [
+    4480,
+    -3256,
+    4
+   ],
+   "needs": [
+    "t32"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_dock1/dock_e4 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t34",
+   "title": "Press use at the switch for the door t828",
+   "kind": "use",
+   "ent": {
+    "num": 587,
+    "index": 1588,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    4517,
+    -1215,
+    48
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 342,
+    "passable": true
+   }
+  },
+  {
+   "id": "t35",
+   "title": "Press use at the switch for the door t827",
+   "kind": "use",
+   "ent": {
+    "num": 583,
+    "index": 1584,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    4517,
+    -1090,
+    48
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 343,
+    "passable": true
+   },
+   "note": "reached on foot only after: Press use at the switch for the door t828"
+  },
+  {
+   "id": "t36",
+   "title": "Press use at the switch for the door t826",
+   "kind": "use",
+   "ent": {
+    "num": 577,
+    "index": 1578,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    3916,
+    -365,
+    48
+   ],
+   "needs": [
+    "t34",
+    "t35"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 256,
+    "passable": true
+   }
+  },
+  {
+   "id": "t37",
+   "title": "Press use at the switch for the door t825",
+   "kind": "use",
+   "ent": {
+    "num": 523,
+    "index": 1524,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    3916,
+    -269,
+    48
+   ],
+   "needs": [
+    "t34",
+    "t35",
+    "t36"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 341,
+    "passable": true
+   },
+   "note": "reached on foot only after: Press use at the switch for the door t826"
+  },
+  {
+   "id": "t38",
+   "title": "Press use at the switch for the door t824",
+   "kind": "use",
+   "ent": {
+    "num": 570,
+    "index": 1571,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    4750,
+    19,
+    48
+   ],
+   "needs": [
+    "t34",
+    "t35",
+    "t36",
+    "t37"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 254,
+    "passable": true
+   }
+  },
+  {
+   "id": "t39",
+   "title": "Press use at the switch for the door t823",
+   "kind": "use",
+   "ent": {
+    "num": 564,
+    "index": 1565,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    4274,
+    302,
+    48
+   ],
+   "needs": [
+    "t34",
+    "t35",
+    "t36",
+    "t37",
+    "t38"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 255,
+    "passable": true
+   }
+  },
+  {
+   "id": "t40",
+   "title": "Press use at the switch for the door t829",
+   "kind": "use",
+   "ent": {
+    "num": 595,
+    "index": 1596,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    5638,
+    1904,
+    312
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 230,
+    "passable": true
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t41",
+   "title": "Press use at the switch for dock e2 (t785)",
+   "kind": "use",
+   "ent": {
+    "num": 452,
+    "index": 1425,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    5944,
+    2860,
+    436
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t42",
+   "title": "Press use at the switch for the door t777",
+   "kind": "use",
+   "ent": {
+    "num": 162,
+    "index": 186,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    5376,
+    2336,
+    456
+   ],
+   "needs": [
+    "t40"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 162,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t43",
+   "title": "Ride the lift dock el2",
+   "kind": "walk",
+   "ent": {
+    "num": 467,
+    "index": 1443,
+    "classname": "func_static",
+    "targetname": "dock_el2"
+   },
+   "at": [
+    5888,
+    3000,
+    4
+   ],
+   "needs": [
+    "t41"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_dock1/dock_e2 moves between 2 stops"
+  },
+  {
+   "id": "t44",
+   "title": "Press use at the switch for dock e3 (t789)",
+   "kind": "use",
+   "ent": {
+    "num": 443,
+    "index": 1414,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    5286,
+    2858,
+    60
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t45",
+   "title": "Ride the lift dock el3",
+   "kind": "walk",
+   "ent": {
+    "num": 466,
+    "index": 1442,
+    "classname": "func_static",
+    "targetname": "dock_el3"
+   },
+   "at": [
+    5376,
+    3000,
+    380
+   ],
+   "needs": [
+    "t44",
+    "t40"
+   ],
+   "confidence": "entity",
+   "note": "a platform cairn_dock1/dock_e3 moves between 2 stops"
+  },
+  {
+   "id": "t46",
+   "title": "Press use at the switch for objective (t813)",
+   "kind": "use",
+   "ent": {
+    "num": 105,
+    "index": 106,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    5872,
+    -1076,
+    1456
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t47",
+   "title": "Complete the objective CAIRN_DOCK1_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    5872,
+    -1076,
+    1456
+   ],
+   "needs": [
+    "t46"
+   ],
+   "confidence": "entity",
+   "objective": 36,
+   "objectiveName": "CAIRN_DOCK1_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 36,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t48",
+   "title": "Complete the objective CAIRN_DOCK1_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    5872,
+    -1076,
+    1456
+   ],
+   "needs": [
+    "t46"
+   ],
+   "confidence": "entity",
+   "objective": 37,
+   "objectiveName": "CAIRN_DOCK1_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 37,
+    "status": 1
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t49",
+   "title": "Leave the level for doom_comm: walk into the trigger for cinematic26 spawner (cinematic26 spawner)",
+   "kind": "exit",
+   "ent": {
+    "num": 80,
+    "index": 80,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    5740,
+    -1120,
+    1472
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "doom_comm"
+   },
+   "walkthrough": 12
+  }
+ ]
+}

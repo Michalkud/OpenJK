@@ -1,0 +1,500 @@
+{
+ "map": "doom_detention",
+ "kind": "route",
+ "generated": "2026-12-09 00:37:51",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/doom_detention.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    32,
+    -664,
+    272
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the squad1 NPCs",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the squad1 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 156,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1176,
+    -832,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Take the ele_key key from the imperial (squad1) (kill it first)",
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t4",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1596,
+    -500,
+    344
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the ele_key key from the imperial (squad1) (kill it first)",
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1582,
+    -995,
+    344
+   ],
+   "look": [
+    1560,
+    -960,
+    368
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the ele_key security panel to open the door ele door",
+   "task": "t5",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 424,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4032,
+    512,
+    -180
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_door#252(hangarlift1) to happen (unknown how)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4032,
+    2624,
+    -180
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_door#1075(hangarlift2) to happen (unknown how)",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4032,
+    4736,
+    -180
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_door#1082(hangarlift3) to happen (unknown how)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1600,
+    7488,
+    -100
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_door#1178(lift5) to happen (unknown how)",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1600,
+    7360,
+    -264
+   ],
+   "to": [
+    1472,
+    7408,
+    -263
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1472,
+    7408,
+    -263
+   ],
+   "to": [
+    1440,
+    7456,
+    -263
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1440,
+    7456,
+    -263
+   ],
+   "to": [
+    1440,
+    7664,
+    -263
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1440,
+    7664,
+    -263
+   ],
+   "to": [
+    1520,
+    7728,
+    -263
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1520,
+    7728,
+    -263
+   ],
+   "to": [
+    1600,
+    7744,
+    -256
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1408,
+    8080,
+    -296
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    576,
+    8496,
+    -296
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    576,
+    9544,
+    -296
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    9976,
+    -296
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1216,
+    11072,
+    -296
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Kill 2 of the 2 enemies counted by reborn death (squad22)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1604,
+    11300,
+    -232
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 2 of the 2 enemies counted by reborn death (squad22)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 2 of the 2 enemies counted by reborn death (squad22): dead",
+   "task": "t14",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 329,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    384,
+    12592,
+    -140
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get trigger_multiple#39(jailer) to happen (unknown how)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -210,
+    12534,
+    -168
+   ],
+   "look": [
+    -240,
+    12508,
+    -136
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door jan jail door",
+   "task": "t16",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 150,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    7016,
+    1898,
+    24
+   ],
+   "look": [
+    7016,
+    2000,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for open baydoor2 (t373)",
+   "task": "t17",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 223,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective DOOM_DETENTION_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 41,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1984,
+    11072,
+    -296
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for doom_shields: walk into the trigger for cinematic31 spawner (cinematic31 spawner)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2296,
+    10608,
+    -296
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for doom_shields: walk into the trigger for cinematic31 spawner (cinematic31 spawner)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2368,
+    11488,
+    -168
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for doom_shields: walk into the trigger for cinematic31 spawner (cinematic31 spawner)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    2368,
+    11744,
+    -168
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for doom_shields: walk into the trigger for cinematic31 spawner (cinematic31 spawner)",
+   "task": "t22"
+  }
+ ]
+}

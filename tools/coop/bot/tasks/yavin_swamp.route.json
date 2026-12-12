@@ -1,0 +1,72 @@
+{
+ "map": "yavin_swamp",
+ "kind": "route",
+ "generated": "2026-12-09 11:32:53",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/yavin_swamp.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4644,
+    4076,
+    2663
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for kyle conv3",
+   "task": "t10",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for kyle conv3: done",
+   "until": {
+    "type": "ent",
+    "num": 11,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective YAVIN_SWAMP_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 46,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    5698,
+    3834,
+    2833
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for yavin_canyon: walk into the trigger for the level exit to yavin_canyon",
+   "task": "t13"
+  }
+ ]
+}

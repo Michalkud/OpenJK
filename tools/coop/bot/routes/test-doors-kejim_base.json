@@ -1,0 +1,96 @@
+{
+ "map": "kejim_base",
+ "note": "Plan 1 Task 3: both bots see locked keydoor1 (entity 294) as locked, wait at it instead of pushing, and walk through once it is unlocked, on host and guest alike.",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    128,
+    170,
+    24
+   ],
+   "text": "Kyle: north of keydoor1"
+  },
+  {
+   "do": "jump",
+   "who": "guest",
+   "at": [
+    80,
+    170,
+    24
+   ],
+   "text": "Jan: north of keydoor1"
+  },
+  {
+   "do": "wait",
+   "text": "both see keydoor1 as locked",
+   "until": {
+    "type": "door",
+    "num": 294,
+    "passable": false
+   },
+   "timeout": 10
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    128,
+    -150,
+    24
+   ],
+   "radius": 48,
+   "timeout": 15,
+   "optional": true,
+   "text": "both try to walk through the locked door, on foot only: expect 'blocked by door 294' and no shortcut",
+   "noshortcut": true
+  },
+  {
+   "do": "wait",
+   "text": "still locked after the attempt",
+   "until": {
+    "type": "door",
+    "num": 294,
+    "passable": false
+   },
+   "timeout": 5
+  },
+  {
+   "do": "fire",
+   "target": "keydoor1",
+   "text": "unlock keydoor1 as its security panel would (logged shortcut)"
+  },
+  {
+   "do": "wait",
+   "text": "both see keydoor1 as passable, without a restart",
+   "until": {
+    "type": "door",
+    "num": 294,
+    "passable": true
+   },
+   "timeout": 15
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    128,
+    -150,
+    24
+   ],
+   "radius": 48,
+   "timeout": 30,
+   "text": "both walk through keydoor1 on foot (no shortcut)",
+   "noshortcut": true
+  }
+ ]
+}

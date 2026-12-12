@@ -1,0 +1,177 @@
+{
+ "map": "yavin_trial",
+ "kind": "route",
+ "generated": "2026-12-09 00:37:37",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/yavin_trial.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t2",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    240,
+    52
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Pick up the force levitation",
+   "task": "t2",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t10",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1792,
+    -1184,
+    876
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Pick up the saber",
+   "task": "t10",
+   "optional": false
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1040,
+    -1184,
+    -300
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for rundoors (rundoor7)",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -944,
+    -1184,
+    -300
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for rundoors2 (rundoor8)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1040,
+    -1184,
+    -326
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk across the runplat once it has moved into place",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4616,
+    -928,
+    356
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for slidebridge (t27)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4616,
+    -928,
+    274
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk across the slideplat once it has moved into place",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective YAVIN_TRIAL_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 13,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective YAVIN_TRIAL_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 14,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    384,
+    -1444,
+    480
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for ns_streets: walk into the trigger for cinematic13 (cinematic13script)",
+   "task": "t18"
+  }
+ ]
+}

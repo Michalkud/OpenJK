@@ -1,0 +1,72 @@
+{
+ "map": "yavin_canyon",
+ "kind": "route",
+ "generated": "2026-12-09 11:32:54",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/yavin_canyon.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    5017,
+    -5350,
+    3275
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for obj end (obj end)",
+   "task": "t8",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for obj end (obj end): done",
+   "until": {
+    "type": "ent",
+    "num": 10,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective YAVIN_SWAMP_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 46,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    4806,
+    -5430,
+    2737
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for yavin_courtyard: walk into the trigger for the level exit to yavin_courtyard",
+   "task": "t11"
+  }
+ ]
+}

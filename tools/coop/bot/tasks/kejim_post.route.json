@@ -1,0 +1,3003 @@
+{
+ "map": "kejim_post",
+ "kind": "route",
+ "generated": "2026-12-09 00:38:12",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/kejim_post.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    336,
+    -1672,
+    212
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the outside troops NPCs",
+   "task": "t2",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the outside troops NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 108,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t2",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -232,
+    -1728,
+    -32
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -232,
+    -1504,
+    -40
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -232,
+    -1256,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -224,
+    -1199,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -224,
+    -992,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -184,
+    -800,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -152,
+    -600,
+    24
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2): dead",
+   "task": "t3",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -40,
+    160,
+    494
+   ],
+   "look": [
+    -40,
+    160,
+    508
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for perimeter defense on (run perimeter defense)",
+   "task": "t6",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 289,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    258,
+    316,
+    486
+   ],
+   "look": [
+    360,
+    316,
+    508
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for tower (tower run)",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "83",
+   "off": [
+    192,
+    -128,
+    344
+   ],
+   "timeout": 60,
+   "text": "Ride the lift tower",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    422,
+    24,
+    -554
+   ],
+   "look": [
+    332,
+    24,
+    -544
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for tower elevator (floor1)",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1160,
+    -226,
+    -600
+   ],
+   "look": [
+    1160,
+    -322,
+    -596
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door tripmines door4",
+   "task": "t10",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 350,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1256,
+    -226,
+    -600
+   ],
+   "look": [
+    1256,
+    -322,
+    -596
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for jan control booth1 (tripmines door2)",
+   "task": "t11",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 356,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1208,
+    -226,
+    -600
+   ],
+   "look": [
+    1208,
+    -322,
+    -596
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door tripmines door3",
+   "task": "t12",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 358,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1304,
+    -226,
+    -600
+   ],
+   "look": [
+    1304,
+    -322,
+    -596
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door tripmines door1",
+   "task": "t13",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 344,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1504,
+    -192,
+    -606
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for the door lowlife",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1616,
+    -200,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for the door lowlife",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1616,
+    -480,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for the door lowlife",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1288,
+    -480,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for the door lowlife",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1074,
+    -578,
+    -616
+   ],
+   "look": [
+    986,
+    -578,
+    -576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door lowlife",
+   "task": "t14",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 345,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1168,
+    -704,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1240,
+    -880,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1240,
+    -1040,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1376,
+    -1152,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1664,
+    -1120,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1912,
+    -1216,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2672,
+    -1056,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    2904,
+    -1146,
+    -616
+   ],
+   "look": [
+    2904,
+    -1248,
+    -604
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (ce1)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3045,
+    -1063,
+    -608
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift cargo elevator",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "309",
+   "off": [
+    3144,
+    -1248,
+    -804
+   ],
+   "timeout": 60,
+   "text": "Ride the lift cargo elevator",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3759,
+    -845,
+    -808
+   ],
+   "look": [
+    3792,
+    -808,
+    -804
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press the switch for toggle panel2 off",
+   "task": "t19",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 371,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3767,
+    -811,
+    -808
+   ],
+   "look": [
+    3792,
+    -768,
+    -804
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press the switch for toggle panel1 off",
+   "task": "t20",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 372,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3450,
+    -97,
+    -808
+   ],
+   "look": [
+    3358,
+    -97,
+    -796
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (generator force field)",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3520,
+    -144,
+    -808
+   ],
+   "to": [
+    3520,
+    80,
+    -807
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3520,
+    80,
+    -807
+   ],
+   "to": [
+    3520,
+    96,
+    -800
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3520,
+    232,
+    -776
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3448,
+    336,
+    -744
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3248,
+    336,
+    -704
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3136,
+    208,
+    -656
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3136,
+    32,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3200,
+    -112,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3488,
+    -72,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3680,
+    -64,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3928,
+    -64,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4056,
+    -144,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    -144,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    456,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4296,
+    576,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3712,
+    576,
+    -608
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2966,
+    891,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2955,
+    393,
+    -675
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (2944 512 -592)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t22"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 2944 512 -592",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t22"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t22"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t22"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t22"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (2944 512 -592): broken",
+   "until": {
+    "type": "ent",
+    "num": 413,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2481,
+    185,
+    -675
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (2336 184 -592)",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t23"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 2336 184 -592",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t23"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t23"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t23"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t23"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (2336 184 -592): broken",
+   "until": {
+    "type": "ent",
+    "num": 416,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2481,
+    185,
+    -675
+   ],
+   "to": [
+    2255,
+    305,
+    -675
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for need jan (run need jan)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1920,
+    182,
+    -675
+   ],
+   "look": [
+    1920,
+    72,
+    -660
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for need jan (run need jan)",
+   "task": "t24",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 268,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    273,
+    -675
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2255,
+    305,
+    -675
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2299,
+    489,
+    -679
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2531,
+    521,
+    -675
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2699,
+    529,
+    -675
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2691,
+    761,
+    -675
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2948,
+    765,
+    -624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2966,
+    891,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3313,
+    880,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3336,
+    512,
+    -608
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3712,
+    576,
+    -608
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4296,
+    576,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    456,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    -144,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3488,
+    -72,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2880,
+    -704,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2792,
+    -872,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for jan control booth2",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for jan control booth2: done",
+   "until": {
+    "type": "ent",
+    "num": 361,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2552,
+    2080,
+    -576
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (2688 2048 -528)",
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t26"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 2688 2048 -528",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t26"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t26"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t26"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t26"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (2688 2048 -528): broken",
+   "until": {
+    "type": "ent",
+    "num": 421,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2568,
+    1864,
+    -584
+   ],
+   "to": [
+    2840,
+    1856,
+    -576
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Break the window at (3496 1504 -452)",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3776,
+    1728,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Break the window at (3496 1504 -452)",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3456,
+    1352,
+    -480
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the window at (3496 1504 -452)",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t27"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 3496 1504 -452",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t27"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t27"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t27"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t27"
+  },
+  {
+   "do": "wait",
+   "text": "Break the window at (3496 1504 -452): broken",
+   "until": {
+    "type": "ent",
+    "num": 679,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "timeout": 8,
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3740,
+    1166,
+    -352
+   ],
+   "look": [
+    3740,
+    1262,
+    -328
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for control elevator (conr run)",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3660,
+    1152,
+    -352
+   ],
+   "to": [
+    3648,
+    1152,
+    -359
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift con el",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3648,
+    1152,
+    -359
+   ],
+   "to": [
+    3622,
+    1152,
+    -487
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Ride the lift con el",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3622,
+    1152,
+    -487
+   ],
+   "to": [
+    3456,
+    1144,
+    -488
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift con el",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3660,
+    1152,
+    -352
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift con el",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "140",
+   "off": [
+    3456,
+    1144,
+    -488
+   ],
+   "timeout": 60,
+   "text": "Ride the lift con el",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4017,
+    974,
+    -352
+   ],
+   "look": [
+    4118,
+    873,
+    -356
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for core control shield",
+   "task": "t30",
+   "optional": false,
+   "until": {
+    "type": "ent",
+    "num": 274,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3904,
+    1112,
+    -352
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3808,
+    1152,
+    -352
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3660,
+    1152,
+    -352
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3660,
+    1152,
+    -352
+   ],
+   "to": [
+    3648,
+    1152,
+    -359
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3648,
+    1152,
+    -359
+   ],
+   "to": [
+    3622,
+    1152,
+    -487
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    3622,
+    1152,
+    -487
+   ],
+   "to": [
+    3456,
+    1144,
+    -488
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3456,
+    1352,
+    -488
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3584,
+    1352,
+    -488
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3736,
+    1352,
+    -520
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3776,
+    1464,
+    -528
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3776,
+    1728,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4008,
+    1728,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4081,
+    1696,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    4081,
+    1696,
+    -616
+   ],
+   "to": [
+    4032,
+    1480,
+    -616
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4032,
+    1336,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    1336,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    696,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4520,
+    568,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    456,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t34",
+   "optional": true,
+   "text": "Press use at the switch for lower chamber core (run lower core): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    14,
+    -354
+   ],
+   "look": [
+    4416,
+    -92,
+    -344
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for lower chamber core (run lower core)",
+   "task": "t34",
+   "optional": false,
+   "until": {
+    "type": "ent",
+    "num": 277,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t35",
+   "optional": true,
+   "text": "Press use 1 time at the switch for r2 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    482,
+    -616
+   ],
+   "look": [
+    4416,
+    571,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 1 time at the switch for r2 panel",
+   "task": "t35",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t36",
+   "optional": true,
+   "text": "Press use 3 times at the switch for r3 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4464,
+    491,
+    -616
+   ],
+   "look": [
+    4417,
+    571,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 3 times at the switch for r3 panel (press 1 of 3)",
+   "task": "t36",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4464,
+    491,
+    -616
+   ],
+   "look": [
+    4417,
+    571,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 3 times at the switch for r3 panel (press 2 of 3)",
+   "task": "t36",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4464,
+    491,
+    -616
+   ],
+   "look": [
+    4417,
+    571,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 3 times at the switch for r3 panel (press 3 of 3)",
+   "task": "t36",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t37",
+   "optional": true,
+   "text": "Press use 2 times at the switch for g1 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4501,
+    529,
+    -616
+   ],
+   "look": [
+    4421,
+    575,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 2 times at the switch for g1 panel (press 1 of 2)",
+   "task": "t37",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4501,
+    529,
+    -616
+   ],
+   "look": [
+    4421,
+    575,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 2 times at the switch for g1 panel (press 2 of 2)",
+   "task": "t37",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t38",
+   "optional": true,
+   "text": "Press use 3 times at the switch for g2 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4508,
+    576,
+    -616
+   ],
+   "look": [
+    4419,
+    576,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 3 times at the switch for g2 panel (press 1 of 3)",
+   "task": "t38",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4508,
+    576,
+    -616
+   ],
+   "look": [
+    4419,
+    576,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 3 times at the switch for g2 panel (press 2 of 3)",
+   "task": "t38",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4508,
+    576,
+    -616
+   ],
+   "look": [
+    4419,
+    576,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 3 times at the switch for g2 panel (press 3 of 3)",
+   "task": "t38",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t39",
+   "optional": true,
+   "text": "Press use 2 times at the switch for g3 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4500,
+    623,
+    -616
+   ],
+   "look": [
+    4420,
+    576,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 2 times at the switch for g3 panel (press 1 of 2)",
+   "task": "t39",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4500,
+    623,
+    -616
+   ],
+   "look": [
+    4420,
+    576,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 2 times at the switch for g3 panel (press 2 of 2)",
+   "task": "t39",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t40",
+   "optional": true,
+   "text": "Press use 1 time at the switch for b1 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4463,
+    661,
+    -616
+   ],
+   "look": [
+    4416,
+    581,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 1 time at the switch for b1 panel",
+   "task": "t40",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t41",
+   "optional": true,
+   "text": "Press use 2 times at the switch for b2 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    670,
+    -616
+   ],
+   "look": [
+    4416,
+    581,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 2 times at the switch for b2 panel (press 1 of 2)",
+   "task": "t41",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    670,
+    -616
+   ],
+   "look": [
+    4416,
+    581,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 2 times at the switch for b2 panel (press 2 of 2)",
+   "task": "t41",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t42",
+   "optional": true,
+   "text": "Press use 1 time at the switch for b3 panel: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4368,
+    661,
+    -616
+   ],
+   "look": [
+    4415,
+    581,
+    -612
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use 1 time at the switch for b3 panel",
+   "task": "t42",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4334,
+    576,
+    -616
+   ],
+   "look": [
+    4376,
+    576,
+    -610
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press the switch for green code combo (run green combo)",
+   "task": "t43",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4335,
+    586,
+    -616
+   ],
+   "look": [
+    4376,
+    596,
+    -610
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press the switch for blue code combo (run blue combo)",
+   "task": "t44",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4335,
+    566,
+    -616
+   ],
+   "look": [
+    4376,
+    556,
+    -610
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press the switch for red code combo (run red combo)",
+   "task": "t45",
+   "optional": false
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "319",
+   "off": [
+    192,
+    -128,
+    344
+   ],
+   "timeout": 60,
+   "text": "Ride the lift elevator",
+   "task": "t51",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1024,
+    2624,
+    -726
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for probe lift (probe lift runner)",
+   "task": "t52",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "186",
+   "off": [
+    -1080,
+    2624,
+    -324
+   ],
+   "timeout": 60,
+   "text": "Ride the lift probe lift",
+   "task": "t54",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    315,
+    1633,
+    -583
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    955,
+    1313,
+    -583
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1195,
+    1313,
+    -583
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1195,
+    1313,
+    -583
+   ],
+   "to": [
+    1256,
+    1424,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1256,
+    1424,
+    -583
+   ],
+   "to": [
+    1256,
+    1488,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1256,
+    1488,
+    -583
+   ],
+   "to": [
+    1376,
+    1504,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1376,
+    1504,
+    -583
+   ],
+   "to": [
+    1600,
+    1552,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1600,
+    1552,
+    -583
+   ],
+   "to": [
+    1795,
+    1601,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1795,
+    1601,
+    -583
+   ],
+   "to": [
+    2016,
+    1640,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2016,
+    1640,
+    -583
+   ],
+   "to": [
+    2048,
+    1640,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2048,
+    1640,
+    -583
+   ],
+   "to": [
+    2072,
+    1648,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2072,
+    1648,
+    -583
+   ],
+   "to": [
+    2072,
+    1888,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2072,
+    1888,
+    -583
+   ],
+   "to": [
+    2072,
+    2000,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2072,
+    2000,
+    -583
+   ],
+   "to": [
+    2016,
+    2008,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2016,
+    2008,
+    -583
+   ],
+   "to": [
+    1984,
+    2008,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1984,
+    2008,
+    -583
+   ],
+   "to": [
+    1960,
+    2000,
+    -583
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1960,
+    2000,
+    -583
+   ],
+   "to": [
+    1856,
+    1808,
+    -584
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    2072,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2552,
+    2080,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2568,
+    1864,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    2568,
+    1864,
+    -584
+   ],
+   "to": [
+    2840,
+    1856,
+    -576
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3120,
+    1856,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3280,
+    1728,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3776,
+    1728,
+    -584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4008,
+    1728,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4081,
+    1696,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    4081,
+    1696,
+    -616
+   ],
+   "to": [
+    4032,
+    1480,
+    -616
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4032,
+    1336,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    1336,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective KEJIM_POST_OBJ5",
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective KEJIM_POST_OBJ5",
+   "until": {
+    "type": "objective",
+    "id": 54,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t59",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective KEJIM_POST_OBJ4",
+   "until": {
+    "type": "objective",
+    "id": 53,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t60",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective KEJIM_POST_OBJ3",
+   "until": {
+    "type": "objective",
+    "id": 52,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t61",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective KEJIM_POST_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 0,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t62",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective KEJIM_POST_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 1,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t63",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4416,
+    456,
+    -616
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for kejim_base: walk into the trigger for the level exit to kejim_base",
+   "task": "t64",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    5271,
+    576,
+    -557
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for kejim_base: walk into the trigger for the level exit to kejim_base",
+   "task": "t64"
+  }
+ ]
+}

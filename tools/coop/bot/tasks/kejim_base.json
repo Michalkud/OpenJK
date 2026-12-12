@@ -1,0 +1,1445 @@
+{
+ "map": "kejim_base",
+ "generated": "2026-12-09 00:38:39",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "artus_mine",
+ "dump": "~/jedi-coop/bot-runs/20261208-174631-15282/kejim_base-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 11 walks between waypoint pieces added (bot-state/nav/kejim_base.walk.json)",
+  "waypoint links 68-69 closed: force field field2 (384) comes on when trigger_once trig_field2 fires",
+  "waypoints 72 and 32 joined: a walk over the brushes gets across (toward: Ride the lift cell elevator)",
+  "waypoints 62 and 63 joined: a walk over the brushes gets across (toward: Press use at the switch for the cutter enemies NPCs)",
+  "waypoints 219 and 221 joined: a walk over the brushes gets across (toward: Take the key4 key from the imperial (explosion victims) (a body; it appears with explosion victims))",
+  "walkthrough: 9 of 20 steps matched a task, 11 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "At the first corner wait for shouting; about ten Imperials fire at the wall ahead. When done, shoot the oxygen tank on your left to kill...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Take the key1 key from the imperial (ambush io) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": null,
+    "index": 229,
+    "classname": "NPC_Imperial",
+    "targetname": "ambush_io"
+   },
+   "at": [
+    132,
+    148,
+    24
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t4",
+   "title": "Use the key1 security panel to open the door keydoor1",
+   "kind": "use",
+   "ent": {
+    "num": 217,
+    "index": 228,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    64,
+    80,
+    40
+   ],
+   "needs": [
+    "t3"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 294,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 2
+  },
+  {
+   "id": "t5",
+   "title": "Press use at the switch for shutter (shutter script)",
+   "kind": "use",
+   "ent": {
+    "num": 280,
+    "index": 298,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    944,
+    -432,
+    36
+   ],
+   "needs": [
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 280,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "opens the way on to: Ride the lift coolant elevator (the waypoints stop at func_door#300(shutter))"
+  },
+  {
+   "id": "t6",
+   "title": "Break the window at (768 -656 56)",
+   "kind": "shoot",
+   "ent": {
+    "num": 278,
+    "index": 296,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    768,
+    -656,
+    56
+   ],
+   "needs": [
+    "t5",
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 278,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "note": "opens the way on to: Ride the lift coolant elevator (the waypoints stop at func_glass#296)"
+  },
+  {
+   "id": "t7",
+   "title": "Break the window at (824 -994 32)",
+   "kind": "shoot",
+   "ent": {
+    "num": 274,
+    "index": 292,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    824,
+    -994,
+    32
+   ],
+   "needs": [
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 274,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t8",
+   "title": "Press use at the switch for arm rotate (arm rotate)",
+   "kind": "use",
+   "ent": {
+    "num": 753,
+    "index": 1485,
+    "classname": "trigger_once",
+    "targetname": "extender1"
+   },
+   "at": [
+    992,
+    -764,
+    28
+   ],
+   "needs": [
+    "t4",
+    "t6"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 753,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "moves the claw into place: a way on the walk map has (kejim_base/arm_rotate, kejim_base/arm_extend); moves the arm into place: a way on the walk map has (kejim_base/arm_rotate); reached on foot only after: Break the window at (768 -656 56)"
+  },
+  {
+   "id": "t9",
+   "title": "Press use at the switch for arm extend (arm extend)",
+   "kind": "use",
+   "ent": {
+    "num": 134,
+    "index": 137,
+    "classname": "trigger_once",
+    "targetname": "extender"
+   },
+   "at": [
+    928,
+    -764,
+    28
+   ],
+   "needs": [
+    "t8",
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 134,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "moves the claw into place: a way on the walk map has (kejim_base/arm_rotate, kejim_base/arm_extend)"
+  },
+  {
+   "id": "t10",
+   "title": "Press use at the switch for field1 (field1 script)",
+   "kind": "use",
+   "ent": {
+    "num": 353,
+    "index": 541,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    1204,
+    -736,
+    12
+   ],
+   "needs": [
+    "t4",
+    "t6"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 353,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "reached on foot only after: Break the window at (768 -656 56)"
+  },
+  {
+   "id": "t11",
+   "title": "Walk into the trigger for coolant elevator (t38)",
+   "kind": "touch",
+   "ent": {
+    "num": 130,
+    "index": 132,
+    "classname": "trigger_multiple",
+    "targetname": "elev1_trigger"
+   },
+   "at": [
+    -374,
+    -1794,
+    192
+   ],
+   "needs": [
+    "t4",
+    "t7",
+    "t8",
+    "t9"
+   ],
+   "confidence": "entity"
+  },
+  {
+   "id": "t12",
+   "title": "Ride the lift coolant elevator",
+   "kind": "walk",
+   "ent": {
+    "num": 388,
+    "index": 592,
+    "classname": "func_static",
+    "targetname": "coolant_elevator"
+   },
+   "at": [
+    -328,
+    -1848,
+    124
+   ],
+   "needs": [
+    "t11",
+    "t4",
+    "t7",
+    "t8",
+    "t9"
+   ],
+   "confidence": "entity",
+   "note": "a platform kejim_base/coolant_elevator moves between 2 stops"
+  },
+  {
+   "id": "t13",
+   "title": "Press use at the switch for area4 door (area4 script)",
+   "kind": "use",
+   "ent": {
+    "num": 276,
+    "index": 294,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    436,
+    -1512,
+    -52
+   ],
+   "needs": [
+    "t7",
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 297,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "reached on foot only after: Ride the lift coolant elevator"
+  },
+  {
+   "id": "t14",
+   "title": "Press use at the switch for coolant door (area5)",
+   "kind": "use",
+   "ent": {
+    "num": 358,
+    "index": 547,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    660,
+    -1628,
+    -156
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 269,
+    "passable": true
+   },
+   "note": "reached on foot only after: Ride the lift coolant elevator"
+  },
+  {
+   "id": "t15",
+   "title": "Press use at the switch for dangerset (scenario2)",
+   "kind": "use",
+   "ent": {
+    "num": 728,
+    "index": 1453,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -1344,
+    -2432,
+    -16
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 318,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t16",
+   "title": "Walk up to the door at (-1408 -928 -20): it opens and sets off the corridor enemies NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 331,
+    "index": 417,
+    "classname": "func_door",
+    "targetname": null
+   },
+   "at": [
+    -1408,
+    -928,
+    -20
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t17",
+   "title": "Take the key2 key from the imperial (corridor enemies) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": 207,
+    "index": 216,
+    "classname": "NPC_Imperial",
+    "targetname": "corridor_enemies"
+   },
+   "at": [
+    -1876,
+    -532,
+    -40
+   ],
+   "needs": [
+    "t16"
+   ],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t18",
+   "title": "Use the key2 security panel to open the door keydoor2",
+   "kind": "use",
+   "ent": {
+    "num": 206,
+    "index": 215,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    -1920,
+    -936,
+    -24
+   ],
+   "needs": [
+    "t17"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 332,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 3
+  },
+  {
+   "id": "t19",
+   "title": "Walk into the trigger for cell elevator (scriptrunner3)",
+   "kind": "touch",
+   "ent": {
+    "num": 398,
+    "index": 625,
+    "classname": "trigger_multiple",
+    "targetname": "elev3_trigger"
+   },
+   "at": [
+    -448,
+    -688,
+    -96
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t20",
+   "title": "Ride the lift cell elevator",
+   "kind": "walk",
+   "ent": {
+    "num": 396,
+    "index": 623,
+    "classname": "func_static",
+    "targetname": "cell_elevator"
+   },
+   "at": [
+    -448,
+    -752,
+    -132
+   ],
+   "needs": [
+    "t19"
+   ],
+   "confidence": "entity",
+   "note": "a platform kejim_base/cell_elevator moves between 2 stops"
+  },
+  {
+   "id": "t21",
+   "title": "Press use at the switch for sec door1 (sec script1)",
+   "kind": "use",
+   "ent": {
+    "num": 368,
+    "index": 560,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -112,
+    -312,
+    52
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 293,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "reached on foot only after: Ride the lift cell elevator"
+  },
+  {
+   "id": "t22",
+   "title": "Press use at the switch for cell field (field6)",
+   "kind": "use",
+   "ent": {
+    "num": 395,
+    "index": 622,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -1116,
+    -384,
+    36
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 395,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "walkthrough": 4,
+   "note": "reached on foot only after: Ride the lift cell elevator"
+  },
+  {
+   "id": "t23",
+   "title": "Cryo room: kill the guards, press all three switches to start the central cryo machine.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t24",
+   "title": "Break the window at (-864 -1736 188)",
+   "kind": "shoot",
+   "ent": {
+    "num": 265,
+    "index": 282,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    -864,
+    -1736,
+    188
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 265,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "walkthrough": 6,
+   "note": "opens the way on to: Walk across the machine bridge once it has moved into place (the waypoints stop at func_glass#282)"
+  },
+  {
+   "id": "t25",
+   "title": "Break the window at (-800 -1736 188)",
+   "kind": "shoot",
+   "ent": {
+    "num": 266,
+    "index": 283,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    -800,
+    -1736,
+    188
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 266,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "walkthrough": 6,
+   "note": "opens the way on to: Walk across the machine bridge once it has moved into place (the waypoints stop at func_glass#283)"
+  },
+  {
+   "id": "t26",
+   "title": "Break the exploding crate for t360",
+   "kind": "shoot",
+   "ent": {
+    "num": 86,
+    "index": 83,
+    "classname": "misc_exploding_crate",
+    "targetname": null
+   },
+   "at": [
+    -620,
+    -1876,
+    168
+   ],
+   "needs": [
+    "t24"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 264,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 6,
+   "note": "reached on foot only after: Break the window at (-864 -1736 188)"
+  },
+  {
+   "id": "t27",
+   "title": "Press use at the switch for coolant bridge (machine door runner)",
+   "kind": "use",
+   "ent": {
+    "num": 255,
+    "index": 272,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -912,
+    -1788,
+    160
+   ],
+   "needs": [
+    "t26"
+   ],
+   "confidence": "entity",
+   "note": "reached on foot only after: Break the exploding crate for t360"
+  },
+  {
+   "id": "t28",
+   "title": "Walk across the machine bridge once it has moved into place",
+   "kind": "walk",
+   "ent": {
+    "num": 254,
+    "index": 271,
+    "classname": "func_static",
+    "targetname": "machine_bridge"
+   },
+   "at": [
+    -648,
+    -1768,
+    120
+   ],
+   "needs": [
+    "t26"
+   ],
+   "confidence": "entity",
+   "note": "a bridge kejim_base/bridge slides into place (not a lift: no ride)"
+  },
+  {
+   "id": "t29",
+   "title": "Walk into the trigger for turret2",
+   "kind": "touch",
+   "ent": {
+    "num": 240,
+    "index": 254,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -2288,
+    -2048,
+    0
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 240,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "opens the way on to: Walk into the trigger for place mines (run place mines) (the waypoints stop at func_door#632(td2)); opens the way on to: Walk into the trigger for place mines (run place mines) (the waypoints stop at func_door#633(td2))"
+  },
+  {
+   "id": "t30",
+   "title": "Shoot the exploding crate (a gas container) in the way at (-2664 -1504 16): a shaft (a crawl way) behind it",
+   "kind": "shoot",
+   "ent": {
+    "num": 820,
+    "index": 1566,
+    "classname": "misc_exploding_crate",
+    "targetname": null
+   },
+   "at": [
+    -2664,
+    -1504,
+    16
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 820,
+    "gone": true,
+    "classname": "misc_exploding_crate"
+   },
+   "walkthrough": 6,
+   "note": "in the way of the crawl way to: Press use at the switch for sec door2 (sec script3)"
+  },
+  {
+   "id": "t31",
+   "title": "Break the breakable wall at (-2792 -1684 24)",
+   "kind": "shoot",
+   "ent": {
+    "num": 239,
+    "index": 252,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    -2792,
+    -1684,
+    24
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 239,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "walkthrough": 6,
+   "note": "opens the way on to: Walk into the trigger for place mines (run place mines) (the waypoints stop at func_breakable#252); in the way of the crawl way to: Press use at the switch for sec door2 (sec script3)"
+  },
+  {
+   "id": "t32",
+   "title": "Press use at the switch for sec door2 (sec script3)",
+   "kind": "use",
+   "ent": {
+    "num": 407,
+    "index": 636,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -2672,
+    -1784,
+    -12
+   ],
+   "needs": [
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8",
+    "t9",
+    "t10",
+    "t13",
+    "t14",
+    "t15",
+    "t18",
+    "t21",
+    "t22",
+    "t24",
+    "t25",
+    "t26",
+    "t28",
+    "t29"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 333,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "no waypoints lead there: reached by a crawl way from waypoint 102 (35 cells, 2 thing(s) shot on the way)"
+  },
+  {
+   "id": "t33",
+   "title": "Press use at the switch for sec script4 (turns the turret2 turrets)",
+   "kind": "use",
+   "ent": {
+    "num": 409,
+    "index": 638,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -2616,
+    -1728,
+    -12
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "beside the crawl way's end, on the way: Press use at the switch for sec door2 (sec script3)"
+  },
+  {
+   "id": "t34",
+   "title": "Walk into the trigger for place mines (run place mines)",
+   "kind": "touch",
+   "ent": {
+    "num": 111,
+    "index": 110,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -2944,
+    -2052,
+    12
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 111,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t35",
+   "title": "Break the breakable object for boom2",
+   "kind": "shoot",
+   "ent": {
+    "num": 336,
+    "index": 434,
+    "classname": "misc_model_breakable",
+    "targetname": null
+   },
+   "at": [
+    -2504,
+    -2592,
+    -3
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 336,
+    "gone": true,
+    "classname": "misc_model_breakable"
+   },
+   "walkthrough": 6
+  },
+  {
+   "id": "t36",
+   "title": "Break the breakable object for boom3",
+   "kind": "shoot",
+   "ent": {
+    "num": 337,
+    "index": 435,
+    "classname": "misc_model_breakable",
+    "targetname": null
+   },
+   "at": [
+    -2500,
+    -2752,
+    -3
+   ],
+   "needs": [
+    "t18",
+    "t30"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 337,
+    "gone": true,
+    "classname": "misc_model_breakable"
+   },
+   "walkthrough": 6,
+   "note": "reached on foot only after: Shoot the exploding crate (a gas container) in the way at (-2664 -1504 16): a shaft (a crawl way) behind it"
+  },
+  {
+   "id": "t37",
+   "title": "Beyond the next door are two sentries: lure each back to the steps and break line of sight so it gets stuck, then kill it.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t38",
+   "title": "Dodge fire from troopers above, re-enter the cryo chamber, climb the inner ledge to the right to the walkway above the locked door.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t39",
+   "title": "Kill the next sentry group; follow the ledge to the office windows.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t40",
+   "title": "Shoot the gas canisters near the door switch: explosion extends a bridge to the office and opens its door.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t41",
+   "title": "Press the office switch (extends a walkway over electrified water), cross, drop down the shaft, crawl the pipe to a second cryo-style room.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t42",
+   "title": "Take the key3 key from the imperial (lab enemies) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": 199,
+    "index": 208,
+    "classname": "NPC_Imperial",
+    "targetname": "lab_enemies"
+   },
+   "at": [
+    -3060,
+    -2740,
+    -8
+   ],
+   "needs": [
+    "t34",
+    "t18"
+   ],
+   "confidence": "entity",
+   "walkthrough": 12,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t43",
+   "title": "Use the key3 security panel to open the door keydoor3",
+   "kind": "use",
+   "ent": {
+    "num": 189,
+    "index": 195,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    -2256,
+    -2880,
+    -24
+   ],
+   "needs": [
+    "t42",
+    "t18"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 339,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 12
+  },
+  {
+   "id": "t44",
+   "title": "In that control room overload the cryo machine via its controls; glass breaks and gives access to a shield converter.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 13,
+   "note": "walkthrough step 13; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t45",
+   "title": "Destroy corridor drone guns; shoot the gas container on the crates to reveal a shaft bypassing a locked door.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 14,
+   "note": "walkthrough step 14; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t46",
+   "title": "Wait for the anteroom door; troopers there blow themselves on their tripmines.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 15,
+   "note": "walkthrough step 15; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t47",
+   "title": "Enter the anteroom, exit by the door (ignore right force field). In storage an Imperial uses a laser cannon: show yourself, duck so he...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 16,
+   "note": "walkthrough step 16; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t48",
+   "title": "Break the window at (-3856 -2524 -8)",
+   "kind": "shoot",
+   "ent": {
+    "num": 236,
+    "index": 249,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    -3856,
+    -2524,
+    -8
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 236,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "note": "opens the way on to: Press use at the switch for the cutter enemies NPCs (the waypoints stop at func_glass#249)"
+  },
+  {
+   "id": "t49",
+   "title": "Press use at the switch for the cutter enemies NPCs",
+   "kind": "use",
+   "ent": {
+    "num": 235,
+    "index": 248,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -4640,
+    -2676,
+    -28
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 235,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t50",
+   "title": "Press use at the switch for machine1 (machine1)",
+   "kind": "use",
+   "ent": {
+    "num": 227,
+    "index": 240,
+    "classname": "trigger_multiple",
+    "targetname": "machine_trigger"
+   },
+   "at": [
+    -4332,
+    -1904,
+    -44
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 17
+  },
+  {
+   "id": "t51",
+   "title": "Press use at the switch for machine2 (machine2)",
+   "kind": "use",
+   "ent": {
+    "num": 417,
+    "index": 647,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -4332,
+    -1840,
+    -44
+   ],
+   "needs": [
+    "t50"
+   ],
+   "confidence": "entity"
+  },
+  {
+   "id": "t52",
+   "title": "Take the key4 key from the imperial (explosion victims) (a body; it appears with explosion victims)",
+   "kind": "take",
+   "ent": {
+    "num": 186,
+    "index": 192,
+    "classname": "NPC_Imperial",
+    "targetname": "explosion_victims"
+   },
+   "at": [
+    -3188,
+    -1740,
+    -168
+   ],
+   "needs": [
+    "t51",
+    "t50"
+   ],
+   "confidence": "entity",
+   "walkthrough": 18,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t53",
+   "title": "Use the key4 security panel to open the door keydoor4",
+   "kind": "use",
+   "ent": {
+    "num": 187,
+    "index": 193,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    -4096,
+    -1584,
+    -152
+   ],
+   "needs": [
+    "t52"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 188,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 19
+  },
+  {
+   "id": "t54",
+   "title": "Get trigger_multiple#645 to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 415,
+    "index": 645,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -4104,
+    -1552,
+    -176
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "trigger_multiple#645 is for NPCs only: an NPC walks into it; opens the way on to: Walk into the trigger for the door danger door2 (the waypoints stop at func_door#241(mouse_door2))"
+  },
+  {
+   "id": "t55",
+   "title": "Press the switch for mousie1 (mousie1)",
+   "kind": "use",
+   "ent": {
+    "num": 84,
+    "index": 81,
+    "classname": "func_usable",
+    "targetname": "poot1"
+   },
+   "at": [
+    -3294,
+    -1697,
+    -180
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 229,
+    "passable": true
+   },
+   "note": "opens the way on to: Walk into the trigger for the door danger door2 (the waypoints stop at func_door#242(mouse_door))"
+  },
+  {
+   "id": "t56",
+   "title": "Press the switch for hurtbrushes off (hurtbrushes off)",
+   "kind": "use",
+   "ent": {
+    "num": 221,
+    "index": 234,
+    "classname": "func_usable",
+    "targetname": null
+   },
+   "at": [
+    -4289,
+    -2248,
+    -220
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t57",
+   "title": "Walk into the trigger for the door danger door2",
+   "kind": "touch",
+   "ent": {
+    "num": 488,
+    "index": 1062,
+    "classname": "trigger_multiple",
+    "targetname": "crystal_trigz"
+   },
+   "at": [
+    -3424,
+    -1504,
+    -106
+   ],
+   "needs": [
+    "t56"
+   ],
+   "confidence": "entity"
+  },
+  {
+   "id": "t58",
+   "title": "Walk into the trigger for obj succeed (obj succeed)",
+   "kind": "touch",
+   "ent": {
+    "num": 27,
+    "index": 29,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -4352,
+    -584,
+    -120
+   ],
+   "needs": [
+    "t57"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 27,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t59",
+   "title": "Walk across the coolant bridge once it has moved into place",
+   "kind": "walk",
+   "ent": {
+    "num": 588,
+    "index": 1249,
+    "classname": "func_static",
+    "targetname": "coolant_bridge"
+   },
+   "at": [
+    -1032,
+    -1280,
+    -96
+   ],
+   "needs": [
+    "t27"
+   ],
+   "confidence": "entity",
+   "note": "a bridge kejim_base/coolant_bridge slides into place (not a lift: no ride); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know); the trip mine 198's beam crosses the way there (waypoints 129 to 130): no spot to shoot it from (288 to 1024 away, in sight), left alone; the trip mine 472's beam crosses the way there (waypoints 129 to 130): no spot to shoot it from (288 to 1024 away, in sight), left alone"
+  },
+  {
+   "id": "t60",
+   "title": "Press use at the switch for office elevator (office el)",
+   "kind": "use",
+   "ent": {
+    "num": 128,
+    "index": 129,
+    "classname": "trigger_multiple",
+    "targetname": "elev2_trigger"
+   },
+   "at": [
+    -1076,
+    -1760,
+    -16
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "no walk from the waypoints reaches its spot (the map's brushes, the closed doors): it may need a jump or another way round; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t61",
+   "title": "Ride the lift office elevator",
+   "kind": "walk",
+   "ent": {
+    "num": 129,
+    "index": 131,
+    "classname": "func_static",
+    "targetname": "office_elevator"
+   },
+   "at": [
+    -1048,
+    -1824,
+    132
+   ],
+   "needs": [
+    "t60",
+    "t26"
+   ],
+   "confidence": "entity",
+   "note": "a platform kejim_base/office_elevator moves between 2 stops"
+  },
+  {
+   "id": "t62",
+   "title": "Complete the objective KEJIM_BASE_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    -3424,
+    -1504,
+    -106
+   ],
+   "needs": [
+    "t58",
+    "t57"
+   ],
+   "confidence": "entity",
+   "objective": 2,
+   "objectiveName": "KEJIM_BASE_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 2,
+    "status": 1
+   }
+  },
+  {
+   "id": "t63",
+   "title": "Complete the objective KEJIM_BASE_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    -3424,
+    -1504,
+    -106
+   ],
+   "needs": [
+    "t58",
+    "t57"
+   ],
+   "confidence": "entity",
+   "objective": 3,
+   "objectiveName": "KEJIM_BASE_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 3,
+    "status": 1
+   }
+  },
+  {
+   "id": "t64",
+   "title": "Complete the objective KEJIM_BASE_OBJ3",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 4,
+   "objectiveName": "KEJIM_BASE_OBJ3",
+   "done": {
+    "type": "objective",
+    "id": 4,
+    "status": 1
+   },
+   "note": "no script this level reaches sets KEJIM_BASE_OBJ3 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t65",
+   "title": "Leave the level for artus_mine: walk into the trigger for spawn cin2 kyle (cinematic2 spawner)",
+   "kind": "exit",
+   "ent": {
+    "num": 38,
+    "index": 41,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -5152,
+    188,
+    -144
+   ],
+   "needs": [
+    "t57"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "artus_mine"
+   },
+   "walkthrough": 20
+  }
+ ]
+}

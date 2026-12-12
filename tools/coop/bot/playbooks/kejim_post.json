@@ -1,0 +1,246 @@
+{
+ "map": "kejim_post",
+ "segments": [
+  {
+   "id": "s01_yard",
+   "text": "across the landing pad, up the ramp, into the yard, kill the guards",
+   "steps": [
+    {
+     "do": "goto",
+     "at": [
+      1008,
+      -1700,
+      -40
+     ],
+     "radius": 60,
+     "timeout": 30,
+     "text": "across the pad"
+    },
+    {
+     "do": "goto",
+     "at": [
+      480,
+      -1760,
+      -40
+     ],
+     "radius": 60,
+     "timeout": 30
+    },
+    {
+     "do": "goto",
+     "at": [
+      -160,
+      -1696,
+      -40
+     ],
+     "radius": 50,
+     "timeout": 30,
+     "text": "to the ramp"
+    },
+    {
+     "do": "goto",
+     "at": [
+      -250,
+      -1500,
+      -40
+     ],
+     "radius": 40,
+     "timeout": 30
+    },
+    {
+     "do": "goto",
+     "at": [
+      -250,
+      -1240,
+      16
+     ],
+     "radius": 40,
+     "timeout": 30,
+     "text": "up the ramp"
+    },
+    {
+     "do": "goto",
+     "at": [
+      -250,
+      -1000,
+      24
+     ],
+     "radius": 50,
+     "timeout": 30,
+     "text": "into the yard"
+    },
+    {
+     "do": "goto",
+     "at": [
+      -250,
+      -640,
+      24
+     ],
+     "radius": 60,
+     "timeout": 40,
+     "text": "fighting the guards"
+    },
+    {
+     "do": "wait",
+     "until": {
+      "type": "enemies_dead",
+      "within": 900
+     },
+     "timeout": 40,
+     "optional": true,
+     "text": "yard guards dead"
+    }
+   ],
+   "done": {
+    "type": "all",
+    "of": [
+     {
+      "type": "near",
+      "at": [
+       -250,
+       -640,
+       24
+      ],
+      "within": 300
+     },
+     {
+      "type": "enemies_dead",
+      "within": 900
+     }
+    ]
+   },
+   "timeout": 330
+  },
+  {
+   "id": "s02_bigdoor",
+   "text": "kill the seven yard troopers; the big-door scene opens the tower door",
+   "steps": [
+    {
+     "do": "goto",
+     "at": [
+      232,
+      -488,
+      24
+     ],
+     "radius": 60,
+     "timeout": 40,
+     "text": "to the big door"
+    },
+    {
+     "do": "goto",
+     "at": [
+      -128,
+      -96,
+      24
+     ],
+     "radius": 60,
+     "timeout": 40,
+     "text": "sweep north of the yard",
+     "optional": true
+    },
+    {
+     "do": "wait",
+     "until": {
+      "type": "ent",
+      "num": 376,
+      "from": [
+       224,
+       304,
+       64
+      ],
+      "by": 20,
+      "classname": "func_door"
+     },
+     "timeout": 90,
+     "text": "tower door opens"
+    }
+   ],
+   "done": {
+    "type": "ent",
+    "num": 376,
+    "from": [
+     224,
+     304,
+     64
+    ],
+    "by": 20,
+    "classname": "func_door"
+   },
+   "timeout": 300
+  },
+  {
+   "id": "s03_tower",
+   "text": "up the tower, switch the perimeter defence on",
+   "steps": [
+    {"do": "goto", "who": "host", "at": [-128, 296, 24], "radius": 40, "timeout": 40, "text": "around the tower"},
+    {"do": "goto", "who": "host", "at": [224, 424, 28], "radius": 40, "timeout": 20, "text": "to the tower door"},
+    {"do": "goto", "who": "host", "at": [224, 256, 24], "radius": 30, "timeout": 14, "text": "into the tower"},
+    {"do": "goto", "who": "host", "at": [448, 160, 24], "radius": 30, "timeout": 14, "text": "through the inner door"},
+    {"do": "goto", "who": "host", "at": [448, -10, 24], "radius": 24, "timeout": 14, "text": "to the tower lift"},
+    {"do": "use", "who": "host", "at": [448, -188, 24], "look": [448, -226, 44], "radius": 12, "after": 0.2, "timeout": 20, "text": "press the lift button"},
+    {"do": "ride", "who": "host", "mover": 319, "off": [224, -128, 344], "timeout": 30, "text": "ride the tower lift up"},
+    {"do": "goto", "who": "host", "at": [224, 100, 344], "radius": 30, "timeout": 14, "text": "along the upper walkway"},
+    {"do": "use", "who": "host", "at": [284, 164, 354], "look": [324, 164, 364], "radius": 8, "after": 0.4, "timeout": 20, "text": "press the pedestal button"},
+    {"do": "ride", "who": "host", "mover": 83, "off": [208, 160, 488], "timeout": 20, "text": "ride the pedestal up onto the deck"},
+    {"do": "goto", "who": "host", "at": [192, 272, 488], "radius": 24, "timeout": 10},
+    {"do": "goto", "who": "host", "at": [80, 288, 496], "radius": 24, "timeout": 10},
+    {"do": "goto", "who": "host", "at": [-16, 208, 496], "radius": 20, "timeout": 10, "text": "to the defence console"},
+    {"do": "use", "who": "host", "at": [-32, 160, 496], "look": [-64, 160, 480], "radius": 12, "after": 0.8, "timeout": 20, "text": "switch the perimeter defence on"},
+    {"do": "wait", "until": {"type": "ent", "num": 289, "classname": "trigger_once", "contents": 0}, "timeout": 3, "optional": true, "text": "did the switch fire"},
+    {"do": "tap", "who": "host", "button": "use", "msec": 300, "text": "press again if it did not"},
+    {"do": "wait", "until": {"type": "ent", "num": 289, "classname": "trigger_once", "contents": 0}, "timeout": 6, "text": "the switch fired"},
+    {"do": "wait", "until": {"type": "camera_off"}, "timeout": 60, "text": "cutscene over"}
+   ],
+   "done": {"type": "ent", "num": 289, "classname": "trigger_once", "contents": 0},
+   "timeout": 300
+  },
+  {
+   "id": "s04_gun",
+   "text": "down the tower, man the perimeter gun and blast the big door open",
+   "steps": [
+    {"do": "goto", "who": "host", "at": [-16, 208, 496], "radius": 24, "timeout": 10, "text": "back around the deck"},
+    {"do": "goto", "who": "host", "at": [80, 288, 496], "radius": 24, "timeout": 10},
+    {"do": "goto", "who": "host", "at": [192, 272, 488], "radius": 24, "timeout": 10},
+    {"do": "goto", "who": "host", "at": [226, 170, 488], "radius": 16, "timeout": 10, "text": "to the pedestal shaft"},
+    {"do": "goto", "who": "host", "at": [224, -60, 344], "radius": 20, "timeout": 15, "text": "down the pedestal shaft to the walkway door"},
+    {"do": "wait", "seconds": 1.5},
+    {"do": "goto", "who": "host", "at": [250, -128, 344], "radius": 24, "timeout": 8, "optional": true, "text": "to the lift door"},
+    {"do": "use", "who": "host", "at": [308, -172, 344], "look": [308, -200, 356], "radius": 12, "after": 0.2, "timeout": 8, "optional": true, "text": "call the lift (top floor)"},
+    {"do": "wait", "until": {"type": "ent", "num": 319, "from": [448, -128, -4], "by": 250, "classname": "func_static"}, "timeout": 8, "optional": true, "text": "the lift comes up to the top"},
+    {"do": "goto", "who": "host", "at": [448, -128, 344], "radius": 40, "timeout": 8, "text": "onto the lift", "optional": true},
+    {"do": "ride", "who": "host", "mover": 319, "off": [448, 60, 24], "timeout": 15, "optional": true, "text": "ride the lift down"},
+    {"do": "goto", "who": "host", "at": [448, 160, 24], "radius": 30, "timeout": 14, "text": "out of the tower"},
+    {"do": "goto", "who": "host", "at": [224, 256, 24], "radius": 30, "timeout": 14},
+    {"do": "goto", "who": "host", "at": [224, 424, 28], "radius": 40, "timeout": 14, "text": "out of the tower door"},
+    {"do": "goto", "who": "host", "at": [-128, 296, 24], "radius": 40, "timeout": 20, "text": "back around the tower"},
+    {"do": "goto", "who": "host", "at": [-416, -176, 24], "radius": 50, "timeout": 30, "text": "to the perimeter gun"},
+    {"do": "wait", "until": {"type": "enemies_dead", "within": 500}, "timeout": 20, "optional": true, "text": "nobody near the gun"},
+    {"do": "use", "who": "host", "at": [-494, -368, 32], "look": [-552, -368, 44], "radius": 14, "after": 0.6, "timeout": 20, "text": "mount the perimeter gun"},
+    {"do": "console", "who": "host", "cmd": "bot_look 416 -480 110", "after": 0.3, "text": "aim the gun at the big door"},
+    {"do": "console", "who": "host", "cmd": "bot_tap attack 5000", "after": 0.3, "text": "fire at the big door"},
+    {"do": "wait", "until": {"type": "ent", "num": 321, "gone": true, "classname": "func_breakable"}, "timeout": 10, "text": "the big door breaks"},
+    {"do": "console", "who": "host", "cmd": "bot_look off", "after": 0.3, "text": "stop aiming"},
+    {"do": "console", "who": "host", "cmd": "bot_tap jump 250", "after": 0.8, "text": "leave the gun"}
+   ],
+   "done": {"type": "ent", "num": 321, "gone": true, "classname": "func_breakable"},
+   "timeout": 330
+  },
+  {
+   "id": "s05_biglift",
+   "text": "through the broken door, both ride the big lift down",
+   "steps": [
+    {"do": "goto", "who": "guest", "at": [-192, -304, 24], "radius": 60, "timeout": 30, "text": "Jan across the yard", "optional": true},
+    {"do": "goto", "who": "host", "at": [-192, -304, 24], "radius": 40, "timeout": 20, "text": "Kyle across the yard"},
+    {"do": "goto", "who": "host", "at": [232, -440, 24], "radius": 40, "timeout": 20, "text": "Kyle: to the broken door"},
+    {"do": "goto", "who": "guest", "at": [232, -530, 24], "radius": 40, "timeout": 20, "text": "Jan: to the broken door"},
+    {"do": "goto", "who": "guest", "at": [700, -540, 18], "radius": 60, "timeout": 20, "text": "Jan: onto the big lift"},
+    {"do": "goto", "who": "host", "at": [760, -420, 18], "radius": 60, "timeout": 20, "text": "Kyle: onto the big lift"},
+    {"do": "wait", "until": {"type": "ent", "num": 324, "at": [728, -480, -640], "within": 30, "classname": "func_door"}, "timeout": 40, "text": "the big lift reaches the bottom"},
+    {"do": "goto", "who": "guest", "at": [944, -520, -616], "radius": 24, "timeout": 15, "text": "Jan: step off at the bottom"},
+    {"do": "goto", "who": "host", "at": [944, -440, -616], "radius": 24, "timeout": 15, "text": "Kyle: step off at the bottom"}
+   ],
+   "done": {"type": "near", "at": [944, -480, -616], "within": 120},
+   "timeout": 300
+  }
+ ]
+}

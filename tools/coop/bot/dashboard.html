@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jedi Outcast co-op: bot playthrough</title>
+<style>
+  :root {
+    --space: #0f1c2e;        /* deep navy, the game's menu blue taken darker */
+    --hull: #172a43;
+    --seam: #2a4264;
+    --text: #dfe8f3;
+    --dim: #8ea3bd;
+    --kyle: #5fb0ff;         /* Kyle's saber */
+    --jan: #f3bd55;          /* Jan's blaster bolt */
+    --pass: #62cf90;
+    --part: #c9d36a;
+    --fail: #f26b62;
+    --idle: #3a5273;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--space); color: var(--text);
+    font: 15px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 1320px; margin: 0 auto; padding: 28px 28px 60px; }
+  h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; margin: 0; line-height: 1.15; }
+  h2 { font-size: 19px; font-weight: 600; margin: 0 0 12px; }
+  p { margin: 0; }
+  .lede { color: var(--dim); margin-top: 6px; max-width: 70ch; }
+
+  /* the campaign as a flight path: 24 stops in order */
+  .path { display: grid; grid-template-columns: repeat(var(--stops, 24), 1fr); gap: 3px; margin: 26px 0 6px; }
+  .stop { position: relative; height: 104px; background: var(--idle); border-radius: 3px; cursor: default; }
+  .stop:first-child { border-radius: 14px 3px 3px 14px; }
+  .stop:last-child { border-radius: 3px 14px 14px 3px; }
+  .stop[data-s="passed"] { background: var(--pass); }
+  .stop[data-s="passed with shortcuts"], .stop[data-s="finished with bugs"] { background: var(--part); }
+  .stop[data-s="transition only"] { background: repeating-linear-gradient(135deg, var(--idle) 0 6px, #55718f 6px 12px); }
+  .stop[data-s="failed"], .stop[data-s="no route"] { background: var(--fail); }
+  .stop.here { outline: 3px solid var(--text); outline-offset: 2px; }
+  .stop { cursor: pointer; }
+  .stop:focus-visible { outline: 2px solid var(--kyle); outline-offset: 2px; }
+  .stop.picked { box-shadow: 0 -6px 0 -2px var(--kyle); }
+  .stop b {
+    position: absolute; left: 0; right: 0; top: 4px; text-align: center; font-size: 10.5px; font-weight: 600;
+    color: #0c1726; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden;
+  }
+  .stop[data-s="not run"] b, .stop[data-s="transition only"] b { color: var(--text); }
+  .stop b + span { max-height: 78px; }
+  .stop.here::after {
+    content: ""; position: absolute; left: 50%; top: -14px; width: 10px; height: 10px; margin-left: -5px;
+    background: var(--text); border-radius: 50%; animation: beat 1.6s ease-in-out infinite;
+  }
+  @keyframes beat { 50% { transform: scale(0.55); opacity: 0.5; } }
+  @media (prefers-reduced-motion: reduce) { .stop.here::after { animation: none; } }
+  .stop span {
+    position: absolute; left: 6px; bottom: 5px; font-size: 11px; font-weight: 600; color: #0c1726;
+    writing-mode: vertical-rl; transform: rotate(180deg); max-height: 94px; overflow: hidden; white-space: nowrap;
+  }
+  .stop[data-s="not run"] span, .stop[data-s="transition only"] span { color: var(--text); opacity: 0.75; }
+  .tally { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--dim); font-size: 14px; }
+  .tally b { color: var(--text); font-weight: 600; }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+
+  section { margin-top: 36px; }
+  .now { display: grid; grid-template-columns: 1fr 1fr 340px; gap: 18px; align-items: start; }
+  .lanes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .lanes button { font: inherit; padding: 6px 12px; border-radius: 4px; border: 1px solid #2c3d55; background: var(--hull); color: inherit; cursor: pointer; }
+  .lanes button[aria-pressed="true"] { border-color: var(--kyle); }
+  .lanes button small { color: var(--dim); margin-left: 6px; }
+  .view { background: var(--hull); border-radius: 6px; overflow: hidden; border-top: 3px solid var(--kyle); }
+  .view.guest { border-top-color: var(--jan); }
+  .view img, .view .dark { display: block; width: 100%; aspect-ratio: 4 / 3; background: #060c15; object-fit: cover; }
+  .view .dark { display: grid; place-items: center; color: var(--dim); padding: 20px; text-align: center; }
+  .who { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px 0; }
+  .who strong { font-size: 17px; font-weight: 600; }
+  .who span { flex: 1; margin-left: 10px; color: var(--dim); }
+  .full { margin-left: 6px; }
+  .view :fullscreen { background: #000; }
+  .view :fullscreen img { width: 100vw; height: 100vh; object-fit: contain; aspect-ratio: auto; }
+  .sound, .full, .listen, .plain { font: inherit; font-size: 13.5px; color: var(--text); background: transparent; border: 1px solid var(--seam);
+    border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+  .sound:hover, .full:hover, .listen:hover, .plain:hover { border-color: var(--dim); }
+  .sound:focus-visible, .full:focus-visible, .listen:focus-visible, .plain:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .sound[aria-pressed="true"], .listen[aria-pressed="true"] { background: var(--text); color: var(--space); border-color: var(--text); }
+  .pic { position: relative; }
+  .pic[hidden], .view .dark[hidden] { display: none; }
+  .pic.stale img { opacity: 0.45; filter: grayscale(0.6); }
+  .pic .wait { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 14px; font-size: 13.5px;
+    background: rgba(6, 12, 21, 0.78); color: var(--text); }
+  .host .who strong { color: var(--kyle); } .guest .who strong { color: var(--jan); }
+  .vitals { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 14px; padding: 6px 14px 12px; font-size: 14px; }
+  .vitals dt { color: var(--dim); font-size: 12px; } .vitals dd { margin: 0; font-weight: 600; }
+  .vitals div { min-width: 0; }
+  .feed { background: var(--hull); border-radius: 6px; padding: 14px 16px; max-height: 560px; overflow: auto; }
+  .feed ol { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+  .feed li { padding: 5px 0; border-bottom: 1px solid var(--seam); overflow-wrap: anywhere; }
+  .feed li:last-child { border: 0; }
+  .feed time { color: var(--dim); margin-right: 8px; }
+  li.bug { color: var(--fail); } li.shortcut { color: var(--jan); } li.result { color: var(--pass); } li.warn { color: var(--part); }
+  .step { font-weight: 600; margin-bottom: 10px; }
+  .step small { display: block; color: var(--dim); font-weight: 400; }
+
+  .cols { display: grid; grid-template-columns: 3fr 2fr; gap: 28px; }
+
+  /* a level's tasks: the list in order, with the planner and the game's own objectives beside it */
+  .taskhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 6px; }
+  .taskhead h2 { margin: 0; }
+  .taskhead .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; font-size: 13.5px; }
+  .taskhead a { color: var(--kyle); }
+  .taskhead label { color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+  .taskhead input[type=range] { width: 90px; accent-color: var(--kyle); }
+  .tasksum { color: var(--dim); font-size: 14px; margin: 0 0 12px; }
+  .tasksum b { color: var(--text); font-weight: 600; }
+  .taskgrid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+  .tasklist { list-style: none; margin: 0; padding: 0; counter-reset: task; background: var(--hull); border-radius: 6px; }
+  .tasklist li { counter-increment: task; display: grid; grid-template-columns: 2.2em 1fr auto; gap: 2px 10px;
+    padding: 9px 14px 9px 10px; border-bottom: 1px solid var(--seam); border-left: 3px solid transparent; }
+  .tasklist li:last-child { border-bottom: 0; }
+  .tasklist li::before { content: counter(task); color: var(--dim); text-align: right; }
+  .tasklist .what { min-width: 0; overflow-wrap: anywhere; }
+  .tasklist .what small { display: block; color: var(--dim); font-size: 12.5px; }
+  .tasklist .st { font-weight: 600; font-size: 13.5px; text-align: right; white-space: nowrap; }
+  .tasklist .st small { display: block; font-weight: 400; color: var(--dim); }
+  .tasklist li[data-st="todo"] .st { color: var(--dim); font-weight: 400; }
+  .tasklist li[data-st="doing"] { background: #1f3a5c; border-left-color: var(--kyle); }
+  .tasklist li[data-st="doing"] .st { color: var(--kyle); }
+  .tasklist li[data-st="done"] .st { color: var(--pass); }
+  .tasklist li[data-st="failed"] .st { color: var(--fail); }
+  .tasklist li[data-st="skipped"] .what { color: var(--dim); }
+  .tasklist li[data-st="skipped"] .st { color: var(--part); }
+  .tasklist .plan { grid-column: 2 / -1; margin-top: 4px; font-size: 13.5px; color: var(--jan); }
+  .side { background: var(--hull); border-radius: 6px; padding: 14px 16px; font-size: 14px; }
+  .side h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+  .side h3 + * { margin-top: 0; }
+  .side > * + h3 { margin-top: 16px; }
+  .side .decision b { color: var(--jan); }
+  .side .thinking { color: var(--text); font-size: 13.5px; max-height: 220px; overflow: auto; margin-top: 8px; white-space: pre-wrap; }
+  .side .thinking .said { color: var(--dim); }
+  .side ol { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+  .side ol li { padding: 4px 0; border-bottom: 1px solid var(--seam); }
+  .side ol li:last-child { border: 0; }
+  .side time { color: var(--dim); margin-right: 8px; }
+  .side table { font-size: 13.5px; }
+  .side td, .side th { padding: 4px 10px 4px 0; }
+  .side tr.disagree td { color: var(--fail); }
+  .result.worked { color: var(--pass); } .result.failed { color: var(--fail); } .result.pending { color: var(--dim); }
+
+  /* the planner log: one line per decision, opened to show what went to the model and what came back */
+  .plog > details > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .plog > details > summary h2 { display: inline; margin: 0; }
+  .plog > details > summary span { color: var(--dim); font-size: 14px; }
+  .plog > details > summary:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+  .plogbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 14px 0 10px; font-size: 14px; color: var(--dim); }
+  .plogbar label { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
+  .plogbar input { accent-color: var(--kyle); }
+  .plogbar label.off { color: var(--dim); cursor: default; }
+  .ploglist { list-style: none; margin: 0; padding: 0; background: var(--hull); border-radius: 6px; font-size: 13.5px; }
+  .ploglist > li { border-bottom: 1px solid var(--seam); }
+  .ploglist > li:last-child { border-bottom: 0; }
+  .plogline { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; gap: 2px 12px; padding: 8px 14px;
+    grid-template-columns: 4.6em 8.5em 3.2em minmax(9em, 1.4fr) minmax(7em, 1fr) 4.4em 3.6em 8.5em minmax(7em, 0.8fr); align-items: baseline; }
+  .plogline:hover { background: #1c3250; }
+  .plogline:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+  .plogline[aria-expanded="true"] { background: #1f3a5c; box-shadow: inset 3px 0 0 var(--kyle); }
+  .plogline > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plogline time, .plogline .dim { color: var(--dim); }
+  .plogline b { font-weight: 600; color: var(--jan); }
+  .plogline .memory { color: var(--part); }
+  .plogdetail { padding: 4px 14px 14px; }
+  .pblock { margin-top: 10px; border: 1px solid var(--seam); border-radius: 4px; }
+  .pblock > summary { cursor: pointer; padding: 6px 10px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .pblock > summary .copy { margin-left: auto; font-weight: 400; }
+  .pblock .plabel { color: var(--dim); font-size: 12.5px; margin: 8px 10px 4px; }
+  .pblock pre { margin: 0 10px 10px; padding: 10px 12px; background: #0b1524; border-radius: 4px; max-height: 420px; overflow: auto;
+    font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+  .pblock pre.json { background: #142540; box-shadow: inset 3px 0 0 var(--jan); }
+  .pblock pre.error { box-shadow: inset 3px 0 0 var(--fail); color: #ffb4ae; }
+  .pblock p.note { margin: 8px 10px 10px; color: var(--dim); }
+  @media (max-width: 900px) {
+    .plogline { grid-template-columns: 4.6em 1fr auto; }
+    .plogline .wide { display: none; }
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; color: var(--dim); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--seam); }
+  td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--seam); vertical-align: top; overflow-wrap: anywhere; }
+  .state { font-weight: 600; white-space: nowrap; }
+  .state.open, .state.reopened { color: var(--fail); } .state.fixed { color: var(--pass); } .state.fixing { color: var(--jan); }
+  .empty { color: var(--dim); padding: 14px 0; }
+  .journal { list-style: none; margin: 0; padding: 0; }
+  .journal li { padding: 9px 0; border-bottom: 1px solid var(--seam); }
+  .journal time { display: block; color: var(--dim); font-size: 12.5px; }
+  .stuck .rate { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--dim); font-size: 14px; margin: 0 0 12px; }
+  .stuck .rate b { color: var(--text); font-weight: 600; }
+  .stuck .weak { color: var(--jan); margin: 0 0 12px; }
+  .stuck .scroll { overflow-x: auto; }
+  .stuck .jobs { margin-top: 18px; }
+  .state.Opus.case, .state.needs.a.person { color: var(--jan); } .state.solved { color: var(--pass); }
+  @media (max-width: 640px) { .stuck table .wide { display: none; } }
+  @media (max-width: 1050px) { .now { grid-template-columns: 1fr 1fr; } .feed { grid-column: 1 / -1; } .cols { grid-template-columns: 1fr; } .taskgrid { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { main { padding: 18px 14px 40px; } .now { grid-template-columns: 1fr; } .path { grid-template-columns: repeat(12, 1fr); } }
+
+  /* ---- segment workers: Claude writes playbook segments, the games prove them at simulation speed (no picture) */
+  .seghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 12px; }
+  .seghead h2 { margin: 0; }
+  .seghead .sum { color: var(--dim); font-size: 14px; }
+  .seghead .sum b { color: var(--text); font-weight: 600; }
+  .segcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 14px; align-items: start; }
+  .simgame > div { min-width: 0; }
+  .segcard { background: var(--hull); border: 1px solid var(--seam); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+  .segcard.idle { opacity: 0.6; }
+  .segcard .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .segcard .who { font-size: 13px; color: var(--dim); }
+  .segcard .lvl { font-size: 18px; font-weight: 600; }
+  .segcard .phase { margin: 4px 0 10px; font-size: 15px; }
+  .segcard .phase .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: var(--idle); vertical-align: 1px; }
+  .segcard .phase .dot.on { background: var(--pass); animation: beat 1.6s ease-in-out infinite; }
+  .segcard .meta { color: var(--dim); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 3px; background: var(--idle); color: var(--text); white-space: nowrap; }
+  .chip[data-s="passed"] { background: var(--pass); color: #0c1726; }
+  .chip[data-s="failed"] { background: var(--fail); color: #0c1726; }
+  .chip[data-s="draft"] { background: transparent; border: 1px dashed var(--dim); color: var(--dim); }
+  .chip.cur { outline: 2px solid var(--text); outline-offset: 1px; animation: glow 1.6s ease-in-out infinite; }
+  @keyframes glow { 50% { outline-color: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .chip.cur, .segcard .phase .dot.on { animation: none; } }
+  .simgame { display: grid; grid-template-columns: 250px 1fr; gap: 12px; align-items: start; }
+  .radar { width: 250px; height: 250px; background: #0b1524; border: 1px solid var(--seam); border-radius: 4px; display: block; }
+  .radar line { stroke: #2f4a6e; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .radar .trail { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 0.7; }
+  .simgame .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 3px; background: #24456e; color: var(--text); margin-right: 6px; }
+  .simgame .badge.real { background: #3b3f24; }
+  .simgame .step { margin: 6px 0; font-size: 14px; }
+  .simgame .vit { font-size: 13px; color: var(--dim); }
+  .simgame .vit b { font-weight: 600; }
+  .simgame ol { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; color: var(--dim); max-height: 120px; overflow: hidden; }
+  .simgame ol li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .simgame ol li.warn, .simgame ol li.bug { color: var(--jan); }
+  .simgame ol li.result { color: var(--text); }
+  .levels { display: grid; grid-template-columns: 150px 1fr auto; gap: 4px 14px; margin-top: 18px; font-size: 14px; align-items: center; }
+  .levels .name { font-weight: 600; }
+  .levels .chips { margin: 0; }
+  .levels .note { color: var(--dim); font-size: 13px; text-align: right; }
+  .segjobs { margin-top: 18px; width: 100%; border-collapse: collapse; font-size: 13px; }
+  .segjobs th { text-align: left; color: var(--dim); font-weight: 600; padding: 4px 8px 4px 0; }
+  .segjobs td { padding: 4px 8px 4px 0; border-top: 1px solid var(--seam); vertical-align: top; }
+  .segjobs td.why { color: var(--dim); max-width: 520px; }
+  .segjobs .st-live { color: var(--pass); } .segjobs .st-claude { color: var(--kyle); }
+  .segjobs [class^="st-proof"], .segjobs .st-rejected, .segjobs .st-stuck { color: var(--fail); }
+
+  .segcards { grid-template-columns: 1fr !important; }
+  .segcard .body3 { display: grid; grid-template-columns: 340px minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 4px; }
+  .segcard .radar { width: 260px; height: 260px; }
+  .segcard .radar.view { width: 340px; height: 340px; background: #070b12; max-width: 100%; }
+  @media (max-width: 640px) { .segcard .radar.view { width: 100%; height: auto; aspect-ratio: 1; }
+    .segcard .body3 { grid-template-columns: minmax(0, 1fr) !important; } .segcard .top { flex-wrap: wrap; }
+    #bigview { inset: 0 !important; border-radius: 0 !important; } #bigview .bar { gap: 6px; padding: 6px 8px; } #bigview .bar .t { width: 100%; font-size: 14px; }
+    #bigview .bar button, #bigview .bar select { padding: 8px 12px; } #bigview .legend { display: none; } }
+  .segcard .radar.view { cursor: zoom-in; }
+  #bigview { position: fixed; inset: 3vh 3vw; z-index: 50; background: #070b12; border: 1px solid var(--seam); border-radius: 8px;
+    display: flex; flex-direction: column; box-shadow: 0 20px 60px #000c; }
+  #bigview[hidden] { display: none; }
+  #bigview .bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--seam); flex-wrap: wrap; }
+  #bigview .bar .t { font-weight: 600; margin-right: auto; }
+  #bigview .bar button, #bigview .bar select { background: var(--hull); color: inherit; border: 1px solid var(--seam); border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; }
+  #bigview .bar button.on { border-color: var(--kyle); }
+  #bigview svg { flex: 1; width: 100%; min-height: 0; display: block; cursor: grab; touch-action: none; }
+  #bigview svg.drag { cursor: grabbing; }
+  #bigview .legend { padding: 6px 12px; font-size: 12.5px; color: var(--dim); border-top: 1px solid var(--seam); }
+  #bvmarks text { font: 600 11px system-ui, sans-serif; paint-order: stroke; stroke: #070b12; stroke-width: 3px; }
+  .radar.view text { font: 600 13px system-ui, sans-serif; paint-order: stroke; stroke: #070b12; stroke-width: 4px; }
+  .segtasks { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .segtasks li { display: grid; grid-template-columns: 20px 1fr; gap: 6px; padding: 3px 0; }
+  .segtasks .box { width: 16px; height: 16px; margin-top: 2px; border: 1.5px solid var(--dim); border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; font-weight: 700; }
+  .segtasks li[data-s="passed"] .box { background: var(--pass); border-color: var(--pass); color: #0c1726; }
+  .segtasks li[data-s="done-before"] .box { border-color: var(--pass); color: var(--pass); }
+  .segtasks li[data-s="failed"] .box { background: var(--fail); border-color: var(--fail); color: #0c1726; }
+  .segtasks li[data-s="now"] .box { border-color: var(--text); animation: glow2 1.6s ease-in-out infinite; }
+  @keyframes glow2 { 50% { border-color: transparent; } }
+  .segtasks li[data-s="draft"] { color: var(--dim); }
+  .segtasks li[data-s="draft"] .box { border-style: dashed; }
+  .segtasks .tid { color: var(--dim); font-size: 12px; margin-left: 4px; }
+  .segtasks .why { display: block; color: var(--dim); font-size: 12px; }
+  .segtasks ol.steps { list-style: none; margin: 4px 0 2px; padding: 0 0 0 4px; font-size: 13px; }
+  .segtasks ol.steps li { grid-template-columns: 18px 1fr; padding: 1px 0; }
+  .segtasks ol.steps .box { width: 13px; height: 13px; font-size: 10px; }
+  .levels { display: block !important; }
+  .levels details { border-top: 1px solid var(--seam); padding: 6px 0; }
+  .levels summary { display: grid; grid-template-columns: 150px 1fr auto auto; gap: 14px; align-items: center; cursor: pointer; list-style: none; }
+  .levels summary::-webkit-details-marker { display: none; }
+  .levels summary::before { content: "▸"; position: absolute; margin-left: -14px; color: var(--dim); }
+  .levels details[open] summary::before { content: "▾"; }
+  .levels .inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 10px 0 6px 150px; }
+  .bugtag { font-size: 12px; white-space: nowrap; }
+  .bugtag .o { color: var(--fail); font-weight: 600; } .bugtag .f { color: var(--pass); font-weight: 600; }
+  .buglist { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .buglist li { padding: 4px 0; border-bottom: 1px solid #22385a; }
+  .buglist .st { font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 3px; margin-right: 6px; }
+  .buglist .st.open { background: var(--fail); color: #0c1726; } .buglist .st.fixed { background: var(--pass); color: #0c1726; }
+  .buglist .m { color: var(--dim); font-size: 12px; }
+  .buglist .fixtext { display: block; color: var(--dim); font-size: 12px; }
+  .bugcat { font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+  .bugcat:first-child { margin-top: 0; }
+  .bugcat small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .cattag { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 3px; margin-right: 6px; vertical-align: 1px; }
+  .cattag.game { background: #4a2a5c; color: #e6c8f5; }
+  .cattag.bot { background: #23415c; color: #bfe0ff; }
+  .bugcols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 18px; }
+  .bugcols h3 { font-size: 15px; margin: 0 0 6px; font-weight: 600; }
+  .bugcols .scrollb { max-height: 340px; overflow-y: auto; }
+  @media (max-width: 1050px) { .segcard .body3 { grid-template-columns: 340px 1fr; } .segcard .body3 > .live { grid-column: 1 / -1; } .bugcols { grid-template-columns: 1fr; } .levels .inner { grid-template-columns: 1fr; padding-left: 0; } }
+  @media (max-width: 640px) { .segcard .body3 { grid-template-columns: 1fr; } .levels summary { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .segcards { grid-template-columns: 1fr; } .simgame { grid-template-columns: 1fr; } .levels { grid-template-columns: 1fr; } .levels .note { text-align: left; } }
+</style>
+</head>
+<body>
+<nav style="display:flex;gap:20px;padding:14px 28px;border-bottom:1px solid var(--seam)"><a href="/" style="color:var(--dim)">Overview</a><a href="/bugs" style="color:var(--dim)">Bugs</a><a href="/details" aria-current="page" style="color:var(--text);font-weight:600">Bot details</a></nav>
+<main>
+  <h1>Bot details</h1>
+  <section id="testSection" hidden>
+    <h2 id="testTitle"></h2>
+    <p class="empty" id="testNote" style="padding:0 0 10px"></p>
+    <div style="overflow-x:auto"><table id="testTable" hidden><thead><tr><th style="text-align:left">Level</th><th style="text-align:left">What its two bots are doing</th><th style="text-align:left">Places visited</th><th style="text-align:left">Running for</th></tr></thead><tbody id="testRows"></tbody></table></div>
+  </section>
+
+  <h2 style="margin-top:36px">The older walking test</h2>
+  <p class="lede" id="lede">Loading.</p>
+
+  <div class="path" id="path" aria-label="Campaign levels in order"></div>
+  <p class="tally" id="tally"></p>
+
+  <section id="segSection" hidden>
+    <div class="seghead">
+      <h2>Segment workers</h2>
+      <span class="sum" id="segSum"></span>
+    </div>
+    <div class="segcards" id="segCards"></div>
+    <div class="bugcols">
+      <div><h3 id="bugOpenTitle">Open bugs</h3><div class="scrollb"><ul class="buglist" id="bugOpen"></ul></div></div>
+      <div><h3 id="bugFixedTitle">Fixed bugs</h3><div class="scrollb"><ul class="buglist" id="bugFixed"></ul></div></div>
+    </div>
+    <h3 style="font-size:15px;margin:22px 0 4px;font-weight:600">Levels: tasks and bugs (click a level)</h3>
+    <div class="levels" id="segLevels" aria-label="Every level's tasks and bugs"></div>
+    <details style="margin-top:14px"><summary>Recent segment jobs</summary><table class="segjobs" id="segJobs"></table></details>
+  </section>
+
+  <section>
+    <h2 id="nowTitle">The single bot pair</h2>
+    <p class="lanes" id="lanes" hidden></p>
+    <div class="now">
+      <div class="view host">
+        <div id="hostView"></div>
+        <div class="who"><strong>Kyle, the host</strong><span id="hostMeta"></span><button type="button" class="sound" data-side="host">Turn sound on</button><button type="button" class="full" data-side="host">Full screen</button></div>
+        <dl class="vitals" id="hostVitals"></dl>
+      </div>
+      <div class="view guest">
+        <div id="guestView"></div>
+        <div class="who"><strong>Jan, the guest</strong><span id="guestMeta"></span><button type="button" class="sound" data-side="guest">Turn sound on</button><button type="button" class="full" data-side="guest">Full screen</button></div>
+        <dl class="vitals" id="guestVitals"></dl>
+      </div>
+      <div class="feed">
+        <p class="step" id="step"></p>
+        <ol id="events"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="tasks" aria-live="off">
+    <div class="taskhead">
+      <h2 id="taskTitle">Tasks</h2>
+      <div class="tools">
+        <a id="taskFilm" target="_blank" hidden>Watch the latest film</a>
+        <button type="button" class="plain" id="taskBack" hidden>Show the level being played</button>
+        <button type="button" class="listen" id="listen" aria-pressed="false">Listen to the planner</button>
+        <label id="listenRateBox">Speed <input type="range" id="listenRate" min="0.7" max="1.8" step="0.1" value="1.1"></label>
+      </div>
+    </div>
+    <p class="tasksum" id="taskSum"></p>
+    <div class="taskgrid">
+      <div id="taskList"></div>
+      <div class="side" id="taskSide"></div>
+    </div>
+  </section>
+
+  <section class="plog">
+    <details id="plannerLog">
+      <summary><h2>Planner log</h2><span>What the planner model was sent and what it answered, newest first. Click a line to open it.</span></summary>
+      <div class="plogbar">
+        <label id="plogMapBox"><input type="checkbox" id="plogMap"> <span id="plogMapName">Only this level</span></label>
+        <label id="plogRunBox"><input type="checkbox" id="plogRun"> Only this run</label>
+        <span id="plogNote" aria-live="polite"></span>
+      </div>
+      <ol class="ploglist" id="plogList"></ol>
+      <p style="margin-top:10px"><button type="button" class="plain" id="plogMore" hidden>Show older decisions</button></p>
+    </details>
+  </section>
+
+  <section class="stuck">
+    <h2>Stuck spots</h2>
+    <p class="rate" id="stuckRate"></p>
+    <p class="weak" id="stuckWeak" hidden>The local model gets bots moving no more often than the fixed order: consider Qwen3.6-27B.</p>
+    <p class="weak" id="alerts" hidden></p>
+    <div class="scroll" id="stuckSpots"></div>
+    <div class="jobs scroll" id="stuckJobs"></div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Bugs the bots found</h2>
+      <div id="bugs"></div>
+      <h2 style="margin-top:30px">What the model decided</h2>
+      <div id="decisions"></div>
+    </div>
+    <div>
+      <h2>Development journal</h2>
+      <ul class="journal" id="journal"></ul>
+    </div>
+  </section>
+</main>
+<div id="bigview" hidden role="dialog" aria-label="Level view">
+  <div class="bar"><span class="t" id="bvTitle"></span>
+    <select id="bvFloor" title="Which floor to show"></select>
+    <button id="bvFollow" class="on" title="Keep both bots in view">follow bots</button>
+    <button id="bvOut" title="Zoom out">−</button><button id="bvIn" title="Zoom in">+</button>
+    <button id="bvClose" title="Close (Esc)">close</button></div>
+  <svg id="bvSvg" preserveAspectRatio="xMidYMid meet"><g id="bvLow"><image id="bvLowImg"/></g><g id="bvTiles"></g><g id="bvMarks"></g></svg>
+  <p class="legend" id="bvLegend">Wheel or +/− to zoom, drag to look around. Blue Kyle, yellow Jan, red enemies.</p>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let lane = 0;
+let picked = null;          // a level clicked on the path; null follows the level being played
+let lastData = null;
+const setHTML = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };   // keeps focus and hover across refreshes
+
+// ---- The live picture. Each bot's view is read from /stream/<side> with fetch, part by part, into one <img> that
+// stays on the page. The server keeps the stream open through level loads and between runs and repeats the last
+// picture every second, so a silent connection is a dead one: it is dropped and opened again, with a backoff.
+// At most one stream per bot is open (a lane switch closes the old one first), none while the tab is hidden.
+const feeds = { host: null, guest: null };
+window.videoStats = feeds;
+function picture(side) {
+  const box = $(side + "View");
+  if (!box.querySelector(".pic")) {
+    box.innerHTML = `<div class="pic" hidden><img alt="What the ${side} bot sees"><p class="wait" hidden></p></div>` +
+      `<div class="dark"></div>`;
+  }
+  return box;
+}
+function headEnd(buf) {
+  for (let i = 0; i + 3 < Math.min(buf.length, 600); i++)
+    if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) return i;
+  if (buf.length >= 600) throw new Error("not a picture stream");
+  return -1;
+}
+function showFrame(side, f, jpeg) {
+  if (f.busy) { f.next = jpeg; return; }          // the browser is still decoding: keep only the newest
+  f.busy = true;
+  const img = picture(side).querySelector("img");
+  const url = URL.createObjectURL(new Blob([jpeg], { type: "image/jpeg" }));
+  img.onload = img.onerror = () => {
+    if (img.dataset.url && img.dataset.url !== url) URL.revokeObjectURL(img.dataset.url);
+    img.dataset.url = url;
+    f.busy = false; f.shown++;
+    if (f.next && !f.stopped) { const next = f.next; f.next = null; showFrame(side, f, next); }
+  };
+  img.src = url;
+}
+async function pump(side, f) {
+  let backoff = 400;
+  const text = new TextDecoder();
+  while (!f.stopped) {
+    const conn = f.conn = new AbortController();
+    try {
+      const res = await fetch(`/stream/${side}?lane=${f.lane}&t=${Date.now()}`, { signal: conn.signal, cache: "no-store" });
+      if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
+      f.connects++; f.lastByte = Date.now();
+      const reader = res.body.getReader();
+      let buf = new Uint8Array(0), part = null;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        f.lastByte = Date.now();
+        const joined = new Uint8Array(buf.length + value.length);
+        joined.set(buf); joined.set(value, buf.length); buf = joined;
+        for (;;) {
+          if (!part) {
+            const end = headEnd(buf);
+            if (end < 0) break;
+            const head = text.decode(buf.subarray(0, end));
+            buf = buf.subarray(end + 4);
+            const len = /content-length:\s*(\d+)/i.exec(head);
+            if (!len) continue;
+            part = { len: +len[1], repeat: /x-repeat:\s*1/i.test(head), state: (/x-state:\s*(\w+)/i.exec(head) || [])[1] || "playing" };
+          }
+          if (buf.length < part.len) break;
+          const jpeg = buf.slice(0, part.len);
+          buf = buf.subarray(part.len);
+          f.state = part.state; f.parts++;
+          if (!part.repeat && !f.stopped) {
+            f.frames++; backoff = 400; showFrame(side, f, jpeg);
+            if (part.state === "playing") f.lastFrame = Date.now();    // not the old picture sent again on a reconnect
+          }
+          part = null;
+        }
+      }
+      f.ends++;
+    } catch (e) {
+      if (f.stopped) return;
+      f.errors++; f.lastError = String(e && e.message || e);
+    }
+    if (f.stopped) return;
+    f.reconnects++;
+    await new Promise(r => setTimeout(r, backoff));
+    backoff = Math.min(backoff * 2, 5000);
+  }
+}
+function stopFeed(side) {
+  const f = feeds[side];
+  if (f) { f.stopped = true; if (f.conn) f.conn.abort(); }
+}
+function startFeed(side, fresh) {
+  stopFeed(side);
+  const old = feeds[side];
+  const f = feeds[side] = { lane, stopped: false, conn: null, connects: 0, reconnects: 0, errors: 0, ends: 0,
+    parts: 0, frames: 0, shown: 0, lastByte: Date.now(), lastFrame: fresh || !old ? 0 : old.lastFrame,
+    state: null, busy: false, next: null, startedAt: Date.now() };
+  if (fresh) {        // another pair: its picture, not the last one of the old pair
+    const img = picture(side).querySelector("img");
+    img.removeAttribute("src");
+  }
+  pump(side, f);
+}
+function startFeeds(fresh) { if (!document.hidden) for (const side of ["host", "guest"]) startFeed(side, fresh); }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { stopFeed("host"); stopFeed("guest"); } else startFeeds(false);
+});
+setInterval(() => {         // a connection that went quiet (sleep, Wi-Fi change, a proxy) is dropped and opened again
+  for (const side of ["host", "guest"]) {
+    const f = feeds[side];
+    if (f && !f.stopped && f.conn && Date.now() - f.lastByte > 4500) { f.lastByte = Date.now(); f.conn.abort(); }
+    showView(side);
+  }
+}, 1000);
+function showView(side) {
+  const box = picture(side), f = feeds[side], live = (lastData && lastData.live) || {};
+  const pic = box.querySelector(".pic"), wait = box.querySelector(".wait"), dark = box.querySelector(".dark");
+  const age = f && f.lastFrame ? (Date.now() - f.lastFrame) / 1000 : Infinity;
+  const hasPic = !!box.querySelector("img").getAttribute("src");
+  const on = live.playing || (f && f.state && f.state !== "stopped");
+  let darkText = "";
+  if (age < 2.5) {
+    pic.hidden = false; pic.classList.remove("stale"); wait.hidden = true;
+  } else if (on && hasPic) {
+    pic.hidden = false; pic.classList.add("stale"); wait.hidden = false;
+    wait.textContent = !f || f.stopped ? "The picture pauses while this tab is hidden."
+      : f.reconnects && Date.now() - f.lastByte > 1500 ? "Connecting to the picture again."
+      : `No new picture for ${age < 600 ? Math.round(age) + " s" : "a while"}. The game is probably loading a level.`;
+  } else {
+    pic.hidden = true;
+    darkText = on ? "Waiting for the first picture of this run." : "No bots are playing right now. The picture appears here when a run starts.";
+  }
+  dark.hidden = !darkText;
+  if (dark.textContent !== darkText) dark.textContent = darkText;
+}
+
+let lanePicked = false;    // the viewer chose a pair: no more switching by itself
+function lanePicker(list) {
+  const box = $("lanes");
+  const cur = list.find(l => l.lane === lane), other = list.find(l => l.playing && l.lane !== lane);
+  if (!lanePicked && (!cur || !cur.playing) && other) {    // the pair on screen stopped: show one that plays
+    lane = other.lane;
+    startFeeds(true);
+    setTimeout(refresh, 0);
+  }
+  const shown = list.filter(l => l.playing || l.lane === lane || l.test);   // test runs of the last hour stay listed with their result
+  box.hidden = shown.length < 2 && !shown.some(l => l.test);
+  box.innerHTML = shown.map(l => `<button type="button" data-lane="${l.lane}" aria-pressed="${l.lane === lane}">` +
+    `${esc(l.label || (l.lane ? "Pair " + l.lane : "Main pair"))}<small>${esc(l.playing ? l.map : (l.final || "stopped"))}</small></button>`).join("");
+  box.querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (Number(b.dataset.lane) === lane) return;
+    lane = Number(b.dataset.lane);
+    lanePicked = true;
+    startFeeds(true);     // closes the old pair's streams before opening the new pair's
+    refresh();
+  });
+}
+
+const seenRun = {};
+function view(side, live) {
+  if (side === "host" && live.run && seenRun[lane] && seenRun[lane] !== live.run && !document.hidden)
+    startFeeds(false);    // a new run: the server follows it anyway, a fresh connection costs nothing
+  if (side === "host" && live.run) seenRun[lane] = live.run;
+  showView(side);
+}
+
+function vitals(side, info) {
+  const s = info && info.state;
+  if (!s) { $(side + "Vitals").innerHTML = ""; $(side + "Meta").textContent = ""; return; }
+  const cells = [
+    ["Health", s.health], ["Armor", s.armor], ["Enemies near", s.enemies.length], ["Shots", s.shots],
+    ["Position", s.origin.join(", ")], ["Walk", s.goal.status + (s.goal.status === "moving" ? `, ${s.goal.dist} to go` : "")],
+    ["Shortcuts", info.shortcuts], ["Deaths", info.deaths],
+  ];
+  $(side + "Vitals").innerHTML = cells.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
+  $(side + "Meta").textContent = s.inCamera ? "in a cutscene" : (s.health <= 0 ? "down" : "");
+}
+
+let refreshing = false, pageVersion = null;
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  let data;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+  try {
+    data = await (await fetch(`/api/state?lane=${lane}${picked ? "&level=" + encodeURIComponent(picked) : ""}`,
+                              { signal: stop.signal, cache: "no-store" })).json();
+  } catch (e) { return; } finally { clearTimeout(timer); refreshing = false; }
+  if (data.pageVersion && pageVersion && data.pageVersion !== pageVersion) { location.reload(); return; }
+  pageVersion = data.pageVersion || pageVersion;
+  lastData = data;
+  lanePicker(data.lanes || []);
+  document.querySelectorAll(".sound").forEach(b => b.hidden = lane !== 0);   // only the main pair sends sound
+  const maps = data.status.maps, live = data.live, playing = live.playing;
+  const count = s => data.campaign.filter(m => maps[m].status === s).length;
+  const clean = count("passed"), partial = count("passed with shortcuts") + count("finished with bugs");
+  const openBugs = data.bugs.filter(b => b.status === "open").length;
+  $("lede").textContent = playing
+    ? `A run is on: the bots are in ${live.map}. ${clean} of ${data.campaign.length} levels played through on foot (no cheats), ${partial} only with teleports or cheats, ${openBugs} bugs open.`
+    : `No run at the moment. ${clean} of ${data.campaign.length} levels played through on foot (no cheats), ${partial} only with teleports or cheats, ${openBugs} bugs open.`;
+
+  $("path").style.setProperty("--stops", data.campaign.length);
+  const counts = (data.tasks && data.tasks.counts) || {};
+  const shownLevel = picked || live.map;
+  setHTML($("path"), data.campaign.map((m, i) => {
+    const e = maps[m], c = counts[m];
+    const seg = e.segments ? e.segments.split(" ")[0] : null;     // playbook segments passed, "k/n"
+    const tip = `${i + 1}. ${m}: ${e.status}${e.note ? " (" + e.note + ")" : ""}` +
+      (e.segments ? `. Playbook: ${e.segments}` : ". No playbook yet") +
+      (e.teleports ? `. ${e.teleports} cheat commands in its last run` : "") +
+      (c ? `. ${c.done} of ${c.total} tasks done` : "") + ". Click to see its tasks" + (e.video ? " and its film" : "") + ".";
+    return `<div class="stop${playing && live.map === m ? " here" : ""}${shownLevel === m ? " picked" : ""}" data-s="${esc(e.status)}" data-map="${esc(m)}" ` +
+      `role="button" tabindex="0" aria-pressed="${shownLevel === m}" title="${esc(tip)}">` +
+      `${seg ? `<b title="playbook segments passed">${esc(seg)}</b>` : (c ? `<b>${c.done}/${c.total}</b>` : "")}<span>${esc(m)}${e.video ? " \u25B6" : ""}</span></div>`;
+  }).join(""));
+  $("tally").innerHTML =
+    `<span><i class="key" style="background:var(--pass)"></i><b>${clean}</b> played through on foot</span>` +
+    `<span><i class="key" style="background:var(--part)"></i><b>${partial}</b> finished only with teleports, cheats or bugs</span>` +
+    `<span><i class="key" style="background:#55718f"></i><b>${count("transition only")}</b> only loaded and left by the exit</span>` +
+    `<span><i class="key" style="background:var(--fail)"></i><b>${count("failed") + count("no route")}</b> not finished</span>` +
+    `<span><i class="key" style="background:var(--idle)"></i><b>${count("not run")}</b> not tried yet</span>`;
+
+  const pairs = (data.lanes || []).filter(l => l.playing).length;
+  const here = (data.lanes || []).find(l => l.lane === lane);
+  const pairName = here && here.label ? here.label : (lane ? `pair ${lane}` : "the main pair");
+  $("nowTitle").textContent = (playing ? `Right now in ${live.map}` : (live.run ? `The single bot pair: off. Its last run (${live.final || "ended"})` : "The single bot pair"))
+    + (pairs > 1 ? `: ${pairName}, ${pairs} pairs playing` : "");
+  for (const side of ["host", "guest"]) { view(side, live); vitals(side, live.sides && live.sides[side]); }
+  try { taskPanel(data); } catch (e) { $("taskSum").textContent = "The task panel failed: " + e.message; }
+  if ($("plannerLog").open) plogFilters();
+  $("step").innerHTML = live.run
+    ? `${playing ? "Step" : "Stopped at step"} ${Math.min(live.step + 1, live.steps || 1)} of ${live.steps || "?"}<small>${esc(live.stepText)}</small>`
+    : `Nothing has run yet.`;
+  $("events").innerHTML = (live.events || []).slice().reverse().map(e =>
+    `<li class="${esc(e.kind)}"><time>${esc(e.at.slice(11))}</time>${esc(e.text)}</li>`).join("");
+
+  $("bugs").innerHTML = data.bugs.length ? `<table><tr><th>State</th><th>Level</th><th>What happened</th><th>Fix</th></tr>` +
+    data.bugs.map(b => `<tr><td class="state ${esc(b.status)}">${esc(b.status)}</td><td>${esc(b.map)}</td>` +
+      `<td>${esc(b.title)}<br><span style="color:var(--dim)">${esc(b.detail).slice(0, 220)}</span></td><td>${esc(b.fix || "")}</td></tr>`).join("") + `</table>`
+    : `<p class="empty">No bugs recorded yet.</p>`;
+
+  const decisions = (live.decisions || []).slice().reverse();
+  $("decisions").innerHTML = decisions.length ? `<table><tr><th>When</th><th>Question</th><th>Choice</th><th>From</th></tr>` +
+    decisions.map(d => `<tr><td>${esc(d.at.slice(11))}</td><td>${esc(d.question)}</td><td><b>${esc(d.choice)}</b>` +
+      `${d.probabilities ? " " + esc(Object.entries(d.probabilities).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(", ")) : ""}</td>` +
+      `<td>${d.source === "semif" ? "SemIf" : d.source === "control" ? "fixed order" : d.source === "remembered" ? "remembered" : "coded default"}${"outcome" in d ? (d.outcome ? ", worked" : ", failed") : ""}</td></tr>`).join("") + `</table>`
+    : `<p class="empty">The model has not been asked anything in this run.</p>`;
+
+  $("journal").innerHTML = data.journal.length
+    ? data.journal.map(j => `<li><time>${esc(j.at)}</time>${esc(j.text)}</li>`).join("")
+    : `<li class="empty">Nothing written yet.</li>`;
+}
+const pct = (r) => r && r.n ? `${Math.round(100 * r.ok / r.n)}% of ${r.n}` : "none yet";
+async function refreshStuck() {
+  let u;
+  try { u = await (await fetch("/api/unstick", { signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined })).json(); } catch (e) { return; }
+  const r = u.rates || {};
+  $("stuckRate").innerHTML =
+    `<span>Model's moves that got a bot moving: <b>${pct(r.model)}</b></span>` +
+    `<span>Fixed order (every 5th case): <b>${pct(r.control)}</b></span>` +
+    `<span>Model away, coded default: <b>${pct(r.fallback)}</b></span>` +
+    `<span>Opus jobs today: <b>${(u.today && u.today.jobs) || 0}</b>, reviews <b>${(u.today && u.today.reviews) || 0}</b></span>` +
+    (u.pausedUntil && u.pausedUntil * 1000 > Date.now() ? `<span>Opus jobs paused (${esc(u.pauseWhy || "Claude unavailable")}) until <b>${new Date(u.pausedUntil * 1000).toLocaleString()}</b></span>` : "") +
+    (u.hold ? `<span>Opus jobs held: <b>${esc(u.hold.why || "by a person")}</b> (only a person releases: remove "hold" from bot-state/unstick/jobs/day.json)</span>` : "");
+  $("stuckWeak").hidden = r.weak !== true;
+  const alerts = u.alerts || [];
+  $("alerts").hidden = !alerts.length;
+  $("alerts").innerHTML = alerts.slice(-5).reverse().map(a => `<span><b>${esc(a.at)}</b> ${esc(a.text)}</span>`).join("<br>");
+  const spots = u.spots || [];
+  $("stuckSpots").innerHTML = spots.length ? `<table><tr><th>Status</th><th>Level</th><th class="wide">Place (10 s before) to goal</th><th>Hits</th><th>Solved by</th><th>Opus jobs</th></tr>` +
+    spots.slice(0, 40).map(s => `<tr><td class="state ${esc(s.status)}">${esc(s.status)}</td><td>${esc(s.map)}<br><span style="color:var(--dim)">${esc(s.side || "")} ${esc(s.kind || "")}</span></td>` +
+      `<td class="wide">${esc(s.where)}</td><td>${esc(s.hits)}</td><td>${esc(s.solvedBy || "")}</td>` +
+      `<td>${s.jobs.map(j => esc(j.state)).join(", ")}</td></tr>`).join("") + `</table>` +
+    (spots.length > 40 ? `<p class="empty">${u.spotCount - 40} more spots not shown.</p>` : "")
+    : `<p class="empty">No stuck spots recorded yet.</p>`;
+  const jobs = u.jobList || [];
+  $("stuckJobs").innerHTML = jobs.length ? `<h2>Opus jobs</h2><table><tr><th>Job</th><th>State</th><th class="wide">Why</th><th>Cost</th></tr>` +
+    jobs.slice(0, 15).map(j => `<tr><td>${esc(j.id)}</td><td class="state">${esc(j.state)}</td><td class="wide">${esc(j.why || "")}</td>` +
+      `<td>${j.cost == null ? "" : "$" + Number(j.cost).toFixed(2)}</td></tr>`).join("") + `</table>` : "";
+}
+refreshStuck();
+setInterval(refreshStuck, 15000);
+// Sound: one bot at a time. The game sends 44100 Hz 16-bit stereo; it is played through Web Audio as it arrives.
+let sound = null;
+function stopSound() {
+  if (!sound) return;
+  sound.abort.abort();
+  sound.ctx.close();
+  sound.button.setAttribute("aria-pressed", "false");
+  sound.button.textContent = "Turn sound on";
+  sound = null;
+}
+async function startSound(button) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const abort = new AbortController();
+  sound = { ctx, abort, button };
+  button.setAttribute("aria-pressed", "true");
+  button.textContent = "Turn sound off";
+  let playAt = 0, rest = new Uint8Array(0);
+  try {
+    const reader = (await fetch(`/audio/${button.dataset.side}`, { signal: abort.signal })).body.getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const bytes = new Uint8Array(rest.length + value.length);
+      bytes.set(rest); bytes.set(value, rest.length);
+      const frames = Math.floor(bytes.length / 4);
+      rest = bytes.slice(frames * 4);
+      if (!frames) continue;
+      const view = new DataView(bytes.buffer, 0, frames * 4);
+      const buffer = ctx.createBuffer(2, frames, 44100);
+      const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+      for (let i = 0; i < frames; i++) {
+        left[i] = view.getInt16(i * 4, true) / 32768;
+        right[i] = view.getInt16(i * 4 + 2, true) / 32768;
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      if (playAt < ctx.currentTime + 0.03 || playAt > ctx.currentTime + 0.6) playAt = ctx.currentTime + 0.12;
+      source.start(playAt);
+      playAt += buffer.duration;
+    }
+  } catch (e) { /* stopped, or the run ended */ }
+  if (sound && sound.button === button) stopSound();
+}
+for (const button of document.querySelectorAll(".sound")) {
+  button.addEventListener("click", () => {
+    const wasOn = sound && sound.button === button;
+    stopSound();
+    if (!wasOn) startSound(button);
+  });
+}
+for (const button of document.querySelectorAll(".full")) {
+  button.addEventListener("click", () => {
+    const box = $(button.dataset.side + "View");
+    const img = box.querySelector("img");
+    if (img && img.webkitEnterFullscreen && !box.requestFullscreen) img.webkitEnterFullscreen();   // iPhone
+    else if (box.requestFullscreen) box.requestFullscreen();
+    else if (box.webkitRequestFullscreen) box.webkitRequestFullscreen();
+  });
+}
+
+// ---- Tasks of a level ----
+const WHO = { host: "Kyle", guest: "Jan", both: "both bots" };
+const OBJ = { 0: "open", 1: "done", 2: "failed" };
+function pickLevel(m) { picked = m && lastData && m === lastData.live.map ? null : m; refresh(); }
+$("path").addEventListener("click", ev => { const s = ev.target.closest("[data-map]"); if (s) pickLevel(s.dataset.map); });
+$("path").addEventListener("keydown", ev => {
+  const s = ev.target.closest("[data-map]");
+  if (s && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); pickLevel(s.dataset.map); }
+});
+$("taskBack").onclick = () => { picked = null; refresh(); };
+function statusText(st, info) {
+  info = info || {};
+  const when = info.at ? " " + String(info.at).slice(-8) : "", who = info.by ? ` by ${WHO[info.by] || info.by}` : "";
+  return { todo: "to do", doing: "doing now", done: `done${when}${who}`, failed: `failed${when}${who}`, skipped: "skipped" }[st] || st;
+}
+function objectiveRows(live) {
+  const s = live.sides || {}, h = (s.host && s.host.state && s.host.state.objectives) || [], g = (s.guest && s.guest.state && s.guest.state.objectives) || [];
+  const ids = [...new Set([...h, ...g].map(o => o.id))];
+  return ids.map(id => {
+    const a = h.find(o => o.id === id), b = g.find(o => o.id === id);
+    const name = o => o ? (OBJ[o.status] || "status " + o.status) : "not given";
+    return { id, host: name(a), guest: name(b), disagree: !a || !b || a.status !== b.status };
+  });
+}
+function taskPanel(data) {
+  const live = data.live || {}, lists = (data.tasks && data.tasks.lists) || {};
+  if (picked && !data.campaign.includes(picked)) picked = null;
+  const level = picked || live.map || null;
+  const isLive = !!level && level === live.map && live.playing;
+  const entry = level && data.status.maps[level];
+  $("taskBack").hidden = !picked || !live.map;
+  $("taskFilm").hidden = !(entry && entry.video);
+  if (entry && entry.video) $("taskFilm").href = "/" + entry.video.replace(/^videos/, "video");
+  $("taskTitle").textContent = !level ? "Tasks" : isLive ? `Tasks in ${level}, being played now` : `Tasks in ${level}`;
+  const list = level && lists[level];
+  const planner = isLive && live.planner && typeof live.planner === "object" ? live.planner : null;
+  if (!level) {
+    $("taskSum").textContent = "Click a level on the path above to see its tasks.";
+    setHTML($("taskList"), ""); setHTML($("taskSide"), ""); $("taskSide").hidden = true;
+    return;
+  }
+  if (!list) {
+    $("taskSum").textContent = `No task list has been generated for ${level} yet.`;
+    setHTML($("taskList"), "");
+  } else {
+    const rows = list.tasks;
+    const nowDone = rows.filter(r => r.now && r.now.status === "done").length;
+    const bestDone = rows.filter(r => r.best && r.best.status === "done").length;
+    const made = list.generated ? ` List made ${esc(list.generated)}${list.sources ? " from " + esc(list.sources.join(", ")) : ""}.` : "";
+    $("taskSum").innerHTML = isLive
+      ? `<b>${nowDone}</b> of <b>${rows.length}</b> done in this run, best so far <b>${bestDone}</b> of ${rows.length}.${made}`
+      : `Best so far: <b>${bestDone}</b> of <b>${rows.length}</b> done.${made}`;
+    const objs = isLive ? objectiveRows(live) : [];
+    setHTML($("taskList"), `<ol class="tasklist">` + rows.map(r => {
+      const info = isLive ? r.now : r.best, st = (info && info.status) || "todo";
+      let sub = "";
+      if (isLive && st !== "done" && r.best && r.best.status === "done") sub = "done in an earlier run";
+      else if (!isLive && r.last && r.last.status && r.last.status !== st) sub = `last run: ${statusText(r.last.status, r.last)}`;
+      const meta = [r.kind, r.objective != null && r.objective !== "" ? `game objective ${r.objective}` +
+        ((o => o ? ` (${o.host === o.guest ? o.host : "Kyle " + o.host + ", Jan " + o.guest})` : "")(objs.find(o => String(o.id) === String(r.objective)))) : "",
+        r.confidence ? `from ${r.confidence}` : "", r.note].filter(Boolean).join(", ");
+      const plan = planner && String(planner.task) === String(r.id)
+        ? `<p class="plan">Planner: ${esc(planner.action || "thinking")}${planner.reason ? ", because " + esc(planner.reason) : ""}` +
+          `${planner.result ? ` <span class="result ${esc(planner.result)}">(${esc(planner.result)})</span>` : ""}</p>` : "";
+      return `<li data-st="${esc(st)}"><div class="what">${esc(r.title || r.id)}${meta ? `<small>${esc(meta)}</small>` : ""}</div>` +
+        `<div class="st">${esc(statusText(st, info))}${sub ? `<small>${esc(sub)}</small>` : ""}</div>${plan}</li>`;
+    }).join("") + `</ol>`);
+  }
+  // beside the list: the planner and the game's objectives (only while the level is played)
+  let side = "";
+  if (planner) {
+    const t = list && list.tasks.findIndex(r => String(r.id) === String(planner.task));
+    side += `<h3>The planner's latest decision</h3><p class="decision"><time>${esc(planner.at || "")}</time>` +
+      `<b>${esc(planner.action || "still thinking")}</b>${planner.task ? ` for task ${t >= 0 ? t + 1 : esc(planner.task)}` : ""}` +
+      `${planner.reason ? `, because ${esc(planner.reason)}` : ""}` +
+      `${planner.result ? ` <span class="result ${esc(planner.result)}">(${esc(planner.result)})</span>` : ""}</p>` +
+      (typeof planner.thinking === "string" && planner.thinking ? `<p class="thinking" id="thinking"></p>` : "");
+    const older = (data.planner || []).slice(0, -1).reverse();
+    if (older.length) side += `<h3>Earlier decisions</h3><ol>` + older.map(p => `<li><time>${esc(p.at || "")}</time>${esc(p.action || "")}` +
+      `${p.task ? ` (task ${(i => i >= 0 ? i + 1 : esc(p.task))(list ? list.tasks.findIndex(r => String(r.id) === String(p.task)) : -1)})` : ""}${p.result ? ` <span class="result ${esc(p.result)}">${esc(p.result)}</span>` : ""}</li>`).join("") + `</ol>`;
+  }
+  if (isLive) {
+    const objs = objectiveRows(live);
+    const split = objs.filter(o => o.disagree).length;
+    side += `<h3>The game's objectives</h3>` + (objs.length
+      ? (split ? `<p style="color:var(--fail)">Host and guest disagree on ${split} objective${split > 1 ? "s" : ""}.</p>` : "") +
+        `<table><tr><th>Objective</th><th>Kyle</th><th>Jan</th></tr>` + objs.map(o =>
+        `<tr${o.disagree ? ` class="disagree"` : ""}><td>${esc(o.id)}</td><td>${esc(o.host)}</td><td>${esc(o.guest)}</td></tr>`).join("") + `</table>`
+      : `<p class="empty">The game has not given an objective in this level yet.</p>`);
+  } else {
+    side += `<p class="empty">The planner and the game's objectives show while a level is being played.</p>`;
+  }
+  $("taskSide").hidden = false;
+  setHTML($("taskSide"), side);
+  hearPlanner(planner, live.run);
+  if (isLive && list) hearTasks(level, list.tasks);   // after a decision still owed, which came first
+}
+
+// ---- Planner log: /api/planner lists the decisions without their long texts (fetched when the section is open,
+// again every 10 s while it stays open); a line's whole row comes from /api/planner/row when it is opened. ----
+const plog = { rows: [], limit: 50, busy: false, filterKey: "" };
+const shortModel = m => m ? String(m).split("/").pop() : "";
+function plogScope() {
+  const live = (lastData && lastData.live) || {};
+  return { map: picked || live.map || "", run: live.run || "" };
+}
+function plogFilters() {
+  const s = plogScope();
+  $("plogMapName").textContent = s.map ? `Only ${s.map}` : "Only this level";
+  $("plogMap").disabled = !s.map; $("plogMapBox").classList.toggle("off", !s.map);
+  $("plogRun").disabled = !s.run; $("plogRunBox").classList.toggle("off", !s.run);
+  return { map: $("plogMap").checked && s.map ? s.map : "", run: $("plogRun").checked && s.run ? s.run : "" };
+}
+async function loadLog() {
+  if (!$("plannerLog").open || plog.busy) return;
+  const f = plogFilters(), key = f.map + "|" + f.run;
+  if (key !== plog.filterKey) { plog.filterKey = key; plog.limit = 50; }
+  plog.busy = true;
+  try {
+    const q = new URLSearchParams({ map: f.map, run: f.run, limit: plog.limit, offset: 0 });
+    const res = await fetch(`/api/planner?${q}`, { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined });
+    const data = await res.json();
+    plog.rows = data.rows || [];
+    $("plogMore").hidden = !data.more || plog.limit >= 200;
+    $("plogNote").textContent = plog.rows.length ? `${plog.rows.length}${data.more ? "+" : ""} decision${plog.rows.length === 1 ? "" : "s"}` : "";
+    renderLog(f);
+  } catch (e) {
+    $("plogNote").textContent = "The planner log could not be read: " + (e.message || e);
+  } finally { plog.busy = false; }
+}
+function plogLine(r) {
+  const outcome = r.outcome || "pending";
+  const tok = [r.promptTokens, r.cachedTokens, r.tokens].some(v => v != null)
+    ? `${r.promptTokens ?? "?"} / ${r.cachedTokens ?? "?"} / ${r.tokens ?? "?"}` : "";
+  return `<time>${esc(String(r.at || "").slice(11) || r.at)}</time><span class="wide">${esc(r.map)}</span>` +
+    `<span class="wide">${esc(r.task || "")}</span><span class="wide dim" title="${esc(r.trigger)}">${esc(r.trigger || "")}</span>` +
+    `<b title="${esc(r.action)}">${esc(r.action || (r.error ? "no action" : ""))}</b><span class="result ${esc(outcome)}">${esc(outcome)}</span>` +
+    `<span class="wide dim">${r.seconds != null ? esc(r.seconds) + " s" : ""}</span><span class="wide dim" title="tokens: prompt / cached / answer">${esc(tok)}</span>` +
+    (r.source === "remembered" ? `<span class="wide memory">from memory</span>` : `<span class="wide dim" title="${esc(r.model)}">${esc(shortModel(r.model))}</span>`);
+}
+function renderLog(f) {
+  const box = $("plogList");
+  if (!plog.rows.length) {
+    box.replaceChildren();
+    const li = document.createElement("li");
+    li.className = "empty"; li.style.padding = "12px 14px";
+    li.textContent = f.map || f.run ? `No planner decisions for ${f.run ? "this run" : f.map} yet.` : "The planner has not been asked anything yet.";
+    box.append(li);
+    return;
+  }
+  const old = new Map([...box.children].filter(li => li.dataset.off).map(li => [li.dataset.off, li]));
+  const items = plog.rows.map(r => {
+    let li = old.get(String(r.off));
+    if (!li || li._row.run !== r.run || li._row.at !== r.at) {       // kept lines keep their open blocks
+      li = document.createElement("li");
+      li.dataset.off = r.off;
+      li.innerHTML = `<button type="button" class="plogline" aria-expanded="false"></button><div class="plogdetail" hidden></div>`;
+      li.firstChild.onclick = () => toggleRow(li);
+    }
+    li._row = r;
+    setHTML(li.firstChild, plogLine(r));
+    if (li.dataset.filled && (li._shown || {}).outcome !== r.outcome) delete li.dataset.filled;   // the result came in
+    if (li.firstChild.getAttribute("aria-expanded") === "true" && !li.dataset.filled) fillRow(li);
+    return li;
+  });
+  box.replaceChildren(...items);
+}
+function toggleRow(li) {
+  const open = li.firstChild.getAttribute("aria-expanded") !== "true";
+  li.firstChild.setAttribute("aria-expanded", String(open));
+  li.lastChild.hidden = !open;
+  if (open && !li.dataset.filled) fillRow(li);
+}
+function pre(text, cls) {
+  const el = document.createElement("pre");
+  if (cls) el.className = cls;
+  el.textContent = text;            // never as HTML: prompts carry the map's entity names
+  return el;
+}
+function note(text) { const p = document.createElement("p"); p.className = "note"; p.textContent = text; return p; }
+function label(text) { const p = document.createElement("p"); p.className = "plabel"; p.textContent = text; return p; }
+function block(title, parts) {
+  const d = document.createElement("details");
+  d.className = "pblock"; d.open = true;
+  const s = document.createElement("summary");
+  s.textContent = title;
+  const copy = document.createElement("button");
+  copy.type = "button"; copy.className = "plain copy"; copy.textContent = "Copy";
+  copy.onclick = async ev => {
+    ev.preventDefault(); ev.stopPropagation();        // copying does not fold the block
+    const text = [...d.querySelectorAll("pre")].map(p => p.textContent).join("\n\n");
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const t = document.createElement("textarea");      // a page opened over the network is not a secure context
+      t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.append(t); t.select();
+      try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      t.remove();
+    }
+    copy.textContent = ok ? "Copied" : "Copy failed";
+    setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+  };
+  s.append(copy);
+  d.append(s, ...parts);
+  return d;
+}
+const pretty = v => { try { return JSON.stringify(typeof v === "string" ? JSON.parse(v) : v, null, 2); } catch (e) { return String(v); } };
+function splitAnswer(text) {
+  // the spoken sentences, then the JSON line: the last line that starts with "{"
+  const t = String(text), at = t.trimStart().startsWith("{") ? t.indexOf("{") : t.lastIndexOf("\n{");
+  if (at < 0) return [t.trim(), ""];
+  return [t.slice(0, at).trim(), t.slice(at).trim()];
+}
+async function fillRow(li) {
+  const r = li._row, box = li.lastChild;
+  li.dataset.filled = "1"; li._shown = { outcome: r.outcome };
+  box.replaceChildren(note("Loading the decision."));
+  let row;
+  try {
+    const q = new URLSearchParams({ off: r.off, run: r.run || "", at: r.at || "" });
+    const res = await fetch(`/api/planner/row?${q}`, { cache: "no-store" });
+    if (res.status === 404) { box.replaceChildren(note("This decision is no longer in the log file.")); return; }
+    row = await res.json();
+  } catch (e) { delete li.dataset.filled; box.replaceChildren(note("The decision could not be read: " + (e.message || e))); return; }
+  const sent = row.system || row.prompt
+    ? [label("Instructions, the same for every decision"), pre(row.system || "(none)"), label("This level: task list, events, entities, walkthrough"), pre(row.prompt || "(none)")]
+    : [note(row.source === "remembered" ? "Nothing was sent: this move came from memory of an earlier decision." : "Nothing was sent to the model.")];
+  if (Array.isArray(row.earlier) ? row.earlier.length : row.earlier) sent.push(label("Earlier decisions given with it"), pre(pretty(row.earlier)));
+  let answer;
+  if (row.answer) {
+    const [said, json] = splitAnswer(row.answer);
+    answer = [];
+    if (said) answer.push(label("Said"), pre(said));
+    if (json) answer.push(label("The JSON line"), pre(pretty(json), "json"));
+  } else answer = [note(row.source === "remembered" ? "No answer: the move came from memory." : "The model gave no answer.")];
+  const did = [label(`Result: ${row.outcome || "pending"}${row.progressed != null ? (row.progressed ? ", the task moved on" : ", the task did not move on") : ""}` +
+    `${row.outcomeWindow != null ? ` (judged over ${row.outcomeWindow} s)` : ""}. Trigger: ${row.trigger || "none"}.`)];
+  if (row.plan) did.push(label("The checked action, with the point and the look"), pre(pretty(row.plan), "json"));
+  else did.push(note("No action was carried out."));
+  if (row.error) did.push(label("Error"), pre(typeof row.error === "string" ? row.error : pretty(row.error), "error"));
+  did.push(label("Model, time and tokens"), pre(`${row.model || "memory"} · ${row.seconds ?? "?"} s · prompt ${row.promptTokens ?? "?"}, cached ${row.cachedTokens ?? "?"}, answer ${row.tokens ?? "?"} tokens · key ${row.key || ""}`));
+  box.replaceChildren(block("Sent to the model", sent), block("The model's answer", answer), block("What the bots did", did));
+}
+$("plannerLog").addEventListener("toggle", () => { if ($("plannerLog").open) loadLog(); });
+$("plogMap").onchange = $("plogRun").onchange = () => loadLog();
+$("plogMore").onclick = () => { plog.limit = Math.min(200, plog.limit + 50); loadLog(); };
+setInterval(() => { if (!document.hidden) loadLog(); }, 10000);
+
+// ---- Listening to the planner (the browser's own speech, Web Speech API) ----
+const talk = { on: localStorage.getItem("listen") === "1", rate: Number(localStorage.getItem("listenRate")) || 1.1,
+  key: null, text: "", queuedTo: 0, saidTo: 0, decided: null, done: {}, talking: new Set(), blocked: false, owed: null,
+  started: false, mid: false, stableLen: -1 };
+const canTalk = "speechSynthesis" in window;
+function englishVoice() {
+  const voices = canTalk ? speechSynthesis.getVoices() : [];
+  return voices.find(v => /^en[-_](US|GB)/i.test(v.lang) && v.localService) || voices.find(v => /^en/i.test(v.lang)) || null;
+}
+const looksLikeData = s => /[{}\[\]<>]|":|\w+_\w+_\w+|-?\d+(\.\d+)?[ ,]+-?\d+(\.\d+)?[ ,]+-?\d+/.test(s);
+const tidy = s => String(s || "").replace(/\{[^}]*\}|\[[^\]]*\]/g, "").replace(/-?\d+(\.\d+)?[ ,]+-?\d+(\.\d+)?[ ,]+-?\d+(\.\d+)?/g, "")
+  .replace(/\s+/g, " ").replace(/\s+([,.])/g, "$1").trim();
+function say(text, upTo) {
+  if (!talk.on || !canTalk || !text) return;
+  const u = new SpeechSynthesisUtterance(text.length > 260 ? text.slice(0, 260).replace(/\s\S*$/, "") + "." : text);
+  const v = englishVoice();
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+  u.rate = talk.rate;
+  talk.talking.add(u);          // also keeps it from being collected before it is said
+  const key = talk.key;
+  u.onend = u.onerror = e => {
+    talk.talking.delete(u);
+    if (e.error === "not-allowed") { talk.blocked = true; listenButton(); }
+    if (upTo != null && key === talk.key) { talk.saidTo = Math.max(talk.saidTo, upTo); paintThinking(); }
+  };
+  speechSynthesis.speak(u);       // queued after what is already being said, never cutting it off
+}
+function paintThinking() {
+  const el = $("thinking");
+  if (!el) return;
+  const cut = talk.on ? Math.min(talk.saidTo, talk.text.length) : 0;
+  const html = `<span class="said">${esc(talk.text.slice(0, cut))}</span>${esc(talk.text.slice(cut))}`;
+  if (el.innerHTML !== html) { el.innerHTML = html; if (!talk.on || cut < talk.text.length) el.scrollTop = el.scrollHeight; }
+}
+function skipTo(text) {   // from here on, without reading what came before (or the rest of a sentence begun there)
+  talk.queuedTo = talk.saidTo = text.length;
+  talk.mid = text.length > 0 && !/[.!?]["')]?\s*$/.test(text);
+}
+function hearPlanner(p, run) {
+  const opening = !talk.started;
+  talk.started = true;
+  if (!p) { talk.key = null; talk.text = ""; return; }
+  const key = `${run}|${p.seq != null ? p.seq : (p.at || "") + "|" + (p.task || "")}`;
+  const text = typeof p.thinking === "string" ? p.thinking : "";
+  const decided = !!p.action;
+  if (key !== talk.key) {
+    if (talk.owed && talk.owed.key === talk.key && talk.decided !== talk.key) { talk.decided = talk.key; say(talk.owed.text); }
+    talk.owed = null;
+    talk.key = key; talk.text = text; talk.queuedTo = 0; talk.saidTo = 0; talk.mid = false; talk.stableLen = -1;
+    if (opening) { skipTo(text); if (decided) talk.decided = key; }   // a page just opened does not read out the past
+  }
+  if (text.length < talk.queuedTo) { talk.queuedTo = talk.saidTo = 0; talk.mid = false; }   // the thinking started over
+  const settled = decided && text.length === talk.stableLen;   // decided, and the thinking stopped growing
+  talk.stableLen = text.length;
+  talk.text = text;
+  if (talk.on && canTalk) {
+    // whole sentences only: up to the last . ! or ? followed by a space (all of it once the decision is made)
+    let end = talk.queuedTo;
+    const re = /[.!?]["')]?(?=\s)/g;
+    re.lastIndex = talk.queuedTo;
+    for (let m; (m = re.exec(text));) end = m.index + m[0].length;
+    if (settled) end = text.length;
+    let at = talk.queuedTo;
+    for (const piece of text.slice(talk.queuedTo, end).split(/(?<=[.!?]["')]?)\s+/)) {
+      at = text.indexOf(piece, at) + piece.length;
+      const s = piece.replace(/\s+/g, " ").trim();
+      if (!s) continue;
+      const rest = talk.mid;
+      talk.mid = false;
+      if (!speechSynthesis.speaking && !speechSynthesis.pending) talk.talking.clear();   // nothing is queued, whatever the count says
+      if (rest || looksLikeData(s) || talk.talking.size > 8) { talk.saidTo = Math.max(talk.saidTo, at); continue; }   // skipped, not lagging
+      say(s, at);
+    }
+    talk.queuedTo = Math.max(talk.queuedTo, end);
+    if (decided && talk.decided !== key) {
+      const action = tidy(p.action), reason = looksLikeData(p.reason || "") ? tidy(p.reason) : String(p.reason || "").trim();
+      talk.owed = { key, text: `Decided: ${action || "a move"}${reason ? ", because " + reason.replace(/[.!?]+$/, "") : ""}.` };
+      if (settled) { talk.decided = key; say(talk.owed.text); talk.owed = null; }   // after the thinking that led to it
+    }
+  } else {
+    skipTo(text);
+    if (decided) talk.decided = key;
+  }
+  paintThinking();
+}
+function hearTasks(level, rows) {
+  const seen = talk.done[level];
+  const now = rows.map((r, i) => ({ id: String(r.id), i, title: r.title, done: !!(r.now && r.now.status === "done") }));
+  if (seen) for (const r of now) if (r.done && !seen.has(r.id)) say(`Task ${r.i + 1} done: ${tidy(r.title).replace(/[.!?]+$/, "")}.`);
+  talk.done[level] = new Set(now.filter(r => r.done).map(r => r.id));
+}
+function listenButton() {
+  const b = $("listen");
+  b.setAttribute("aria-pressed", String(talk.on));
+  b.textContent = !talk.on ? "Listen to the planner" : talk.blocked ? "Listening: click anywhere to allow sound" : "Listening to the planner";
+}
+if (!canTalk) { $("listen").hidden = true; $("listenRateBox").hidden = true; }
+$("listenRate").value = talk.rate;
+$("listenRate").oninput = e => { talk.rate = Number(e.target.value); localStorage.setItem("listenRate", talk.rate); };
+$("listen").onclick = () => {
+  talk.on = !talk.on;
+  localStorage.setItem("listen", talk.on ? "1" : "0");
+  talk.blocked = false;
+  if (talk.on) {
+    skipTo(talk.text);                                      // from now on, not what was said before
+    talk.decided = talk.key;
+    say("Listening to the planner.");                       // speech is allowed from this click on
+  } else if (canTalk) { speechSynthesis.cancel(); talk.talking.clear(); }
+  listenButton(); paintThinking();
+};
+document.addEventListener("pointerdown", () => { if (talk.blocked) { talk.blocked = false; listenButton(); } });
+if (canTalk) speechSynthesis.onvoiceschanged = () => {};
+listenButton();
+
+startFeeds(true);
+refresh();
+setInterval(refresh, 1500);
+
+// ---- Segment workers: each card is one worker. The games run at simulation speed with no picture, so a top-down map
+// from the level's waypoint graph stands in for the video: Kyle blue, Jan yellow, their trails, and the point each is
+// walking to. Next to it the level's tasks (its playbook segments in words) with a tick for each one the bots finished.
+const navmaps = {};         // level -> {nodes, edges, box} | "loading" | null
+const trails = {};          // worker:run -> {host: [[x,y]...], guest: [...]}
+const openLevels = new Set();
+let lastSeg = null;
+const SEGNAME = { passed: "passed", failed: "failed", untested: "not played yet", draft: "Claude's draft, not proven yet" };
+const ago = t => { if (!t) return ""; const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`; };
+const human = id => String(id || "").replace(/^s\d+_/, "").replace(/_/g, " ");
+
+function chipsHTML(segs, current) {
+  return segs.map(s => `<span class="chip${s.id === current ? " cur" : ""}" data-s="${esc(s.status)}" title="${esc(s.id)}: ${esc(SEGNAME[s.status] || s.status)}${s.why ? " (" + esc(s.why) + ")" : ""}${s.text ? "\n" + esc(s.text) : ""}">${esc(s.id)}</span>`).join("");
+}
+
+// segs: the level's segments with their latest result; pb: the running game's playbook block (or null)
+function tasksHTML(segs, pb) {
+  const thisRun = {};
+  for (const r of (pb && pb.results) || []) thisRun[r[0]] = r;
+  const texts = (pb && pb.segTexts) || {};
+  const ids = segs.map(s => s.id);
+  for (const id of (pb && pb.segments) || []) if (!ids.includes(id)) segs = segs.concat([{ id, status: "draft", text: texts[id] }]);
+  return `<ul class="segtasks">` + segs.map(s => {
+    const run = thisRun[s.id];
+    let st, mark = "", why = "";
+    if (pb && pb.segment === s.id) { st = "now"; mark = "▸"; }
+    else if (run) { st = run[1] === "passed" ? "passed" : "failed"; mark = run[1] === "passed" ? "✓" : "✗"; why = `this run: ${run[1]}${run[2] ? ", " + run[2] : ""}`; }
+    else if (s.status === "passed") { st = pb ? "done-before" : "passed"; mark = "✓"; why = pb ? "passed before (not reached in this run yet)" : (s.why ? `passed, ${s.why}` : "passed"); }
+    else if (s.status === "failed") { st = "failed"; mark = "✗"; why = `failed last time: ${s.why || ""}`; }
+    else if (s.status === "draft") { st = "draft"; why = "Claude's draft, not proven yet"; }
+    else { st = "todo"; why = "not played yet"; }
+    let steps = "";
+    if (st === "now" && pb.stepTexts && pb.stepTexts.length) {
+      const at = pb.segStep ?? 0;
+      steps = `<ol class="steps">` + pb.stepTexts.map((t, i) => {
+        const ss = i < at ? "passed" : i === at ? "now" : "todo";
+        return `<li data-s="${ss}"><span class="box" role="img" aria-label="${ss === "passed" ? "done" : ss === "now" ? "doing now" : "to do"}">${ss === "passed" ? "✓" : ss === "now" ? "▸" : ""}</span><span>${esc(t)}</span></li>`;
+      }).join("") + `</ol>`;
+    }
+    const label = { passed: "done", "done-before": "done before", failed: "failed", now: "doing now", draft: "draft", todo: "to do" }[st];
+    return `<li data-s="${st}"><span class="box" role="img" aria-label="${label}">${mark}</span><span>${esc(s.text || human(s.id))}<span class="tid">${esc(s.id)}</span>` +
+      `<span class="why">${esc(why)}</span>${steps}</span></li>`;
+  }).join("") + `</ul>`;
+}
+
+function loadNav(map, run) {
+  if (!map || navmaps[map] !== undefined) return;
+  navmaps[map] = "loading";
+  const retry = () => { navmaps[map] = null; setTimeout(() => { delete navmaps[map]; }, 8000); };
+  fetch(`/api/navmap?map=${encodeURIComponent(map)}&run=${encodeURIComponent(run || "")}`).then(r => r.ok ? r.json() : null).then(doc => {
+    if (!doc || !doc.nodes.length) return retry();
+    const xs = doc.nodes.map(n => n[0]), ys = doc.nodes.map(n => n[1]);
+    navmaps[map] = { ...doc, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  }).catch(retry);
+}
+
+const levelviews = {};
+const cardMotion = {};
+function loadView(map) {
+  if (!map || levelviews[map] !== undefined) return;
+  levelviews[map] = "loading";
+  const later = () => { levelviews[map] = null; setTimeout(() => { delete levelviews[map]; }, 60000); };
+  fetch(`/api/levelview?map=${encodeURIComponent(map)}`).then(r => r.ok ? r.json() : null).then(meta => {
+    if (!meta) return later();
+    meta.floors = meta.bands.filter(b => b.cut != null).sort((a, b) => a.cut - b.cut);
+    for (const b of meta.bands) (new Image()).src = `/levelview/${map}/${b.file}?v=${meta.v}`;   // warm the cache
+    levelviews[map] = meta;
+  }).catch(later);
+}
+
+// The level's Diablo-like picture (levelview/levelview.py), cut away above the floor the bots are on,
+// following them. World points go to picture pixels by the affine map in its meta.json.
+function viewSVG(w, g, meta) {
+  const sides = g.sides || {};
+  const [A, B] = meta.px;
+  const P = p => [A[0] * p[0] + A[1] * p[1] + A[2] * (p[2] || 0) + A[3], B[0] * p[0] + B[1] * p[1] + B[2] * (p[2] || 0) + B[3]];
+  const lead = (sides.host && sides.host.origin) ? sides.host.origin : (sides.guest && sides.guest.origin);
+  let band = meta.bands.find(b => b.cut == null);
+  if (lead) band = meta.floors.find(b => b.cut > lead[2] + 40) || band;
+  const pts = Object.values(sides).map(s => s.origin).filter(Boolean).map(P);
+  let cx = meta.w / 2, cy = meta.h / 2, size = Math.max(meta.w, meta.h);
+  if (pts.length) {
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    cx = (Math.min(...xs) + Math.max(...xs)) / 2; cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    size = Math.max(380, Math.max(...xs) - Math.min(...xs) + 220, Math.max(...ys) - Math.min(...ys) + 220);
+  }
+  const x0 = cx - size / 2, y0 = cy - size / 2, r = size / 60;
+  let s = `<svg class="radar view" viewBox="${Math.round(x0)} ${Math.round(y0)} ${Math.round(size)} ${Math.round(size)}" role="img" aria-label="${esc(g.map)} from above">`;
+  s += `<image href="/levelview/${esc(g.map)}/${esc(band.file)}?v=${meta.v}" x="0" y="0" width="${meta.w}" height="${meta.h}"/>`;
+  const key = `${w.worker}:${g.run}`;
+  const tr = trails[key] || (trails[key] = { host: [], guest: [] });
+  for (const [name, color] of [["host", "var(--kyle)"], ["guest", "var(--jan)"]]) {
+    const side = sides[name];
+    if (!side || !side.origin) continue;
+    const t = tr[name], o = side.origin;
+    if (!t.length || Math.hypot(t[t.length - 1][0] - o[0], t[t.length - 1][1] - o[1], (t[t.length - 1][2] || 0) - (o[2] || 0)) > 8) t.push([o[0], o[1], o[2] || 0]);
+    if (t.length > 300) t.shift();
+    if (t.length > 1) s += `<polyline class="trail" stroke="${color}" points="${t.map(p => P(p).map(Math.round).join(",")).join(" ")}"/>`;
+  }
+  const shown = Math.min(340, window.innerWidth - 50);       // the map's width on screen
+  s += figuresSVG(g, P, meta, r * 0.8, shown / size, cardMotion[key] || (cardMotion[key] = {}), performance.now(), false);
+  const floor = band.cut == null ? "whole level" : `floor ${meta.floors.indexOf(band) + 1} of ${meta.floors.length}`;
+  s += `<text x="${x0 + size * 0.03}" y="${y0 + size * 0.07}" fill="#c9d6e6" font-size="${size / 22}">${floor}</text>`;
+  s += `<text x="${x0 + size * 0.97}" y="${y0 + size * 0.96}" fill="#c9d6e6" font-size="${size / 24}" text-anchor="end">tap to zoom ⤢</text>`;
+  return s + `</svg>`;
+}
+
+// ---- big level view: a card's map, large, zoomable, sharp tiles when zoomed in, sprites for everyone ----
+const sprites = { index: null };
+fetch("/api/sprites").then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  sprites.index = d;
+}).catch(() => {});
+function spriteFor(type) {
+  const ix = sprites.index;
+  if (!ix || !ix.types) return null;
+  const name = (ix.aliases || {})[type] || type;
+  const m = ix.types[name];
+  if (!m || !m.size) return null;
+  // fetch a sheet only when its character is on screen; show a dot until it has arrived (phones load slowly)
+  if (!m.img) { m.img = new Image(); m.img.onload = () => { m.ready = true; }; m.img.src = `/sprites/${name}/sheet.webp`; }
+  return m.ready ? { name, ...m } : null;
+}
+const big = { worker: null, zoom: 1, follow: true, floor: "auto", center: null, tiles: new Map(), motion: {}, lastG: null };
+function openBig(worker) {
+  big.worker = worker; big.zoom = 1; big.follow = true; big.center = null; big.floor = "auto"; big.motion = {};
+  $("bigview").hidden = false; renderBig(); }
+function closeBig() { $("bigview").hidden = true; big.worker = null; }
+function bigGame() {
+  const w = lastSeg && lastSeg.workers.find(x => x.worker === big.worker);
+  return w && w.game ? { w, g: w.game } : null;
+}
+// smooth motion: each thing glides from where it was to its new place over one refresh
+function glide(motion, key, p, now) {
+  const m = motion[key];
+  if (!m) { motion[key] = { from: p, to: p, at: now }; return p; }
+  if (m.to[0] !== p[0] || m.to[1] !== p[1] || m.to[2] !== p[2]) { m.from = glidePos(m, now); m.to = p; m.at = now; m.moved = Math.hypot(p[0] - m.from[0], p[1] - m.from[1]) > 6; }
+  return glidePos(m, now);
+}
+function glidePos(m, now) { const k = Math.min(1, (now - m.at) / 1000); return m.from.map((v, i) => v + (m.to[i] - v) * k); }
+
+function spriteSVG(sp, at, yaw, anim, P, meta, now) {       // at = the game position (the model's origin)
+  const a = sp.anims[anim] || sp.anims.idle || Object.values(sp.anims)[0];
+  const dir = ((Math.round(yaw / 45) % 8) + 8) % 8;
+  const frame = Math.floor(now / 1000 * (a.fps || 10)) % (a.frames || 1);
+  const [cw, ch] = sp.cell, k = meta.ppu / sp.ppu;          // sprite pixels -> picture pixels
+  const [fx, fy] = P(at);
+  const anchor = sp.anchor_origin || sp.anchor;
+  const x = fx - anchor[0] * k, y = fy - anchor[1] * k;
+  const row = (a.row || 0) + dir;
+  return `<svg x="${x}" y="${y}" width="${cw * k}" height="${ch * k}" viewBox="${frame * cw} ${row * ch} ${cw} ${ch}" overflow="hidden">` +
+    `<image href="/sprites/${sp.name}/sheet.webp" width="${sp.size[0]}" height="${sp.size[1]}"/></svg>`;
+}
+
+// Kyle, Jan and the enemies the bots' games report: a ring at the feet, the prerendered sprite (or a dot when
+// it would be too small to see), the goal cross, and for enemies their type and health when labels is set.
+// scr = screen pixels per picture pixel; motion keeps each figure's glide between position updates.
+function figuresSVG(g, P, meta, r, scr, motion, now, labels) {
+  const sides = g.sides || {};
+  let marks = "";
+  const near = p => { let best = null, bd = 1e9; for (const s of Object.values(sides)) if (s.origin) { const d = Math.hypot(s.origin[0] - p[0], s.origin[1] - p[1]); if (d < bd) { bd = d; best = s.origin; } } return best; };
+  const things = (g.enemies || []).map(e => ({ key: "e" + e.num, kind: "enemy", type: e.type, origin: e.origin, health: e.health }))
+    .concat(["host", "guest"].filter(n => sides[n] && sides[n].origin).map(n => ({ key: n, kind: n, type: n === "host" ? "kyle" : "jan", origin: sides[n].origin, health: sides[n].health, yaw: ((sides[n].angles || [0, 0])[1] || 0), goal: sides[n].goal })));
+  things.sort((a, b) => P(a.origin)[1] - P(b.origin)[1]);       // farther first
+  for (const th of things) {
+    const o = glide(motion, th.key, th.origin, now);
+    const m = motion[th.key];
+    const dead = th.health != null && th.health <= 0;
+    let yaw = th.yaw;
+    if (yaw == null) { const n = near(o); yaw = n ? Math.atan2(n[1] - o[1], n[0] - o[0]) * 180 / Math.PI : 0; }
+    const color = th.kind === "host" ? "var(--kyle)" : th.kind === "guest" ? "var(--jan)" : "var(--fail)";
+    const sp = spriteFor(th.type);
+    const [bx, by] = P([o[0], o[1], o[2] - 24]);
+    const tall = sp ? sp.cell[1] * (meta.ppu / sp.ppu) * scr : 0;
+    marks += `<ellipse cx="${bx}" cy="${by}" rx="${r * 1.3}" ry="${r * 0.75}" fill="none" stroke="${color}" stroke-width="${r / 4}" opacity="0.9"/>`;
+    if (sp && tall >= 12) marks += spriteSVG(sp, o, yaw, dead ? "dead" : m && m.moved ? "run" : "idle", P, meta, now);
+    else marks += `<circle cx="${bx}" cy="${by - r}" r="${r}" fill="${color}" stroke="#070b12" stroke-width="${r / 4}"/>`;
+    if (th.kind === "enemy" && labels) marks += `<text x="${bx}" y="${by + r * 2.6}" fill="#ffb4b4" font-size="${r * 1.5}" text-anchor="middle">${esc(th.type || "")}${th.health != null ? " " + th.health : ""}</text>`;
+    if (th.goal) { const [gx, gy] = P([th.goal[0], th.goal[1], th.goal[2] ?? o[2]]); marks += `<path d="M${gx - r} ${gy - r}L${gx + r} ${gy + r}M${gx - r} ${gy + r}L${gx + r} ${gy - r}" stroke="${color}" stroke-width="${r / 3}"/>`; }
+  }
+  return marks;
+}
+
+function renderBig() {
+  if (big.worker == null) return;
+  const got = bigGame(); if (!got) { $("bvTitle").textContent = "No game running on this worker now."; return; }
+  const { w, g } = got; big.lastG = g;
+  loadView(g.map);
+  const meta = levelviews[g.map];
+  if (!meta || meta === "loading") { $("bvTitle").textContent = `${g.map}: loading the level picture…`; return; }
+  const now = performance.now();
+  const sides = g.sides || {};
+  const [A, B] = meta.px;
+  const P = p => [A[0] * p[0] + A[1] * p[1] + A[2] * (p[2] || 0) + A[3], B[0] * p[0] + B[1] * p[1] + B[2] * (p[2] || 0) + B[3]];
+  const lead = (sides.host && sides.host.origin) || (sides.guest && sides.guest.origin);
+  let band = meta.bands.find(b => b.cut == null);
+  if (big.floor !== "auto") band = meta.bands.find(b => b.name === big.floor) || band;
+  else if (lead) band = meta.floors.find(b => b.cut > lead[2] + 40) || band;
+  // floor picker
+  const opts = `<option value="auto">floor: where Kyle is</option>` + meta.floors.map((b, i) => `<option value="${b.name}">floor ${i + 1} of ${meta.floors.length}</option>`).join("") + `<option value="all">whole level</option>`;
+  if ($("bvFloor").dataset.map !== g.map) { $("bvFloor").innerHTML = opts; $("bvFloor").dataset.map = g.map; }
+  $("bvFloor").value = big.floor;
+  $("bvTitle").textContent = `${g.map} · ${band.cut == null ? "whole level" : "floor " + (meta.floors.indexOf(band) + 1) + " of " + meta.floors.length} · Worker ${w.worker + 1}`;
+  // view box: follow the bots (or where the user dragged to), zoomed
+  const svg = $("bvSvg"), D = Math.max(200, Math.min(svg.clientWidth, svg.clientHeight));
+  const pts = Object.values(sides).map(s => s.origin).filter(Boolean).map(P);
+  if (big.follow && pts.length) {
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    big.center = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    const least = svg.clientWidth < 640 ? 260 : 500;           // a phone starts closer, so the characters are big enough
+    big.fit = Math.max(least, Math.max(...xs) - Math.min(...xs) + 200, Math.max(...ys) - Math.min(...ys) + 200);
+  }
+  if (!big.center) { big.center = [meta.w / 2, meta.h / 2]; big.fit = Math.max(meta.w, meta.h); }
+  const size = (big.fit || 600) / big.zoom;
+  const ar = svg.clientWidth / Math.max(1, svg.clientHeight);
+  const vw = ar >= 1 ? size * ar : size, vh = ar >= 1 ? size : size / ar;
+  const x0 = big.center[0] - vw / 2, y0 = big.center[1] - vh / 2;
+  svg.setAttribute("viewBox", `${x0} ${y0} ${vw} ${vh}`);
+  big.view = { x0, y0, vw, vh, D };
+  const low = $("bvLowImg"), href = `/levelview/${g.map}/${band.file}?v=${meta.v}`;
+  if (low.getAttribute("href") !== href) { low.setAttribute("href", href); low.setAttribute("width", meta.w); low.setAttribute("height", meta.h); }
+  // sharp tiles once the picture would be magnified
+  const want = new Map();
+  const T = meta.tiles && band.tiles ? meta.tiles : null;
+  if (T && vh / svg.clientHeight < 1.1) {
+    const have = new Set(band.tiles.map(t => t.join("_"))), s = T.scale, size_ = T.size / s;
+    for (let ix = Math.floor(x0 / size_); ix <= Math.floor((x0 + vw) / size_); ix++)
+      for (let iy = Math.floor(y0 / size_); iy <= Math.floor((y0 + vh) / size_); iy++)
+        if (have.has(`${ix}_${iy}`)) want.set(`${g.map}/${band.name}/${ix}_${iy}`, [ix * size_, iy * size_, size_]);
+  }
+  for (const [k, el] of big.tiles) if (!want.has(k)) { el.remove(); big.tiles.delete(k); }
+  for (const [k, [x, y, sz]] of want) if (!big.tiles.has(k)) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "image");
+    el.setAttribute("href", `/levelview/${k}.webp?v=${meta.v}`); el.setAttribute("x", x); el.setAttribute("y", y);
+    el.setAttribute("width", sz + 0.5); el.setAttribute("height", sz + 0.5);
+    $("bvTiles").appendChild(el); big.tiles.set(k, el);
+  }
+  // everyone on the map: sprites once a character would be at least 12 screen pixels tall
+  const marks = figuresSVG(g, P, meta, vh / 90, svg.clientHeight / vh, big.motion, now, vh < 1400);
+  $("bvMarks").innerHTML = marks;
+}
+setInterval(() => { if (big.worker != null && !document.hidden) renderBig(); }, 100);
+$("bvClose").onclick = closeBig;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeBig(); });
+$("bvIn").onclick = () => { big.zoom = Math.min(16, big.zoom * 1.5); renderBig(); };
+$("bvOut").onclick = () => { big.zoom = Math.max(0.1, big.zoom / 1.5); renderBig(); };
+$("bvFollow").onclick = () => { big.follow = !big.follow; $("bvFollow").classList.toggle("on", big.follow); renderBig(); };
+$("bvFloor").onchange = e => { big.floor = e.target.value; renderBig(); };
+$("bvSvg").addEventListener("wheel", e => { e.preventDefault(); big.zoom = Math.max(0.1, Math.min(16, big.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); renderBig(); }, { passive: false });
+(() => {
+  // one finger or the mouse drags; two fingers pinch to zoom
+  const svg = $("bvSvg"), pts = new Map();
+  let drag = null, pinch = null;
+  const unfollow = () => { if (big.follow) { big.follow = false; $("bvFollow").classList.remove("on"); } };
+  svg.addEventListener("pointerdown", e => {
+    svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { drag = { x: e.clientX, y: e.clientY, c: big.center.slice() }; svg.classList.add("drag"); }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: big.zoom }; drag = null; }
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId) || !big.view) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      big.zoom = Math.max(0.1, Math.min(16, pinch.zoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, pinch.d)));
+      renderBig(); return;
+    }
+    if (!drag) return;
+    const k = big.view.vh / svg.clientHeight;
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) unfollow();
+    if (!big.follow) { big.center = [drag.c[0] - (e.clientX - drag.x) * k, drag.c[1] - (e.clientY - drag.y) * k]; renderBig(); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) { drag = null; svg.classList.remove("drag"); } };
+  svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+})();
+
+function radarSVG(w, g) {
+  loadView(g.map);
+  const meta = levelviews[g.map];
+  if (meta && meta !== "loading") return viewSVG(w, g, meta);
+  const nav = navmaps[g.map];
+  const sides = g.sides || {};
+  const pts = Object.values(sides).map(s => s.origin).filter(Boolean);
+  const have = nav && nav !== "loading";
+  let [x0, y0, x1, y1] = have ? nav.box : pts.length ? [pts[0][0], pts[0][1], pts[0][0], pts[0][1]] : [0, 0, 0, 0];
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const pad = 120, size = Math.max(x1 - x0, y1 - y0, 400) + 2 * pad;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const X = x => Math.round(x - cx + size / 2), Y = y => Math.round(cy - y + size / 2);       // the game's y points up
+  let s = `<svg class="radar" viewBox="0 0 ${Math.round(size)} ${Math.round(size)}" role="img" aria-label="Top-down map of ${esc(g.map)}">`;
+  if (have) for (const [a, b] of nav.edges) {
+    const p = nav.nodes[a], q = nav.nodes[b];
+    s += `<line x1="${X(p[0])}" y1="${Y(p[1])}" x2="${X(q[0])}" y2="${Y(q[1])}"/>`;
+  } else s += `<text x="${size / 2}" y="${size / 2}" fill="#8ea3bd" font-size="${size / 16}" text-anchor="middle">${nav === "loading" ? "loading the map" : "no map yet"}</text>`;
+  const key = `${w.worker}:${g.run}`;
+  const tr = trails[key] || (trails[key] = { host: [], guest: [] });
+  const r = size / 70;
+  for (const [name, color] of [["host", "var(--kyle)"], ["guest", "var(--jan)"]]) {
+    const side = sides[name];
+    if (!side || !side.origin) continue;
+    const t = tr[name], o = side.origin;
+    if (!t.length || Math.hypot(t[t.length - 1][0] - o[0], t[t.length - 1][1] - o[1]) > 8) t.push([o[0], o[1]]);
+    if (t.length > 300) t.shift();
+    if (t.length > 1) s += `<polyline class="trail" stroke="${color}" points="${t.map(p => `${X(p[0])},${Y(p[1])}`).join(" ")}"/>`;
+    if (side.goal) {
+      const gx = X(side.goal[0]), gy = Y(side.goal[1]);
+      s += `<path d="M${gx - r} ${gy - r}L${gx + r} ${gy + r}M${gx - r} ${gy + r}L${gx + r} ${gy - r}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    }
+    const yaw = ((side.angles || [0, 0])[1] || 0) * Math.PI / 180;
+    s += `<circle cx="${X(o[0])}" cy="${Y(o[1])}" r="${r * 1.4}" fill="${color}" stroke="#0b1524" stroke-width="${r / 3}"/>`;
+    s += `<line x1="${X(o[0])}" y1="${Y(o[1])}" x2="${X(o[0] + Math.cos(yaw) * r * 4)}" y2="${Y(o[1] + Math.sin(yaw) * r * 4)}" style="stroke:${color};stroke-width:2"/>`;
+  }
+  return s + `</svg>`;
+}
+
+function liveHTML(w) {
+  const g = w.game;
+  if (!g) {
+    const last = w.lastRun;
+    return last ? `<p class="meta">No game running now (Claude is thinking). Last run ${ago(last.at)} ago${last.sim ? ` at ${last.sim}×` : " at normal speed"}: ` +
+      (last.outcome && last.outcome.length ? last.outcome.map(o => `${esc(o[0])} ${esc(o[1])}`).join(", ") : "no result") + `</p>` : `<p class="meta">No game running now.</p>`;
+  }
+  const pb = g.playbook || {};
+  const speed = pb.sim > 1 ? `<span class="badge">simulation ${pb.sim}× · no picture</span>` : pb.sim === 1 ? `<span class="badge real">normal speed · no picture</span>` : `<span class="badge real">normal speed, with picture</span>`;
+  const got = pb.gameSpeed == null ? "" : pb.gameSpeed < 0.3 && pb.speed > 1 ? "game clock stopped (a load, a cutscene or a hung game)" : `game clock ${pb.gameSpeed}× real time`;
+  const what = w.where === "trial" ? "Claude's trial" : pb.proof ? "proof run" : "replay";
+  const sides = g.sides || {};
+  const vit = ["host", "guest"].filter(n => sides[n]).map(n => {
+    const s = sides[n]; const name = n === "host" ? "Kyle" : "Jan";
+    return `<b style="color:var(--${n === "host" ? "kyle" : "jan"})">${name}</b> ${s.health ?? "?"} health` + (s.deaths ? `, ${s.deaths} deaths` : "") + (s.inCamera ? ", in a cutscene" : "");
+  }).join(" · ");
+  const events = (g.events || []).slice(-7).reverse().map(e => `<li class="${esc(e.kind)}">${esc((e.at || "").slice(11))} ${esc(e.text)}</li>`).join("");
+  return `<div class="simgame" style="display:block">${speed}<span class="meta">${esc(what)}${got ? " · " + esc(got) : ""}</span>
+    <p class="vit" style="margin-top:6px">${vit}</p><ol>${events}</ol></div>`;
+}
+
+function bugTag(map, bugs) {
+  const open = bugs.open.filter(b => b.map === map), f = bugs.fixed.filter(b => b.map === map).length;
+  const og = open.filter(b => b.cat !== "bot").length, ob = open.length - og;
+  const parts = [og ? `${og} open game bug${og > 1 ? "s" : ""}` : "", ob ? `${ob} open bot bug${ob > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
+  return `<span class="bugtag">${parts ? `<span class="o">${parts}</span>` : "no open bugs"} · <span class="f">${f} fixed</span></span>`;
+}
+
+const CATS = [["game", "Game bugs", "the co-op build misbehaves: crashes, desyncs, doors and lifts, respawns"],
+              ["bot", "Bot bugs", "the test bots or their route fail: could not finish a step, stuck"]];
+function bugGroups(list, empty) {
+  return CATS.map(([cat, name, what]) => {
+    const part = list.filter(b => (b.cat || "game") === cat);
+    return `<li class="bugcat">${name} (${part.length}) <small>· ${what}</small></li>` + bugItems(part, empty);
+  }).join("");
+}
+function bugItems(list, empty) {
+  return list.length ? list.map(b => `<li><span class="cattag ${esc(b.cat || "game")}">${b.cat === "bot" ? "BOT" : "GAME"}</span><span class="st ${esc(b.status)}">${b.status === "fixed" ? "FIXED" : "OPEN"}</span>${esc(b.title)}` +
+    ` <span class="m">${esc(b.map)} · ${b.status === "fixed" ? "fixed " + esc((b.fixedAt || b.lastSeen || "").slice(5, 16)) : `seen ${b.seen || 1}× · last ${esc((b.lastSeen || "").slice(5, 16))}`}</span>` +
+    (b.status === "fixed" && b.fix ? `<span class="fixtext">${esc(b.fix)}</span>` : b.detail ? `<span class="fixtext">${esc(b.detail)}</span>` : "") + `</li>`).join("")
+    : `<li class="m">${empty}</li>`;
+}
+
+function segCard(w, bugs) {
+  const busy = w.alive && w.phase;
+  const job = w.job;
+  const meta = [w.since ? `for ${ago(w.since)}` : "", job && job.usd != null ? `job $${Number(job.usd).toFixed(2)}` : "", job ? esc(job.id) : ""].filter(Boolean).join(" · ");
+  const g = w.game;
+  if (g) loadNav(g.map, g.runDir);
+  const radar = g ? `<div onclick="openBig(${w.worker})" title="Open the big level view">${radarSVG(w, g)}</div>` : `<svg class="radar" viewBox="0 0 10 10"></svg>`;
+  return `<article class="segcard${busy ? "" : " idle"}">
+    <div class="top"><span class="lvl">${esc(w.map || "no level yet")}</span><span class="who">${w.map ? bugTag(w.map, bugs) + " · " : ""}Worker ${w.worker + 1}</span></div>
+    <p class="phase"><span class="dot${busy ? " on" : ""}"></span>${esc(busy ? w.phase : (w.phase ? "resting (the autopilot starts the next job): " + w.phase : "not started yet"))}</p>
+    ${busy && w.map ? `<div class="body3">${radar}<div>${tasksHTML(w.segments, g && g.playbook)}</div><div class="live">${liveHTML(w)}</div></div>` : ""}
+    <p class="meta" style="margin-top:8px">${meta}</p>
+  </article>`;
+}
+
+async function refreshSeg() {
+  if (document.hidden) return;
+  let d;
+  try { d = await (await fetch("/api/segments", { cache: "no-store" })).json(); } catch (e) { return; }
+  lastSeg = d;
+  $("segSection").hidden = !d.on && !d.levels.length;
+  const levels = d.levels, full = levels.filter(l => l.toExit && l.segments.every(s => s.status === "passed")).length;
+  const passed = levels.reduce((a, l) => a + l.segments.filter(s => s.status === "passed").length, 0);
+  const total = levels.reduce((a, l) => a + l.segments.length, 0);
+  const bugs = d.bugs || { open: [], fixed: [], closed: 0 };
+  setHTML($("segSum"), `Claude writes each level as short tasks (segments); the bots prove them at <b>simulation speed (8×, no picture)</b>, then once more at normal speed. ` +
+    `<b>${passed}</b> of ${total} tasks done on <b>${levels.length}</b> levels · <b>${full}</b> levels done to the exit · ` +
+    `<b style="color:var(--fail)">${bugs.open.filter(b => b.cat !== "bot").length}</b> open game bugs and <b style="color:var(--fail)">${bugs.open.filter(b => b.cat === "bot").length}</b> bot bugs, <b style="color:var(--pass)">${bugs.fixed.length}</b> fixed · today <b>$${Number(d.spentToday || 0).toFixed(2)}</b>` +
+    (d.saves === false ? ` · runs start at the level start (save loading is off)` : ""));
+  $("segCards").innerHTML = d.workers.map(w => segCard(w, bugs)).join("");
+  setHTML($("bugOpenTitle"), `Open bugs (${bugs.open.length})`);
+  setHTML($("bugFixedTitle"), `Fixed bugs (${bugs.fixed.length})` + (bugs.closed ? ` <span class="m" style="font-weight:400;color:var(--dim);font-size:12px">and ${bugs.closed} closed as not a bug, duplicate or not reproducible</span>` : ""));
+  setHTML($("bugOpen"), bugGroups(bugs.open, "None open."));
+  setHTML($("bugFixed"), bugGroups(bugs.fixed, "None fixed yet."));
+  const blocked = d.blocked || {};
+  setHTML($("segLevels"), levels.map(l => {
+    const p = l.segments.filter(s => s.status === "passed").length;
+    const note = blocked[l.map] ? `blocked: ${esc(blocked[l.map].why || "")}` : `${p}/${l.segments.length} tasks done · ${l.toExit ? "reaches the exit" : "not to the exit yet"}`;
+    const lb = { open: bugs.open.filter(b => b.map === l.map), fixed: bugs.fixed.filter(b => b.map === l.map) };
+    return `<details data-map="${esc(l.map)}"${openLevels.has(l.map) ? " open" : ""}><summary><span class="name">${esc(l.map)}</span><div class="chips">${chipsHTML(l.segments)}</div>` +
+      `<span class="note">${note}</span>${bugTag(l.map, bugs)}</summary>` +
+      `<div class="inner"><div>${tasksHTML(l.segments, null)}</div><div><ul class="buglist">${bugItems(lb.open.concat(lb.fixed), "No bugs on this level.")}</ul></div></div></details>`;
+  }).join(""));
+  setHTML($("segJobs"), `<tr><th>Started</th><th>Level</th><th>Job</th><th>State</th><th>Cost</th><th>Time</th><th>Why</th></tr>` +
+    d.jobs.map(j => `<tr><td>${esc((j.started || "").slice(11, 16))}</td><td>${esc(j.map)}</td><td>${esc(j.mode)} ${esc(j.target || "(start)")}</td>` +
+      `<td class="st-${esc((j.state || "").split(" ")[0])}">${esc(j.state)}</td><td>${j.usd != null ? "$" + Number(j.usd).toFixed(2) : ""}</td>` +
+      `<td>${j.seconds ? Math.round(j.seconds / 60) + " min" : ""}</td><td class="why">${esc(j.why)}</td></tr>`).join(""));
+}
+$("segLevels").addEventListener("toggle", e => {
+  const m = e.target.dataset && e.target.dataset.map;
+  if (m) { if (e.target.open) openLevels.add(m); else openLevels.delete(m); }
+}, true);
+refreshSeg();
+setInterval(refreshSeg, 1000);
+
+</script>
+<script>
+// the test rounds (quickcheck.py) run apart from the bot pair below: what each level's pair is at
+(() => {
+  const at = id => document.getElementById(id);
+  const cell = (text, style) => { const td = document.createElement("td"); td.textContent = text; td.style.cssText = "padding:7px 14px 7px 0;" + (style || ""); return td; };
+  const FRESH = ["testing", "waiting", "not tested", "not played"];
+  async function show() {
+    try {
+      const d = await (await fetch("/api/rounds", { cache: "no-store" })).json(), r = d.rounds[d.rounds.length - 1];
+      at("testSection").hidden = !r;
+      if (!r) return;
+      const v = Object.values(r.levels), n = w => v.filter(l => l.verdict === w).length;
+      const done = v.filter(l => !FRESH.includes(l.verdict)).length;
+      const on = d.campaign.filter(m => r.levels[m].verdict === "testing");
+      at("testTitle").textContent = r.running ? `Test round ${r.number} is running` : `No test is running. Round ${r.number} was the last one`;
+      at("testNote").replaceChildren(`${done} of ${v.length} levels tested: ${n("works")} work, ${n("suspect") + n("tool error")} unsure, ${n("broken")} broken.${r.running && !on.length ? " The next levels are starting." : ""} `,
+        Object.assign(document.createElement("a"), { href: "/", textContent: "See every level", style: "color:var(--kyle,#5fb0ff)" }));
+      at("testTable").hidden = !on.length;
+      at("testRows").replaceChildren(...on.map(m => {
+        const l = r.levels[m], w = l.now || {}, tr = document.createElement("tr"), s = w.seconds || 0;
+        tr.append(cell((d.names[m] || m) + (l.again ? " (again)" : ""), "font-weight:600;white-space:nowrap"), cell(w.step || "starting"),
+          cell(w.of ? `${w.done} of ${w.of}` : "", "white-space:nowrap"), cell(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, "white-space:nowrap"));
+        return tr;
+      }));
+    } catch (e) { /* the next try shows it */ }
+  }
+  show(); setInterval(show, 5000);
+})();
+</script>
+</body>
+</html>

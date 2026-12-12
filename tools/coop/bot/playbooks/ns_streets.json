@@ -1,0 +1,29 @@
+{
+ "map": "ns_streets",
+ "segments": [
+  {
+   "id": "s01_to_bar",
+   "text": "from the start along the street to the west side of the bar",
+   "steps": [
+    {"do": "goto", "at": [376, -864, -232], "radius": 200, "timeout": 150, "text": "street west of the bar"}
+   ],
+   "done": {"type": "near", "at": [376, -864, -232], "within": 260},
+   "timeout": 240
+  },
+  {
+   "id": "s02_bar_fight",
+   "text": "walk into the bar (starts the bar fight) and kill the bar enemies",
+   "steps": [
+    {"do": "console", "cmd": "bot_straight 500 -970 -232 walk", "text": "in through the bar door"},
+    {"do": "wait", "until": {"type": "enemies_dead", "within": 450}, "timeout": 120, "text": "fight"},
+    {"do": "force", "power": "heal", "look": [576, -1100, -200], "times": 3, "optional": true, "text": "heal up"}
+   ],
+   "done": {"type": "all", "of": [
+    {"type": "ent", "num": 136, "classname": "trigger_once", "contents": 0},
+    {"type": "enemies_dead", "within": 450},
+    {"type": "health_above", "value": 0}
+   ]},
+   "timeout": 300
+  }
+ ]
+}

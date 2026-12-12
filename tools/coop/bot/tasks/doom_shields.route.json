@@ -1,0 +1,898 @@
+{
+ "map": "doom_shields",
+ "kind": "route",
+ "generated": "2026-12-09 12:29:16",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/doom_shields.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    512,
+    77,
+    24
+   ],
+   "radius": 16,
+   "timeout": 30,
+   "noshortcut": true,
+   "optional": true,
+   "task": "t2",
+   "text": "walk into trigger_once#133 by the locked func_door#375(controls_door): it unlocks it, on the way: Break the window at (416 280 80)"
+  },
+  {
+   "do": "wait",
+   "until": {
+    "type": "ent",
+    "num": 183,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 5,
+   "optional": true,
+   "task": "t2",
+   "text": "the func_door#375(controls_door) is unlocked"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    512,
+    200,
+    32
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the window at (416 280 80)",
+   "task": "t2",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t2"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 416 280 80",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t2"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t2"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t2"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t2"
+  },
+  {
+   "do": "wait",
+   "text": "Break the window at (416 280 80): broken",
+   "until": {
+    "type": "ent",
+    "num": 642,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "timeout": 8,
+   "task": "t2",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    512,
+    0,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    800,
+    0,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    864,
+    416,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1120,
+    800,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1472,
+    1056,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    1120,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    1536,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    1696,
+    -40
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1920,
+    1888,
+    -40
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    1888,
+    -40
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    1680,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    1576,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    1416,
+    88
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2176,
+    1312,
+    88
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2416,
+    1312,
+    152
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2536,
+    1312,
+    152
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2672,
+    1312,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2952,
+    1312,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3016,
+    1088,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2756,
+    1085,
+    224
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the window at (2880 984 272)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 2880 984 272",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t3"
+  },
+  {
+   "do": "wait",
+   "text": "Break the window at (2880 984 272): broken",
+   "until": {
+    "type": "ent",
+    "num": 643,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "timeout": 8,
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3328,
+    2096,
+    728
+   ],
+   "radius": 48,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall for test",
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t4"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 3174 2182 864",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t4"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t4"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t4"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t4"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall for test: broken",
+   "until": {
+    "type": "ent",
+    "num": 307,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3854,
+    2104,
+    728
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall for test",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 3994 2182 864",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t5"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall for test: broken",
+   "until": {
+    "type": "ent",
+    "num": 297,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3436,
+    2736,
+    720
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Break the breakable wall for test",
+   "task": "t6",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3854,
+    3080,
+    728
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall for test",
+   "task": "t6",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t6"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 3994 3002 864",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t6"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t6"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t6"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t6"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall for test: broken",
+   "until": {
+    "type": "ent",
+    "num": 315,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t6",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3314,
+    3080,
+    728
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall for test",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 3174 3002 864",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t7"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t7"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall for test: broken",
+   "until": {
+    "type": "ent",
+    "num": 311,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4028,
+    2592,
+    728
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Kill the galak (spawngalak)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3732,
+    2448,
+    720
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the galak (spawngalak)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the galak (spawngalak): dead",
+   "task": "t8",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1696,
+    0,
+    24
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the key officer NPCs",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the key officer NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 117,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t12",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1732,
+    4,
+    256
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the booth key from the imperial (key officer) (kill it first)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    427,
+    416,
+    24
+   ],
+   "look": [
+    460,
+    440,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the booth security panel to open the door t281",
+   "task": "t13",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 252,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    573,
+    492,
+    24
+   ],
+   "look": [
+    648,
+    492,
+    28
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for open pipes (t282)",
+   "task": "t16",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 151,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective DOOM_SHIELDS_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 43,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -131,
+    0,
+    -40
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for yavin_swamp: walk into the trigger for cinematic32a (cinematic32a script)",
+   "task": "t23"
+  }
+ ]
+}

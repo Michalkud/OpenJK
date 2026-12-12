@@ -1,0 +1,441 @@
+{
+ "map": "bespin_platform",
+ "kind": "route",
+ "generated": "2026-12-09 00:37:38",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/bespin_platform.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t5",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2964,
+    1964,
+    160
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the control_room key from the imperial (npc) (kill it first)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1640,
+    1434,
+    440
+   ],
+   "look": [
+    1640,
+    1552,
+    436
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for unlock platform doors (t108)",
+   "task": "t8",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 327,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1664,
+    992,
+    440
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Use the control_room security panel to open the spawn door reborn NPCs",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1285,
+    947,
+    440
+   ],
+   "look": [
+    1264,
+    912,
+    464
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the control_room security panel to open the spawn door reborn NPCs",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2440,
+    2008,
+    24
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for cin22 spawner (level start1)",
+   "task": "t10",
+   "optional": false
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2440,
+    2120,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill the tavion (t92)",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2440,
+    2816,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill the tavion (t92)",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2192,
+    3048,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Kill the tavion (t92)",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2320,
+    3456,
+    24
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the tavion (t92)",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the tavion (t92): dead",
+   "task": "t11",
+   "optional": false,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1316,
+    -680,
+    604
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for newstatue (spawn backtrackers2)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for newstatue (spawn backtrackers2): done",
+   "until": {
+    "type": "ent",
+    "num": 35,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1152,
+    960,
+    440
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the door reborn NPCs",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the door reborn NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 116,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t14",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1167,
+    106,
+    8
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the supply_key key from the imperial (backtrackers2) (kill it first)",
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    592,
+    0,
+    24.1
+   ],
+   "radius": 24,
+   "timeout": 30,
+   "text": "to shoot the trip mine 87: Use the supply_key security panel to open the door supply doors",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 276 125.9 28",
+   "after": 0.5,
+   "text": "aim at the trip mine 87",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot the trip mine 87",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t15"
+  },
+  {
+   "do": "wait",
+   "text": "the trip mine 87 shot: gone",
+   "task": "t15",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 87,
+    "gone": true,
+    "classname": "misc_trip_mine"
+   },
+   "timeout": 6
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 276 -125.9 60",
+   "after": 0.5,
+   "text": "aim at the trip mine 131",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot the trip mine 131",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t15"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t15"
+  },
+  {
+   "do": "wait",
+   "text": "the trip mine 131 shot: gone",
+   "task": "t15",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 131,
+    "gone": true,
+    "classname": "misc_trip_mine"
+   },
+   "timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    349,
+    -91,
+    24
+   ],
+   "look": [
+    384,
+    -112,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the supply_key security panel to open the door supply doors",
+   "task": "t15",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 107,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective BESPIN_PLATFORM_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 29,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective BESPIN_PLATFORM_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 30,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "skip",
+   "text": "Leave the level for cairn_bay (unknown how): no trigger found, the game's own exit",
+   "task": "t20"
+  }
+ ]
+}

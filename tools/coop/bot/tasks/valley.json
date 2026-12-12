@@ -1,0 +1,62 @@
+{
+ "map": "valley",
+ "generated": "2026-12-09 00:37:34",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "yavin_temple",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/valley-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 0 walks between waypoint pieces added (bot-state/nav/valley.walk.json)",
+  "walkthrough: 1 of 4 steps matched a task, 1 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in cinematics/cinematic10"
+  },
+  {
+   "id": "t2",
+   "title": "Walk/skip through whatever short playable stretch loads until the cutscene ends. No switches, keys or kills reported.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Wait: the level goes on to yavin_temple by itself",
+   "kind": "exit",
+   "ent": {
+    "num": 3,
+    "index": 2,
+    "classname": "target_level_change",
+    "targetname": "end_level"
+   },
+   "at": [
+    1628,
+    -172,
+    -44
+   ],
+   "needs": [],
+   "confidence": "script",
+   "done": {
+    "type": "map",
+    "map": "yavin_temple"
+   },
+   "walkthrough": 4,
+   "note": "info_player_start#40 fires it when the level starts; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

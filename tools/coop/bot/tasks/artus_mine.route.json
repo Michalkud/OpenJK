@@ -1,0 +1,1976 @@
+{
+ "map": "artus_mine",
+ "kind": "route",
+ "generated": "2026-12-09 00:49:08",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/artus_mine.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    536,
+    -472,
+    1136
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the spawn squad1 NPCs",
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the spawn squad1 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 57,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t5",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    172,
+    -612,
+    1256
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the key1 key from the imperial (spawn squad1) (kill it first)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    176,
+    -184,
+    1104
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for succeed obj2 (succeed obj2)",
+   "task": "t6",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for succeed obj2 (succeed obj2): done",
+   "until": {
+    "type": "ent",
+    "num": 817,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t6",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    226,
+    -151,
+    1104
+   ],
+   "look": [
+    260,
+    -128,
+    1108
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the key1 security panel to open the door weather door",
+   "task": "t7",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 386,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    176,
+    112,
+    1124
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the spawn squad2 NPCs",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the spawn squad2 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 387,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    65,
+    494,
+    1024
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the window at (-48 480 1082)",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look -48 480 1082",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t9"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t9"
+  },
+  {
+   "do": "wait",
+   "text": "Break the window at (-48 480 1082): broken",
+   "until": {
+    "type": "ent",
+    "num": 380,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "timeout": 8,
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t10",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -174,
+    846,
+    1052
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the security key from the imperial (spawn squad2) (kill it first)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -385,
+    305,
+    1080
+   ],
+   "look": [
+    -368,
+    268,
+    1108
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the security security panel to open the door weather door2",
+   "task": "t11",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 384,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1129,
+    822,
+    524
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the spawn squad9 NPCs",
+   "task": "t15",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the spawn squad9 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 217,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1041,
+    726,
+    524
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1041,
+    726,
+    524
+   ],
+   "to": [
+    1008,
+    496,
+    525
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1008,
+    496,
+    525
+   ],
+   "to": [
+    880,
+    352,
+    525
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    880,
+    352,
+    525
+   ],
+   "to": [
+    816,
+    368,
+    529
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    816,
+    368,
+    529
+   ],
+   "to": [
+    816,
+    384,
+    529
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    816,
+    384,
+    529
+   ],
+   "to": [
+    816,
+    418,
+    353
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    816,
+    418,
+    353
+   ],
+   "to": [
+    816,
+    512,
+    337
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    816,
+    512,
+    337
+   ],
+   "to": [
+    976,
+    672,
+    313
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    976,
+    672,
+    313
+   ],
+   "to": [
+    1033,
+    790,
+    320
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    937,
+    694,
+    320
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    921,
+    574,
+    288
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    921,
+    574,
+    288
+   ],
+   "to": [
+    904,
+    400,
+    313
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    904,
+    400,
+    313
+   ],
+   "to": [
+    896,
+    352,
+    313
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    896,
+    352,
+    313
+   ],
+   "to": [
+    656,
+    352,
+    313
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    656,
+    352,
+    313
+   ],
+   "to": [
+    528,
+    368,
+    313
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    528,
+    368,
+    313
+   ],
+   "to": [
+    528,
+    400,
+    313
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    528,
+    400,
+    313
+   ],
+   "to": [
+    513,
+    574,
+    288
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    513,
+    694,
+    320
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    361,
+    814,
+    320
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    361,
+    814,
+    320
+   ],
+   "to": [
+    360,
+    944,
+    313
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    360,
+    944,
+    313
+   ],
+   "to": [
+    329,
+    1070,
+    312
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    345,
+    1246,
+    312
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    257,
+    1438,
+    312
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    345,
+    1582,
+    312
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    505,
+    1654,
+    312
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    849,
+    1742,
+    312
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1057,
+    1614,
+    312
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1154,
+    1142,
+    312
+   ],
+   "look": [
+    1184,
+    1104,
+    340
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for inside mashine el (t26)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1059,
+    1135,
+    316
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift inside mashine el",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "308",
+   "off": [
+    1121,
+    1198,
+    652
+   ],
+   "timeout": 60,
+   "text": "Ride the lift inside mashine el",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1310,
+    1254,
+    312
+   ],
+   "look": [
+    1280,
+    1208,
+    340
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for generator room el (t30)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1541,
+    1100,
+    312
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 7 of the 8 enemies counted by gen room death (spawn squad9)",
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 7 of the 8 enemies counted by gen room death (spawn squad9): dead",
+   "task": "t19",
+   "optional": false,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t20",
+   "optional": true,
+   "text": "Press use at the switch for the cinematic5 kyle NPCs: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1620,
+    622,
+    344
+   ],
+   "look": [
+    1620,
+    516,
+    352
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the cinematic5 kyle NPCs",
+   "task": "t20",
+   "optional": false,
+   "until": {
+    "type": "ent",
+    "num": 24,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1337,
+    1150,
+    308
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift generator room el",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "439",
+   "off": [
+    1272,
+    1160,
+    524
+   ],
+   "timeout": 60,
+   "text": "Ride the lift generator room el",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1526,
+    1758,
+    600
+   ],
+   "look": [
+    -1496,
+    1783,
+    628
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for el in hall (t35)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1621,
+    798,
+    648
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -695,
+    798,
+    648
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -23,
+    1542,
+    584
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -23,
+    1670,
+    552
+   ],
+   "to": [
+    -80,
+    1808,
+    553
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -80,
+    1808,
+    553
+   ],
+   "to": [
+    -106,
+    1808,
+    403
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -106,
+    1808,
+    403
+   ],
+   "to": [
+    -93,
+    1788,
+    313
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -93,
+    1788,
+    313
+   ],
+   "to": [
+    -79,
+    1646,
+    312
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -119,
+    1750,
+    312
+   ],
+   "to": [
+    -208,
+    1744,
+    297
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -208,
+    1744,
+    297
+   ],
+   "to": [
+    -303,
+    1774,
+    280
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1545,
+    1923,
+    604
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "466",
+   "off": [
+    -1287,
+    1894,
+    288
+   ],
+   "timeout": 60,
+   "text": "Ride the lift el in hall",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    22,
+    -232,
+    1256
+   ],
+   "look": [
+    -4,
+    -216,
+    1284
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for overlook el2 (t16)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    48,
+    -232,
+    1256
+   ],
+   "to": [
+    32,
+    -176,
+    1257
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    32,
+    -176,
+    1257
+   ],
+   "to": [
+    32,
+    -152,
+    1145
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    32,
+    -152,
+    1145
+   ],
+   "to": [
+    40,
+    -160,
+    1145
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    40,
+    -160,
+    1145
+   ],
+   "to": [
+    112,
+    -176,
+    1137
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    112,
+    -176,
+    1137
+   ],
+   "to": [
+    192,
+    -128,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    192,
+    -128,
+    1081
+   ],
+   "to": [
+    200,
+    -80,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    200,
+    -80,
+    1081
+   ],
+   "to": [
+    176,
+    -48,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    176,
+    -48,
+    1081
+   ],
+   "to": [
+    144,
+    176,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    144,
+    176,
+    1081
+   ],
+   "to": [
+    136,
+    288,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    136,
+    288,
+    1081
+   ],
+   "to": [
+    80,
+    304,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    80,
+    304,
+    1081
+   ],
+   "to": [
+    -160,
+    304,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -160,
+    304,
+    1081
+   ],
+   "to": [
+    -208,
+    296,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -208,
+    296,
+    1081
+   ],
+   "to": [
+    -232,
+    288,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -232,
+    288,
+    1081
+   ],
+   "to": [
+    -256,
+    64,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -256,
+    64,
+    1081
+   ],
+   "to": [
+    -271,
+    38,
+    1088
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -271,
+    38,
+    1088
+   ],
+   "to": [
+    -232,
+    272,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -232,
+    272,
+    1081
+   ],
+   "to": [
+    -232,
+    288,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -232,
+    288,
+    1081
+   ],
+   "to": [
+    -176,
+    304,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -176,
+    304,
+    1081
+   ],
+   "to": [
+    64,
+    304,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    64,
+    304,
+    1081
+   ],
+   "to": [
+    112,
+    296,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    112,
+    296,
+    1081
+   ],
+   "to": [
+    136,
+    288,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    136,
+    288,
+    1081
+   ],
+   "to": [
+    144,
+    64,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    144,
+    64,
+    1081
+   ],
+   "to": [
+    200,
+    -80,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    200,
+    -80,
+    1081
+   ],
+   "to": [
+    192,
+    -128,
+    1081
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    192,
+    -128,
+    1081
+   ],
+   "to": [
+    112,
+    -208,
+    1137
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    112,
+    -208,
+    1137
+   ],
+   "to": [
+    56,
+    -256,
+    1144
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    40,
+    -223,
+    1260
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "369",
+   "off": [
+    56,
+    -256,
+    1144
+   ],
+   "timeout": 60,
+   "text": "Ride the lift control el two",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    330,
+    -232,
+    1256
+   ],
+   "look": [
+    356,
+    -216,
+    1284
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for overlook el1 (t11)",
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    176,
+    -200,
+    1256
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    176,
+    -632,
+    1256
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    176,
+    -632,
+    1256
+   ],
+   "to": [
+    80,
+    -560,
+    1257
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    80,
+    -560,
+    1257
+   ],
+   "to": [
+    80,
+    -536,
+    1137
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    80,
+    -536,
+    1137
+   ],
+   "to": [
+    176,
+    -632,
+    1144
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    176,
+    -496,
+    1144
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    304,
+    -496,
+    1144
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    280,
+    -232,
+    1256
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "323",
+   "off": [
+    296,
+    -264,
+    1144
+   ],
+   "timeout": 60,
+   "text": "Ride the lift control el one",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    304,
+    -496,
+    1144
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective ARTUS_MINE_OBJ1",
+   "task": "t36",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    176,
+    -496,
+    1144
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective ARTUS_MINE_OBJ1",
+   "task": "t36",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    176,
+    -400,
+    1144
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Complete the objective ARTUS_MINE_OBJ1",
+   "task": "t36",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective ARTUS_MINE_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 5,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t36",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective ARTUS_MINE_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 6,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t37",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t39",
+   "optional": true,
+   "text": "Leave the level for artus_detention: press use at the switch for tram2 (run tram2): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -582,
+    3968,
+    636
+   ],
+   "look": [
+    -582,
+    3968,
+    666
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Leave the level for artus_detention: press use at the switch for tram2 (run tram2)",
+   "task": "t39",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -582,
+    3968,
+    636
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for artus_detention: press use at the switch for tram2 (run tram2): the level changes",
+   "task": "t39"
+  }
+ ]
+}

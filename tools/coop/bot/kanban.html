@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Co-op bug board</title>
+<style>
+  :root { --space:#0f1c2e; --hull:#172a43; --lift:#1e3554; --seam:#2a4264; --text:#dfe8f3; --dim:#8ea3bd; --kyle:#5fb0ff;
+          --jan:#f3bd55; --pass:#62cf90; --fail:#f26b62; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--space); color:var(--text); font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;
+         font-variant-numeric:tabular-nums; }
+  nav { display:flex; gap:20px; padding:14px 24px; border-bottom:1px solid var(--seam); }
+  nav a { color:var(--dim); } nav a[aria-current] { color:var(--text); font-weight:600; }
+  header { padding:24px 24px 14px; display:flex; flex-wrap:wrap; gap:6px 24px; align-items:baseline; }
+  h1 { font-size:26px; font-weight:600; letter-spacing:-.01em; margin:0; }
+  #status { color:var(--dim); }
+  #filters { padding:0 24px 16px; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+  select, button { font:inherit; color:inherit; background:var(--hull); border:1px solid var(--seam); border-radius:5px; padding:6px 10px; }
+  button { cursor:pointer; }
+  label { color:var(--dim); display:flex; gap:6px; align-items:center; }
+  :focus-visible { outline:2px solid var(--kyle); outline-offset:2px; }
+  #board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(264px,1fr); gap:12px; padding:0 24px 40px;
+           overflow-x:auto; align-items:start; }
+  .col { background:#13233a; border-radius:8px; padding:12px; min-height:200px; }
+  .col.over { box-shadow:inset 0 0 0 2px var(--kyle); }
+  .col h2 { font-size:16px; font-weight:600; margin:0; display:flex; justify-content:space-between; }
+  .col h2 span { color:var(--dim); font-weight:400; }
+  .col > p { margin:0 0 10px; color:var(--dim); font-size:13px; line-height:1.4; }
+  .card { display:block; width:100%; text-align:left; background:var(--hull); border:1px solid var(--seam); border-radius:6px;
+          padding:0; margin:0 0 10px; overflow:hidden; line-height:1.4; }
+  .card:hover { background:var(--lift); }
+  .card img { display:block; width:100%; height:120px; object-fit:cover; background:#060c15; }
+  .card div { padding:10px 12px; }
+  .card b { display:block; font-weight:600; overflow-wrap:anywhere; }
+  .meta { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:13px; color:var(--dim); margin-bottom:3px; }
+  .bad { color:var(--fail); } .good { color:var(--pass); }
+  .more { width:100%; color:var(--dim); }
+  .empty { color:var(--dim); font-size:14px; }
+  dialog { width:min(920px,94vw); max-height:92vh; overflow:auto; background:var(--hull); color:var(--text);
+           border:1px solid var(--seam); border-radius:10px; padding:24px; }
+  dialog::backdrop { background:rgba(4,9,16,.75); }
+  dialog h2 { margin:0 40px 4px 0; font-size:21px; line-height:1.25; overflow-wrap:anywhere; }
+  dialog h3 { margin:20px 0 4px; font-size:15px; }
+  dialog p { margin:0; max-width:70ch; overflow-wrap:anywhere; }
+  #close { position:absolute; right:16px; top:16px; }
+  .photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-top:16px; }
+  .photos img.wide { aspect-ratio:16/10; object-fit:fill; }
+  .card img.wide { height:auto; aspect-ratio:16/10; object-fit:fill; }
+  figure { margin:0; } figure img { width:100%; display:block; border-radius:5px; background:#060c15; }
+  figcaption { color:var(--dim); font-size:13px; margin-top:4px; }
+  pre { margin:6px 0 0; padding:10px; background:#0c1727; border-radius:5px; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  summary { cursor:pointer; margin-top:20px; color:var(--dim); }
+  @media (max-width:720px) { #board { grid-auto-flow:row; grid-auto-columns:auto; overflow:visible; } .col { min-height:0; } }
+</style>
+</head>
+<body>
+<nav><a href="/">Overview</a><a href="/bugs" aria-current="page">Bugs</a><a href="/details">Bot details</a></nav>
+<header><h1>Bugs</h1><span id="status">Loading…</span></header>
+<div id="filters">
+  <select id="level" aria-label="Level"><option value="">All levels</option></select>
+  <label><input type="checkbox" id="severe"> Only serious bugs</label>
+  <label><input type="checkbox" id="done"> Show finished bugs</label>
+</div>
+<div id="board"></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<script>
+const COLS = [
+  ['new', 'To look at', 'The bots found it, nobody has checked it yet'],
+  ['confirmed', 'Confirmed', 'A real bug, waiting for a fix'],
+  ['fixing', 'Being fixed', 'Someone is working on it'],
+  ['retest', 'Fixed, test again', 'The next round will show if it worked'],
+  ['fixed', 'Done', 'Fixed'],
+  ['no bug', 'Not a bug', 'Looked into: no fault in the game'],
+];
+const SHOW = 6, $ = id => document.getElementById(id);
+let data = {cards: []}, seen = '', open = null, dragging = null, full = new Set(), first = true;
+const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(k => k != null && k !== ''));
+  return e;
+}
+const when = t => t ? t.slice(5, 16) : '';
+
+function cardNode(c) {
+  const meta = el('span', {className: 'meta'}, el('span', {}, c.name));
+  if (c.severe) meta.append(el('span', {className: 'bad'}, 'Serious'));
+  if (c.checks && c.checks.of) meta.append(c.checks.lastClean
+    ? el('span', {className: 'good'}, 'Not seen in the last check')
+    : el('span', {}, `Seen in ${c.checks.seen} of ${c.checks.of} checks`));
+  const b = el('button', {className: 'card', draggable: local, onclick: () => show(c.id)});
+  if (c.photos.length) b.append(el('img', {src: c.photos[0].url, className: c.photos[0].wide ? 'wide' : '', alt: '', loading: 'lazy'}));
+  b.append(el('div', {}, meta, el('b', {}, cap(c.plain))));
+  b.ondragstart = ev => { dragging = c.id; ev.dataTransfer.setData('text/plain', c.id); };
+  b.ondragend = () => { dragging = null; };
+  return b;
+}
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+
+function draw() {
+  const level = $('level').value, severe = $('severe').checked;
+  const finished = $('done').checked;
+  $('board').replaceChildren(...COLS.filter(([s]) => finished || (s !== 'fixed' && s !== 'no bug')).map(([state, name, hint]) => {
+    const all = data.cards.filter(c => c.state === state && (!level || c.map === level) && (!severe || c.severe));
+    if (state === 'fixed' || state === 'no bug') all.sort((a, b) => (b.last || '').localeCompare(a.last || ''));
+    const cut = (state === 'fixed' || state === 'no bug') && !full.has(state) ? SHOW : all.length;
+    const col = el('section', {className: 'col'}, el('h2', {}, name, el('span', {}, String(all.length))), el('p', {}, hint),
+      ...all.slice(0, cut).map(cardNode));
+    if (!all.length) col.append(el('span', {className: 'empty'}, 'Nothing here.'));
+    if (all.length > cut) col.append(el('button', {className: 'more', onclick: () => { full.add(state); draw(); }}, `Show all ${all.length}`));
+    col.ondragover = ev => { if (dragging) { ev.preventDefault(); col.classList.add('over'); } };
+    col.ondragleave = () => col.classList.remove('over');
+    col.ondrop = ev => { ev.preventDefault(); const id = dragging; dragging = null; if (id) move(id, state); };
+    return col;
+  }));
+}
+
+function show(id) {
+  const c = data.cards.find(x => x.id === id), d = $('dlg');
+  if (!c) return;
+  open = id;
+  const part = (title, text) => text ? [el('h3', {}, title), el('p', {}, text)] : [];
+  const pick = el('select', {onchange: ev => move(id, ev.target.value), disabled: !local},
+    ...COLS.map(([s, n]) => el('option', {value: s, selected: s === c.state}, n)));
+  const tech = el('details', {}, el('summary', {}, 'Technical details'),
+    el('pre', {}, [`Bug: ${c.id}`, c.title, c.detail && `Detail: ${c.detail}`, c.where && `Kyle was at: ${c.where.join(', ')}`,
+      c.run && `Run: ${c.run}`, c.log.length && `\nGame log:\n${c.log.join('\n')}`].filter(Boolean).join('\n')));
+  d.replaceChildren(
+    el('button', {id: 'close', onclick: () => d.close(), ariaLabel: 'Close'}, 'Close'),
+    el('h2', {id: 'dlgTitle'}, cap(c.plain)),
+    el('span', {className: 'meta'}, el('span', {}, c.level ? `Level ${c.level}: ${c.name}` : c.name),
+      c.severe ? el('span', {className: 'bad'}, 'Serious') : '', el('span', {}, c.who ? `Reported by ${c.who}` : `Found by the ${c.source}`),
+      el('span', {}, `First seen ${when(c.first)}, last ${when(c.last)}`)),
+    el('label', {}, 'State', pick),
+    c.photos.length ? el('div', {className: 'photos'}, ...c.photos.map(p => el('figure', {},
+      el('a', {href: p.url, target: '_blank'}, el('img', {src: p.url, className: p.wide ? 'wide' : '', alt: `What ${p.label} saw`})), el('figcaption', {}, p.label)))) : '',
+    ...part('Kind', c.who && c.title), ...part('What it means for you', c.means), ...part('When it happened', c.step && `While the bots were doing this: ${c.step}`),
+    ...part('What was fixed', c.fix), ...part('Note', c.note), tech);
+  if (!d.open) d.showModal();
+}
+$('dlg').onclose = () => { open = null; };
+$('dlg').onclick = ev => { if (ev.target === $('dlg')) $('dlg').close(); };
+
+async function move(id, state) {
+  const r = await fetch('/api/kanban/move', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({id, state})}).catch(() => null);
+  if (!r || !r.ok) $('status').textContent = 'The card was not moved. Open this page on the Mac itself to move cards.';
+  else load();
+}
+
+async function load() {
+  let text;
+  try { const r = await fetch('/api/kanban'); if (!r.ok) throw 0; text = await r.text(); }
+  catch { $('status').textContent = 'The dashboard is not answering. Trying again…'; seen = ''; return; }
+  if (text === seen || dragging) return;
+  seen = text; data = JSON.parse(text);
+  const open_ = data.cards.filter(c => !['fixed', 'no bug'].includes(c.state)).length;
+  $('status').textContent = `${open_} to sort out, ${data.cards.filter(c => c.state === 'fixed').length} fixed`;
+  const picked = first ? new URLSearchParams(location.search).get('level') : $('level').value, maps = [...new Set(data.cards.map(c => c.map))].sort();
+  $('level').replaceChildren(el('option', {value: ''}, 'All levels'), ...maps.map(m => el('option', {value: m, selected: m === picked}, data.names[m] || m)));
+  first = false;
+  draw();
+}
+$('level').onchange = $('severe').onchange = $('done').onchange = draw;
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>

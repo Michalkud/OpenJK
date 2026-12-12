@@ -1,0 +1,11 @@
+{
+ "map": "kejim_base",
+ "note": "Plan 1 review fix: danger_door (341) is opened by walking into trigger_multiple 443; both bots must see it as passable and walk through on foot.",
+ "steps": [
+  {"do": "wait", "text": "intro cutscene over", "until": {"type": "camera_off"}, "timeout": 90},
+  {"do": "jump", "who": "host", "at": [-3144, -1764, -168], "text": "Kyle: east of danger_door"},
+  {"do": "jump", "who": "guest", "at": [-3144, -1700, -168], "text": "Jan: east of danger_door"},
+  {"do": "wait", "text": "both see danger_door as one they can get through", "until": {"type": "door", "num": 341, "passable": true}, "timeout": 10},
+  {"do": "goto", "who": "both", "at": [-3512, -1748, -168], "radius": 48, "timeout": 30, "noshortcut": true, "text": "both walk through danger_door on foot"}
+ ]
+}

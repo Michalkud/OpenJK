@@ -1,0 +1,1212 @@
+{
+ "map": "cairn_assembly",
+ "kind": "route",
+ "generated": "2026-12-09 00:38:08",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/cairn_assembly.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1424,
+    1168,
+    536
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Meet NPC_Imperial#255",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t18",
+   "optional": true,
+   "text": "Press use at the switch for the door t966: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1606,
+    986,
+    536
+   ],
+   "look": [
+    -1572,
+    947,
+    568
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t966",
+   "task": "t18",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 242,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1290,
+    1456,
+    536
+   ],
+   "look": [
+    -1324,
+    1391,
+    568
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t879",
+   "task": "t19",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 365,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -768,
+    1366,
+    920
+   ],
+   "look": [
+    -750,
+    1400,
+    940
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for assem e2 (t903)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -696,
+    1240,
+    920
+   ],
+   "look": [
+    -678,
+    1222,
+    924
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for gantry (spoot2)",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -768,
+    1296,
+    920
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift assem el2",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "427",
+   "off": [
+    -760,
+    1528,
+    604
+   ],
+   "timeout": 60,
+   "text": "Ride the lift assem el2",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -176,
+    1570,
+    880
+   ],
+   "look": [
+    -192,
+    1608,
+    888
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (t953)",
+   "task": "t23",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 363,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -312,
+    1424,
+    892
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for assem e7 (t934)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -280,
+    1336,
+    872
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for assem e7 (t934)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -128,
+    1352,
+    872
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for assem e7 (t934)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    256,
+    1352,
+    872
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for assem e7 (t934)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    234,
+    1792,
+    998
+   ],
+   "look": [
+    234,
+    1792,
+    1020
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for assem e7 (t934)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "181",
+   "off": [
+    256,
+    1880,
+    268
+   ],
+   "timeout": 60,
+   "text": "Ride the lift assem el7",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -430,
+    1432,
+    214
+   ],
+   "look": [
+    -430,
+    1432,
+    244
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for assem e4 (t913)",
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "454",
+   "off": [
+    -384,
+    1456,
+    872
+   ],
+   "timeout": 60,
+   "text": "Ride the lift assem el4",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    526,
+    576,
+    1248
+   ],
+   "look": [
+    482,
+    576,
+    1254
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the t914 NPCs",
+   "task": "t28",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 194,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1294,
+    586,
+    1280
+   ],
+   "look": [
+    1380,
+    624,
+    1304
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t918",
+   "task": "t29",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 492,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1280,
+    576,
+    1280
+   ],
+   "to": [
+    1464,
+    576,
+    1280
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for assem e5 (t922)",
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2192,
+    488,
+    1280
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for assem e5 (t922)",
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    2672,
+    -198,
+    1208
+   ],
+   "look": [
+    2682,
+    -234,
+    1236
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for assem e5 (t922)",
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2784,
+    -54,
+    834
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the door t925",
+   "task": "t31",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the door t925: done",
+   "until": {
+    "type": "ent",
+    "num": 468,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t31",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    2718,
+    120,
+    416
+   ],
+   "look": [
+    2682,
+    96,
+    432
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t878",
+   "task": "t32",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 247,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2328,
+    856,
+    224
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t861",
+   "task": "t33",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1616,
+    1328,
+    280
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t861",
+   "task": "t33",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1654,
+    1360,
+    280
+   ],
+   "look": [
+    1616,
+    1440,
+    312
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t861",
+   "task": "t33",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 248,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1332,
+    436,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Get target_counter#12(tom_count) to happen (unknown how)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    284,
+    524,
+    196
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get target_counter#12(tom_count) to happen (unknown how)",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1332,
+    436,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for assem e6 (t929)",
+   "task": "t35",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1616,
+    1328,
+    280
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for assem e6 (t929)",
+   "task": "t35",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1664,
+    1806,
+    288
+   ],
+   "look": [
+    1686,
+    1772,
+    308
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for assem e6 (t929)",
+   "task": "t35",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1658,
+    1840,
+    284
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift assem el6",
+   "task": "t36",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "417",
+   "off": [
+    1808,
+    1696,
+    416
+   ],
+   "timeout": 60,
+   "text": "Ride the lift assem el6",
+   "task": "t36",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1774,
+    1662,
+    408.1
+   ],
+   "radius": 24,
+   "timeout": 30,
+   "text": "to shoot the trip mine 592: Press use at the switch for the door t858",
+   "task": "t37",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t37"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 1891.2 1924.8 428",
+   "after": 0.5,
+   "text": "aim at the trip mine 592",
+   "task": "t37"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot the trip mine 592",
+   "task": "t37"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t37"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t37"
+  },
+  {
+   "do": "wait",
+   "text": "the trip mine 592 shot: gone",
+   "task": "t37",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 592,
+    "gone": true,
+    "classname": "misc_trip_mine"
+   },
+   "timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1942,
+    1890,
+    416
+   ],
+   "look": [
+    1908,
+    1928,
+    432
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t858",
+   "task": "t37",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 246,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1808,
+    1696,
+    416
+   ],
+   "to": [
+    1680,
+    1744,
+    409
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1680,
+    1744,
+    409
+   ],
+   "to": [
+    1664,
+    1760,
+    409
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1664,
+    1760,
+    409
+   ],
+   "to": [
+    1664,
+    1786,
+    281
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1664,
+    1786,
+    281
+   ],
+   "to": [
+    1664,
+    1872,
+    288
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1616,
+    1056,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2816,
+    768,
+    224
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2784,
+    -80,
+    416
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "507",
+   "off": [
+    2672,
+    -192,
+    1208
+   ],
+   "timeout": 60,
+   "text": "Ride the lift assem el5",
+   "task": "t38",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    402,
+    2806,
+    280
+   ],
+   "look": [
+    440,
+    2720,
+    312
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t853",
+   "task": "t39",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 245,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -594,
+    2858,
+    408
+   ],
+   "look": [
+    -632,
+    2896,
+    432
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t852",
+   "task": "t40",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 241,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -568,
+    2848,
+    408
+   ],
+   "to": [
+    -704,
+    2840,
+    401
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for assem e3 (t909)",
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -704,
+    2840,
+    401
+   ],
+   "to": [
+    -816,
+    2800,
+    401
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for assem e3 (t909)",
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -816,
+    2800,
+    401
+   ],
+   "to": [
+    -832,
+    2784,
+    401
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for assem e3 (t909)",
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -832,
+    2784,
+    401
+   ],
+   "to": [
+    -858,
+    2784,
+    217
+   ],
+   "how": "drop",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (drop): Press use at the switch for assem e3 (t909)",
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -858,
+    2784,
+    217
+   ],
+   "to": [
+    -928,
+    2800,
+    216
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for assem e3 (t909)",
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -750,
+    2642,
+    216
+   ],
+   "look": [
+    -720,
+    2672,
+    244
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for assem e3 (t909)",
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1576,
+    2032,
+    216
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t754",
+   "task": "t42",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1802,
+    1790,
+    280
+   ],
+   "look": [
+    -1888,
+    1752,
+    312
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t754",
+   "task": "t42",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 240,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -2030,
+    1766,
+    288
+   ],
+   "look": [
+    -2062,
+    1726,
+    308
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for assem e1 (t896)",
+   "task": "t43",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -2042,
+    1748,
+    284
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift assem el1",
+   "task": "t44",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "407",
+   "off": [
+    -2072,
+    1680,
+    596
+   ],
+   "timeout": 60,
+   "text": "Ride the lift assem el1",
+   "task": "t44",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -753,
+    2796,
+    404
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift assem el3",
+   "task": "t45",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "201",
+   "off": [
+    -928,
+    2800,
+    216
+   ],
+   "timeout": 60,
+   "text": "Ride the lift assem el3",
+   "task": "t45",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -650,
+    3918,
+    408
+   ],
+   "look": [
+    -616,
+    3884,
+    432
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t854",
+   "task": "t46",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 257,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -674,
+    3950,
+    408
+   ],
+   "look": [
+    -712,
+    3986,
+    432
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t877",
+   "task": "t47",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 243,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -132,
+    -1165,
+    -100
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for cairn_reactor: walk into the trigger for the level exit to cairn_reactor",
+   "task": "t49"
+  }
+ ]
+}

@@ -1,0 +1,519 @@
+{
+ "map": "artus_detention",
+ "generated": "2026-12-09 00:37:57",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "artus_topside",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/artus_detention-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 20 walks between waypoint pieces added (bot-state/nav/artus_detention.walk.json)",
+  "walkthrough: 2 of 15 steps matched a task, 11 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in artus_detention/start"
+  },
+  {
+   "id": "t2",
+   "title": "Crouch behind the tram seat vs laser fire, stand, kill two attackers; the tram is not docked, jump off left to the dirt hill and climb.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "A second explosion drops a pillar; use it to reach the upper level, press the switch to unlock the door below.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Press use at the switch for switch sound (t4)",
+   "kind": "use",
+   "ent": {
+    "num": 310,
+    "index": 346,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -692,
+    4148,
+    896
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 325,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t5",
+   "title": "Walk into the trigger for ambush (run ambush)",
+   "kind": "touch",
+   "ent": {
+    "num": 286,
+    "index": 314,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -156,
+    3748,
+    728
+   ],
+   "needs": [
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 323,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 3
+  },
+  {
+   "id": "t6",
+   "title": "Head to the north door; a door behind opens with more troopers; kill them, go through, take spare weapons and converters, press the...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Enter the circular chamber with the tall central prison tower; climb it.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "Top level has six sentries; fight floor by floor, saving after each kill.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t9",
+   "title": "Kill the evasive officers at the control landing; press both switches (one starts the fan needed later, one releases prisoners).",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t10",
+   "title": "Go down and through the unlocked right door, destroy the drone, use the converters, help the freed prisoner.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t11",
+   "title": "Help prisoners with nearby troopers; take the lift closest to the hold entrance, kill three troopers in the anteroom, cross the catwalk...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t12",
+   "title": "Go to the bottom, enter the shaft the crabs used; kill the crabs after they finish the troopers; pass the door.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 12,
+   "note": "walkthrough step 12; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t13",
+   "title": "Turn right to find the warden. Standing behind him, push with the stun baton (use). Make him open the door at the top of the steps; ten...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 13,
+   "note": "walkthrough step 13; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t14",
+   "title": "Push him to the computer mainframe; he opens the hangar; after his line (about enough of this charade) kill him.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 14,
+   "note": "walkthrough step 14; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t15",
+   "title": "Press use at the switch for switch sound (t12)",
+   "kind": "use",
+   "ent": {
+    "num": 307,
+    "index": 342,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    42,
+    3536,
+    716
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 327,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t16",
+   "title": "Press the switch for switch sound (run prison break)",
+   "kind": "use",
+   "ent": {
+    "num": 260,
+    "index": 285,
+    "classname": "func_usable",
+    "targetname": null
+   },
+   "at": [
+    1076,
+    3428,
+    2004
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 145,
+    "passable": true
+   },
+   "walkthrough": 15
+  },
+  {
+   "id": "t17",
+   "title": "Press use at the switch for hanger el1 (t73)",
+   "kind": "use",
+   "ent": {
+    "num": 406,
+    "index": 790,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    1244,
+    1388,
+    2004
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t18",
+   "title": "Ride the lift hanger el1",
+   "kind": "walk",
+   "ent": {
+    "num": 400,
+    "index": 784,
+    "classname": "func_static",
+    "targetname": "hanger_el1"
+   },
+   "at": [
+    1344,
+    1344,
+    1596
+   ],
+   "needs": [
+    "t17"
+   ],
+   "confidence": "entity",
+   "note": "a platform artus_detention/hanger_el1 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t19",
+   "title": "Press use at the switch for hanger el2 (t78)",
+   "kind": "use",
+   "ent": {
+    "num": 416,
+    "index": 802,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    2156,
+    476,
+    2012
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t20",
+   "title": "Ride the lift hanger el2",
+   "kind": "walk",
+   "ent": {
+    "num": 410,
+    "index": 796,
+    "classname": "func_static",
+    "targetname": "hanger_el2"
+   },
+   "at": [
+    2112,
+    576,
+    1596
+   ],
+   "needs": [
+    "t19"
+   ],
+   "confidence": "entity",
+   "note": "a platform artus_detention/hanger_el2 moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t21",
+   "title": "Walk into the trigger for locker el (t80)",
+   "kind": "touch",
+   "ent": {
+    "num": 300,
+    "index": 331,
+    "classname": "trigger_multiple",
+    "targetname": "t82"
+   },
+   "at": [
+    1016,
+    -1340,
+    1888
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t22",
+   "title": "Ride the lift locker el",
+   "kind": "walk",
+   "ent": {
+    "num": 456,
+    "index": 1021,
+    "classname": "func_static",
+    "targetname": "locker_el"
+   },
+   "at": [
+    1016,
+    -1344,
+    1868
+   ],
+   "needs": [
+    "t21"
+   ],
+   "confidence": "entity",
+   "note": "a platform artus_detention/locker_el moves between 2 stops"
+  },
+  {
+   "id": "t23",
+   "title": "Press use at the switch for switch sound (t86)",
+   "kind": "use",
+   "ent": {
+    "num": 288,
+    "index": 316,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -1360,
+    -96,
+    1696
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 340,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t24",
+   "title": "Press use at the switch for switch sound (t7)",
+   "kind": "use",
+   "ent": {
+    "num": 333,
+    "index": 437,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -1024,
+    3812,
+    892
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t25",
+   "title": "Ride the lift el in1sthall",
+   "kind": "walk",
+   "ent": {
+    "num": 309,
+    "index": 345,
+    "classname": "func_static",
+    "targetname": "el_in1sthall"
+   },
+   "at": [
+    -976,
+    3716,
+    636
+   ],
+   "needs": [
+    "t24"
+   ],
+   "confidence": "entity",
+   "note": "a platform artus_detention/el_in1sthall moves between 2 stops"
+  },
+  {
+   "id": "t26",
+   "title": "Complete the objective ARTUS_DETENTION_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    -1360,
+    -96,
+    1696
+   ],
+   "needs": [
+    "t23"
+   ],
+   "confidence": "entity",
+   "objective": 8,
+   "objectiveName": "ARTUS_DETENTION_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 8,
+    "status": 1
+   }
+  },
+  {
+   "id": "t27",
+   "title": "Complete the objective ARTUS_DETENTION_OBJ3",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    -1360,
+    -96,
+    1696
+   ],
+   "needs": [
+    "t23"
+   ],
+   "confidence": "entity",
+   "objective": 55,
+   "objectiveName": "ARTUS_DETENTION_OBJ3",
+   "done": {
+    "type": "objective",
+    "id": 55,
+    "status": 1
+   }
+  },
+  {
+   "id": "t28",
+   "title": "Complete the objective ARTUS_DETENTION_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 9,
+   "objectiveName": "ARTUS_DETENTION_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 9,
+    "status": 1
+   },
+   "note": "no script this level reaches sets ARTUS_DETENTION_OBJ2 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t29",
+   "title": "Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "kind": "exit",
+   "ent": {
+    "num": 297,
+    "index": 326,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    3072,
+    -1904,
+    1440
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "artus_topside"
+   },
+   "walkthrough": 15,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

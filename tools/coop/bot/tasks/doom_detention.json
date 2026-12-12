@@ -1,0 +1,428 @@
+{
+ "map": "doom_detention",
+ "generated": "2026-12-09 00:37:51",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "doom_shields",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/doom_detention-host-ents.jsonl",
+ "notes": [
+  "walk map: 2 waypoint links no player can walk dropped, 1 walks between waypoint pieces added (bot-state/nav/doom_detention.walk.json)",
+  "walkthrough: 5 of 10 steps matched a task, 5 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Kill the two Stormtroopers at the start and clear the observation room/hangar of troopers and officers.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Walk into the trigger for the squad1 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 156,
+    "index": 157,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    32,
+    -664,
+    272
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 156,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t4",
+   "title": "Take the ele_key key from the imperial (squad1) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": 177,
+    "index": 178,
+    "classname": "NPC_Imperial",
+    "targetname": "squad1"
+   },
+   "at": [
+    1596,
+    -500,
+    344
+   ],
+   "needs": [
+    "t3"
+   ],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t5",
+   "title": "Use the ele_key security panel to open the door ele door",
+   "kind": "use",
+   "ent": {
+    "num": 153,
+    "index": 154,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    1560,
+    -960,
+    368
+   ],
+   "needs": [
+    "t4"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 424,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 2,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t6",
+   "title": "First hangar: kill the Rocket Trooper first. In the right-hand room press the blue switch twice (open then close the Hangar Bay 2 doors;...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t7",
+   "title": "Lower hangar/hall: kill the battle/walker droids (DEMP2 or rockets at legs, from behind corners). Destroy turrets before entering,...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t8",
+   "title": "Get func_door#252(hangarlift1) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 215,
+    "index": 252,
+    "classname": "func_door",
+    "targetname": "hangarlift1"
+   },
+   "at": [
+    4032,
+    512,
+    -180
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_door#252(hangarlift1); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t9",
+   "title": "Get func_door#1075(hangarlift2) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 285,
+    "index": 1075,
+    "classname": "func_door",
+    "targetname": "hangarlift2"
+   },
+   "at": [
+    4032,
+    2624,
+    -180
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_door#1075(hangarlift2); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t10",
+   "title": "Get func_door#1082(hangarlift3) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 292,
+    "index": 1082,
+    "classname": "func_door",
+    "targetname": "hangarlift3"
+   },
+   "at": [
+    4032,
+    4736,
+    -180
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_door#1082(hangarlift3); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t11",
+   "title": "Get func_door#1178(lift5) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 309,
+    "index": 1178,
+    "classname": "func_door",
+    "targetname": "lift5"
+   },
+   "at": [
+    1600,
+    7488,
+    -100
+   ],
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that fires func_door#1178(lift5); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t12",
+   "title": "Walk up to the door at (768 9976 -268): it opens and sets off the squad22 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 326,
+    "index": 1332,
+    "classname": "func_door",
+    "targetname": null
+   },
+   "at": [
+    768,
+    9976,
+    -268
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 5
+  },
+  {
+   "id": "t13",
+   "title": "Command central: break the grate on the pipe/vent to enter; kill the Rocket Trooper first; use Force Push/Pull, Heal as needed. Break a...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t14",
+   "title": "Kill 2 of the 2 enemies counted by reborn death (squad22)",
+   "kind": "kill",
+   "ent": {
+    "num": 63,
+    "index": 66,
+    "classname": "target_counter",
+    "targetname": "reborn_death"
+   },
+   "at": [
+    1604,
+    11300,
+    -232
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 329,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 7,
+   "note": "a target_counter: 2 deaths fire unlock bay (run unlock bay); the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t15",
+   "title": "Get trigger_multiple#39(jailer) to happen (unknown how)",
+   "kind": "wait",
+   "ent": {
+    "num": 39,
+    "index": 39,
+    "classname": "trigger_multiple",
+    "targetname": "jailer"
+   },
+   "at": [
+    384,
+    12592,
+    -140
+   ],
+   "needs": [
+    "t14"
+   ],
+   "confidence": "guess",
+   "note": "trigger_multiple#39(jailer) is for NPCs only: an NPC walks into it"
+  },
+  {
+   "id": "t16",
+   "title": "Press use at the switch for the door jan jail door",
+   "kind": "use",
+   "ent": {
+    "num": 150,
+    "index": 148,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -240,
+    12508,
+    -136
+   ],
+   "needs": [
+    "t14"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 150,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "walkthrough": 8
+  },
+  {
+   "id": "t17",
+   "title": "Press use at the switch for open baydoor2 (t373)",
+   "kind": "use",
+   "ent": {
+    "num": 355,
+    "index": 1771,
+    "classname": "trigger_multiple",
+    "targetname": "t374"
+   },
+   "at": [
+    7016,
+    1936,
+    48
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 223,
+    "passable": true
+   },
+   "walkthrough": 8,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t18",
+   "title": "Escape with Jan: stand on/hold the floor button so Jan can reach the next one, then run to the next and hold it; repeat through all...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t19",
+   "title": "Get the script doom_detention/open_baydoor3 to run (unknown how)",
+   "kind": "wait",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "nothing found that runs doom_detention/open_baydoor3"
+  },
+  {
+   "id": "t20",
+   "title": "Complete the objective DOOM_DETENTION_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    1604,
+    11300,
+    -232
+   ],
+   "needs": [
+    "t16",
+    "t14"
+   ],
+   "confidence": "entity",
+   "objective": 41,
+   "objectiveName": "DOOM_DETENTION_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 41,
+    "status": 1
+   }
+  },
+  {
+   "id": "t21",
+   "title": "Complete the objective DOOM_DETENTION_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 42,
+   "objectiveName": "DOOM_DETENTION_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 42,
+    "status": 1
+   },
+   "note": "no script this level reaches sets DOOM_DETENTION_OBJ2 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t22",
+   "title": "Leave the level for doom_shields: walk into the trigger for cinematic31 spawner (cinematic31 spawner)",
+   "kind": "exit",
+   "ent": {
+    "num": 117,
+    "index": 109,
+    "classname": "trigger_multiple",
+    "targetname": "cinematic31_trigger"
+   },
+   "at": [
+    2368,
+    11732,
+    -128
+   ],
+   "needs": [
+    "t16"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "doom_shields"
+   },
+   "walkthrough": 10
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+  "map": "yavin_temple",
+  "segments": [
+    {
+      "id": "s01_firstlift",
+      "text": "press the two switches at the entrance and ride the first lift up",
+      "steps": [
+        {"do": "use", "who": "host", "at": [-64, 338, -488], "look": [-64, 432, -448], "radius": 12, "after": 0.5, "timeout": 40, "text": "switch plat1", "optional": true},
+        {"do": "use", "who": "host", "at": [48, 210, -488], "look": [48, 304, -456], "radius": 12, "after": 0.5, "timeout": 40, "text": "switch plat1a", "optional": true},
+        {"do": "goto", "at": [-64, 230, -476], "radius": 32, "timeout": 60, "text": "to the lift", "optional": true},
+        {"do": "ride", "mover": "61", "off": [-64, 192, 88], "timeout": 60, "text": "ride firstlift"}
+      ],
+      "done": {"type": "near", "at": [-64, 192, 88], "within": 150},
+      "timeout": 240
+    },
+    {
+      "id": "s02_secondlift",
+      "text": "press the switch and ride the second lift up",
+      "steps": [
+        {"do": "use", "who": "host", "at": [344, 186, 88], "look": [344, 288, 104], "radius": 12, "after": 0.5, "timeout": 40, "text": "switch plat2a", "optional": true},
+        {"do": "goto", "at": [261, 231, 100], "radius": 32, "timeout": 60, "text": "to the lift", "optional": true},
+        {"do": "ride", "mover": "100", "off": [256, 152, 416], "timeout": 60, "text": "ride secondlift"}
+      ],
+      "done": {"type": "near", "at": [256, 152, 416], "within": 150},
+      "timeout": 240
+    },
+    {
+      "id": "s03_thirdlift",
+      "text": "press the switch and ride the third lift up",
+      "steps": [
+        {"do": "use", "who": "host", "at": [-312, 274, 416], "look": [-312, 376, 432], "radius": 12, "after": 0.5, "timeout": 40, "text": "switch plat3a", "optional": true},
+        {"do": "goto", "at": [-396, 198, 428], "radius": 32, "timeout": 60, "text": "to the lift", "optional": true},
+        {"do": "wait", "until": {"type": "near", "at": [-396, 198, 428], "within": 70}, "timeout": 40, "text": "both at the lift"},
+        {"do": "ride", "mover": "115", "off": [-512, 184, 728], "timeout": 60, "text": "ride thirdlift"}
+      ],
+      "done": {"type": "near", "at": [-512, 184, 728], "within": 150},
+      "timeout": 240
+    }
+  ]
+}

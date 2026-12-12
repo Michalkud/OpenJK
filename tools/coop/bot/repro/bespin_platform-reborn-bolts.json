@@ -1,0 +1,20 @@
+{
+  "map": "bespin_platform",
+  "setup": ["god"],
+  "steps": [
+    {"do": "wait", "seconds": 3},
+    {"do": "console", "who": "host", "cmd": "notarget"},
+    {"do": "console", "who": "guest", "cmd": "bot_weapon 2"},
+    {"do": "console", "who": "host", "cmd": "npc spawn reborn"},
+    {"do": "wait", "seconds": 25},
+    {"do": "console", "who": "guest", "cmd": "bot_weapon 2"},
+    {"do": "console", "who": "host", "cmd": "npc spawn reborn"},
+    {"do": "wait", "seconds": 25},
+    {"do": "console", "who": "guest", "cmd": "bot_weapon 2"},
+    {"do": "console", "who": "host", "cmd": "npc spawn reborn"},
+    {"do": "wait", "seconds": 25},
+    {"do": "console", "who": "guest", "cmd": "bot_weapon 2"},
+    {"do": "console", "who": "host", "cmd": "npc spawn reborn"},
+    {"do": "wait", "seconds": 25}
+  ]
+}

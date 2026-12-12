@@ -1,0 +1,733 @@
+{
+ "map": "artus_mine",
+ "generated": "2026-12-09 00:49:08",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "artus_detention",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/artus_mine-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 18 walks between waypoint pieces added (bot-state/nav/artus_mine.walk.json)",
+  "walkthrough: 4 of 17 steps matched a task, 13 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "script",
+   "note": "camera in cinematics/cinematic4"
+  },
+  {
+   "id": "t2",
+   "title": "After the intro cutscene cross the canyon to the cliff above the facility; target the two red-marked drones on the walls and destroy them.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 1,
+   "note": "walkthrough step 1; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t3",
+   "title": "Slide down the cliff, cross the searchlight platform; an alarm brings two probe droids; kill them.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t4",
+   "title": "Walk into the trigger for the spawn squad1 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 57,
+    "index": 59,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    520,
+    -540,
+    1120
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 57,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t5",
+   "title": "Take the key1 key from the imperial (spawn squad1) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": 268,
+    "index": 282,
+    "classname": "NPC_Imperial",
+    "targetname": "spawn_squad1"
+   },
+   "at": [
+    172,
+    -612,
+    1256
+   ],
+   "needs": [
+    "t4"
+   ],
+   "confidence": "entity",
+   "walkthrough": 3,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t6",
+   "title": "Walk into the trigger for succeed obj2 (succeed obj2)",
+   "kind": "touch",
+   "ent": {
+    "num": 817,
+    "index": 1745,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    176,
+    -56,
+    1124
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 817,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t7",
+   "title": "Use the key1 security panel to open the door weather door",
+   "kind": "use",
+   "ent": {
+    "num": 267,
+    "index": 281,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    260,
+    -128,
+    1108
+   ],
+   "needs": [
+    "t5"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 386,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "opens the way on to: Press use at the switch for overlook el1 (t11) (the waypoints stop at func_door#599(weather_door))"
+  },
+  {
+   "id": "t8",
+   "title": "Walk into the trigger for the spawn squad2 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 264,
+    "index": 275,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    176,
+    112,
+    1124
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 387,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t9",
+   "title": "Break the window at (-48 480 1082)",
+   "kind": "shoot",
+   "ent": {
+    "num": 380,
+    "index": 580,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    -48,
+    480,
+    1082
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 380,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "walkthrough": 3,
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t10",
+   "title": "Take the security key from the imperial (spawn squad2) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": 504,
+    "index": 965,
+    "classname": "NPC_Imperial",
+    "targetname": "spawn_squad2"
+   },
+   "at": [
+    -174,
+    846,
+    1052
+   ],
+   "needs": [
+    "t8"
+   ],
+   "confidence": "entity",
+   "walkthrough": 3,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t11",
+   "title": "Use the security security panel to open the door weather door2",
+   "kind": "use",
+   "ent": {
+    "num": 184,
+    "index": 193,
+    "classname": "misc_security_panel",
+    "targetname": "door2_lock"
+   },
+   "at": [
+    -368,
+    268,
+    1108
+   ],
+   "needs": [
+    "t10"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 384,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 4
+  },
+  {
+   "id": "t12",
+   "title": "In the next door kill the Remnants; take the security card from the officer.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t13",
+   "title": "Take the lift; snipe troopers from the alcove in the shaft down to the bottom.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t14",
+   "title": "Double doors: open, shoot, step back as they close; repeat until clear.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t15",
+   "title": "Walk into the trigger for the spawn squad9 NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 217,
+    "index": 229,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    1108,
+    796,
+    580
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 217,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t16",
+   "title": "Press use at the switch for inside mashine el (t26)",
+   "kind": "use",
+   "ent": {
+    "num": 437,
+    "index": 721,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    1184,
+    1104,
+    340
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t17",
+   "title": "Ride the lift inside mashine el",
+   "kind": "walk",
+   "ent": {
+    "num": 308,
+    "index": 329,
+    "classname": "func_static",
+    "targetname": "inside_mashine_el"
+   },
+   "at": [
+    1136,
+    992,
+    624
+   ],
+   "needs": [
+    "t16"
+   ],
+   "confidence": "entity",
+   "walkthrough": 8,
+   "note": "a platform artus_mine/inside_mashine_el moves between 2 stops"
+  },
+  {
+   "id": "t18",
+   "title": "Press use at the switch for generator room el (t30)",
+   "kind": "use",
+   "ent": {
+    "num": 445,
+    "index": 738,
+    "classname": "trigger_multiple",
+    "targetname": "room15_ele"
+   },
+   "at": [
+    1280,
+    1208,
+    340
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t19",
+   "title": "Kill 7 of the 8 enemies counted by gen room death (spawn squad9)",
+   "kind": "kill",
+   "ent": {
+    "num": 61,
+    "index": 63,
+    "classname": "target_counter",
+    "targetname": "gen_room_death"
+   },
+   "at": [
+    1605,
+    1195,
+    324
+   ],
+   "needs": [
+    "t15"
+   ],
+   "confidence": "entity",
+   "walkthrough": 8,
+   "note": "a target_counter: 7 deaths fire act cin5 trig"
+  },
+  {
+   "id": "t20",
+   "title": "Press use at the switch for the cinematic5 kyle NPCs",
+   "kind": "use",
+   "ent": {
+    "num": 24,
+    "index": 23,
+    "classname": "trigger_once",
+    "targetname": "cin5_trig"
+   },
+   "at": [
+    1620,
+    580,
+    352
+   ],
+   "needs": [
+    "t19"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 24,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t21",
+   "title": "Ride the lift generator room el",
+   "kind": "walk",
+   "ent": {
+    "num": 439,
+    "index": 730,
+    "classname": "func_static",
+    "targetname": "generator_room_el"
+   },
+   "at": [
+    1312,
+    1120,
+    500
+   ],
+   "needs": [
+    "t18"
+   ],
+   "confidence": "entity",
+   "walkthrough": 8,
+   "note": "a platform artus_mine/generator_room_el moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t22",
+   "title": "Press use at the switch for el in hall (t35)",
+   "kind": "use",
+   "ent": {
+    "num": 472,
+    "index": 883,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -1496,
+    1783,
+    628
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t23",
+   "title": "Ride the lift el in hall",
+   "kind": "walk",
+   "ent": {
+    "num": 466,
+    "index": 876,
+    "classname": "func_static",
+    "targetname": "el_in_hall"
+   },
+   "at": [
+    -1384,
+    1888,
+    248
+   ],
+   "needs": [
+    "t22"
+   ],
+   "confidence": "entity",
+   "walkthrough": 8,
+   "note": "a platform artus_mine/el_in_hall moves between 2 stops; the way there (waypoints 47 to 39) drops onto a landing the walk map's settle check refused (near an edge or a slope): the only way it found"
+  },
+  {
+   "id": "t24",
+   "title": "Press use at the switch for overlook el2 (t16)",
+   "kind": "use",
+   "ent": {
+    "num": 370,
+    "index": 570,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -4,
+    -216,
+    1284
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "no walk from the waypoints reaches its spot (the map's brushes, the closed doors): it may need a jump or another way round; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t25",
+   "title": "Ride the lift control el two",
+   "kind": "walk",
+   "ent": {
+    "num": 369,
+    "index": 567,
+    "classname": "func_static",
+    "targetname": "control_el_two"
+   },
+   "at": [
+    28,
+    -148,
+    1116
+   ],
+   "needs": [
+    "t24"
+   ],
+   "confidence": "entity",
+   "walkthrough": 8,
+   "note": "a platform artus_mine/overlook_el2 moves between 2 stops"
+  },
+  {
+   "id": "t26",
+   "title": "Press use at the switch for overlook el1 (t11)",
+   "kind": "use",
+   "ent": {
+    "num": 362,
+    "index": 556,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    356,
+    -216,
+    1284
+   ],
+   "needs": [
+    "t24"
+   ],
+   "confidence": "entity",
+   "note": "reached on foot only after: Press use at the switch for overlook el2 (t16)"
+  },
+  {
+   "id": "t27",
+   "title": "Ride the lift control el one",
+   "kind": "walk",
+   "ent": {
+    "num": 323,
+    "index": 346,
+    "classname": "func_static",
+    "targetname": "control_el_one"
+   },
+   "at": [
+    324,
+    -148,
+    1116
+   ],
+   "needs": [
+    "t26"
+   ],
+   "confidence": "entity",
+   "walkthrough": 8,
+   "note": "a platform artus_mine/overlook_el1 moves between 2 stops"
+  },
+  {
+   "id": "t28",
+   "title": "Follow the stone corridor (ignore side passages), kill two troopers, turn right, clear the room, take bacta, enter the gonk room.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t29",
+   "title": "Run the tunnel, shoot the red pipes left and right to drop the machine's shields, then destroy its red pipes to stop the radiation.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t30",
+   "title": "Back in the gonk room, pass the doorway before it closes, jump onto a floating bin and ride to a high crab-infested tunnel.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 12,
+   "note": "walkthrough step 12; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t31",
+   "title": "All tunnels converge; find the mining machine beside the dead body, use it to dig a new tunnel to a ventilation grate above a cavern.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 13,
+   "note": "walkthrough step 13; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t32",
+   "title": "Snipe from the grate, drop in, kill guards, follow the lava vats to the next room.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 14,
+   "note": "walkthrough step 14; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t33",
+   "title": "Kill catwalk troopers, use the rising machine to reach the catwalk, go through the door, drop the troopers and press the switch on the...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 15,
+   "note": "walkthrough step 15; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t34",
+   "title": "Collect bacta, take the newly unlocked door back to the third-floor stone corridor, follow the catwalk to the cavern door. About 15...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 16,
+   "note": "walkthrough step 16; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t35",
+   "title": "Return to the ambush room, take the east door into the anteroom, ignore drones, board the tram: level ends.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 17,
+   "note": "walkthrough step 17; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t36",
+   "title": "Complete the objective ARTUS_MINE_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    176,
+    -56,
+    1124
+   ],
+   "needs": [
+    "t6"
+   ],
+   "confidence": "entity",
+   "objective": 5,
+   "objectiveName": "ARTUS_MINE_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 5,
+    "status": 1
+   }
+  },
+  {
+   "id": "t37",
+   "title": "Complete the objective ARTUS_MINE_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    1620,
+    580,
+    352
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "objective": 6,
+   "objectiveName": "ARTUS_MINE_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 6,
+    "status": 1
+   }
+  },
+  {
+   "id": "t38",
+   "title": "Complete the objective ARTUS_MINE_OBJ3",
+   "kind": "objective",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "objective": 7,
+   "objectiveName": "ARTUS_MINE_OBJ3",
+   "done": {
+    "type": "objective",
+    "id": 7,
+    "status": 1
+   },
+   "note": "no script this level reaches sets ARTUS_MINE_OBJ3 succeeded; no level script of the stock game does (the same without coop)"
+  },
+  {
+   "id": "t39",
+   "title": "Leave the level for artus_detention: press use at the switch for tram2 (run tram2)",
+   "kind": "exit",
+   "ent": {
+    "num": 277,
+    "index": 292,
+    "classname": "trigger_once",
+    "targetname": "t62"
+   },
+   "at": [
+    -582,
+    3968,
+    666
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "artus_detention"
+   },
+   "walkthrough": 10
+  }
+ ]
+}

@@ -1,0 +1,1367 @@
+{
+ "map": "cairn_dock1",
+ "kind": "route",
+ "generated": "2026-12-08 18:13:23",
+ "draft": true,
+ "note": "drafted by taskgen.py from tasks/cairn_dock1.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6638,
+    -5438,
+    464
+   ],
+   "look": [
+    6674,
+    -5392,
+    488
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t816",
+   "task": "t3",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 397,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6850,
+    -4834,
+    464
+   ],
+   "look": [
+    6888,
+    -4796,
+    488
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t802",
+   "task": "t4",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 395,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    7232,
+    -4976,
+    472
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the window at (7120 -5000 528)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 7120 -5000 528",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t5"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t5"
+  },
+  {
+   "do": "wait",
+   "text": "Break the window at (7120 -5000 528): broken",
+   "until": {
+    "type": "ent",
+    "num": 389,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "timeout": 8,
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    7882,
+    -4848,
+    344
+   ],
+   "look": [
+    7940,
+    -4884,
+    388
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t803",
+   "task": "t6",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 474,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    8184,
+    -4852,
+    712
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for shadow attack (run shadow attack)",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for shadow attack (run shadow attack): done",
+   "until": {
+    "type": "ent",
+    "num": 75,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    8320,
+    -4848,
+    192
+   ],
+   "to": [
+    8528,
+    -4880,
+    161
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Kill 2 of the 2 enemies counted by shadow death (shadow1, shadow2)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    8528,
+    -4880,
+    161
+   ],
+   "to": [
+    8600,
+    -4848,
+    192
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Kill 2 of the 2 enemies counted by shadow death (shadow1, shadow2)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    8600,
+    -4848,
+    192
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 2 of the 2 enemies counted by shadow death (shadow1, shadow2)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 2 of the 2 enemies counted by shadow death (shadow1, shadow2): dead",
+   "task": "t8",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t9",
+   "optional": true,
+   "text": "Press use at the switch for the door t804: it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    9074,
+    -4848,
+    344
+   ],
+   "look": [
+    9134,
+    -4884,
+    384
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t804",
+   "task": "t9",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 475,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    9248,
+    -4776,
+    472
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the window at (9312 -4696 528)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 9312 -4696 528",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t10"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t10"
+  },
+  {
+   "do": "wait",
+   "text": "Break the window at (9312 -4696 528): broken",
+   "until": {
+    "type": "ent",
+    "num": 390,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "timeout": 8,
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    9240,
+    -4920,
+    472
+   ],
+   "radius": 16,
+   "timeout": 60,
+   "text": "to shoot: Break the window at (9312 -5000 528)",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t11"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 9312 -5000 528",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t11"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t11"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t11"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t11"
+  },
+  {
+   "do": "wait",
+   "text": "Break the window at (9312 -5000 528): broken",
+   "until": {
+    "type": "ent",
+    "num": 391,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "timeout": 8,
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    9240,
+    -4920,
+    472
+   ],
+   "to": [
+    9440,
+    -4920,
+    472
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Take the key1 key from the imperial (squad1) (kill it first)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t12",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    9532,
+    -4636,
+    464
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the key1 key from the imperial (squad1) (kill it first)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    8752,
+    -4848,
+    192
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Use the key1 security panel to open the door t814",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    8752,
+    -4848,
+    192
+   ],
+   "to": [
+    8528,
+    -4912,
+    177
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Use the key1 security panel to open the door t814",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    8528,
+    -4912,
+    177
+   ],
+   "to": [
+    8320,
+    -4848,
+    192
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Use the key1 security panel to open the door t814",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    7872,
+    -4848,
+    344
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Use the key1 security panel to open the door t814",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    7232,
+    -4976,
+    464
+   ],
+   "to": [
+    7048,
+    -4848,
+    472
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Use the key1 security panel to open the door t814",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    6592,
+    -4392,
+    464
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Use the key1 security panel to open the door t814",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6641,
+    -4338,
+    464
+   ],
+   "look": [
+    6672,
+    -4312,
+    488
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the key1 security panel to open the door t814",
+   "task": "t13",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 396,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6634,
+    -3670,
+    464
+   ],
+   "look": [
+    6668,
+    -3616,
+    488
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t817",
+   "task": "t22",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 401,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6826,
+    -3504,
+    96
+   ],
+   "look": [
+    6856,
+    -3496,
+    116
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for dock e1 (t781)",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6634,
+    -3280,
+    24
+   ],
+   "look": [
+    6670,
+    -3222,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t818",
+   "task": "t24",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 202,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    7136,
+    -2720,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for dock e5 (t808)",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    7376,
+    -1976,
+    32
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for dock e5 (t808)",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    7134,
+    -1858,
+    -296
+   ],
+   "look": [
+    7096,
+    -1896,
+    -268
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for dock e5 (t808)",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    7232,
+    -1856,
+    -296
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift dock el5",
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "502",
+   "off": [
+    7232,
+    -1856,
+    28
+   ],
+   "timeout": 60,
+   "text": "Ride the lift dock el5",
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    6848,
+    -1600,
+    -296
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t819",
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6920,
+    -1344,
+    -296
+   ],
+   "look": [
+    6988,
+    -1381,
+    -272
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t819",
+   "task": "t27",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 209,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    7238,
+    -1038,
+    -296
+   ],
+   "look": [
+    7274,
+    -968,
+    -272
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t820",
+   "task": "t28",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 208,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    7066,
+    -506,
+    -296
+   ],
+   "look": [
+    7104,
+    -470,
+    -268
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for dock e6 (t812)",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    6976,
+    -512,
+    -296
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift dock el6",
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "510",
+   "off": [
+    6976,
+    -512,
+    24
+   ],
+   "timeout": 60,
+   "text": "Ride the lift dock el6",
+   "task": "t30",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    6800,
+    -3392,
+    96
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift dock el1",
+   "task": "t31",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "463",
+   "off": [
+    6728,
+    -3432,
+    464
+   ],
+   "timeout": 60,
+   "text": "Ride the lift dock el1",
+   "task": "t31",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4426,
+    -3112,
+    1430
+   ],
+   "look": [
+    4426,
+    -3112,
+    1460
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for dock e4 (t793)",
+   "task": "t32",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "435",
+   "off": [
+    4448,
+    -3032,
+    24
+   ],
+   "timeout": 60,
+   "text": "Ride the lift dock el4",
+   "task": "t33",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4448,
+    -2784,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t828",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4448,
+    -2144,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t828",
+   "task": "t34",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4480,
+    -1256,
+    24
+   ],
+   "look": [
+    4517,
+    -1215,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t828",
+   "task": "t34",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 342,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4480,
+    -1122,
+    24
+   ],
+   "look": [
+    4517,
+    -1090,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t827",
+   "task": "t35",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 343,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3880,
+    -768,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t826",
+   "task": "t36",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3880,
+    -428,
+    24
+   ],
+   "look": [
+    3916,
+    -365,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t826",
+   "task": "t36",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 256,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3880,
+    -326,
+    24
+   ],
+   "look": [
+    3916,
+    -269,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t825",
+   "task": "t37",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 341,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4786,
+    -42,
+    24
+   ],
+   "look": [
+    4750,
+    19,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t824",
+   "task": "t38",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 254,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    3824,
+    72,
+    24
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t823",
+   "task": "t39",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4238,
+    238,
+    24
+   ],
+   "look": [
+    4274,
+    302,
+    48
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t823",
+   "task": "t39",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 255,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    5712,
+    1874,
+    288
+   ],
+   "look": [
+    5638,
+    1904,
+    312
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t829",
+   "task": "t40",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 230,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    5906,
+    2826,
+    408
+   ],
+   "look": [
+    5944,
+    2860,
+    436
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for dock e2 (t785)",
+   "task": "t41",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    5744,
+    1856,
+    288
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t777",
+   "task": "t42",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    5504,
+    2576,
+    408
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door t777",
+   "task": "t42",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    5438,
+    2336,
+    408
+   ],
+   "look": [
+    5312,
+    2336,
+    456
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t777",
+   "task": "t42",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 162,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    5832,
+    2800,
+    408
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift dock el2",
+   "task": "t43",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "467",
+   "off": [
+    5928,
+    2824,
+    24
+   ],
+   "timeout": 60,
+   "text": "Ride the lift dock el2",
+   "task": "t43",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    5256,
+    2856,
+    32
+   ],
+   "look": [
+    5286,
+    2858,
+    60
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for dock e3 (t789)",
+   "task": "t44",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    5285,
+    2963,
+    28
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift dock el3",
+   "task": "t45",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "466",
+   "off": [
+    5408,
+    2840,
+    408
+   ],
+   "timeout": 60,
+   "text": "Ride the lift dock el3",
+   "task": "t45",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    5834,
+    -1034,
+    1432
+   ],
+   "look": [
+    5872,
+    -1076,
+    1456
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for objective (t813)",
+   "task": "t46",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective CAIRN_DOCK1_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 36,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t47",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective CAIRN_DOCK1_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 37,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t48",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    5608,
+    -976,
+    1432
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for doom_comm: walk into the trigger for cinematic26 spawner (cinematic26 spawner)",
+   "task": "t49"
+  }
+ ]
+}

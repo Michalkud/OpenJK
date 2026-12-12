@@ -1,0 +1,1376 @@
+{
+ "map": "artus_detention",
+ "kind": "route",
+ "generated": "2026-12-09 00:37:57",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/artus_detention.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -692,
+    4148,
+    862
+   ],
+   "look": [
+    -692,
+    4148,
+    896
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (t4)",
+   "task": "t4",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 325,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -512,
+    4232,
+    664
+   ],
+   "to": [
+    -528,
+    4016,
+    665
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for ambush (run ambush)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -528,
+    4016,
+    665
+   ],
+   "to": [
+    -536,
+    3992,
+    664
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk into the trigger for ambush (run ambush)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -304,
+    3752,
+    664
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for ambush (run ambush)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for ambush (run ambush): done",
+   "until": {
+    "type": "ent",
+    "num": 323,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6,
+    3536,
+    664
+   ],
+   "look": [
+    106,
+    3536,
+    716
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (t12)",
+   "task": "t15",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 327,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    368,
+    3376,
+    672
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    3192,
+    664
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1256,
+    3336,
+    664
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1416,
+    3736,
+    664
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1712,
+    3740,
+    664
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1752,
+    3560,
+    664
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1536,
+    3120,
+    824
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1504,
+    3040,
+    824
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1088,
+    2840,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    2840,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    3096,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    656,
+    3104,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    368,
+    3304,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    208,
+    3560,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    216,
+    3904,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    392,
+    4176,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    664,
+    4344,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    4344,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    4624,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1000,
+    4640,
+    984
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1432,
+    4424,
+    1144
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1496,
+    4408,
+    1144
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1736,
+    3992,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1736,
+    3736,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1456,
+    3736,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1456,
+    3904,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1280,
+    4192,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1000,
+    4344,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    664,
+    4344,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    392,
+    4176,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    216,
+    3904,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    184,
+    3736,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -48,
+    3744,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -48,
+    3888,
+    1304
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    136,
+    4344,
+    1464
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    160,
+    4416,
+    1464
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    576,
+    4632,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    4632,
+    1632
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    4352,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    664,
+    4344,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    392,
+    4176,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    216,
+    3904,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    208,
+    3560,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    384,
+    3288,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    656,
+    3104,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    3096,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    832,
+    2824,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    656,
+    2808,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    216,
+    3032,
+    1784
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    152,
+    3056,
+    1784
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -64,
+    3480,
+    1944
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -72,
+    3736,
+    1944
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    464,
+    3736,
+    1944
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    608,
+    3736,
+    1968
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    648,
+    3544,
+    1976
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1050,
+    3493,
+    1976
+   ],
+   "look": [
+    1076,
+    3428,
+    2004
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press the switch for switch sound (run prison break)",
+   "task": "t16",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 145,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1244,
+    1388,
+    1974
+   ],
+   "look": [
+    1244,
+    1388,
+    2004
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for hanger el1 (t73)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "400",
+   "off": [
+    1400,
+    1400,
+    1628
+   ],
+   "timeout": 60,
+   "text": "Ride the lift hanger el1",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1472,
+    896,
+    1632
+   ],
+   "to": [
+    1536,
+    672,
+    1625
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for hanger el2 (t78)",
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1536,
+    672,
+    1625
+   ],
+   "to": [
+    1532,
+    660,
+    1632
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Press use at the switch for hanger el2 (t78)",
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    2156,
+    476,
+    1982
+   ],
+   "look": [
+    2156,
+    476,
+    2012
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for hanger el2 (t78)",
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "410",
+   "off": [
+    2048,
+    864,
+    1632
+   ],
+   "timeout": 60,
+   "text": "Ride the lift hanger el2",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    960,
+    -1168,
+    1928
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for locker el (t80)",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1011,
+    -1222,
+    1916
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift locker el",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "456",
+   "off": [
+    1072,
+    -1288,
+    1628
+   ],
+   "timeout": 60,
+   "text": "Ride the lift locker el",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1314,
+    -144,
+    1648
+   ],
+   "look": [
+    -1360,
+    -96,
+    1696
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (t86)",
+   "task": "t23",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 340,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1024,
+    3812,
+    862
+   ],
+   "look": [
+    -1024,
+    3812,
+    892
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for switch sound (t7)",
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "309",
+   "off": [
+    -832,
+    3752,
+    680
+   ],
+   "timeout": 60,
+   "text": "Ride the lift el in1sthall",
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective ARTUS_DETENTION_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 8,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective ARTUS_DETENTION_OBJ3",
+   "until": {
+    "type": "objective",
+    "id": 55,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t27",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1032,
+    -32,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -376,
+    912,
+    1624
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    815,
+    728,
+    1632
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1472,
+    896,
+    1632
+   ],
+   "to": [
+    1536,
+    672,
+    1625
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1536,
+    672,
+    1625
+   ],
+   "to": [
+    1532,
+    660,
+    1632
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1704,
+    16,
+    1632
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1736,
+    -664,
+    1632
+   ],
+   "to": [
+    1728,
+    -816,
+    1646
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1728,
+    -816,
+    1646
+   ],
+   "to": [
+    1728,
+    -824,
+    1689
+   ],
+   "how": "jump",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (jump): Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true,
+   "raise": 8
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1728,
+    -824,
+    1689
+   ],
+   "to": [
+    1712,
+    -880,
+    1689
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    1712,
+    -880,
+    1689
+   ],
+   "to": [
+    1664,
+    -984,
+    1632
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1712,
+    -1504,
+    1648
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    3072,
+    -1904,
+    1440
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for artus_topside: walk into the trigger for the level exit to artus_topside",
+   "task": "t29"
+  }
+ ]
+}

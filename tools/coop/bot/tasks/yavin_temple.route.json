@@ -1,0 +1,257 @@
+{
+ "map": "yavin_temple",
+ "kind": "route",
+ "generated": "2026-12-09 00:37:36",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/yavin_temple.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -64,
+    338,
+    -488
+   ],
+   "look": [
+    -64,
+    432,
+    -448
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for plat1 (firstrunner)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    48,
+    210,
+    -488
+   ],
+   "look": [
+    48,
+    304,
+    -456
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for plat1a (firstrunnera)",
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -64,
+    230,
+    -476
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift firstlift",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "61",
+   "off": [
+    -64,
+    192,
+    88
+   ],
+   "timeout": 60,
+   "text": "Ride the lift firstlift",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    344,
+    186,
+    88
+   ],
+   "look": [
+    344,
+    288,
+    104
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for plat2a (secondrunnera)",
+   "task": "t6",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    261,
+    231,
+    100
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift secondlift",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "100",
+   "off": [
+    256,
+    152,
+    416
+   ],
+   "timeout": 60,
+   "text": "Ride the lift secondlift",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -312,
+    274,
+    416
+   ],
+   "look": [
+    -312,
+    376,
+    432
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for plat3a (secondrunnera1)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -396,
+    198,
+    428
+   ],
+   "radius": 32,
+   "timeout": 60,
+   "text": "to board: Ride the lift thirdlift",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "115",
+   "off": [
+    -512,
+    184,
+    728
+   ],
+   "timeout": 60,
+   "text": "Ride the lift thirdlift",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1416,
+    496,
+    728
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk up to the door at (-1382 360 800): it opens and sets off cinematic12 spawn (cinematic12 spawner)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "leg",
+   "who": "both",
+   "from": [
+    -1416,
+    240,
+    728
+   ],
+   "to": [
+    -1424,
+    240,
+    728
+   ],
+   "how": "walk",
+   "radius": 24,
+   "timeout": 20,
+   "text": "on the way (walk): Walk up to the door at (-1382 360 800): it opens and sets off cinematic12 spawn (cinematic12 spawner)",
+   "task": "t10",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1424,
+    456,
+    728
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk up to the door at (-1382 360 800): it opens and sets off cinematic12 spawn (cinematic12 spawner)",
+   "task": "t10",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective YAVIN_TEMPLE_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 12,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -784,
+    6104,
+    -40
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for yavin_trial: walk into the trigger for the level exit to yavin_trial",
+   "task": "t12"
+  }
+ ]
+}

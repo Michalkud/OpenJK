@@ -1,0 +1,1298 @@
+{
+ "map": "kejim_post",
+ "generated": "2026-12-09 00:38:12",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "kejim_base",
+ "dump": "~/jedi-coop/bot-runs/20261208-131523-90079/kejim_post-host-ents.jsonl",
+ "notes": [
+  "walk map: 0 waypoint links no player can walk dropped, 21 walks between waypoint pieces added (bot-state/nav/kejim_post.walk.json)",
+  "walkthrough: 7 of 26 steps matched a task, 17 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Walk into the trigger for the outside troops NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 108,
+    "index": 112,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    336,
+    -1672,
+    212
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 108,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t3",
+   "title": "Kill 7 of the 7 enemies counted by st death (imp alert, outside, st alert1, st alert2)",
+   "kind": "kill",
+   "ent": {
+    "num": 435,
+    "index": 802,
+    "classname": "target_counter",
+    "targetname": "st_death"
+   },
+   "at": [
+    -183,
+    -575,
+    70
+   ],
+   "needs": [
+    "t2"
+   ],
+   "confidence": "entity",
+   "walkthrough": 2,
+   "note": "a target_counter: 7 deaths fire check bigdoor (run check door)"
+  },
+  {
+   "id": "t4",
+   "title": "The central laser cannon has no power. Go to the east edge, turn right into the dark passage under the overhang, enter the doorway.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 4,
+   "note": "walkthrough step 4; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t5",
+   "title": "Use the green converter, charge the blaster, kill the officer when the door opens, take his keycard (key).",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t6",
+   "title": "Press use at the switch for perimeter defense on (run perimeter defense)",
+   "kind": "use",
+   "ent": {
+    "num": 289,
+    "index": 329,
+    "classname": "trigger_once",
+    "targetname": "defense_button"
+   },
+   "at": [
+    -40,
+    160,
+    508
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 289,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t7",
+   "title": "Press use at the switch for tower (tower run)",
+   "kind": "use",
+   "ent": {
+    "num": 82,
+    "index": 84,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    296,
+    316,
+    508
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t8",
+   "title": "Ride the lift tower",
+   "kind": "walk",
+   "ent": {
+    "num": 83,
+    "index": 86,
+    "classname": "func_static",
+    "targetname": "tower"
+   },
+   "at": [
+    288,
+    160,
+    324
+   ],
+   "needs": [
+    "t7"
+   ],
+   "confidence": "entity",
+   "note": "a platform kejim_post/tower moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t9",
+   "title": "Press use at the switch for tower elevator (floor1)",
+   "kind": "use",
+   "ent": {
+    "num": 318,
+    "index": 376,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    396,
+    24,
+    -544
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 6,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t10",
+   "title": "Press use at the switch for the door tripmines door4",
+   "kind": "use",
+   "ent": {
+    "num": 270,
+    "index": 304,
+    "classname": "trigger_once",
+    "targetname": "tripmine_door4_switch"
+   },
+   "at": [
+    1160,
+    -258,
+    -596
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 350,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t11",
+   "title": "Press use at the switch for jan control booth1 (tripmines door2)",
+   "kind": "use",
+   "ent": {
+    "num": 458,
+    "index": 860,
+    "classname": "trigger_once",
+    "targetname": "tripmine_door2_switch"
+   },
+   "at": [
+    1256,
+    -258,
+    -596
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 356,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t12",
+   "title": "Press use at the switch for the door tripmines door3",
+   "kind": "use",
+   "ent": {
+    "num": 457,
+    "index": 859,
+    "classname": "trigger_once",
+    "targetname": "tripmine_door3_switch"
+   },
+   "at": [
+    1208,
+    -258,
+    -596
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 358,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t13",
+   "title": "Press use at the switch for the door tripmines door1",
+   "kind": "use",
+   "ent": {
+    "num": 459,
+    "index": 861,
+    "classname": "trigger_once",
+    "targetname": "tripmine_door1_switch"
+   },
+   "at": [
+    1304,
+    -258,
+    -596
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 344,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t14",
+   "title": "Press use at the switch for the door lowlife",
+   "kind": "use",
+   "ent": {
+    "num": 113,
+    "index": 118,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    1050,
+    -578,
+    -576
+   ],
+   "needs": [
+    "t11"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 345,
+    "passable": true
+   }
+  },
+  {
+   "id": "t15",
+   "title": "Press use at the switch for switch sound (ce1)",
+   "kind": "use",
+   "ent": {
+    "num": 308,
+    "index": 365,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    2904,
+    -1184,
+    -604
+   ],
+   "needs": [
+    "t11"
+   ],
+   "confidence": "entity"
+  },
+  {
+   "id": "t16",
+   "title": "Ride the lift cargo elevator",
+   "kind": "walk",
+   "ent": {
+    "num": 309,
+    "index": 367,
+    "classname": "func_static",
+    "targetname": "cargo_elevator"
+   },
+   "at": [
+    3144,
+    -1248,
+    -648
+   ],
+   "needs": [
+    "t15"
+   ],
+   "confidence": "entity",
+   "walkthrough": 6,
+   "note": "a platform kejim_post/cargo_elevator moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t17",
+   "title": "Ride the elevator down with Jan; do not open the bottom door. Wait for the elevator to rise again and drop into its pit.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 7,
+   "note": "walkthrough step 7; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t18",
+   "title": "Open the door, shoot the machine across the hall until it explodes (avoid the fireball).",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t19",
+   "title": "Press the switch for toggle panel2 off",
+   "kind": "use",
+   "ent": {
+    "num": 833,
+    "index": 1751,
+    "classname": "func_usable",
+    "targetname": "toggle_panel2_on"
+   },
+   "at": [
+    3792,
+    -808,
+    -804
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 371,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t20",
+   "title": "Press the switch for toggle panel1 off",
+   "kind": "use",
+   "ent": {
+    "num": 831,
+    "index": 1749,
+    "classname": "func_usable",
+    "targetname": "toggle_panel1_on"
+   },
+   "at": [
+    3792,
+    -768,
+    -804
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 372,
+    "flag_clear": 16,
+    "classname": "func_door"
+   }
+  },
+  {
+   "id": "t21",
+   "title": "Press use at the switch for switch sound (generator force field)",
+   "kind": "use",
+   "ent": {
+    "num": 254,
+    "index": 285,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    3422,
+    -97,
+    -796
+   ],
+   "needs": [],
+   "confidence": "entity"
+  },
+  {
+   "id": "t22",
+   "title": "Break the breakable wall at (2944 512 -592)",
+   "kind": "shoot",
+   "ent": {
+    "num": 413,
+    "index": 741,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    2944,
+    512,
+    -592
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 413,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "note": "opens the way on to: Break the breakable wall at (2336 184 -592) (the waypoints stop at func_breakable#741); reached on foot only after: Press the switch for toggle panel1 off"
+  },
+  {
+   "id": "t23",
+   "title": "Break the breakable wall at (2336 184 -592)",
+   "kind": "shoot",
+   "ent": {
+    "num": 416,
+    "index": 744,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    2336,
+    184,
+    -592
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 416,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "note": "opens the way on to: Press use at the switch for need jan (run need jan) (the waypoints stop at func_breakable#744); reached on foot only after: Press the switch for toggle panel1 off"
+  },
+  {
+   "id": "t24",
+   "title": "Press use at the switch for need jan (run need jan)",
+   "kind": "use",
+   "ent": {
+    "num": 268,
+    "index": 302,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    1920,
+    136,
+    -660
+   ],
+   "needs": [
+    "t20"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 268,
+    "contents": 0,
+    "classname": "trigger_once"
+   }
+  },
+  {
+   "id": "t25",
+   "title": "Walk into the trigger for jan control booth2",
+   "kind": "touch",
+   "ent": {
+    "num": 52,
+    "index": 51,
+    "classname": "trigger_once",
+    "targetname": "need_jan"
+   },
+   "at": [
+    2824,
+    -824,
+    -556
+   ],
+   "needs": [
+    "t24"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 361,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "walkthrough": 9
+  },
+  {
+   "id": "t26",
+   "title": "Break the breakable wall at (2688 2048 -528)",
+   "kind": "shoot",
+   "ent": {
+    "num": 421,
+    "index": 749,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    2688,
+    2048,
+    -528
+   ],
+   "needs": [
+    "t19"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 421,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t27",
+   "title": "Break the window at (3496 1504 -452)",
+   "kind": "shoot",
+   "ent": {
+    "num": 679,
+    "index": 1496,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    3496,
+    1504,
+    -452
+   ],
+   "needs": [
+    "t19"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 679,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "note": "opens the way on to: Press use at the switch for core control shield (the waypoints stop at func_glass#1496)"
+  },
+  {
+   "id": "t28",
+   "title": "Press use at the switch for control elevator (conr run)",
+   "kind": "use",
+   "ent": {
+    "num": 137,
+    "index": 145,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    3740,
+    1198,
+    -328
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 9,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t29",
+   "title": "Ride the lift con el",
+   "kind": "walk",
+   "ent": {
+    "num": 140,
+    "index": 149,
+    "classname": "func_static",
+    "targetname": "con_el"
+   },
+   "at": [
+    3584,
+    1152,
+    -516
+   ],
+   "needs": [
+    "t28"
+   ],
+   "confidence": "entity",
+   "note": "a platform kejim_post/control_elevator moves between 2 stops"
+  },
+  {
+   "id": "t30",
+   "title": "Press use at the switch for core control shield",
+   "kind": "use",
+   "ent": {
+    "num": 274,
+    "index": 309,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    4073,
+    918,
+    -356
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 274,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "walkthrough": 9
+  },
+  {
+   "id": "t31",
+   "title": "Leave Jan; take the door straight across the hall, then the right door into the storage area (gonk droid landmark); clear it.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t32",
+   "title": "Open the storage box with its side console: Light Amp Goggles.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t33",
+   "title": "Take the corner lift down to the dark room; switch goggles on (inventory select, use), cross to the back-right corner, door there,...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 12,
+   "note": "walkthrough step 12; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t34",
+   "title": "Press use at the switch for lower chamber core (run lower core)",
+   "kind": "use",
+   "ent": {
+    "num": 277,
+    "index": 312,
+    "classname": "trigger_once",
+    "targetname": "core_controls"
+   },
+   "at": [
+    4416,
+    -28,
+    -344
+   ],
+   "needs": [
+    "t30"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 277,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t35",
+   "title": "Press use 1 time at the switch for r2 panel",
+   "kind": "use",
+   "ent": {
+    "num": 823,
+    "index": 1730,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4416,
+    507,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 1,
+   "walkthrough": 13,
+   "note": "red_codeset2 must be 1: 1 press"
+  },
+  {
+   "id": "t36",
+   "title": "Press use 3 times at the switch for r3 panel",
+   "kind": "use",
+   "ent": {
+    "num": 822,
+    "index": 1729,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4449,
+    516,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 3,
+   "walkthrough": 13,
+   "note": "red_codeset3 must be 3: 3 presses"
+  },
+  {
+   "id": "t37",
+   "title": "Press use 2 times at the switch for g1 panel",
+   "kind": "use",
+   "ent": {
+    "num": 817,
+    "index": 1724,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4476,
+    543,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 2,
+   "walkthrough": 13,
+   "note": "green_codeset1 must be 2: 2 presses"
+  },
+  {
+   "id": "t38",
+   "title": "Press use 3 times at the switch for g2 panel",
+   "kind": "use",
+   "ent": {
+    "num": 46,
+    "index": 45,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4483,
+    576,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 3,
+   "walkthrough": 13,
+   "note": "green_codeset2 must be 3: 3 presses"
+  },
+  {
+   "id": "t39",
+   "title": "Press use 2 times at the switch for g3 panel",
+   "kind": "use",
+   "ent": {
+    "num": 818,
+    "index": 1725,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4475,
+    608,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 2,
+   "walkthrough": 13,
+   "note": "green_codeset3 must be 2: 2 presses"
+  },
+  {
+   "id": "t40",
+   "title": "Press use 1 time at the switch for b1 panel",
+   "kind": "use",
+   "ent": {
+    "num": 819,
+    "index": 1726,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4448,
+    636,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 1,
+   "walkthrough": 13,
+   "note": "blue_codeset1 must be 1: 1 press"
+  },
+  {
+   "id": "t41",
+   "title": "Press use 2 times at the switch for b2 panel",
+   "kind": "use",
+   "ent": {
+    "num": 45,
+    "index": 44,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4416,
+    645,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 2,
+   "walkthrough": 13,
+   "note": "blue_codeset2 must be 2: 2 presses"
+  },
+  {
+   "id": "t42",
+   "title": "Press use 1 time at the switch for b3 panel",
+   "kind": "use",
+   "ent": {
+    "num": 820,
+    "index": 1727,
+    "classname": "trigger_multiple",
+    "targetname": "code_panels"
+   },
+   "at": [
+    4383,
+    636,
+    -612
+   ],
+   "needs": [
+    "t34"
+   ],
+   "confidence": "entity",
+   "presses": 1,
+   "walkthrough": 13,
+   "note": "blue_codeset3 must be 1: 1 press"
+  },
+  {
+   "id": "t43",
+   "title": "Press the switch for green code combo (run green combo)",
+   "kind": "use",
+   "ent": {
+    "num": 494,
+    "index": 937,
+    "classname": "func_usable",
+    "targetname": "green_code_panel"
+   },
+   "at": [
+    4376,
+    576,
+    -610
+   ],
+   "needs": [
+    "t37",
+    "t38",
+    "t39"
+   ],
+   "confidence": "entity",
+   "walkthrough": 13
+  },
+  {
+   "id": "t44",
+   "title": "Press the switch for blue code combo (run blue combo)",
+   "kind": "use",
+   "ent": {
+    "num": 492,
+    "index": 935,
+    "classname": "func_usable",
+    "targetname": "blue_code_panel"
+   },
+   "at": [
+    4376,
+    596,
+    -610
+   ],
+   "needs": [
+    "t40",
+    "t41",
+    "t42"
+   ],
+   "confidence": "entity",
+   "walkthrough": 13
+  },
+  {
+   "id": "t45",
+   "title": "Press the switch for red code combo (run red combo)",
+   "kind": "use",
+   "ent": {
+    "num": 239,
+    "index": 266,
+    "classname": "func_usable",
+    "targetname": "red_code_panel"
+   },
+   "at": [
+    4376,
+    556,
+    -610
+   ],
+   "needs": [
+    "t35",
+    "t36"
+   ],
+   "confidence": "entity",
+   "walkthrough": 13
+  },
+  {
+   "id": "t46",
+   "title": "Deactivate the force field, climb the stairs, clear the corridor, turn left at the northernmost doorway to the egg-shaped chamber (three...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 14,
+   "note": "walkthrough step 14; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t47",
+   "title": "Green insignia door: destroy drones facing it and the one above; take supplies from the room right of the observatory.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 15,
+   "note": "walkthrough step 15; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t48",
+   "title": "Back in the corridor, go left and down the steps (deflecting machines: aim headshots) to a flashing console; Jan radios she is pinned.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 16,
+   "note": "walkthrough step 16; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t49",
+   "title": "Return to the gonk room, help Jan kill troopers, lead her to the computer; she opens a critical door. Enter from the corridor, kill...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 17,
+   "note": "walkthrough step 17; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t50",
+   "title": "Purple insignia door: destroy the drones facing it, across from it and left of the entrance; take supplies; clear the hall, climb the...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 18,
+   "note": "walkthrough step 18; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t51",
+   "title": "Ride the lift elevator",
+   "kind": "walk",
+   "ent": {
+    "num": 319,
+    "index": 378,
+    "classname": "func_static",
+    "targetname": "elevator"
+   },
+   "at": [
+    448,
+    -128,
+    -4
+   ],
+   "needs": [
+    "t9"
+   ],
+   "confidence": "entity",
+   "note": "a platform kejim_post/tower_elevator moves between 3 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t52",
+   "title": "Walk into the trigger for probe lift (probe lift runner)",
+   "kind": "touch",
+   "ent": {
+    "num": 185,
+    "index": 206,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    -1024,
+    2624,
+    -726
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "walkthrough": 19,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t53",
+   "title": "Open supply crates opposite, run across the large bridge before it collapses.",
+   "kind": "walk",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 20,
+   "note": "walkthrough step 20; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t54",
+   "title": "Ride the lift probe lift",
+   "kind": "walk",
+   "ent": {
+    "num": 186,
+    "index": 208,
+    "classname": "func_static",
+    "targetname": "probe_lift"
+   },
+   "at": [
+    -1024,
+    2624,
+    -740
+   ],
+   "needs": [
+    "t52"
+   ],
+   "confidence": "entity",
+   "walkthrough": 21,
+   "note": "a platform kejim_post/probe_lift moves between 2 stops; the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t55",
+   "title": "Outside, kill the next droid using the satellite as cover, cross the bridge top, drop through the hole.",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 22,
+   "note": "walkthrough step 22; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t56",
+   "title": "Kill troopers (officers first), take rack supplies, go through the next door; search the room walls for the red code.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 23,
+   "note": "walkthrough step 23; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t57",
+   "title": "Return to the egg chamber. Each colour has one master pad and three minor pads. Set the minor pads to the colour's symbols (pictures on...",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 24,
+   "note": "walkthrough step 24; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t58",
+   "title": "Use the computer; press all switches there. Bridge extends and the force field drops.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 25,
+   "note": "walkthrough step 25; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t59",
+   "title": "Complete the objective KEJIM_POST_OBJ5",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4383,
+    636,
+    -612
+   ],
+   "needs": [
+    "t44",
+    "t40",
+    "t41",
+    "t42"
+   ],
+   "confidence": "entity",
+   "objective": 54,
+   "objectiveName": "KEJIM_POST_OBJ5",
+   "done": {
+    "type": "objective",
+    "id": 54,
+    "status": 1
+   }
+  },
+  {
+   "id": "t60",
+   "title": "Complete the objective KEJIM_POST_OBJ4",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4475,
+    608,
+    -612
+   ],
+   "needs": [
+    "t43",
+    "t37",
+    "t38",
+    "t39"
+   ],
+   "confidence": "entity",
+   "objective": 53,
+   "objectiveName": "KEJIM_POST_OBJ4",
+   "done": {
+    "type": "objective",
+    "id": 53,
+    "status": 1
+   }
+  },
+  {
+   "id": "t61",
+   "title": "Complete the objective KEJIM_POST_OBJ3",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4449,
+    516,
+    -612
+   ],
+   "needs": [
+    "t45",
+    "t35",
+    "t36"
+   ],
+   "confidence": "entity",
+   "objective": 52,
+   "objectiveName": "KEJIM_POST_OBJ3",
+   "done": {
+    "type": "objective",
+    "id": 52,
+    "status": 1
+   },
+   "note": "red_codeset1 stays 0: not pressed"
+  },
+  {
+   "id": "t62",
+   "title": "Complete the objective KEJIM_POST_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4376,
+    576,
+    -610
+   ],
+   "needs": [
+    "t45",
+    "t35",
+    "t36",
+    "t44",
+    "t43"
+   ],
+   "confidence": "entity",
+   "objective": 0,
+   "objectiveName": "KEJIM_POST_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 0,
+    "status": 1
+   },
+   "note": "red_codeset1 stays 0: not pressed"
+  },
+  {
+   "id": "t63",
+   "title": "Complete the objective KEJIM_POST_OBJ2",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    4376,
+    576,
+    -610
+   ],
+   "needs": [
+    "t45",
+    "t35",
+    "t36",
+    "t44",
+    "t43"
+   ],
+   "confidence": "entity",
+   "objective": 1,
+   "objectiveName": "KEJIM_POST_OBJ2",
+   "done": {
+    "type": "objective",
+    "id": 1,
+    "status": 1
+   },
+   "note": "red_codeset1 stays 0: not pressed"
+  },
+  {
+   "id": "t64",
+   "title": "Leave the level for kejim_base: walk into the trigger for the level exit to kejim_base",
+   "kind": "exit",
+   "ent": {
+    "num": 249,
+    "index": 279,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    5271,
+    576,
+    -557
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "kejim_base"
+   },
+   "walkthrough": 26,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  }
+ ]
+}

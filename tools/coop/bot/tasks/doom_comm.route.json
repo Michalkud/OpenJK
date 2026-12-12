@@ -1,0 +1,1034 @@
+{
+ "map": "doom_comm",
+ "kind": "route",
+ "generated": "2026-12-09 00:38:06",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/doom_comm.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    0,
+    -1698,
+    -520
+   ],
+   "look": [
+    0,
+    -1808,
+    -512
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the t8 NPCs",
+   "task": "t7",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 314,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    558,
+    -1592,
+    -904
+   ],
+   "look": [
+    464,
+    -1592,
+    -880
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t12",
+   "task": "t8",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 232,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    432,
+    -386,
+    -1384
+   ],
+   "look": [
+    432,
+    -480,
+    -1360
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t27",
+   "task": "t9",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 296,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -432,
+    -386,
+    -1384
+   ],
+   "look": [
+    -432,
+    -480,
+    -1360
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the swarm NPCs",
+   "task": "t10",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 299,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -512,
+    -10256,
+    -1512
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the end tram gang NPCs",
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the end tram gang NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 140,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t11",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the key carrier's guards are dead",
+   "task": "t12",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 700
+   },
+   "timeout": 30
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    0,
+    -10572,
+    -1512
+   ],
+   "radius": 24,
+   "timeout": 40,
+   "text": "Take the hey_presto key from the imperial (end tram gang) (kill it first)",
+   "task": "t12",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    30,
+    -10715,
+    -1512
+   ],
+   "look": [
+    48,
+    -10752,
+    -1492
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Use the hey_presto security panel to open the attackerz NPCs",
+   "task": "t13",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 184,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    0,
+    -10880,
+    -1512
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for succeed obj2 (succeed obj2)",
+   "task": "t14",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t15",
+   "optional": true,
+   "text": "Press use at the switch for use comm central (t319): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    0,
+    -11278,
+    -1576
+   ],
+   "look": [
+    0,
+    -11176,
+    -1568
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for use comm central (t319)",
+   "task": "t15",
+   "optional": false
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -104,
+    -11456,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -256,
+    -11456,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -416,
+    -11200,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -480,
+    -11200,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -800,
+    -11264,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -896,
+    -11456,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -896,
+    -11600,
+    -1568
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -704,
+    -11840,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -616,
+    -11928,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -528,
+    -12016,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t16",
+   "optional": true,
+   "text": "Press use at the switch for green master (green go): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -346,
+    -12198,
+    -1576
+   ],
+   "look": [
+    -257,
+    -12287,
+    -1576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for green master (green go)",
+   "task": "t16",
+   "optional": false
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -528,
+    -12016,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -616,
+    -11928,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -512,
+    -11832,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -160,
+    -12192,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    160,
+    -12192,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    520,
+    -11832,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    616,
+    -11928,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    528,
+    -12016,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t17",
+   "optional": true,
+   "text": "Press use at the switch for red master (red go): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    346,
+    -12198,
+    -1576
+   ],
+   "look": [
+    257,
+    -12287,
+    -1576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for red master (red go)",
+   "task": "t17",
+   "optional": false
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    528,
+    -12016,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    616,
+    -11928,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    712,
+    -12024,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    352,
+    -12384,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    192,
+    -12416,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    128,
+    -12712,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    160,
+    -12800,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    160,
+    -13248,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    0,
+    -13248,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    0,
+    -13120,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "seconds": 8,
+   "task": "t18",
+   "optional": true,
+   "text": "Press use at the switch for blue master (blue go): it starts switched off; waiting for what switches it on"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    0,
+    -12910,
+    -1576
+   ],
+   "look": [
+    0,
+    -12808,
+    -1576
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for blue master (blue go)",
+   "task": "t18",
+   "optional": false
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    88,
+    -2238,
+    -904
+   ],
+   "look": [
+    88,
+    -2144,
+    -880
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t14",
+   "task": "t22",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 238,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -558,
+    -1768,
+    -904
+   ],
+   "look": [
+    -464,
+    -1768,
+    -880
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t483",
+   "task": "t23",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 235,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective DOOM_COMM_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 39,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective DOOM_COMM_OBJ3",
+   "until": {
+    "type": "objective",
+    "id": 40,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t25",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective DOOM_COMM_OBJ4",
+   "until": {
+    "type": "objective",
+    "id": 56,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t26",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    0,
+    -10880,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -256,
+    -11008,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -416,
+    -11200,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -480,
+    -11200,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -800,
+    -11264,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -896,
+    -11456,
+    -1512
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -896,
+    -11600,
+    -1568
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -704,
+    -11840,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -616,
+    -11928,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -712,
+    -12024,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -352,
+    -12384,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -216,
+    -12416,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -96,
+    -12712,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    128,
+    -12712,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    160,
+    -12800,
+    -1576
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    192,
+    -13580,
+    -1536
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for doom_detention: walk into the trigger for the level exit to doom_detention",
+   "task": "t28"
+  }
+ ]
+}

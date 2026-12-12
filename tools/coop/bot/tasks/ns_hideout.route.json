@@ -1,0 +1,503 @@
+{
+ "map": "ns_hideout",
+ "kind": "route",
+ "generated": "2026-12-09 01:17:56",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/ns_hideout.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    1040,
+    1112,
+    -840
+   ],
+   "radius": 48,
+   "timeout": 60,
+   "text": "to shoot: Break the breakable wall at (1003 1125 -831)",
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 1003 1125 -831",
+   "after": 0.5,
+   "text": "aim at it",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 2000",
+   "after": 2.5,
+   "text": "shoot it",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming",
+   "task": "t3"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again",
+   "task": "t3"
+  },
+  {
+   "do": "wait",
+   "text": "Break the breakable wall at (1003 1125 -831): broken",
+   "until": {
+    "type": "ent",
+    "num": 419,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "task": "t3",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1618,
+    1462,
+    -844
+   ],
+   "look": [
+    1618,
+    1568,
+    -822
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door mh1a",
+   "task": "t4",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 354,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1642,
+    1212,
+    -844
+   ],
+   "look": [
+    1534,
+    1212,
+    -830
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door glassdoors",
+   "task": "t5",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 230,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    277,
+    -553,
+    -308
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get trigger_multiple#216 to happen (unknown how)",
+   "task": "t6",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -264,
+    -392,
+    -360
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the door audience",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1368,
+    -472,
+    -360
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Kill 6 of the 6 enemies counted by trap death (thug10, thug11, thug7, thug8)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1480,
+    -368,
+    -360
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 6 of the 6 enemies counted by trap death (thug10, thug11, thug7, thug8)",
+   "task": "t8",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 6 of the 6 enemies counted by trap death (thug10, thug11, thug7, thug8): dead",
+   "task": "t8",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 351,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1328,
+    -1520,
+    -360
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk into the trigger for kyle conv3",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1288,
+    -2128,
+    -88
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Walk into the trigger for kyle conv3",
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -864,
+    -2200,
+    -92
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for kyle conv3",
+   "task": "t13",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for kyle conv3: done",
+   "until": {
+    "type": "ent",
+    "num": 38,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t13",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -864,
+    -1838,
+    -92
+   ],
+   "look": [
+    -864,
+    -1732,
+    -96
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the run open jail NPCs",
+   "task": "t14",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 273,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1616,
+    -2128,
+    -184
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door rounddoor",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -864,
+    -1464,
+    -356
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Press use at the switch for the door rounddoor",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -864,
+    -1194,
+    -850
+   ],
+   "look": [
+    -864,
+    -1300,
+    -844
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door rounddoor",
+   "task": "t16",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 465,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -856,
+    456,
+    -1096
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for cinematic19 spawner (cinematic19 spawner)",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for cinematic19 spawner (cinematic19 spawner): done",
+   "until": {
+    "type": "ent",
+    "num": 408,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective NS_HIDEOUT_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 19,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective NS_HIDEOUT_OBJ1",
+   "until": {
+    "type": "objective",
+    "id": 18,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    -1488,
+    2112,
+    -1094
+   ],
+   "radius": 48,
+   "timeout": 60,
+   "text": "Leave the level for ns_starpad: walk into the trigger for the level exit to ns_starpad: onto the lift spplat1",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -1576,
+    2112,
+    -1094
+   ],
+   "look": [
+    -1640,
+    2112,
+    -1078
+   ],
+   "radius": 12,
+   "timeout": 30,
+   "after": 0.5,
+   "text": "Leave the level for ns_starpad: walk into the trigger for the level exit to ns_starpad: the lift's switch",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    -1488,
+    2112,
+    -1094
+   ],
+   "radius": 48,
+   "timeout": 15,
+   "text": "Leave the level for ns_starpad: walk into the trigger for the level exit to ns_starpad: on the lift",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Leave the level for ns_starpad: walk into the trigger for the level exit to ns_starpad: the lift goes up",
+   "until": {
+    "type": "ent",
+    "num": 412,
+    "from": [
+     -1488,
+     2112,
+     -1924
+    ],
+    "by": 16
+   },
+   "timeout": 6,
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "fire",
+   "target": "spplat1",
+   "unless": {
+    "type": "ent",
+    "num": 412,
+    "from": [
+     -1488,
+     2112,
+     -1924
+    ],
+    "by": 16
+   },
+   "timeout": 2,
+   "after": 0.5,
+   "text": "Leave the level for ns_starpad: walk into the trigger for the level exit to ns_starpad: the lift did not go (its script wants SET_LOCATION == end_lift): fired directly",
+   "task": "t20"
+  },
+  {
+   "do": "wait",
+   "text": "Leave the level for ns_starpad: walk into the trigger for the level exit to ns_starpad: riding the lift up",
+   "task": "t20",
+   "optional": true,
+   "until": {
+    "type": "map",
+    "map": "ns_starpad"
+   },
+   "timeout": 18
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -1488,
+    2112,
+    352
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for ns_starpad: walk into the trigger for the level exit to ns_starpad",
+   "task": "t20"
+  }
+ ]
+}

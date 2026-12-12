@@ -1,0 +1,31 @@
+{
+ "map": "kejim_base",
+ "segments": [
+  {
+   "id": "s01_keydoor",
+   "text": "kill the ambush, take the key, open the first locked door",
+   "steps": [
+    {"do": "goto", "at": [132, 148, 24], "radius": 48, "timeout": 90, "text": "to the key carrier"},
+    {"do": "wait", "until": {"type": "enemies_dead", "within": 700}, "timeout": 40, "optional": true, "text": "guards dead"},
+    {"do": "goto", "at": [132, 148, 24], "radius": 24, "timeout": 30, "text": "pick up the key"},
+    {"do": "use", "who": "host", "at": [102, 94, 24], "look": [64, 80, 40], "radius": 16, "timeout": 40, "optional": true,
+     "until": {"type": "ent", "num": 294, "from": [128, 32, 68], "by": 40}, "until_timeout": 12, "text": "key panel"},
+    {"do": "use", "who": "host", "at": [96, 96, 24], "look": [64, 80, 40], "radius": 16, "timeout": 40,
+     "until": {"type": "ent", "num": 294, "from": [128, 32, 68], "by": 40}, "until_timeout": 15, "text": "key panel again"}
+   ],
+   "done": {"type": "ent", "num": 294, "from": [128, 32, 68], "by": 40},
+   "timeout": 300
+  },
+  {
+   "id": "s02_shutter",
+   "text": "through the key door to the shutter switch",
+   "steps": [
+    {"do": "goto", "at": [552, -576, 24], "radius": 64, "timeout": 90, "text": "toward the shutter switch"},
+    {"do": "use", "who": "host", "at": [944, -440, 24], "look": [944, -408, 34], "radius": 16, "timeout": 60,
+     "until": {"type": "ent", "num": 280, "contents": 0, "classname": "trigger_once"}, "until_timeout": 12, "text": "shutter switch"}
+   ],
+   "done": {"type": "ent", "num": 280, "contents": 0, "classname": "trigger_once"},
+   "timeout": 300
+  }
+ ]
+}

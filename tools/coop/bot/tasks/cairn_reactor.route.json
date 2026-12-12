@@ -1,0 +1,276 @@
+{
+ "map": "cairn_reactor",
+ "kind": "route",
+ "generated": "2026-12-09 10:05:59",
+ "draft": true,
+ "closed_links": [],
+ "note": "drafted by taskgen.py from tasks/cairn_reactor.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    36,
+    716,
+    496
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for navsuc (marionettes)",
+   "task": "t14",
+   "optional": false
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for navsuc (marionettes): done",
+   "until": {
+    "type": "ent",
+    "num": 86,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t14",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    78,
+    790,
+    496
+   ],
+   "look": [
+    106,
+    824,
+    520
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for the door t868",
+   "task": "t15",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 153,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    736,
+    1172,
+    214
+   ],
+   "look": [
+    736,
+    1172,
+    240
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for el6 (t733)",
+   "task": "t16",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "128",
+   "off": [
+    468,
+    972,
+    448
+   ],
+   "timeout": 60,
+   "text": "Ride the lift el6",
+   "task": "t17",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    64,
+    960,
+    496
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for el2 (t717)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    64,
+    1216,
+    496
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for el2 (t717)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    64,
+    1920,
+    496
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way (dry): Press use at the switch for el2 (t717)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    684,
+    3492,
+    278
+   ],
+   "look": [
+    684,
+    3492,
+    304
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for el2 (t717)",
+   "task": "t18",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "229",
+   "off": [
+    696,
+    3392,
+    1132
+   ],
+   "timeout": 60,
+   "text": "Ride the lift el2",
+   "task": "t19",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -556,
+    3488,
+    278
+   ],
+   "look": [
+    -556,
+    3488,
+    304
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for el3 (t721)",
+   "task": "t20",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "239",
+   "off": [
+    -568,
+    3392,
+    1132
+   ],
+   "timeout": 60,
+   "text": "Ride the lift el3",
+   "task": "t21",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    188,
+    5516,
+    1158
+   ],
+   "look": [
+    188,
+    5516,
+    1184
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for el5 (t729)",
+   "task": "t22",
+   "optional": true
+  },
+  {
+   "do": "ride",
+   "who": "both",
+   "mover": "260",
+   "off": [
+    456,
+    5512,
+    216
+   ],
+   "timeout": 60,
+   "text": "Ride the lift el5",
+   "task": "t23",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Complete the objective CAIRN_REACTOR_OBJ2",
+   "until": {
+    "type": "objective",
+    "id": 35,
+    "status": 1
+   },
+   "timeout": 20,
+   "task": "t24",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    64,
+    5872,
+    2244
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for cairn_dock1: walk into the trigger for the level exit to cairn_dock1",
+   "task": "t26"
+  }
+ ]
+}

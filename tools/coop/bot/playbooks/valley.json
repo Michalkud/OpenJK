@@ -1,0 +1,14 @@
+{
+ "map": "valley",
+ "segments": [
+  {
+   "id": "s01_vision",
+   "text": "wait out the Force-vision script; the level changes by itself",
+   "steps": [
+    {"do": "wait", "until": {"type": "map_changed"}, "timeout": 150, "text": "script ends the level"}
+   ],
+   "done": {"type": "map_changed"},
+   "timeout": 200
+  }
+ ]
+}

@@ -1,0 +1,448 @@
+{
+ "map": "doom_shields",
+ "generated": "2026-12-09 12:29:16",
+ "sources": [
+  "scripts",
+  "entities",
+  "walkthrough"
+ ],
+ "next": "yavin_swamp",
+ "dump": "~/jedi-coop/bot-runs/20261208-120126-24209/doom_shields-host-ents.jsonl",
+ "notes": [
+  "walk map: 1 waypoint links no player can walk dropped, 2 walks between waypoint pieces added (bot-state/nav/doom_shields.walk.json)",
+  "walkthrough: 4 of 13 steps matched a task, 9 added as tasks"
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "title": "Wait for the opening cutscene to end",
+   "kind": "cutscene",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "guess",
+   "note": "no camera found in the scripts the level runs at its start: the wait passes at once without a cutscene"
+  },
+  {
+   "id": "t2",
+   "title": "Break the window at (416 280 80)",
+   "kind": "shoot",
+   "ent": {
+    "num": 642,
+    "index": 1778,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    416,
+    280,
+    80
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 642,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "walkthrough": 1,
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t3",
+   "title": "Break the window at (2880 984 272)",
+   "kind": "shoot",
+   "ent": {
+    "num": 643,
+    "index": 1779,
+    "classname": "func_glass",
+    "targetname": null
+   },
+   "at": [
+    2880,
+    984,
+    272
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 643,
+    "gone": true,
+    "classname": "func_glass"
+   },
+   "walkthrough": 1,
+   "note": "the waypoints run through it"
+  },
+  {
+   "id": "t4",
+   "title": "Break the breakable wall for test",
+   "kind": "shoot",
+   "ent": {
+    "num": 307,
+    "index": 1101,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    3174,
+    2182,
+    864
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 307,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t5",
+   "title": "Break the breakable wall for test",
+   "kind": "shoot",
+   "ent": {
+    "num": 297,
+    "index": 1091,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    3994,
+    2182,
+    864
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 297,
+    "gone": true,
+    "classname": "func_breakable"
+   }
+  },
+  {
+   "id": "t6",
+   "title": "Break the breakable wall for test",
+   "kind": "shoot",
+   "ent": {
+    "num": 315,
+    "index": 1109,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    3994,
+    3002,
+    864
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 315,
+    "gone": true,
+    "classname": "func_breakable"
+   }
+  },
+  {
+   "id": "t7",
+   "title": "Break the breakable wall for test",
+   "kind": "shoot",
+   "ent": {
+    "num": 311,
+    "index": 1105,
+    "classname": "func_breakable",
+    "targetname": null
+   },
+   "at": [
+    3174,
+    3002,
+    864
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 311,
+    "gone": true,
+    "classname": "func_breakable"
+   }
+  },
+  {
+   "id": "t8",
+   "title": "Kill the galak (spawngalak)",
+   "kind": "kill",
+   "ent": {
+    "num": 73,
+    "index": 75,
+    "classname": "NPC_Galak",
+    "targetname": "spawngalak"
+   },
+   "at": [
+    3612,
+    2400,
+    728
+   ],
+   "needs": [
+    "t5",
+    "t4",
+    "t7",
+    "t6"
+   ],
+   "confidence": "entity",
+   "walkthrough": 1,
+   "note": "its death fires target_scriptrunner#109(damage_level)"
+  },
+  {
+   "id": "t9",
+   "title": "Go down the stairs. Armored AT-PT/AT-XX walkers (sources use both names) come one at a time; they get stuck on steps/doorways, so lure...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 2,
+   "note": "walkthrough step 2; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t10",
+   "title": "On the catwalk take the first door on the left / the top-of-stairs door. Clear the guards.",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 3,
+   "note": "walkthrough step 3; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t11",
+   "title": "Walk into the trigger for the key officer NPCs",
+   "kind": "touch",
+   "ent": {
+    "num": 117,
+    "index": 124,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    1696,
+    0,
+    52
+   ],
+   "needs": [],
+   "confidence": "entity",
+   "done": {
+    "type": "ent",
+    "num": 117,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "walkthrough": 4,
+   "note": "the waypoints do not join it to the task before (a lift, a jump, a mover or a door the generator does not know)"
+  },
+  {
+   "id": "t12",
+   "title": "Take the booth key from the imperial (key officer) (kill it first)",
+   "kind": "take",
+   "ent": {
+    "num": 157,
+    "index": 175,
+    "classname": "NPC_Imperial",
+    "targetname": "key_officer"
+   },
+   "at": [
+    1732,
+    4,
+    256
+   ],
+   "needs": [
+    "t11"
+   ],
+   "confidence": "entity",
+   "walkthrough": 4,
+   "note": "the key drops where the carrier dies: the panel's door check confirms it"
+  },
+  {
+   "id": "t13",
+   "title": "Use the booth security panel to open the door t281",
+   "kind": "use",
+   "ent": {
+    "num": 158,
+    "index": 176,
+    "classname": "misc_security_panel",
+    "targetname": null
+   },
+   "at": [
+    460,
+    440,
+    48
+   ],
+   "needs": [
+    "t12"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 252,
+    "passable": true
+   },
+   "walkthrough": 4
+  },
+  {
+   "id": "t14",
+   "title": "Cross the extended pipe/bridge to the next door (more Imperials; push them off with Push/Speed). Press the nearby switch to unlock it.",
+   "kind": "use",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 5,
+   "note": "walkthrough step 5; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t15",
+   "title": "Inside, kill the officer(s) and take the security key/card. Use it on the next door or on the switch that lowers a glass barrier, then...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 6,
+   "note": "walkthrough step 6; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t16",
+   "title": "Press use at the switch for open pipes (t282)",
+   "kind": "use",
+   "ent": {
+    "num": 253,
+    "index": 877,
+    "classname": "trigger_multiple",
+    "targetname": null
+   },
+   "at": [
+    584,
+    492,
+    28
+   ],
+   "needs": [
+    "t13"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "door",
+    "num": 151,
+    "passable": true
+   },
+   "walkthrough": 7,
+   "note": "reached on foot only after: Use the booth security panel to open the door t281"
+  },
+  {
+   "id": "t17",
+   "title": "Continue through rooms; ride the lift to a similar room (another key/pickup), then a trip-mined walkway: clear/jump the mines, reach the...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 8,
+   "note": "walkthrough step 8; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t18",
+   "title": "Take the U-shaped hall lift up; destroy the remaining walkers at the top (lure into the shaft doorway so they get stuck).",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 9,
+   "note": "walkthrough step 9; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t19",
+   "title": "Enter the generator room (northwest door). Shoot the four junction boxes to drop the force fields, then destroy the exposed conduits....",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 10,
+   "note": "walkthrough step 10; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t20",
+   "title": "Boss: his bubble shield blocks damage until enough hits (explosives/repeated saber/E-11) drop it for ~10 s. Use Force Speed to get...",
+   "kind": "kill",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 11,
+   "note": "walkthrough step 11; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t21",
+   "title": "Gravity fails. Crouch to descend, move forward to ascend. Go back to the first walker hall, past gas leaks, electrical arcs and droids...",
+   "kind": "take",
+   "ent": null,
+   "at": null,
+   "needs": [],
+   "confidence": "walkthrough",
+   "walkthrough": 12,
+   "note": "walkthrough step 12; nothing in the map's wiring matched it, it may be one of the tasks around it in other words"
+  },
+  {
+   "id": "t22",
+   "title": "Complete the objective DOOM_SHIELDS_OBJ1",
+   "kind": "objective",
+   "ent": null,
+   "at": [
+    3612,
+    2400,
+    728
+   ],
+   "needs": [
+    "t8"
+   ],
+   "confidence": "entity",
+   "objective": 43,
+   "objectiveName": "DOOM_SHIELDS_OBJ1",
+   "done": {
+    "type": "objective",
+    "id": 43,
+    "status": 1
+   }
+  },
+  {
+   "id": "t23",
+   "title": "Leave the level for yavin_swamp: walk into the trigger for cinematic32a (cinematic32a script)",
+   "kind": "exit",
+   "ent": {
+    "num": 76,
+    "index": 78,
+    "classname": "trigger_once",
+    "targetname": null
+   },
+   "at": [
+    -128,
+    0,
+    -12
+   ],
+   "needs": [
+    "t8"
+   ],
+   "confidence": "entity",
+   "done": {
+    "type": "map",
+    "map": "yavin_swamp"
+   },
+   "walkthrough": 13
+  }
+ ]
+}

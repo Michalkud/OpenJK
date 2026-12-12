@@ -1,0 +1,219 @@
+{
+ "map": "bespin_streets",
+ "kind": "route",
+ "generated": "2026-12-08 18:12:29",
+ "draft": true,
+ "note": "drafted by taskgen.py from tasks/bespin_streets.json; copied to routes/ only after a run with it reaches the next map",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90,
+   "task": "t1"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -3174,
+    -2912,
+    152
+   ],
+   "look": [
+    -3072,
+    -2912,
+    168
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for liftpanel (lift)",
+   "task": "t2",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 173,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    392,
+    -1632,
+    320
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the t43 NPCs",
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the t43 NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 194,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t4",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1184,
+    -1888,
+    184
+   ],
+   "radius": 64,
+   "timeout": 40,
+   "text": "on the way: Kill 4 of the 4 enemies counted by count spawn reborn above (guard landingpad)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1312,
+    -1760,
+    184
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill 4 of the 4 enemies counted by count spawn reborn above (guard landingpad)",
+   "task": "t5",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill 4 of the 4 enemies counted by count spawn reborn above (guard landingpad): dead",
+   "task": "t5",
+   "optional": true,
+   "until": {
+    "type": "enemies_dead",
+    "within": 900
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    1976,
+    -1684,
+    316
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "text": "Walk into the trigger for the spawn reborn above NPCs",
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Walk into the trigger for the spawn reborn above NPCs: done",
+   "until": {
+    "type": "ent",
+    "num": 4,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "timeout": 6,
+   "task": "t7",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    2600,
+    -2288,
+    536
+   ],
+   "radius": 96,
+   "timeout": 60,
+   "text": "Kill the reborn (spawn reborn above)",
+   "task": "t9",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "Kill the reborn (spawn reborn above): dead",
+   "task": "t9",
+   "optional": true,
+   "until": {
+    "type": "ent",
+    "num": 230,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 40
+  },
+  {
+   "do": "goto",
+   "who": "both",
+   "at": [
+    4952,
+    -1776,
+    320
+   ],
+   "radius": 64,
+   "timeout": 60,
+   "text": "Get func_door#299(lift2) to happen (unknown how)",
+   "task": "t15",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    6208,
+    -2502,
+    536
+   ],
+   "look": [
+    6208,
+    -2408,
+    560
+   ],
+   "radius": 12,
+   "timeout": 40,
+   "after": 0.5,
+   "text": "Press use at the switch for bigdoor (t328)",
+   "task": "t16",
+   "optional": true,
+   "until": {
+    "type": "door",
+    "num": 147,
+    "passable": true
+   },
+   "until_timeout": 6
+  },
+  {
+   "do": "exit",
+   "who": "both",
+   "at": [
+    -192,
+    3712,
+    1016
+   ],
+   "radius": 40,
+   "timeout": 60,
+   "load": 180,
+   "text": "Leave the level for bespin_platform: walk into the trigger for the level exit to bespin_platform",
+   "task": "t19"
+  }
+ ]
+}

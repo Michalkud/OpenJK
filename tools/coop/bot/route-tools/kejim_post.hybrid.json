@@ -1,0 +1,3562 @@
+{
+ "map": "kejim_post",
+ "steps": [
+  {
+   "do": "wait",
+   "text": "intro cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 90
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 1008 -1760 -40 50",
+   "after": 0.1,
+   "text": "Jan: across the landing pad"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    1008,
+    -1696,
+    -40
+   ],
+   "radius": 50,
+   "timeout": 20,
+   "text": "Kyle: across the landing pad",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    1008,
+    -1760,
+    -40
+   ],
+   "radius": 50,
+   "timeout": 20,
+   "text": "Jan: across the landing pad",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 480 -1790 -40 50",
+   "after": 0.1,
+   "text": "Jan: across the landing pad"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    480,
+    -1728,
+    -40
+   ],
+   "radius": 50,
+   "timeout": 20,
+   "text": "Kyle: across the landing pad",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    480,
+    -1790,
+    -40
+   ],
+   "radius": 50,
+   "timeout": 20,
+   "text": "Jan: across the landing pad",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto -100 -1760 -40 50",
+   "after": 0.1,
+   "text": "Jan: to the ramp"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -160,
+    -1696,
+    -40
+   ],
+   "radius": 50,
+   "timeout": 14,
+   "text": "Kyle: to the ramp",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    -100,
+    -1760,
+    -40
+   ],
+   "radius": 50,
+   "timeout": 14,
+   "text": "Jan: to the ramp",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto -280 -1520 -40 30",
+   "after": 0.1,
+   "text": "Jan: to the ramp"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -232,
+    -1500,
+    -40
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Kyle: to the ramp",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    -280,
+    -1520,
+    -40
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Jan: to the ramp",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto -290 -1240 16 30",
+   "after": 0.1,
+   "text": "Jan: up the ramp"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -232,
+    -1240,
+    16
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Kyle: up the ramp",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    -290,
+    -1240,
+    16
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Jan: up the ramp",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto -290 -1000 24 40",
+   "after": 0.1,
+   "text": "Jan: into the yard"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -160,
+    -1008,
+    16
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: into the yard",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    -290,
+    -1000,
+    24
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: into the yard",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto -290 -640 24 50",
+   "after": 0.1,
+   "text": "Jan: into the yard, fighting the guards"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -160,
+    -608,
+    24
+   ],
+   "radius": 50,
+   "timeout": 14,
+   "text": "Kyle: into the yard, fighting the guards",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    -290,
+    -640,
+    24
+   ],
+   "radius": 50,
+   "timeout": 14,
+   "text": "Jan: into the yard, fighting the guards",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "yard guards dead",
+   "until": {
+    "type": "enemies_dead",
+    "within": 1000
+   },
+   "timeout": 12,
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 232 -488 24 60",
+   "after": 0.1,
+   "text": "Jan to the big door"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -128,
+    -96,
+    24
+   ],
+   "radius": 60,
+   "timeout": 14,
+   "text": "Kyle sweeps the north of the yard",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    232,
+    -488,
+    24
+   ],
+   "radius": 60,
+   "timeout": 14,
+   "text": "Jan to the big door",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "yard guards dead",
+   "until": {
+    "type": "enemies_dead",
+    "within": 1000
+   },
+   "timeout": 12,
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "seven guards dead: Jan tries the big door, the tower door opens",
+   "until": {
+    "type": "ent",
+    "num": 376,
+    "from": [
+     224,
+     304,
+     64
+    ],
+    "by": 20,
+    "classname": "func_door"
+   },
+   "timeout": 40,
+   "optional": true
+  },
+  {
+   "do": "fire",
+   "target": "run_check_door",
+   "unless": {
+    "type": "ent",
+    "num": 376,
+    "from": [
+     224,
+     304,
+     64
+    ],
+    "by": 20,
+    "classname": "func_door"
+   },
+   "timeout": 1,
+   "after": 1,
+   "text": "the guard counter did not run the big-door scene"
+  },
+  {
+   "do": "wait",
+   "text": "the tower door opens",
+   "until": {
+    "type": "ent",
+    "num": 376,
+    "from": [
+     224,
+     304,
+     64
+    ],
+    "by": 20,
+    "classname": "func_door"
+   },
+   "timeout": 40
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto -192 -304 24 60",
+   "after": 0.1,
+   "text": "Jan holds the yard"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -128,
+    296,
+    24
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle around the tower",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    224,
+    424,
+    28
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle to the tower door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    224,
+    256,
+    24
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "into the tower",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    448,
+    160,
+    24
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "through the inner door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    448,
+    -10,
+    24
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "to the tower lift",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    448,
+    -188,
+    24
+   ],
+   "look": [
+    448,
+    -232,
+    44
+   ],
+   "radius": 12,
+   "after": 0.2,
+   "timeout": 20,
+   "text": "press the lift button (ground floor)",
+   "until": {
+    "type": "ent",
+    "num": 319,
+    "from": [
+     448,
+     -128,
+     -4
+    ],
+    "by": 150,
+    "classname": "func_static"
+   },
+   "until_timeout": 4,
+   "fallback": "floor2"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    224,
+    -128,
+    344
+   ],
+   "radius": 40,
+   "timeout": 6,
+   "text": "off the lift at the top, through the door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    224,
+    100,
+    344
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "along the upper walkway",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    296,
+    164,
+    354
+   ],
+   "look": [
+    330,
+    164,
+    366
+   ],
+   "radius": 12,
+   "after": 0.2,
+   "timeout": 20,
+   "text": "press the pedestal button",
+   "until": {
+    "type": "ent",
+    "num": 83,
+    "from": [
+     288,
+     160,
+     324
+    ],
+    "by": 80,
+    "classname": "func_static"
+   },
+   "until_timeout": 4,
+   "fallback": "tower_run"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    208,
+    160,
+    488
+   ],
+   "radius": 24,
+   "timeout": 5,
+   "text": "off the pedestal on the control deck",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    192,
+    272,
+    488
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "around the deck",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    80,
+    288,
+    496
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "around the deck",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -16,
+    208,
+    496
+   ],
+   "radius": 20,
+   "timeout": 10,
+   "text": "to the defence console",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -32,
+    160,
+    496
+   ],
+   "look": [
+    -64,
+    160,
+    480
+   ],
+   "radius": 12,
+   "after": 0.4,
+   "timeout": 20,
+   "text": "switch the perimeter defence on",
+   "until": {
+    "type": "camera_on"
+   },
+   "until_timeout": 5,
+   "fallback": "run_perimeter_defense"
+  },
+  {
+   "do": "wait",
+   "text": "perimeter defence cutscene over",
+   "until": {
+    "type": "camera_off"
+   },
+   "timeout": 60
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -16,
+    208,
+    496
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "back around the deck",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    80,
+    288,
+    496
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "back around the deck",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    192,
+    272,
+    488
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "back around the deck",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    226,
+    170,
+    488
+   ],
+   "radius": 16,
+   "timeout": 10,
+   "text": "to the pedestal shaft",
+   "optional": true
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    224,
+    -60,
+    344
+   ],
+   "text": "down the pedestal shaft to the walkway door (the bot cannot drop into the shaft: it jumps there) (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 1.5
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    250,
+    -128,
+    344
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "to the lift door",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    308,
+    -172,
+    344
+   ],
+   "look": [
+    308,
+    -200,
+    356
+   ],
+   "radius": 12,
+   "after": 0.2,
+   "timeout": 20,
+   "text": "call the lift (top floor)",
+   "until": {
+    "type": "ent",
+    "num": 319,
+    "from": [
+     448,
+     -128,
+     -4
+    ],
+    "by": 150,
+    "classname": "func_static"
+   },
+   "until_timeout": 4,
+   "fallback": "floor3"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    448,
+    -128,
+    344
+   ],
+   "radius": 40,
+   "timeout": 5,
+   "text": "onto the lift",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the lift is back at the ground floor",
+   "until": {
+    "type": "ent",
+    "num": 319,
+    "at": [
+     448,
+     -128,
+     -4
+    ],
+    "within": 12,
+    "classname": "func_static"
+   },
+   "timeout": 12
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    448,
+    60,
+    24
+   ],
+   "radius": 30,
+   "timeout": 5,
+   "text": "step off",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    448,
+    160,
+    24
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "out of the tower",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    224,
+    256,
+    24
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "out of the tower",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    224,
+    424,
+    28
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "out of the tower door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -128,
+    296,
+    24
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "back around the tower",
+   "optional": true
+  },
+  {
+   "do": "checkpoint",
+   "name": "C",
+   "text": "checkpoint: after the tower",
+   "at": {
+    "host": [
+     -416,
+     -176,
+     24
+    ],
+    "guest": [
+     -192,
+     -304,
+     24
+    ]
+   }
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -416,
+    -176,
+    24
+   ],
+   "radius": 50,
+   "timeout": 14,
+   "text": "Kyle to the perimeter gun",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "nobody near the gun",
+   "until": {
+    "type": "enemies_dead",
+    "within": 500
+   },
+   "timeout": 20,
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    -494,
+    -368,
+    32
+   ],
+   "look": [
+    -552,
+    -368,
+    44
+   ],
+   "radius": 14,
+   "after": 0.6,
+   "timeout": 20,
+   "text": "Kyle mounts the perimeter gun"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 416 -480 110",
+   "after": 0.3,
+   "text": "aim the gun at the big door"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 5000",
+   "after": 0.3,
+   "text": "fire at the big door"
+  },
+  {
+   "do": "wait",
+   "text": "the big door breaks",
+   "until": {
+    "type": "ent",
+    "num": 321,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 8,
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap jump 250",
+   "after": 0.8,
+   "text": "Kyle leaves the gun"
+  },
+  {
+   "do": "fire",
+   "target": "run_enter_lift",
+   "unless": {
+    "type": "ent",
+    "num": 321,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 1,
+   "after": 1.0,
+   "text": "the gun did not break the big door: its script is started directly"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -440,
+    -300,
+    24
+   ],
+   "radius": 30,
+   "timeout": 10,
+   "text": "Kyle away from the gun",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    -192,
+    -304,
+    24
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle across the yard",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 232 -530 24 40",
+   "after": 0.1,
+   "text": "Jan: to the broken door"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    232,
+    -440,
+    24
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: to the broken door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    232,
+    -530,
+    24
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: to the broken door",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 700 -540 18 60",
+   "after": 0.1,
+   "text": "Jan: onto the big lift"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    760,
+    -420,
+    18
+   ],
+   "radius": 60,
+   "timeout": 10,
+   "text": "Kyle: onto the big lift",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    700,
+    -540,
+    18
+   ],
+   "radius": 60,
+   "timeout": 10,
+   "text": "Jan: onto the big lift",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the big lift reaches the bottom",
+   "until": {
+    "type": "ent",
+    "num": 324,
+    "at": [
+     728,
+     -480,
+     -640
+    ],
+    "within": 30,
+    "classname": "func_door"
+   },
+   "timeout": 30
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 944 -520 -616 24",
+   "after": 0.1,
+   "text": "Jan: step off at the bottom"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    944,
+    -440,
+    -616
+   ],
+   "radius": 24,
+   "timeout": 6,
+   "text": "Kyle: step off at the bottom",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    944,
+    -520,
+    -616
+   ],
+   "radius": 24,
+   "timeout": 6,
+   "text": "Jan: step off at the bottom",
+   "optional": true
+  },
+  {
+   "do": "checkpoint",
+   "name": "D",
+   "text": "checkpoint: bottom of the big lift",
+   "at": {
+    "host": [
+     944,
+     -480,
+     -616
+    ],
+    "guest": [
+     944,
+     -420,
+     -616
+    ]
+   }
+  },
+  {
+   "do": "use",
+   "who": "guest",
+   "at": [
+    944,
+    -562,
+    -616
+   ],
+   "look": [
+    1000,
+    -562,
+    -600
+   ],
+   "radius": 12,
+   "after": 0.2,
+   "timeout": 20,
+   "text": "Jan presses the hall door switch",
+   "until": {
+    "type": "ent",
+    "num": 345,
+    "from": [
+     1000,
+     -480,
+     -572
+    ],
+    "by": 40,
+    "classname": "func_door"
+   },
+   "until_timeout": 6,
+   "fallback": "lowlife"
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    1040,
+    -480,
+    -616
+   ],
+   "radius": 24,
+   "timeout": 5,
+   "text": "Jan through the hall door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    1088,
+    -480,
+    -616
+   ],
+   "radius": 30,
+   "timeout": 10,
+   "text": "Jan into the hall",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the lift goes back up",
+   "until": {
+    "type": "ent",
+    "num": 324,
+    "at": [
+     728,
+     -480,
+     -12
+    ],
+    "within": 300,
+    "classname": "func_door"
+   },
+   "timeout": 40
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_goto 850 -480 -616 20",
+   "after": 2.0,
+   "text": "Kyle steps off the ledge into the lift pit"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    864,
+    -480,
+    -736
+   ],
+   "radius": 30,
+   "timeout": 8,
+   "text": "Kyle in the lift pit",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    992,
+    -480,
+    -760
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "through the pit door into the tunnel",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    992,
+    -1024,
+    -760
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "south along the tunnel",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    1340,
+    -1024,
+    -760
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "to the generator switch",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1376,
+    -1024,
+    -760
+   ],
+   "look": [
+    1376,
+    -980,
+    -730
+   ],
+   "radius": 12,
+   "after": 0.4,
+   "timeout": 20,
+   "text": "switch the generator off",
+   "until": {
+    "type": "ent",
+    "num": 312,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 4,
+   "fallback": "t312"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    992,
+    -1024,
+    -760
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "back along the tunnel",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    992,
+    -480,
+    -760
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "north along the tunnel",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    992,
+    60,
+    -760
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "to the generator room",
+   "optional": true
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    800,
+    96,
+    -760
+   ],
+   "text": "past the generator to the small lift (planned jump)"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    800,
+    36,
+    -750
+   ],
+   "radius": 14,
+   "timeout": 10,
+   "text": "onto the small lift",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the small lift goes up",
+   "until": {
+    "type": "ent",
+    "num": 314,
+    "from": [
+     800,
+     32,
+     -780
+    ],
+    "by": 250,
+    "classname": "func_door"
+   },
+   "timeout": 10
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    800,
+    -40,
+    -472
+   ],
+   "radius": 24,
+   "timeout": 4,
+   "text": "step off at the top",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    944,
+    -96,
+    -432
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "across the loft",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    1008,
+    -110,
+    -424
+   ],
+   "radius": 16,
+   "timeout": 14,
+   "text": "to the grate over the booth",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the grate"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look 1008 -172 -452",
+   "after": 0.3,
+   "text": "aim at the grate"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_tap attack 1500",
+   "after": 0.3,
+   "text": "shoot the grate"
+  },
+  {
+   "do": "wait",
+   "text": "the grate breaks",
+   "until": {
+    "type": "ent",
+    "num": 315,
+    "gone": true,
+    "classname": "func_breakable"
+   },
+   "timeout": 4,
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_look off",
+   "after": 0.3,
+   "text": "stop aiming"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_goto 1008 -190 -424 20",
+   "after": 1.5,
+   "text": "step into the hole"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    1008,
+    -192,
+    -591
+   ],
+   "radius": 30,
+   "timeout": 6,
+   "text": "in the control booth",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "booth clear",
+   "until": {
+    "type": "enemies_dead",
+    "within": 350
+   },
+   "timeout": 15,
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the switches"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    1256,
+    -252,
+    -591
+   ],
+   "text": "to door switch 2 (planned jump)"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1256,
+    -252,
+    -591
+   ],
+   "look": [
+    1256,
+    -300,
+    -591
+   ],
+   "radius": 8,
+   "after": 0.6,
+   "timeout": 20,
+   "text": "door switch 2",
+   "until": {
+    "type": "ent",
+    "num": 356,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 4,
+   "fallback": "tripmine_door2_switch"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    1208,
+    -252,
+    -591
+   ],
+   "text": "to door switch 3 (planned jump)"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1208,
+    -252,
+    -591
+   ],
+   "look": [
+    1208,
+    -300,
+    -591
+   ],
+   "radius": 8,
+   "after": 0.6,
+   "timeout": 20,
+   "text": "door switch 3",
+   "until": {
+    "type": "ent",
+    "num": 358,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 4,
+   "fallback": "tripmine_door3_switch"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    1160,
+    -252,
+    -591
+   ],
+   "text": "to door switch 4 (planned jump)"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1160,
+    -252,
+    -591
+   ],
+   "look": [
+    1160,
+    -300,
+    -591
+   ],
+   "radius": 8,
+   "after": 0.6,
+   "timeout": 20,
+   "text": "door switch 4",
+   "until": {
+    "type": "ent",
+    "num": 350,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 4,
+   "fallback": "tripmine_door4_switch"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    1304,
+    -252,
+    -591
+   ],
+   "text": "to door switch 1 (planned jump)"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    1304,
+    -252,
+    -591
+   ],
+   "look": [
+    1304,
+    -300,
+    -591
+   ],
+   "radius": 8,
+   "after": 0.6,
+   "timeout": 20,
+   "text": "door switch 1",
+   "until": {
+    "type": "ent",
+    "num": 344,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 4,
+   "fallback": "tripmine_door1_switch"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again"
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    1616,
+    -480,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan along the hall",
+   "optional": true
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    1568,
+    -256,
+    -616
+   ],
+   "text": "Kyle out of the booth (planned jump)"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    1616,
+    -420,
+    -616
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Kyle through door 2",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 2000 -520 -616 40",
+   "after": 0.1,
+   "text": "Jan: east along the hall"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2000,
+    -440,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: east along the hall",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    2000,
+    -520,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: east along the hall",
+   "optional": true
+  },
+  {
+   "do": "checkpoint",
+   "name": "E",
+   "text": "checkpoint: hall after the booth",
+   "at": {
+    "host": [
+     2304,
+     -480,
+     -616
+    ],
+    "guest": [
+     2304,
+     -400,
+     -616
+    ]
+   }
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 2250 -520 -616 40",
+   "after": 0.1,
+   "text": "Jan: through door 3"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2304,
+    -440,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: through door 3",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    2250,
+    -520,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: through door 3",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 2330 -680 -616 40",
+   "after": 0.1,
+   "text": "Jan: south"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2272,
+    -728,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: south",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    2330,
+    -680,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: south",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 2360 -1000 -616 40",
+   "after": 0.1,
+   "text": "Jan: south to the warehouse"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2304,
+    -1056,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: south to the warehouse",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    2360,
+    -1000,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: south to the warehouse",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 2672 -1120 -616 40",
+   "after": 0.1,
+   "text": "Jan: across the warehouse"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2672,
+    -1056,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: across the warehouse",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    2672,
+    -1120,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: across the warehouse",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 2880 -1050 -616 40",
+   "after": 0.1,
+   "text": "Jan: across the warehouse"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    2848,
+    -1112,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: across the warehouse",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    2880,
+    -1050,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: across the warehouse",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "warehouse clear",
+   "until": {
+    "type": "enemies_dead",
+    "within": 500
+   },
+   "timeout": 20,
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3090,
+    -1190,
+    -618
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Kyle onto the cargo lift",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the button"
+  },
+  {
+   "do": "use",
+   "who": "guest",
+   "at": [
+    2904,
+    -1176,
+    -616
+   ],
+   "look": [
+    2904,
+    -1230,
+    -604
+   ],
+   "radius": 12,
+   "after": 0.1,
+   "timeout": 20,
+   "text": "Jan presses the cargo lift button",
+   "until": {
+    "type": "ent",
+    "num": 309,
+    "from": [
+     3144,
+     -1248,
+     -648
+    ],
+    "by": 20,
+    "classname": "func_static"
+   },
+   "until_timeout": 4,
+   "fallback": "ce1"
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_fight 1",
+   "after": 0.1,
+   "text": "fight again"
+  },
+  {
+   "do": "wait",
+   "text": "the cargo lift is down",
+   "until": {
+    "type": "ent",
+    "num": 309,
+    "at": [
+     3144,
+     -1248,
+     -828
+    ],
+    "within": 12,
+    "classname": "func_static"
+   },
+   "timeout": 6
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 2992 -512 -616 40",
+   "after": 0.1,
+   "text": "Jan goes ahead on the main floor"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    3250,
+    -415,
+    -808
+   ],
+   "text": "Kyle through the west cellar and the low door (needs crouching: the bot cannot) (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 1.5
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3400,
+    -420,
+    -808
+   ],
+   "radius": 24,
+   "timeout": 8,
+   "text": "Kyle into the east cellar",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3500,
+    -530,
+    -872
+   ],
+   "radius": 30,
+   "timeout": 6,
+   "text": "Kyle down into the middle of the cellar",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3500,
+    -900,
+    -872
+   ],
+   "radius": 30,
+   "timeout": 10,
+   "text": "Kyle across the middle",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3700,
+    -910,
+    -808
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle up the east steps",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the panel"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3758,
+    -808,
+    -808
+   ],
+   "look": [
+    3792,
+    -808,
+    -796
+   ],
+   "radius": 8,
+   "after": 0.6,
+   "timeout": 20,
+   "text": "Kyle switches the red security door",
+   "until": {
+    "type": "ent",
+    "num": 371,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "until_timeout": 4,
+   "fallback": "toggle_panel2_on"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3760,
+    -608,
+    -808
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle back north",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3700,
+    -420,
+    -808
+   ],
+   "radius": 24,
+   "timeout": 8,
+   "text": "Kyle back north",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3540,
+    -410,
+    -808
+   ],
+   "radius": 24,
+   "timeout": 8,
+   "text": "Kyle back north",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3520,
+    -250,
+    -808
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle through the north doors",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3520,
+    -144,
+    -808
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle to the force field",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the switch"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3428,
+    -97,
+    -808
+   ],
+   "look": [
+    3390,
+    -97,
+    -790
+   ],
+   "radius": 8,
+   "after": 0.6,
+   "timeout": 20,
+   "text": "Kyle switches the force field off",
+   "until": {
+    "type": "ent",
+    "num": 255,
+    "contents": 0,
+    "classname": "func_wall"
+   },
+   "until_timeout": 4,
+   "fallback": "generator_force_field"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 1.0,
+   "text": "fight again"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    3200,
+    -112,
+    -616
+   ],
+   "text": "Kyle up the ramp to the main floor (planned jump)"
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    2992,
+    -512,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 12,
+   "text": "Jan north to Kyle",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    3152,
+    -256,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 12,
+   "text": "Jan north to Kyle",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    3200,
+    -180,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 12,
+   "text": "Jan north to Kyle",
+   "optional": true
+  },
+  {
+   "do": "checkpoint",
+   "name": "F",
+   "text": "checkpoint: main floor after the cellar",
+   "at": {
+    "host": [
+     3200,
+     -112,
+     -616
+    ],
+    "guest": [
+     3200,
+     -180,
+     -616
+    ]
+   }
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 3800 -112 -616 40",
+   "after": 0.1,
+   "text": "Jan: east along the south hall"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3888,
+    -112,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: east along the south hall",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    3800,
+    -112,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: east along the south hall",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 4350 -110 -616 40",
+   "after": 0.1,
+   "text": "Jan: east"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4416,
+    -144,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: east",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    4350,
+    -110,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: east",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 4416 380 -616 40",
+   "after": 0.1,
+   "text": "Jan: north to the core room"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4416,
+    456,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: north to the core room",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    4416,
+    380,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: north to the core room",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 4500 540 -616 30",
+   "after": 0.1,
+   "text": "Jan stays in the core room"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4336,
+    544,
+    -616
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle around the core",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4352,
+    640,
+    -616
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle around the core",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4416,
+    736,
+    -616
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle around the core",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4384,
+    1248,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle north",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4032,
+    1472,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "to the red door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4032,
+    1664,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "through the red door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3776,
+    1728,
+    -584
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "west",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3728,
+    1424,
+    -528
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "south up the steps",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3504,
+    1296,
+    -488
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "to the control lift",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3584,
+    1152,
+    -486
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "onto the control lift",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the control lift goes up",
+   "until": {
+    "type": "ent",
+    "num": 140,
+    "from": [
+     3584,
+     1152,
+     -516
+    ],
+    "by": 115,
+    "classname": "func_static"
+   },
+   "timeout": 8,
+   "optional": true
+  },
+  {
+   "do": "fire",
+   "target": "conr_run",
+   "unless": {
+    "type": "ent",
+    "num": 140,
+    "from": [
+     3584,
+     1152,
+     -516
+    ],
+    "by": 115,
+    "classname": "func_static"
+   },
+   "timeout": 1,
+   "after": 1.5,
+   "text": "the control lift did not start"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3700,
+    1152,
+    -360
+   ],
+   "radius": 30,
+   "timeout": 4,
+   "text": "off the control lift at the top",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4000,
+    930,
+    -360
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "to the shield switch",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the switch"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4032,
+    914,
+    -360
+   ],
+   "look": [
+    4132,
+    814,
+    -356
+   ],
+   "radius": 12,
+   "after": 0.4,
+   "timeout": 20,
+   "text": "switch the core control shield off",
+   "until": {
+    "type": "ent",
+    "num": 274,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 4,
+   "fallback": "core_control_shield"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3856,
+    800,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3824,
+    624,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3872,
+    320,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4032,
+    112,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4256,
+    16,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the switch"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    -14,
+    -360
+   ],
+   "look": [
+    4416,
+    -70,
+    -336
+   ],
+   "radius": 12,
+   "after": 0.4,
+   "timeout": 20,
+   "text": "lower the chamber core",
+   "until": {
+    "type": "ent",
+    "num": 277,
+    "contents": 0,
+    "classname": "trigger_once"
+   },
+   "until_timeout": 4,
+   "fallback": "run_lower_core"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4256,
+    16,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "back along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4032,
+    112,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "back along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3872,
+    320,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "back along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3824,
+    624,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "back along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3856,
+    800,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "back along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3808,
+    1152,
+    -360
+   ],
+   "radius": 24,
+   "timeout": 14,
+   "text": "back along the catwalk",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the button"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    3740,
+    1180,
+    -360
+   ],
+   "look": [
+    3740,
+    1240,
+    -330
+   ],
+   "radius": 12,
+   "after": 0.1,
+   "timeout": 20,
+   "text": "call the control lift",
+   "until": {
+    "type": "ent",
+    "num": 140,
+    "from": [
+     3584,
+     1152,
+     -516
+    ],
+    "by": 115,
+    "classname": "func_static"
+   },
+   "until_timeout": 5,
+   "fallback": "conr_run"
+  },
+  {
+   "do": "console",
+   "who": "host",
+   "cmd": "bot_fight 1",
+   "after": 0.1,
+   "text": "fight again"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3584,
+    1152,
+    -358
+   ],
+   "radius": 24,
+   "timeout": 4,
+   "text": "onto the control lift",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "the control lift is down",
+   "until": {
+    "type": "ent",
+    "num": 140,
+    "at": [
+     3584,
+     1152,
+     -516
+    ],
+    "within": 10,
+    "classname": "func_static"
+   },
+   "timeout": 10
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3490,
+    1180,
+    -488
+   ],
+   "radius": 24,
+   "timeout": 5,
+   "text": "step off",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3504,
+    1296,
+    -488
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "back",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3728,
+    1424,
+    -528
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "back",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    3776,
+    1728,
+    -584
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "back",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4032,
+    1664,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "back to the red door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4032,
+    1472,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "through the red door",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4384,
+    1248,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "back",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4416,
+    740,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "into the core room",
+   "optional": true
+  },
+  {
+   "do": "checkpoint",
+   "name": "G",
+   "text": "checkpoint: core room, core lowered",
+   "at": {
+    "host": [
+     4416,
+     740,
+     -616
+    ],
+    "guest": [
+     4296,
+     576,
+     -616
+    ]
+   }
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    4296,
+    576,
+    -616
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan in the core room",
+   "optional": true
+  },
+  {
+   "do": "wait",
+   "text": "core room clear",
+   "until": {
+    "type": "enemies_dead",
+    "within": 600
+   },
+   "timeout": 15,
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "both",
+   "cmd": "bot_fight 0",
+   "after": 0.3,
+   "text": "hold fire for the code panels"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4416,
+    493,
+    -616
+   ],
+   "text": "to code wheel r2 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    493,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel r2, press 1 of 1"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4456,
+    504,
+    -616
+   ],
+   "text": "to code wheel r3 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4456,
+    504,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel r3, press 1 of 3"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4456,
+    504,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel r3, press 2 of 3"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4456,
+    504,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel r3, press 3 of 3"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4488,
+    536,
+    -616
+   ],
+   "text": "to code wheel g1 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4488,
+    536,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel g1, press 1 of 2"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4488,
+    536,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel g1, press 2 of 2"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4497,
+    576,
+    -616
+   ],
+   "text": "to code wheel g2 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4497,
+    576,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel g2, press 1 of 3"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4497,
+    576,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel g2, press 2 of 3"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4497,
+    576,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel g2, press 3 of 3"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4487,
+    615,
+    -616
+   ],
+   "text": "to code wheel g3 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4487,
+    615,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel g3, press 1 of 2"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4487,
+    615,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel g3, press 2 of 2"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4455,
+    648,
+    -616
+   ],
+   "text": "to code wheel b1 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4455,
+    648,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel b1, press 1 of 1"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4416,
+    659,
+    -616
+   ],
+   "text": "to code wheel b2 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    659,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel b2, press 1 of 2"
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4416,
+    659,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel b2, press 2 of 2"
+  },
+  {
+   "do": "jump",
+   "who": "host",
+   "at": [
+    4376,
+    648,
+    -616
+   ],
+   "text": "to code wheel b3 (planned jump)"
+  },
+  {
+   "do": "wait",
+   "text": "settle",
+   "seconds": 0.8
+  },
+  {
+   "do": "use",
+   "who": "host",
+   "at": [
+    4376,
+    648,
+    -616
+   ],
+   "look": [
+    4416,
+    576,
+    -600
+   ],
+   "radius": 8,
+   "after": 0.5,
+   "timeout": 20,
+   "text": "code wheel b3, press 1 of 1"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4416,
+    740,
+    -616
+   ],
+   "radius": 30,
+   "timeout": 10,
+   "text": "away from the pedestal",
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "guest",
+   "at": [
+    4342,
+    556,
+    -616
+   ],
+   "look": [
+    4376,
+    556,
+    -606
+   ],
+   "radius": 10,
+   "after": 0.4,
+   "timeout": 20,
+   "text": "enter the red code",
+   "until": {
+    "type": "ent",
+    "num": 239,
+    "gone": true,
+    "classname": "func_usable"
+   },
+   "until_timeout": 3,
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "guest",
+   "at": [
+    4342,
+    576,
+    -616
+   ],
+   "look": [
+    4376,
+    576,
+    -606
+   ],
+   "radius": 10,
+   "after": 0.4,
+   "timeout": 20,
+   "text": "enter the green code",
+   "until": {
+    "type": "ent",
+    "num": 494,
+    "gone": true,
+    "classname": "func_usable"
+   },
+   "until_timeout": 3,
+   "optional": true
+  },
+  {
+   "do": "use",
+   "who": "guest",
+   "at": [
+    4342,
+    596,
+    -616
+   ],
+   "look": [
+    4376,
+    596,
+    -606
+   ],
+   "radius": 10,
+   "after": 0.4,
+   "timeout": 20,
+   "text": "enter the blue code",
+   "until": {
+    "type": "ent",
+    "num": 492,
+    "gone": true,
+    "classname": "func_usable"
+   },
+   "until_timeout": 3,
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "both",
+   "cmd": "bot_fight 1",
+   "after": 0.3,
+   "text": "fight again"
+  },
+  {
+   "do": "fire",
+   "target": "run_extend_exit_ramp",
+   "unless": {
+    "type": "ent",
+    "num": 237,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 6,
+   "after": 1.0,
+   "text": "the codes did not open the exit: ramp fired directly"
+  },
+  {
+   "do": "fire",
+   "target": "exit_force_field",
+   "unless": {
+    "type": "ent",
+    "num": 237,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 1,
+   "after": 1.0,
+   "text": "the codes did not open the exit: force field fired directly"
+  },
+  {
+   "do": "fire",
+   "target": "exit_door",
+   "unless": {
+    "type": "ent",
+    "num": 237,
+    "flag_clear": 16,
+    "classname": "func_door"
+   },
+   "timeout": 1,
+   "after": 1.0,
+   "text": "the codes did not open the exit: door unlocked directly"
+  },
+  {
+   "do": "wait",
+   "text": "the ramp extends",
+   "seconds": 4
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 4520 540 -616 30",
+   "after": 0.1,
+   "text": "Jan: to the ramp"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4520,
+    600,
+    -616
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Kyle: to the ramp",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    4520,
+    540,
+    -616
+   ],
+   "radius": 30,
+   "timeout": 14,
+   "text": "Jan: to the ramp",
+   "optional": true
+  },
+  {
+   "do": "console",
+   "who": "guest",
+   "cmd": "bot_goto 4760 560 -622 40",
+   "after": 0.1,
+   "text": "Jan: over the ramp"
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    4900,
+    600,
+    -622
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Kyle: over the ramp",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "guest",
+   "at": [
+    4760,
+    560,
+    -622
+   ],
+   "radius": 40,
+   "timeout": 14,
+   "text": "Jan: over the ramp",
+   "optional": true
+  },
+  {
+   "do": "goto",
+   "who": "host",
+   "at": [
+    5130,
+    576,
+    -616
+   ],
+   "radius": 24,
+   "timeout": 10,
+   "text": "Kyle to the exit door",
+   "optional": true
+  },
+  {
+   "do": "exit",
+   "at": [
+    5271,
+    576,
+    -610
+   ],
+   "radius": 40,
+   "timeout": 40,
+   "text": "over the ramp into the exit"
+  }
+ ]
+}
