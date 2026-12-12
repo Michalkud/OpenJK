@@ -261,6 +261,10 @@ void G_CoopSend( const char *fmt, ... ) {
 	gi.Coop_SendGameCommand( text );
 }
 
+qboolean G_CoopSendChecked( const char *text ) {
+	return (qboolean)( G_CoopPartnerInWorld() && gi.Coop_SendGameCommand( text ) );
+}
+
 void G_CoopGTest_f( void ) {
 	G_CoopSend( "echo \"%s\"", gi.argv( 1 ) );
 }

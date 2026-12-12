@@ -49,6 +49,8 @@ void		G_CoopEntInfo_f( void );								// console: coop_entinfo <num>
 int			G_CoopWireNum( int entNum );							// our entity number in the partner's numbering
 qboolean	G_CoopPartnerInWorld( void );
 void		G_CoopSend( const char *fmt, ... );						// "<name> <args>", dropped when the partner is not here
+qboolean	G_CoopSendChecked( const char *text );					// G_CoopSend of a ready line: qfalse dropped (queue full, ...)
+qboolean	G_CoopNpcMigrationAllowed( void );						// host: the guest can take NPCs (and give them back)
 void		G_Coop_GameCommand( void );								// game export: argv(1) is the name
 void		G_CoopGTest_f( void );									// console: coop_gtest <text>
 // interactions across the ownership boundary (g_coop_act.cpp, design 7, 16-19)

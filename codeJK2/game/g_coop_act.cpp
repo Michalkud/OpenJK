@@ -1326,6 +1326,12 @@ qboolean G_CoopScriptViewEntity( gentity_t *self, gentity_t *view ) {
 		G_CoopSend( "busy" );
 		return qtrue;
 	}
+	if ( view->NPC && view->client && !G_CoopNpcMigrationAllowed() ) {
+		gi.Printf( "COOP: the partner's view into %d (%s) not given: no NPC goes to the guest (state version)\n", n,
+			G_CoopDriveName( view ) );
+		G_CoopSend( "busy" );
+		return qtrue;
+	}
 	if ( !g_coopDriven[n] ) {
 		g_coopDriven[n] = 1;
 		if ( view->NPC && view->client && G_CoopOwnsEnt( view ) && !G_CoopNpcGiving( view ) ) {

@@ -73,11 +73,13 @@ static qboolean	g_coopHadPartner;
 // NPC state version (COOP_NPC_STATE_VERSION): the guest says its version ("npcver") when it sees the host; the host
 // gives no NPC before a matching one. A guest that does not say it (a build before this) or says another one gets
 // none at all (g_coopNoMigration, till it leaves): gives back it cannot read would leave NPCs stuck on it.
-#define COOP_NPC_VERSION_WAIT_MS	10000		// host: no "npcver" this long after the guest came: a build without it
+#define COOP_NPC_VERSION_WAIT_MS	10000		// host, real time: asked every 2 s this long, then every 10 s
+#define COOP_NPC_VERSION_WARN_MS	30000		// host, real time: no "npcver" this long: a build without it, say so
 static int		g_coopPeerVersion;		// host: the guest's, 0 not known yet
 static int		g_coopPeerSince;		// host: the guest in our world since, 0 not
 static int		g_coopPeerAsked;		// host: last "npcverreq"
-static qboolean	g_coopNoMigration;		// host: the guest's state version is not ours
+static qboolean	g_coopNoMigration;		// host: the guest said another state version (till a matching one)
+static qboolean	g_coopVersionWarned;	// the mismatch was told this level
 static qboolean	g_coopVersionSent;		// guest: "npcver" sent to this host
 
 // host: a death the host's own code gave an NPC the guest runs (a script's kill, npc kill), done on the
@@ -113,6 +115,7 @@ void G_CoopNpcInit( void ) {
 	g_coopPeerVersion = g_coopPeerSince = g_coopPeerAsked = 0;
 	g_coopNoMigration = qfalse;
 	g_coopVersionSent = qfalse;
+	g_coopVersionWarned = qfalse;
 	g_coopRxNum = -1;
 	g_coopRxLen = 0;
 	memset( g_coopRepair, 0, sizeof( g_coopRepair ) );
@@ -565,24 +568,26 @@ static void G_CoopNpcSetsOnReclaim( gentity_t *ent ) {
 	g_coopScriptSets[ent->s.number] = 0;
 }
 
-// a partner whose NPC state we cannot read (or who cannot read ours): no NPC goes over, both are told once
+// a partner whose NPC state we cannot read (or who cannot read ours): no NPC goes over, both are told once a level
 static void G_CoopNpcVersionMismatch( int version ) {
 	if ( g_coopMode == COOP_MODE_HOST ) {
-		if ( g_coopNoMigration ) {
-			return;
-		}
-		g_coopNoMigration = qtrue;
-		gi.Printf( "COOP: the guest's NPC state is version %d, ours %d: no NPC goes to the guest (update both games)\n", version,
-			COOP_NPC_STATE_VERSION );
-		gi.SendServerCommand( 0, "cp \"Ruzne verze hry: aktualizujte obe hry\"" );	// the engine shows it on both machines
+		g_coopNoMigration = qtrue;	// until a matching "npcver" (G_CoopCmd_NpcVersion)
+	}
+	if ( g_coopVersionWarned ) {
 		return;
 	}
-	static int said;		// guest: an older host does not say it
-	if ( !said || level.time - said > 60000 || level.time < said ) {
-		said = level.time;
-		gi.Printf( "COOP: the host's NPC state is version %d, ours %d (update both games)\n", version, COOP_NPC_STATE_VERSION );
-		G_CoopCenterPrint( "Ruzne verze hry: aktualizujte obe hry" );
+	g_coopVersionWarned = qtrue;
+	gi.Printf( "COOP: the %s's NPC state is version %d, ours %d: no NPC goes over (update both games)\n",
+		g_coopMode == COOP_MODE_HOST ? "guest" : "host", version, COOP_NPC_STATE_VERSION );
+	if ( g_coopMode == COOP_MODE_HOST ) {
+		gi.SendServerCommand( 0, "cp \"Ruzne verze hry: aktualizujte obe hry\"" );	// the engine shows it on both machines
+	} else {
+		G_CoopCenterPrint( "Ruzne verze hry: aktualizujte obe hry" );	// an older host does not say it
 	}
+}
+
+qboolean G_CoopNpcMigrationAllowed( void ) {
+	return (qboolean)( g_coopMode != COOP_MODE_HOST || ( !g_coopNoMigration && g_coopPeerVersion == COOP_NPC_STATE_VERSION ) );
 }
 
 static void G_CoopCmd_NpcVersion( void ) {		// host
@@ -590,25 +595,26 @@ static void G_CoopCmd_NpcVersion( void ) {		// host
 		return;
 	}
 	const int version = atoi( gi.argv( 2 ) );
-	if ( version == g_coopPeerVersion ) {
+	if ( version == g_coopPeerVersion && ( version != COOP_NPC_STATE_VERSION || !g_coopNoMigration ) ) {
 		return;
 	}
 	g_coopPeerVersion = version;
 	if ( version != COOP_NPC_STATE_VERSION ) {
 		G_CoopNpcVersionMismatch( version );
 	} else {
+		g_coopNoMigration = qfalse;
 		gi.Printf( "COOP: the guest's NPC state is version %d too: NPCs may go to the guest\n", version );
 	}
 }
 
+// real time (gi.Milliseconds): a timescale (the bots' sim mode) speeds up level.time
 static void G_CoopNpcVersionFrame( void ) {
 	const qboolean partner = G_CoopPartnerInWorld();
 	if ( g_coopMode == COOP_MODE_GUEST ) {
 		if ( !partner ) {
 			g_coopVersionSent = qfalse;
 		} else if ( !g_coopVersionSent ) {
-			g_coopVersionSent = qtrue;
-			G_CoopSend( "npcver %d", COOP_NPC_STATE_VERSION );
+			g_coopVersionSent = G_CoopSendChecked( va( "npcver %d", COOP_NPC_STATE_VERSION ) );	// dropped: next frame
 		}
 		return;
 	}
@@ -620,17 +626,22 @@ static void G_CoopNpcVersionFrame( void ) {
 		g_coopNoMigration = qfalse;
 		return;
 	}
+	const int now = gi.Milliseconds();
 	if ( !g_coopPeerSince ) {
-		g_coopPeerSince = level.time;
+		g_coopPeerSince = now;
 	}
-	if ( g_coopPeerVersion || g_coopNoMigration ) {
+	if ( g_coopPeerVersion ) {
 		return;
 	}
-	if ( level.time - g_coopPeerSince > COOP_NPC_VERSION_WAIT_MS ) {
-		G_CoopNpcVersionMismatch( 0 );		// a build before "npcver"
-	} else if ( !g_coopPeerAsked || level.time - g_coopPeerAsked >= 2000 ) {
-		g_coopPeerAsked = level.time;	// a "npcver" sent before our level was up is lost: ask
+	// no answer yet: no NPC goes over (G_CoopNpcMigrationAllowed); ask, slower after a while (an older guest never says it)
+	const int waited = now - g_coopPeerSince;
+	if ( !g_coopPeerAsked || now - g_coopPeerAsked >= ( waited < COOP_NPC_VERSION_WAIT_MS ? 2000 : 10000 ) ) {
+		g_coopPeerAsked = now;
 		G_CoopSend( "npcverreq" );
+	}
+	if ( waited > COOP_NPC_VERSION_WARN_MS && !g_coopVersionWarned ) {
+		G_CoopNpcVersionMismatch( 0 );		// told once; no latch, a late "npcver" lets NPCs go over
+		g_coopNoMigration = qfalse;
 	}
 }
 
@@ -657,7 +668,7 @@ static void G_CoopGiveNpcAs( gentity_t *ent, qboolean dying ) {
 	if ( !G_CoopPartnerInWorld() || !G_CoopOwnsEnt( ent ) || g_coopMig[num] != COOP_MIG_NONE || !ent->NPC || !ent->client ) {
 		return;
 	}
-	if ( g_coopMode == COOP_MODE_HOST && ( g_coopNoMigration || g_coopPeerVersion != COOP_NPC_STATE_VERSION ) ) {
+	if ( !G_CoopNpcMigrationAllowed() ) {
 		return;		// the guest could not give it back (G_CoopNpcVersionFrame)
 	}
 	static coopNpcState_t st;
@@ -701,7 +712,9 @@ static void G_CoopCmd_NpcGive( void ) {
 	gentity_t *ent = G_CoopEntFromNum( num );
 	const int version = gi.argc() > 6 ? atoi( gi.argv( 6 ) ) : 0;	// none: a build before COOP_NPC_STATE_VERSION
 	if ( version != COOP_NPC_STATE_VERSION ) {
-		gi.Printf( "COOP: npc %d not taken: the partner's NPC state is version %d, ours %d\n", num, version, COOP_NPC_STATE_VERSION );
+		if ( !g_coopVersionWarned ) {	// once a level (G_CoopNpcVersionMismatch)
+			gi.Printf( "COOP: npc %d not taken: the partner's NPC state is version %d, ours %d\n", num, version, COOP_NPC_STATE_VERSION );
+		}
 		g_coopRxNum = -1;
 		G_CoopSend( "npctaken %d 0", G_CoopWireNum( num ) );
 		G_CoopNpcVersionMismatch( version );
@@ -936,7 +949,7 @@ void G_CoopNpcFrame( void ) {
 		in.dead = ent->health <= 0;
 		const int want = CoopOwner_Decide( &in );
 		static int said[MAX_GENTITIES];		// the hand-over last said for this NPC (want, owner, reasons), 0 none
-		if ( want == in.currentOwner ) {
+		if ( want == in.currentOwner || ( want == COOP_MODE_GUEST && !G_CoopNpcMigrationAllowed() ) ) {
 			said[i] = 0;
 			continue;
 		}
