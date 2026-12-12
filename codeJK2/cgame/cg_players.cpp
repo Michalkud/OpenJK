@@ -489,6 +489,7 @@ void CG_NewClientinfo( int clientNum )
 							cg_customBasicSoundNames,	// const char *ppsTable[],
 							ci->customBasicSoundDir		// const char *psDir
 							);
+	G_CoopP2Voice( clientNum );	// coop guest as Jan or Luke: that character's sounds, not Kyle's
 
 	ci->infoValid = qfalse;
 }

@@ -962,6 +962,70 @@ void NPC_Precache ( gentity_t *spawner )
 	//FIXME: Look for a "sounds" directory and precache death, pain, alert sounds
 }
 
+// coop: the four sound sets of an NPC type ("snd", "sndcombat", "sndextra", "sndjedi"), for a player that plays that
+// character (player 2 as Jan or Luke); a set the type does not name is cleared. qfalse: no such NPC type
+qboolean NPC_SoundDirs( const char *NPCName, clientInfo_t *ci )
+{
+	const char	*token;
+	const char	*value;
+	const char	*p = NPCParms;
+	char		sound[MAX_QPATH];
+	char		*patch;
+
+	COM_BeginParseSession();
+	while ( 1 )
+	{
+		token = COM_ParseExt( &p, qtrue );
+		if ( !token[0] )
+		{
+			COM_EndParseSession();
+			return qfalse;
+		}
+		if ( !Q_stricmp( token, NPCName ) )
+		{
+			break;
+		}
+		SkipBracedSection( &p );
+	}
+	if ( G_ParseLiteral( &p, "{" ) )
+	{
+		COM_EndParseSession();
+		return qfalse;
+	}
+	ci->customBasicSoundDir = ci->customCombatSoundDir = ci->customExtraSoundDir = ci->customJediSoundDir = NULL;
+	while ( 1 )
+	{
+		token = COM_ParseExt( &p, qtrue );
+		if ( !token[0] || !Q_stricmp( token, "}" ) )
+		{
+			break;
+		}
+		char **dir = !Q_stricmp( token, "snd" ) ? &ci->customBasicSoundDir
+			: !Q_stricmp( token, "sndcombat" ) ? &ci->customCombatSoundDir
+			: !Q_stricmp( token, "sndextra" ) ? &ci->customExtraSoundDir
+			: !Q_stricmp( token, "sndjedi" ) ? &ci->customJediSoundDir
+			: NULL;
+		if ( !dir )
+		{
+			SkipRestOfLine( &p );
+			continue;
+		}
+		if ( COM_ParseString( &p, &value ) )
+		{
+			continue;
+		}
+		Q_strncpyz( sound, value, sizeof( sound ) );
+		patch = strstr( sound, "/" );
+		if ( patch )
+		{
+			*patch = 0;
+		}
+		*dir = G_NewString( sound );
+	}
+	COM_EndParseSession();
+	return qtrue;
+}
+
 void NPC_BuildRandom( gentity_t *NPC )
 {
 	int	sex, color, head;

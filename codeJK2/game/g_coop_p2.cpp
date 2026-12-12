@@ -464,6 +464,29 @@ void G_CoopTeleportNear( gentity_t *ent, const vec3_t org ) {
 
 // ---------------------------------------------------------------- character
 
+extern qboolean NPC_SoundDirs( const char *NPCName, clientInfo_t *ci );
+extern void CG_RegisterNPCCustomSounds( clientInfo_t *ci );
+
+// guest: our player speaks as Jan or Luke (pain, death, jump: the sound sets of its NPC type), not as Kyle.
+// G_CoopBecome sets it, and CG_NewClientinfo calls this again after it put Kyle's set back. The host's puppet
+// gets its sets from NPC_ParseParms
+void G_CoopP2Voice( int clientNum ) {
+	gentity_t *ent = &g_entities[0];
+	if ( g_coopMode != COOP_MODE_GUEST || g_coopP2Char == COOP_P2_NONE || clientNum != 0 || !ent->client ) {
+		return;
+	}
+	clientInfo_t *ci = &ent->client->clientInfo;
+	const char *name = G_CoopP2Name();
+	if ( !NPC_SoundDirs( name, ci ) ) {
+		gi.Printf( "COOP: no NPC %s for our voice, it stays %s\n", name, ci->customBasicSoundDir ? ci->customBasicSoundDir : "-" );
+		return;
+	}
+	CG_RegisterNPCCustomSounds( ci );
+	gi.Printf( "COOP: our voice is %s (snd %s, sndcombat %s, sndextra %s, sndjedi %s)\n", name,
+		ci->customBasicSoundDir ? ci->customBasicSoundDir : "-", ci->customCombatSoundDir ? ci->customCombatSoundDir : "-",
+		ci->customExtraSoundDir ? ci->customExtraSoundDir : "-", ci->customJediSoundDir ? ci->customJediSoundDir : "-" );
+}
+
 // guest: our own player becomes Jan or Luke (the host builds its puppet from our NPC_type)
 static void G_CoopBecome( int which ) {
 	gentity_t *ent = &g_entities[0];
@@ -486,6 +509,7 @@ static void G_CoopBecome( int which ) {
 			G_CreateG2AttachedWeaponModel( ent, weaponData[weapon].weaponMdl );
 		}
 	}
+	G_CoopP2Voice( 0 );
 	const int forceBefore = ent->client->ps.forcePowersKnown;
 	G_CoopP2Restrict( ent );
 	gi.Printf( "COOP: player 2 is %s (force known 0x%x -> 0x%x, weapons 0x%x)\n", name, forceBefore,
