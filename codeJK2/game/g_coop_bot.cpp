@@ -1299,7 +1299,7 @@ static botJumpDef_t	botJumps[BOT_MAX_JUMPS];
 static int			botNumJumps;
 static qboolean		botJumpsLoaded;		// tried this level
 static int			botJumpsMeshVersion;	// the mesh their pieces were looked up on
-static cvar_t		*bot_jumps, *bot_jumpForce, *bot_jumpSetForce, *bot_jumpSim, *bot_jumpSimMs, *bot_showPlan;
+static cvar_t		*bot_jumps, *bot_jumpForce, *bot_jumpSetForce, *bot_jumpSim, *bot_jumpSimMs, *bot_showPlan, *bot_smoothTurn;
 static std::vector< std::vector<int> > botJumpsByComp;	// by the run-up start's mesh piece
 
 #define BOTJ_NONE		0
@@ -1910,6 +1910,7 @@ static void Bot_JumpsInit( void ) {
 	bot_jumpSim = gi.cvar( "bot_jumpSim", "1", 0 );
 	bot_jumpSimMs = gi.cvar( "bot_jumpSimMs", "4", 0 );
 	bot_showPlan = gi.cvar( "bot_showPlan", "0", 0 );
+	bot_smoothTurn = gi.cvar( "bot_smoothTurn", "1", 0 );
 	botJump.forceSet = qfalse;
 	botJump.simState = BOTSIM_NONE;
 	botJumpsLoaded = qfalse;
@@ -4448,6 +4449,26 @@ static void Bot_PlanLineBuild( gentity_t *self ) {
 	VectorCopy( bot.goal, goalFeet );
 	goalFeet[2] += playerMins[2];
 	Bot_PlanLineAdd( feet );
+	if ( botJump.phase == BOTJ_NONE && bot.pathAt < bot.pathLen ) {
+		// over the level's waypoints: each on its floor, then the goal
+		for ( int k = bot.pathAt; k < bot.pathLen; k++ ) {
+			vec3_t p, down;
+			navigator.GetNodePosition( bot.path[k], p );
+			VectorCopy( p, down );
+			down[2] -= 128;
+			p[2] += 8;
+			trace_t tr;
+			gi.trace( &tr, p, NULL, NULL, down, ENTITYNUM_NONE, MASK_PLAYERSOLID & ~CONTENTS_BODY, G2_NOCOLLIDE, 0 );
+			if ( !tr.startsolid && tr.fraction < 1.0f ) {
+				VectorCopy( tr.endpos, p );
+			} else {
+				p[2] -= 8;
+			}
+			Bot_PlanLineAdd( p );
+		}
+		Bot_PlanLineAdd( goalFeet );
+		return;
+	}
 	if ( botJump.phase < BOTJ_APPROACH ) {
 		for ( int i = botMesh.at; i < botMesh.num; i++ ) {
 			vec3_t p;
@@ -4457,6 +4478,9 @@ static void Bot_PlanLineBuild( gentity_t *self ) {
 		}
 	}
 	if ( botJump.phase == BOTJ_NONE || botJump.idx < 0 ) {
+		if ( botMesh.num ) {
+			Bot_PlanLineAdd( goalFeet );
+		}
 		return;
 	}
 	// the jump under way, then the planner's chain from its landing to the goal
@@ -5325,11 +5349,45 @@ qboolean G_Coop_BotUserCmd( usercmd_t *cmd, float *viewangles ) {
 			botJump.apex = z;
 		}
 	}
-	for ( int i = 0; i < 3; i++ ) {
-		viewangles[i] = AngleNormalize180( bot.cmdAngles[i] - SHORT2ANGLE( ps->delta_angles[i] ) );
+	// the view turns smoothly (eased over each 8 ms usercmd, not in 50 ms steps), the stick turned with it so the
+	// bot walks the planned way at full speed; exact for a jump's run-up and flight and while shooting
+	static float smooth[2];
+	static int smoothTime = -100000;
+	float want[2] = { bot.cmdAngles[PITCH], bot.cmdAngles[YAW] };
+	int forward = bot.cmdForward, right = bot.cmdRight;
+	const int dt = cmd->serverTime - smoothTime;
+	const qboolean exact = (qboolean)( !bot_smoothTurn->integer || botJump.phase >= BOTJ_RUNUP || ( bot.cmdButtons & BUTTON_ATTACK )
+		|| dt <= 0 || dt > 250 || ps->pm_type != PM_NORMAL );
+	smoothTime = cmd->serverTime;
+	if ( exact ) {
+		smooth[0] = want[0];
+		smooth[1] = want[1];
+	} else {
+		const float k = 1.0f - (float)exp( -dt / 70.0f ), maxStep = 720.0f * dt / 1000.0f;
+		for ( int i = 0; i < 2; i++ ) {
+			float step = AngleNormalize180( want[i] - smooth[i] ) * k;
+			step = step > maxStep ? maxStep : step < -maxStep ? -maxStep : step;
+			smooth[i] = AngleNormalize180( smooth[i] + step );
+		}
+		if ( forward || right ) {
+			// the same move in the turned view: the direction kept, the larger stick at the move's full size
+			const float mag = (float)sqrt( (float)( forward * forward + right * right ) );
+			const float rel = (float)atan2( (float)-right, (float)forward ) + DEG2RAD( AngleNormalize180( want[1] - smooth[1] ) );
+			const float c = (float)cos( rel ), sn = (float)sin( rel );
+			const float big = fabs( c ) > fabs( sn ) ? (float)fabs( c ) : (float)fabs( sn );
+			const float m = ( mag > 127 ? 127 : mag ) / ( big > 0.01f ? big : 1 );
+			forward = (int)floor( m * c + 0.5f );
+			right = (int)floor( -m * sn + 0.5f );
+			forward = forward > 127 ? 127 : forward < -127 ? -127 : forward;
+			right = right > 127 ? 127 : right < -127 ? -127 : right;
+		}
 	}
-	cmd->forwardmove = (signed char)bot.cmdForward;
-	cmd->rightmove = (signed char)bot.cmdRight;
+	const float sent[3] = { smooth[0], smooth[1], bot.cmdAngles[ROLL] };
+	for ( int i = 0; i < 3; i++ ) {
+		viewangles[i] = AngleNormalize180( sent[i] - SHORT2ANGLE( ps->delta_angles[i] ) );
+	}
+	cmd->forwardmove = (signed char)forward;
+	cmd->rightmove = (signed char)right;
 	cmd->upmove = (signed char)bot.cmdUp;
 	cmd->buttons = bot.cmdButtons;
 	if ( bot.weapon > 0 ) {
