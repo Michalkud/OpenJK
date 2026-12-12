@@ -641,12 +641,29 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 	{//coop: the partner takes its own copy of a dropped weapon
 		return;
 	}
+	gentity_t *activator = other;
+	qboolean kyleToo = qfalse;		// coop: Kyle took the per-player item at the same time (the saber Jan touched)
 	if ( g_coopMode != COOP_MODE_SOLO && !G_CoopOwnsEnt( other ) )
 	{//coop: the partner's puppet touched it, the partner takes it (design 19)
 		G_CoopSendPickup( ent );
 		if ( G_CoopSharedItem( ent->item ) && g_entities[0].inuse && g_entities[0].client )
 		{//keys: we get them too, dead or not (a revive keeps them): our player holds the team's keys
 			G_ItemPickupInto( ent, &g_entities[0] );
+		}
+		else if ( g_coopMode == COOP_MODE_HOST && G_CoopKylesItem( ent->item ) && g_entities[0].inuse && g_entities[0].client )
+		{//holocrons: the Force is Kyle's, as if he had touched it (targets too); the partner only sees the pickup
+			G_ItemPickupInto( ent, &g_entities[0] );
+			activator = &g_entities[0];
+			gi.Printf( "COOP: the partner touched %s: Kyle gets it (force known 0x%x, level %d)\n", ent->classname,
+				g_entities[0].client->ps.forcePowersKnown, g_entities[0].client->ps.forcePowerLevel[ent->item->giTag] );
+		}
+		else if ( G_CoopJanTakesSaber( ent ) )
+		{//the saber Jan touched: Kyle's too, as if he had taken it (targets too), and player 2 becomes Luke
+			G_ItemPickupInto( ent, &g_entities[0] );
+			activator = &g_entities[0];
+			kyleToo = qtrue;
+			gi.Printf( "COOP: the partner (jan) touched %s: Kyle takes it too (weapons 0x%x)\n", ent->classname,
+				g_entities[0].client->ps.stats[STAT_WEAPONS] );
 		}
 	}
 	else
@@ -659,18 +676,24 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 		{//coop: the partner's copy of a dropped weapon goes
 			G_CoopDropTaken( ent );
 		}
-		if ( other->s.number == 0 && G_CoopSharedItem( ent->item ) )
-		{//coop: the partner gets keys too
+		if ( other->s.number == 0 && ( G_CoopSharedItem( ent->item ) || G_CoopKylesItem( ent->item ) ) )
+		{//coop: the partner gets keys too, and sees Kyle take a holocron
 			G_CoopSendPickup( ent );
 		}
 	}
 
 	qboolean firstTaker;
-	if ( !G_CoopItemTake( ent, other, &firstTaker ) )
+	qboolean gone = G_CoopItemTake( ent, other, &firstTaker );
+	if ( kyleToo )
+	{
+		qboolean kyleFirst;
+		gone = G_CoopItemTake( ent, &g_entities[0], &kyleFirst );
+	}
+	if ( !gone )
 	{//coop: a weapon the other player has not taken yet stays (hidden for this one)
 		if ( firstTaker )
 		{
-			G_UseTargets( ent, other );
+			G_UseTargets( ent, activator );
 		}
 		return;
 	}
@@ -678,7 +701,7 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 	// fire item targets
 	if ( firstTaker )
 	{
-		G_UseTargets (ent, other);
+		G_UseTargets (ent, activator);
 	}
 
 	// wait of -1 will not respawn

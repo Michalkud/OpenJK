@@ -56,6 +56,7 @@ void		G_CoopForwardDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *att
 				const vec3_t point, int damage, int dflags, int mod, int hitLoc );	// G_Damage on a target we do not own
 qboolean	G_CoopForwardUse( gentity_t *self, gentity_t *other, gentity_t *activator );	// qtrue: not ours, sent / dropped
 qboolean	G_CoopSharedItem( const gitem_t *item );				// keys: both players get them
+qboolean	G_CoopKylesItem( const gitem_t *item );					// holocrons: Kyle gets them, whoever touches them
 gentity_t	*G_CoopKeyHolder( gentity_t *activator );				// whose keys a lock checks: a player's use, our player's (the team's)
 void		G_CoopKeyTaken( const char *keyname, const gentity_t *body );	// our player got a key from a body: the partner's too
 void		G_CoopSendKeys( void );									// host: the guest's keys become ours (it came without its state)
@@ -125,6 +126,7 @@ const char	*G_CoopP2Name( void );									// "jan" / "luke"
 qboolean	G_CoopP2HasForce( void );
 qboolean	G_CoopP2SendChar( void );								// host: p2char now, qfalse while undecided
 void		G_CoopP2Restrict( gentity_t *ent );						// guest as Jan: no saber, no Force
+qboolean	G_CoopJanTakesSaber( const gentity_t *item );			// host: Jan's puppet touched a saber Kyle has not got: Kyle takes it
 void		G_CoopP2ForceResend( void );								// host: p2force again (after a p2restore)
 void		G_CoopNoteCarriedWeapons( const gentity_t *ent, int weapons );	// host: Kyle's carried weapons (the choice of player 2)
 qboolean	G_CoopFindSpotNear( gentity_t *ent, const vec3_t org, vec3_t out );
