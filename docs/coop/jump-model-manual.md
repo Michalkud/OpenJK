@@ -28,10 +28,11 @@ the code decides, and this manual was checked against the code.
 
 | Name | File | Trained on | Best epoch | Val acc | Recall | Precision | Notes |
 |---|---|---|---|---|---|---|---|
-| `maps-partial-best.pt` | `tools/coop/jumplab/models/maps-partial-best.pt` | kejim_post + the first artus maps, 161,280 rows | 58 | 96.99% | 91.6% | 92.4% | Validated on kejim_base, which it never saw. **This is the model in `code/coop/coop_jumpmodel.h`** (`COOPJUMP_MODEL_HASH 0xfb889a0928b011e2`). From run `~/jedi-coop/jumplab/run-game`, whose `best.pt` is still this epoch after 200 epochs. Yaw class right 92.8%; hold within 25 ms 79.7% |
+| `all-maps-best.pt` | `tools/coop/jumplab/models/all-maps-best.pt` | all 38 training maps (the farm's full run, 466,356 candidates), 1,766,968 rows | 110 | 97.31% | 92.9% | 92.5% | Validated on kejim_base, which it never saw. **This is the model in `code/coop/coop_jumpmodel.h`** (`COOPJUMP_MODEL_HASH 0x11a31cdf84b620a8`, parity 9.5e-6). Run `~/jedi-coop/jumplab/run-game` (second run), stopped at epoch 185 of 300 because validation no longer improved. Yaw class right 93%; hold within 50 ms 86%. Its data predates the −484 drop rule (105fe3a7) |
+| `maps-partial-best.pt` | `tools/coop/jumplab/models/maps-partial-best.pt` | kejim_post + the first artus maps, 161,280 rows | 58 | 96.99% | 91.6% | 92.4% | Validated on kejim_base, which it never saw. Was the header's model until `all-maps-best.pt` (`COOPJUMP_MODEL_HASH 0xfb889a0928b011e2`). From the first run in `~/jedi-coop/jumplab/run-game`. Yaw class right 92.8%; hold within 25 ms 79.7% |
 | `kejim_post-best.pt` | `tools/coop/jumplab/models/kejim_post-best.pt` | kejim_post only, 101,744 rows | 53 | 97.0% | 90.9% | 92.6% | From an earlier run in `~/jedi-coop/jumplab/run-kejim`. That folder's `best.pt` now comes from a later run (epoch 59) and is a different file |
 
-Both are 24→128→128→128→10 MLPs (`train.Net`), trained with the game physics of `sim.py` (8 ms frames, 50 ms
+All are 24→128→128→128→10 MLPs (`train.Net`), trained with the game physics of `sim.py` (8 ms frames, 50 ms
 decisions, D1–D7 modelled). The physics has **not** been calibrated against the real game yet (section 4).
 
 ### 1.2 Files
@@ -192,7 +193,7 @@ Reachable before any navmesh work:
 2. Plan Task 4: `bot_jumpplan` and `bot_jumpTrace` in the game.
 3. Get one proposal from the network. C++ features arrive only with Task 8, so do it in Python first: a short script
    (to write; not in git with coordinates) loads the map with `gamesim.load_game_level`, picks the candidate whose
-   takeoff is nearest the bot, runs `train.propose` with `maps-partial-best.pt`, and prints a `bot_jumpplan` line
+   takeoff is nearest the bot, runs `train.propose` with `all-maps-best.pt`, and prints a `bot_jumpplan` line
    (yaw = aim-line yaw + the yaw offset; hold rounded to 50 ms).
 4. Run it headless, host and guest, with `bot_pitGuard 0` and `bot_jumpTrace 1`. Pass: the bot lands on the target
    piece, and the event's apex is within 4 of `pred`.
