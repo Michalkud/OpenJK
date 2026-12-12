@@ -77,7 +77,7 @@
     <div class="card"><table>
       <tr><td>kept (verified)</td><td class="num" id="nKept">-</td></tr>
       <tr><td>refused (sim says no)</td><td class="num" id="nRef">-</td></tr>
-      <tr><td>missed (teacher could)</td><td class="num" id="nMiss">-</td></tr>
+      <tr><td>missed (teacher could, no verified jump)</td><td class="num" id="nMiss">-</td></tr>
       <tr><td>teacher-feasible</td><td class="num" id="nFound">-</td></tr>
     </table>
     <svg id="nChart" width="300" height="64" style="display:block;margin-top:6px"></svg>
@@ -400,7 +400,7 @@ function updateJStatus() {
   J.jumps.forEach(j => { const k = jKind(j); k === 'ok' ? cnt[Math.min(3, j.L | 0)]++ : k === 'bad' ? bad++ : k === 'miss' ? miss++ : none++; });
   const ok = cnt.reduce((a, b) => a + b, 0);
   $('jStatus').textContent = netMode
-    ? `${J.jumps.length} candidates: ${ok} verified (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} fail, ${miss} missed, ${none} neither`
+    ? `${J.jumps.length} candidates: ${ok} verified (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} fail, ${miss} said no (teacher could), ${none} neither`
     : `${J.jumps.length} jumps: ${ok} ok (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} failed`;
 }
 
