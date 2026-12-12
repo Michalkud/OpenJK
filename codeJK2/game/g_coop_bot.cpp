@@ -6,6 +6,7 @@
 #include "objectives.h"
 #include "../../code/coop/coop_door.h"
 #include "g_coop_botlinks.h"
+#include "../../code/coop/coop_navmesh.h"
 
 // The coop test bot's body. It drives this machine's own player (entity 0) in place of a human, on the
 // host and on the guest alike: walk to a point, look, fight what it sees, tap buttons, skip cutscenes.
@@ -28,6 +29,7 @@ extern CNavigator navigator;
 
 static cvar_t	*bot_straightTrace;	// 1: bot_straight prints its legs frame by frame (STRACE)
 static cvar_t	*bot_pitGuard;		// test only: 0 lets the bot walk into pits (to test what a fall does)
+static cvar_t	*bot_mesh;			// 0: no route over the navigation mesh when the waypoints have none; 2: the mesh's only (a test)
 static cvar_t	*bot_aim, *bot_navCosts, *bot_deadPress, *bot_enable, *bot_stateFile, *bot_stateMsec, *bot_cmdFile, *bot_fight, *bot_skipcin, *bot_fightRange, *bot_crusherAway;
 
 #define BOT_GOAL_NONE		0
@@ -265,6 +267,30 @@ static void Bot_Event( const char *fmt, ... ) {
 static void Bot_RideClear( void );
 static void Bot_StraightClear( void );
 
+// ---------------------------------------------------------------- the navigation mesh
+// Where the waypoints have no route (none on the level, pieces they do not join), the way over the level's
+// navigation mesh (g_coop_nav.cpp: Recast & Detour, doors open, the player's box off the walls): its corners walked
+// one by one, a later one taken at once when a walk gets there. Walks only (and crouches): no drops, jumps or lifts.
+#define BOT_MESH_MAX		512			// corners (every crossing into another polygon is one)
+#define BOT_MESH_LOOK		8			// corners ahead a walk is tried to
+#define BOT_MESH_REACHED	32.0f
+static struct {
+	int				num, at;
+	vec3_t			pts[BOT_MESH_MAX];	// origins (the mesh is at the feet)
+	unsigned char	area[BOT_MESH_MAX];	// COOPNAV_AREA_* of the stretch from each corner on
+	qboolean		more;				// cut short (too long for once): planned again at its end
+	qboolean		waitBuild;			// no route while the mesh was building: planned again once it is ready
+	int				nextLook;
+	vec3_t			toldGoal;			// the goal the last plan went over the mesh to (said once, not on each plan)
+} botMesh;
+
+static void Bot_MeshClear( void ) {
+	botMesh.num = botMesh.at = 0;
+	botMesh.more = qfalse;
+	botMesh.waitBuild = qfalse;
+	botMesh.nextLook = 0;
+}
+
 void G_CoopBotInit( void ) {
 	bot_enable = gi.cvar( "bot_enable", "0", 0 );
 	bot_deadPress = gi.cvar( "bot_deadPress", "1", 0 );
@@ -279,7 +305,9 @@ void G_CoopBotInit( void ) {
 	bot_skipcin = gi.cvar( "bot_skipcin", "1", 0 );
 	bot_pitGuard = gi.cvar( "bot_pitGuard", "1", 0 );
 	bot_straightTrace = gi.cvar( "bot_straightTrace", "0", 0 );
+	bot_mesh = gi.cvar( "bot_mesh", "1", 0 );
 	memset( &bot, 0, sizeof( bot ) );
+	Bot_MeshClear();
 	Bot_RideClear();
 	Bot_StraightClear();
 	bot.hopAt = -1;
@@ -304,10 +332,15 @@ static qboolean Bot_On( void ) {
 	return (qboolean)( bot_enable && bot_enable->integer && g_entities[0].inuse && g_entities[0].client );
 }
 
+qboolean G_CoopBotOn( void ) {
+	return Bot_On();
+}
+
 // ---------------------------------------------------------------- navigation
 // The map's waypoint graph (the one NPCs use) is searched for a whole route once, when the goal is set
 // or after we were pushed off it. The bot then walks it node by node and never asks "which hop next",
-// so it cannot flip between two nodes. No route: the goal is reported unreachable at once.
+// so it cannot flip between two nodes. No route: the way over the navigation mesh (Bot_PlanMesh), and with none
+// there either the goal is reported unreachable at once.
 
 // ---------------------------------------------------------------- doors
 // Every door (team master, both halves in one box) with what this player can do about it now. Rebuilt on every
@@ -1219,10 +1252,170 @@ static qboolean Bot_PlanPath( int from, int to, qboolean ignoreDoors ) {
 	return qtrue;
 }
 
+static const char *botMeshStatusWords[] = { "", "found", "its pieces do not join", "no mesh under us", "no mesh under the goal", "failed" };
+
+static const char *Bot_MeshStatusWords( int status ) {
+	return status == COOPNAV_PATH_FULL ? botMeshStatusWords[1] : status == COOPNAV_PATH_PARTIAL ? botMeshStatusWords[2]
+		: status == COOPNAV_PATH_NOSTART ? botMeshStatusWords[3] : status == COOPNAV_PATH_NOGOAL ? botMeshStatusWords[4] : botMeshStatusWords[5];
+}
+
+// the way to the goal over the mesh into botMesh; qfalse and why (for the no-route event) when there is none
+static qboolean Bot_PlanMesh( gentity_t *self, char *why, size_t whySize ) {
+	Bot_MeshClear();
+	if ( !bot_mesh->integer ) {
+		Q_strncpyz( why, "bot_mesh 0", whySize );
+		return qfalse;
+	}
+	int state;
+	coopNavMesh_t *mesh = G_CoopNavMesh( &state );
+	if ( !mesh ) {
+		botMesh.waitBuild = (qboolean)( state == 0 || state == 1 );		// (none yet, building)
+		Com_sprintf( why, whySize, "navigation mesh %s", G_CoopNavStateName() );
+		return qfalse;
+	}
+	static float way[BOT_MESH_MAX][3];
+	vec3_t a, b;
+	VectorCopy( self->currentOrigin, a );
+	VectorCopy( bot.goal, b );
+	a[2] += playerMins[2];
+	b[2] += playerMins[2];
+	coopNavPathInfo_t info;
+	const int n = CoopNav_FindPath( mesh, a, b, way, botMesh.area, BOT_MESH_MAX, &info );
+	// a partial way within one connected piece was cut short (the search's own limit): walked, then planned again
+	const qboolean cut = (qboolean)( info.status == COOPNAV_PATH_PARTIAL && info.startComp >= 0 && info.startComp == info.goalComp );
+	if ( ( info.status != COOPNAV_PATH_FULL && !cut ) || n < 1 ) {
+		Com_sprintf( why, whySize, "navigation mesh: %s", Bot_MeshStatusWords( info.status ) );
+		return qfalse;
+	}
+	for ( int i = 0; i < n; i++ ) {
+		VectorCopy( way[i], botMesh.pts[i] );
+		botMesh.pts[i][2] -= playerMins[2];
+	}
+	const qboolean more = (qboolean)( cut || n >= BOT_MESH_MAX );
+	if ( !more && ( DistanceHorizontalSquared( botMesh.pts[n - 1], bot.goal ) > bot.goalRadius * bot.goalRadius
+		|| fabs( botMesh.pts[n - 1][2] - bot.goal[2] ) >= 96 ) ) {
+		// the way's end is not where the goal counts as reached (the goal is off the mesh: a ledge, a crate's top)
+		Com_sprintf( why, whySize, "navigation mesh: its way ends %.0f from the goal", Distance( botMesh.pts[n - 1], bot.goal ) );
+		return qfalse;
+	}
+	botMesh.num = n;
+	botMesh.more = more;
+	Com_sprintf( why, whySize, "%d corners, %d polygons%s, the goal %.0f off the mesh", n, info.polys, botMesh.more ? ", cut short" : "",
+		info.goalOff );
+	return qtrue;
+}
+
+// a walk from one spot to another with no rise a step does not take: Bot_ClearWalk's slanted box goes over a ledge or
+// a slope too steep to walk (yavin_trial, on the way to 555 372 90), so the floor is looked for every 8 units: it may
+// rise 18 at a time and must be flat enough to stand on
+static qboolean Bot_StepWalk( gentity_t *self, const vec3_t from, const vec3_t to ) {
+	if ( !Bot_ClearWalk( self, from, to ) ) {
+		return qfalse;
+	}
+	const float flat = (float)sqrt( DistanceHorizontalSquared( from, to ) );
+	int n = (int)ceil( flat / 8 );
+	n = n < 1 ? 1 : n > 256 ? 256 : n;
+	const vec3_t fmins = { -12, -12, 0 }, fmaxs = { 12, 12, 1 };
+	float last = 0;
+	for ( int k = 0; k <= n; k++ ) {
+		vec3_t at, down;
+		VectorSubtract( to, from, at );
+		VectorMA( from, (float)k / n, at, at );
+		VectorCopy( at, down );
+		down[2] -= 96;
+		trace_t tr;
+		gi.trace( &tr, at, fmins, fmaxs, down, self->s.number, MASK_PLAYERSOLID | MASK_WATER, G2_NOCOLLIDE, 0 );
+		if ( tr.startsolid || tr.fraction >= 1.0f || tr.plane.normal[2] < MIN_WALK_NORMAL ) {
+			return qfalse;			// (too steep to stand on: a slope the player slides down)
+		}
+		if ( k && tr.endpos[2] - last > STEPSIZE ) {
+			return qfalse;
+		}
+		last = tr.endpos[2];
+	}
+	return qtrue;
+}
+
+static qboolean Bot_MeshReached( gentity_t *self, const vec3_t p ) {
+	return (qboolean)( DistanceHorizontalSquared( self->currentOrigin, p ) < BOT_MESH_REACHED * BOT_MESH_REACHED
+		&& fabs( self->currentOrigin[2] - p[2] ) < 64 );
+}
+
+// where to steer on the mesh's way (out stays the goal once its corners are behind us)
+static void Bot_MeshSteer( gentity_t *self, vec3_t out ) {
+	while ( botMesh.at < botMesh.num && Bot_MeshReached( self, botMesh.pts[botMesh.at] ) ) {
+		botMesh.at++;
+		bot.hops++;
+	}
+	if ( level.time >= botMesh.nextLook && botMesh.at < botMesh.num ) {
+		// cut corners: the goal itself or the farthest of the next corners a walk gets to
+		botMesh.nextLook = level.time + 250;
+		if ( !botMesh.more && bot.blockDoor == ENTITYNUM_NONE && Bot_StepWalk( self, self->currentOrigin, bot.goal ) ) {
+			bot.hops += botMesh.num - botMesh.at;
+			botMesh.at = botMesh.num;
+		} else {
+			const int last = botMesh.at + BOT_MESH_LOOK < botMesh.num - 1 ? botMesh.at + BOT_MESH_LOOK : botMesh.num - 1;
+			for ( int k = last; k > botMesh.at; k-- ) {
+				if ( Bot_StepWalk( self, self->currentOrigin, botMesh.pts[k] ) ) {
+					bot.hops += k - botMesh.at;
+					botMesh.at = k;
+					break;
+				}
+			}
+		}
+	}
+	if ( botMesh.at >= botMesh.num && botMesh.more ) {
+		char why[96];
+		if ( !Bot_PlanMesh( self, why, sizeof( why ) ) ) {
+			Bot_Event( "the navigation mesh's way ends here: %s", why );
+		}
+	}
+	if ( botMesh.at < botMesh.num ) {
+		VectorCopy( botMesh.pts[botMesh.at], out );
+		// a stretch lower than a standing player: crouched, from a little before it
+		const int on = botMesh.at > 0 ? botMesh.at - 1 : 0;
+		if ( botMesh.area[on] == COOPNAV_AREA_CROUCH || ( botMesh.area[botMesh.at] == COOPNAV_AREA_CROUCH
+			&& DistanceHorizontalSquared( self->currentOrigin, out ) < 64 * 64 ) ) {
+			bot.crouchUntil = level.time + 100;
+		}
+	}
+}
+
+// the doors on the mesh's way (Bot_Plan has scanned them; the mesh goes through every door): the way ends before the
+// first one this player cannot open now and the bot waits there, as on a waypoint route. A door its switch opens
+// counts as shut here: the bot goes and presses a switch on waypoint routes only.
+static void Bot_MeshDoors( void ) {
+	const qboolean wasBlocked = (qboolean)( bot.goalStatus == BOT_GOAL_BLOCKED );
+	bot.goalStatus = BOT_GOAL_MOVING;			// (blocked again by Bot_Think at the door: pushed off, we walk back)
+	for ( int i = 1; i < botMesh.num; i++ ) {
+		const int d = Bot_DoorOnLink( botMesh.pts[i - 1], botMesh.pts[i] );
+		if ( d < 0 || ( CoopDoor_Passable( botDoors[d].verdict ) && botDoors[d].verdict != COOP_DOOR_SWITCH ) ) {
+			continue;
+		}
+		bot.blockDoor = botDoors[d].num;
+		bot.blockDoorVerdict = botDoors[d].verdict;
+		VectorCopy( botMesh.pts[i - 1], bot.blockStop );
+		botMesh.num = i;
+		botMesh.more = qfalse;
+		if ( bot.blockDoorTold != bot.blockDoor ) {
+			bot.blockDoorTold = bot.blockDoor;
+			const gentity_t *door = &g_entities[bot.blockDoor];
+			Bot_Event( "blocked by door %d %s (%s)", bot.blockDoor, door->targetname ? door->targetname : "",
+				CoopDoor_Words( (coopDoorVerdict_t)bot.blockDoorVerdict ) );
+		}
+		return;
+	}
+	if ( wasBlocked ) {
+		bot.blockDoorTold = ENTITYNUM_NONE;
+		Bot_Event( "the way is open again" );
+	}
+}
+
 // a route from where we stand to the goal; sets the goal's status
 static void Bot_Plan( gentity_t *self ) {
 	BotLinks_Build( self );				// once per level: the extra links between the graph's pieces
 	bot.pathLen = bot.pathAt = 0;
+	Bot_MeshClear();
 	bot.nextPlan = level.time + 1500;
 	const qboolean clearWalk = Bot_ClearWalk( self, self->currentOrigin, bot.goal );	// straight there, unless by a crusher
 	if ( clearWalk && !Bot_CrusherOnWay( self->currentOrigin, bot.goal ) ) {
@@ -1247,7 +1440,7 @@ static void Bot_Plan( gentity_t *self ) {
 	Bot_ScanDoors( self );
 	const int wasBlock = bot.blockDoor;
 	bot.blockDoor = ENTITYNUM_NONE;
-	if ( start != NODE_NONE && bot.goalNode != NODE_NONE && !Bot_PlanPath( start, bot.goalNode, qfalse )
+	if ( bot_mesh->integer != 2 && start != NODE_NONE && bot.goalNode != NODE_NONE && !Bot_PlanPath( start, bot.goalNode, qfalse )
 		&& Bot_PlanPath( start, bot.goalNode, qtrue ) ) {
 		// only doors close the way: walk up to the first one we cannot open and wait there, saying which
 		for ( int k = 1; k < bot.pathLen; k++ ) {
@@ -1314,10 +1507,24 @@ static void Bot_Plan( gentity_t *self ) {
 		return;
 	}
 	if ( start == NODE_NONE || bot.goalNode == NODE_NONE || !bot.pathLen ) {
+		// the waypoints have no route: over the navigation mesh, if it has one
+		bot.pathLen = bot.pathAt = 0;
+		char why[96];
+		if ( Bot_PlanMesh( self, why, sizeof( why ) ) ) {
+			const qboolean again = (qboolean)( !Q_stricmp( bot.how, "mesh" ) && VectorCompare( botMesh.toldGoal, bot.goal ) );
+			Q_strncpyz( bot.how, "mesh", sizeof( bot.how ) );
+			VectorCopy( bot.goal, botMesh.toldGoal );
+			if ( !again ) {
+				Bot_Event( "over the navigation mesh (%s): %s (nodes %d -> %d)", why,
+					bot_mesh->integer == 2 ? "bot_mesh 2, the waypoints not asked" : "the waypoints have no route", start, bot.goalNode );
+			}
+			Bot_MeshDoors();
+			return;
+		}
 		bot.goalStatus = BOT_GOAL_NOPATH;
-		Bot_Event( "no route over the waypoints from %.0f %.0f %.0f to %.0f %.0f %.0f (nodes %d -> %d)",
+		Bot_Event( "no route over the waypoints from %.0f %.0f %.0f to %.0f %.0f %.0f (nodes %d -> %d), none over the mesh (%s)",
 			self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2], bot.goal[0], bot.goal[1], bot.goal[2],
-			start, bot.goalNode );
+			start, bot.goalNode, why );
 		return;
 	}
 	Q_strncpyz( bot.how, "nav", sizeof( bot.how ) );
@@ -1349,6 +1556,7 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 	if ( Bot_GoalFellTooOften() ) {
 		bot.goalStatus = BOT_GOAL_NOPATH;		// the same goal again, lately: still over the drop
 		bot.pathLen = bot.pathAt = 0;
+		Bot_MeshClear();
 		Bot_Event( "still unreachable: fell into a pit %d times on the way here lately", bot.fallCount );
 		return;
 	}
@@ -1357,6 +1565,7 @@ static void Bot_SetGoal( const vec3_t point, float radius ) {
 	}
 	if ( self->health <= 0 ) {
 		bot.pathLen = bot.pathAt = 0;
+		Bot_MeshClear();
 		bot.replan = qtrue;		// a plan from a pit's bottom is no plan: once revived
 		return;
 	}
@@ -1437,6 +1646,7 @@ static void Bot_NoteFall( void ) {
 		// stays, but we stop walking into the pit for it for a while, or until a teleport puts us elsewhere
 		bot.goalStatus = BOT_GOAL_NOPATH;
 		bot.pathLen = bot.pathAt = 0;
+		Bot_MeshClear();
 		Bot_Event( "fell into a pit %d times on the way to %.0f %.0f %.0f: unreachable from here for %d s", bot.fallCount,
 			bot.goal[0], bot.goal[1], bot.goal[2], BOT_FALL_MS / 1000 );
 	}
@@ -2082,6 +2292,10 @@ static void Bot_SteerPoint( gentity_t *self, vec3_t out ) {
 		}
 		return;
 	}
+	if ( botMesh.num && bot.pathAt >= bot.pathLen ) {
+		Bot_MeshSteer( self, out );		// no waypoint route: the mesh's (to a door that blocks it: out stays its stop)
+		return;
+	}
 	while ( bot.pathAt < bot.pathLen ) {
 		vec3_t pos;
 		navigator.GetNodePosition( bot.path[bot.pathAt], pos );
@@ -2515,6 +2729,10 @@ static qboolean Bot_Leaping( void ) {
 
 // the point the path goes to after the steer point (qfalse: the steer point is the goal)
 static qboolean Bot_PointAfter( const vec3_t steer, vec3_t out ) {
+	if ( botMesh.num && bot.pathAt >= bot.pathLen && botMesh.at < botMesh.num ) {
+		VectorCopy( botMesh.at + 1 < botMesh.num ? botMesh.pts[botMesh.at + 1] : bot.goal, out );		// the mesh's way
+		return qtrue;
+	}
 	if ( bot.pathAt >= bot.pathLen ) {
 		return qfalse;
 	}
@@ -3160,6 +3378,14 @@ static void Bot_Think( void ) {
 		if ( bot.goalStatus == BOT_GOAL_BLOCKED && level.time >= bot.nextPlan && !straight ) {
 			Bot_Plan( self );			// has the door opened?
 		}
+		if ( bot.goalStatus == BOT_GOAL_NOPATH && botMesh.waitBuild && !straight && G_CoopNavMesh( NULL ) ) {
+			bot.goalStatus = BOT_GOAL_MOVING;	// no route while the mesh was building: now it is here
+			VectorCopy( self->currentOrigin, bot.progressFrom );
+			bot.progressTime = bot.stallSince = level.time;
+			bot.stallStep = 0;
+			Bot_Event( "the navigation mesh is ready: planned again" );
+			Bot_Plan( self );
+		}
 		if ( bot.goalStatus == BOT_GOAL_MOVING && !straight && bot.blockDoor != ENTITYNUM_NONE && bot.pathAt >= bot.pathLen
 			&& DistanceHorizontalSquared( self->currentOrigin, bot.blockStop ) < 48 * 48 ) {
 			bot.goalStatus = BOT_GOAL_BLOCKED;		// at the door that closes the way: wait, do not push
@@ -3182,7 +3408,8 @@ static void Bot_Think( void ) {
 				VectorCopy( pos, prevPos );
 			}
 			if ( !ahead && bot.pathAt >= bot.pathLen ) {
-				ahead = Bot_CrusherOnWay( self->currentOrigin, bot.goal );
+				// (the mesh's way: to its next corner)
+				ahead = Bot_CrusherOnWay( self->currentOrigin, botMesh.at < botMesh.num ? botMesh.pts[botMesh.at] : bot.goal );
 			}
 			if ( ahead || ( crusher && bot.pathAt >= bot.pathLen ) ) {
 				const gentity_t *c = ahead ? ahead : crusher;
@@ -3914,6 +4141,7 @@ void G_CoopBotStraight_f( void ) {
 	bot.stallStep = 0;
 	bot.strafeUntil = 0;
 	bot.pathLen = bot.pathAt = 0;
+	Bot_MeshClear();
 	bot.hopAt = -1;
 	bot.hops = 0;
 	bot.blockNum = ENTITYNUM_NONE;
@@ -3990,6 +4218,7 @@ void G_CoopBotRide_f( void ) {
 	bot.goalSetTime = bot.progressTime = bot.stallSince = level.time;
 	bot.stallStep = 0;
 	bot.pathLen = bot.pathAt = 0;
+	Bot_MeshClear();
 	bot.hopAt = -1;
 	bot.blockNum = ENTITYNUM_NONE;
 	bot.blockDoor = bot.blockDoorTold = ENTITYNUM_NONE;

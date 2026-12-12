@@ -747,7 +747,7 @@ static void G_CoopPathSetState( int state, int why ) {
 
 // G_RunFrame
 void G_CoopPathFrame( void ) {
-	G_CoopNavFrame( (qboolean)( g_coopMode != COOP_MODE_SOLO || G_CoopNavViewOn() ) );		// (the mesh: built in co-op)
+	G_CoopNavFrame( (qboolean)( g_coopMode != COOP_MODE_SOLO || G_CoopNavViewOn() || G_CoopBotOn() ) );	// (the mesh: built in co-op, for the bot)
 	if ( !gPath.on ) {
 		return;
 	}

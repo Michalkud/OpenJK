@@ -228,6 +228,7 @@ void		G_CoopBotNoteShot( const gentity_t *ent );										// FireWeapon: shots t
 void		G_CoopBotNoteHit( const gentity_t *targ, const gentity_t *attacker, const vec3_t point );	// G_Damage: where the bot's hits land
 void		G_CoopBotInit( void );									// InitGame
 void		G_CoopBotFrame( void );									// G_RunFrame
+qboolean	G_CoopBotOn( void );									// the bot drives our player (it wants the level's mesh)
 qboolean	G_Coop_BotUserCmd( usercmd_t *cmd, float *viewangles );	// game export: the client's usercmd for this frame
 void		G_CoopBotGoto_f( void );								// console: bot_goto <x> <y> <z> [radius]
 void		G_CoopBotBadLink_f( void );								// console: bot_badlink <from> <to> <count> | none

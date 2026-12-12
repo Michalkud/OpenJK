@@ -77,6 +77,12 @@ $tests = [ordered]@{
   # artus_mine's hall lift (466, artus_mine/el_in_hall): the guest stands inside it where it rests, as after it came
   # back down on him; the puppet sets off its walk-in trigger and the guest must end up on top and ride it up (z 600)
   S43 = "-Map artus_mine -Seconds 120 -HostArgs '+set coop_onworld \`"notarget\`"','+coop_host' -GuestArgs '+set coop_onworld \`"notarget; wait 3000; setviewpos -1384 1888 264 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0; wait 250; coop_entinfo 0\`"','+coop_connect 127.0.0.1:29170' -ExpectGuest 'COOP: our player was inside the host.s mover \d+: on top of it now','COOP: entinfo 0 .* origin -1384 1888 (59\d|600) ' -RejectHost 'link closed' -RejectGuest 'link closed'"
+  # the test bot on a level without waypoints (yavin_trial): no waypoint route, so it walks the navigation mesh's
+  # way (planned again once the mesh is built, if it was not yet) and arrives
+  S44 = "-Map yavin_trial -Seconds 60 -NoGuest -HostAfterMap '+wait 200','+bot_enable 1','+bot_fight 0','+bot_goto 555 372 90' -ExpectHost 'BOT: over the navigation mesh \(\d+ corners','BOT: arrived at 555 372 90 '"
+  # the bot's way over the mesh (bot_mesh 2: the mesh's only) through a locked door (kejim_post tripmines_door1): the
+  # way ends before it and the bot waits there (1168 -620), not stuck pushing at it
+  S45 = "-Map kejim_post -Seconds 90 -NoGuest -HostAfterMap '+wait 200','+bot_enable 1','+bot_fight 0','+notarget','+wait 1500','+setviewpos 1168 -560 -600 270','+wait 200','+bot_mesh 2','+bot_goto 1168 -740 -614','+wait 1500','+coop_entinfo 0','+wait 1500','+coop_entinfo 0' -ExpectHost 'BOT: blocked by door \d+ tripmines_door1','COOP: entinfo 0 .* origin 11[67]\d -6[0-2]\d -6' -RejectHost 'BOT: stuck'"
   S18 ="-Seconds 50 -HostArgs '+set coop_onworld \`"wait 3000; coop_entinfo 1\`"','+coop_host' -HostAfterMap '+wait 100' -GuestArgs '+set coop_onworld \`"wait 500; setviewpos -100 200 30 0\`"','+coop_connect 127.0.0.1:29170' -ExpectHost 'COOP: entinfo 1 owner 2 class player .* origin -100 200' -ExpectGuest 'COOP: world synced' -RejectHost 'link closed' -RejectGuest 'link closed'"
 }
 $failed = @()
