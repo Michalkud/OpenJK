@@ -1,8 +1,15 @@
 """Jump lab prototype: test levels of boxes, a batched JK2 jump simulator (torch), candidates, features, teacher.
 
-Physics follows codeJK2/game/bg_pmove.cpp: jump velocity 225, gravity 800, ground accel 12 / friction 6 / stop 100,
-air accel 4, run 250, Force jump hold (METROID_JUMP branch of PM_CheckJump): while jump is held and rising, vz =
-225 + (H - cur) / H * S / 10 until the rise over the takeoff reaches H (forceJumpHeight[level]).
+Physics follows codeJK2/game/bg_pmove.cpp as written up in docs/coop/jump-physics.md (section 2; section 5 rows 1-7
+and 13 are modelled here): one Pmove per 8 ms usercmd; the bot's inputs (jump held, facing) change only on 50 ms
+server frames counted from the press; jump velocity 225 plus the Force push on the press frame; Force jump hold
+(METROID_JUMP branch of PM_CheckJump): while jump is held and rising, vz = 225 + (H - cur) / H * S / 10 until the
+rise over the takeoff reaches H, which needs Force points above 32 (5 per 150 ms of level time); the apex cap after
+release (vz = 0 once the next move would pass H); air control in command units (wishspeed = the stick, x1.35 against
+the velocity); air step-up (18) when blocked and falling; fall damage from the drop below the takeoff only.
+Not modelled (section 5): special jumps (8, the executor presses with f >= 0, r == 0), ground trace 0.25 (10), swept
+3D collision with clipping (11), per-map gravity (12), crouch in the air (15), zstart == 0 truthiness (16), the 250 ms
+unclipped slide after a hard landing (17).
 Points are feet positions (Quake units, z up); the player box is x,y +-16, z 0..64 over the feet.
 """
 import math, random, json
@@ -11,19 +18,23 @@ import torch
 
 JUMP_V, GRAV, RUN = 225.0, 800.0, 250.0
 ACC_G, ACC_A, FRICTION, STOPSPEED = 12.0, 4.0, 6.0, 100.0
+AIR_DECEL = 1.35                        # pm_airDecelRate: air wish against the velocity
 FJ_H = [32.0, 96.0, 192.0, 384.0]
 FJ_S = [225.0, 420.0, 590.0, 840.0]
 HALF, HEIGHT = 16.0, 64.0
-FRAME_MS = 16
-MAX_FRAMES = 190
-SPEEDS = [0.0, 90.0, 170.0, 250.0]
+STEPSIZE = 18.0
+FRAME_MS = 8                            # one Pmove per client frame (com_maxfps 125)
+MAX_FRAMES = 380                        # ceil(3040 / FRAME_MS)
+DECIDE_MS = 50                          # the bot's inputs change only on server frames (sv_fps 20), from the press
+FP0 = 100.0                             # Force points at the press (full bar)
+FALL_FREE, FALL_HURT = 128.0, 100.0     # damage iff drop below takeoff >= max(FALL_FREE, H) + FALL_HURT
+SPEEDS = [0.0, 88.6, 169.3, 250.0]      # run speed 250 * f / 127 for the stick f = 0, 45, 86, 127
 CLEARS = [None, 12.0, 40.0, 90.0]       # height-based hold: hold until feet rise this far over the target's top
-# direction change: take off turned by YAW degrees from the line to the aim, then from TURN ms after takeoff steer the
-# air move toward the aim point (air accel 4: PM_AirMove). (0, 0) is the straight jump.
+# direction change: take off turned by YAW degrees from the line to the aim, then from TURN ms after takeoff face the
+# aim point (same stick f: air accel 4 with wishspeed f, PM_AirMove). (0, 0) is the straight jump.
 STEERS = [(0.0, 0.0)] + [(y, t) for y in (-50.0, -25.0, 25.0, 50.0) for t in (150.0, 350.0)]
 NFEAT = 24
 MARGIN = 8.0
-MAX_IMPACT = 700.0                      # landing faster than this hurts (a fall of ~300)
 
 DEV = torch.device("cpu")      # the simulator: CPU is faster than MPS for these small per-frame ops (training uses MPS)
 
@@ -270,12 +281,180 @@ def speed_after(runup):
     return v if d >= runup or v >= RUN - 0.01 else v
 
 
+def stick(s):
+    """the forwardmove that runs at speed s (ground speed 250 * f / 127); the bot keeps it in the air"""
+    return float(round(127.0 * min(max(float(s), 0.0), RUN) / RUN))
+
+
+def hurt_rule(zstart, z, H):
+    """fall damage (bg_pmove.cpp PM_CrashLand, player): the drop below the takeoff, not the landing speed"""
+    return (zstart - z) >= torch.clamp(H, min=FALL_FREE) + FALL_HURT
+
+
+def ctl_init(start, vel, wish, level, hold_ms=None, until_z=None, aim=None, turn_ms=None, fp0=FP0, device=DEV,
+             jump=True):
+    """per-row state of the jump controller (shared by simulate and gamesim.simulate_game)"""
+    f32 = torch.float32
+    t = lambda a, dt=f32: torch.as_tensor(np.asarray(a), dtype=dt, device=device).clone()
+    st = {"p": t(start), "v": t(vel), "lvl": t(level, torch.long)}
+    B = len(st["p"])
+    st["H"] = torch.tensor(FJ_H, device=device)[st["lvl"]]
+    st["S"] = torch.tensor(FJ_S, device=device)[st["lvl"]]
+    w = t(wish)
+    st["wl"] = torch.linalg.norm(w, dim=1)                         # stick length (command units)
+    st["wdir"] = w / st["wl"].clamp(min=1e-6).unsqueeze(1)          # facing; turns to the aim after turn_ms
+    if hold_ms is not None:     # hold mode: released on the first server frame at or after hold_ms (at least one)
+        hq = torch.ceil(t(hold_ms) / DECIDE_MS) * DECIDE_MS
+        st["hold"] = hq.clamp(min=DECIDE_MS) if jump else hq
+    else:                       # height mode: the decision made on each server frame, kept in between
+        st["untz"] = t(until_z)
+        st["dec"] = torch.full((B,), bool(jump), dtype=torch.bool, device=device)
+    st["aim"] = t(aim) if aim is not None else None
+    st["turn"] = t(turn_ms) if turn_ms is not None else None
+    z = torch.zeros(B, dtype=torch.bool, device=device)
+    st["ground"] = ~z
+    for k in ("jumping", "held", "released", "left", "landed", "hitceil", "lev"):
+        st[k] = z.clone()
+    st["zstart"] = st["p"][:, 2].clone(); st["apex"] = st["p"][:, 2].clone()
+    st["impact"] = torch.zeros(B, device=device)
+    st["holdq"] = torch.zeros(B, device=device)                    # 50 ms decisions that held jump
+    st["tjump"] = torch.full((B,), 1e9, device=device)
+    st["fp"] = torch.as_tensor(fp0, dtype=f32, device=device).expand(B).clone()
+    st["levdeb"] = torch.full((B,), -1e9, device=device)
+    st["regdeb"] = torch.full((B,), -1e9, device=device)
+    return st
+
+
+def ctl_step(st, fr, frame_ms, active, jump=True):
+    """one usercmd up to the move: inputs, Force power update, PM_CheckJump (press, push, hold), friction, accel, the
+    apex cap, gravity. Updates st["v"], st["ground"] and the flags; returns the move [B,3] and vz before gravity."""
+    t = fr * frame_ms
+    dt = frame_ms / 1000.0
+    p, v, ground = st["p"], st["v"], st["ground"]
+    lt = float((t // DECIDE_MS) * DECIDE_MS)                        # level.time: the last server frame
+    nb = 1 if fr == 0 else t // DECIDE_MS - (t - frame_ms) // DECIDE_MS     # server frames since the last usercmd
+    if "hold" in st:
+        up = t < st["hold"]
+    else:
+        if nb and fr > 0:
+            st["dec"] = (p[:, 2] < st["untz"]) & (t < 1500)
+        up = st["dec"]
+    up = up & ~st["released"] & active
+    st["released"] = st["released"] | (~up & st["left"])
+    if nb:
+        st["holdq"] = st["holdq"] + (up & active).float() * (DECIDE_MS * nb)
+    lvl, H, S = st["lvl"], st["H"], st["S"]
+    # WP_ForcePowersUpdate (before Pmove): levitation drains 5 per 150 ms of level time while held and rising
+    fju = ~ground & st["jumping"] & (v[:, 2] > 0) & (lvl > 0)
+    lev = st["lev"] & fju & up
+    drain = lev & (st["levdeb"] < lt)
+    st["fp"] = torch.where(drain, (st["fp"] - 5).clamp(min=0), st["fp"])
+    st["levdeb"] = torch.where(drain, torch.full_like(st["levdeb"], lt + 100), st["levdeb"])
+    regen = ~lev & (st["regdeb"] < lt) & active
+    st["fp"] = torch.where(regen, (st["fp"] + 1).clamp(max=100), st["fp"])
+    st["regdeb"] = torch.where(regen, torch.full_like(st["regdeb"], lt + 100), st["regdeb"])
+    # PM_CheckJump: on the ground, a press (not still held) jumps
+    held = st["held"] & up
+    jump_now = ground & up & ~held & active
+    v[:, 2] = torch.where(jump_now, torch.full_like(v[:, 2], JUMP_V), v[:, 2])
+    st["zstart"] = torch.where(jump_now, p[:, 2], st["zstart"])
+    st["jumping"] = st["jumping"] | jump_now
+    st["held"] = held = held | jump_now
+    ground = ground & ~jump_now
+    st["left"] = st["left"] | jump_now
+    st["tjump"] = torch.where(jump_now, torch.full_like(st["tjump"], float(t)), st["tjump"])
+    # the Force hold (METROID_JUMP; on the press frame too: vz = 225 + S/10). Not modelled: the fjc flag (only after
+    # a stop while still held, never with these inputs)
+    fh = ~ground & st["jumping"] & held & (v[:, 2] > 0) & (lvl > 0) & active
+    cur = p[:, 2] - st["zstart"]
+    pushok = ((cur <= FJ_H[0]) | (st["fp"] > 0)) & (cur < H)
+    push = JUMP_V + (H - cur) / H * S / 10.0
+    cap = torch.minimum(v[:, 2], torch.full_like(v[:, 2], JUMP_V))
+    nv = torch.where(pushok, push, torch.where((cur > FJ_H[0]) & (cur < H - FJ_H[0]), cap, torch.zeros_like(cur)))
+    v[:, 2] = torch.where(fh, nv, v[:, 2])
+    st["lev"] = lev | (fh & pushok & (cur > FJ_H[0]))
+    # facing: from turn_ms after takeoff, toward the aim point, set on server frames
+    if st["aim"] is not None and nb:
+        to = st["aim"] - p[:, :2]
+        tol = torch.linalg.norm(to, dim=1, keepdim=True)
+        steer = (~ground & (t - st["tjump"] >= st["turn"]) & (tol[:, 0] > 4)).unsqueeze(1)
+        st["wdir"] = torch.where(steer, to / tol.clamp(min=1e-6), st["wdir"])
+    wdir, wl = st["wdir"], st["wl"]
+    # horizontal: ground friction + accel (wishspeed 250 f / 127), air accel (wishspeed f, x1.35 against the velocity)
+    hv = v[:, :2]
+    spd = torch.linalg.norm(hv, dim=1)
+    drop = torch.clamp(spd, min=STOPSPEED) * FRICTION * dt
+    scale = torch.where(spd > 0, torch.clamp(spd - drop, min=0) / spd.clamp(min=1e-6), torch.zeros_like(spd))
+    hv = torch.where(ground.unsqueeze(1), hv * scale.unsqueeze(1), hv)
+    cur_s = (hv * wdir).sum(1)
+    ws = torch.where(ground, wl * (RUN / 127.0), wl * torch.where(cur_s < 0, AIR_DECEL, 1.0))
+    acc = torch.where(ground, torch.full_like(spd, ACC_G), torch.full_like(spd, ACC_A))
+    accs = torch.minimum(acc * dt * ws, (ws - cur_s).clamp(min=0))
+    hv = hv + wdir * accs.unsqueeze(1)
+    v = torch.cat([hv, v[:, 2:]], 1)
+    # the apex cap (PM_AirMove, Force >= 1, held or not)
+    cap3 = ~ground & st["jumping"] & (lvl > 0) & (v[:, 2] > 0) & (p[:, 2] - st["zstart"] + v[:, 2] * dt >= H)
+    v[:, 2] = torch.where(cap3, torch.zeros_like(v[:, 2]), v[:, 2])
+    # gravity (half before the move, as PM_StepSlideMove)
+    vz0 = v[:, 2].clone()
+    vz1 = torch.where(ground, torch.zeros_like(vz0), vz0 - GRAV * dt)
+    mv = torch.stack([v[:, 0] * dt, v[:, 1] * dt, (vz0 + vz1) * 0.5 * dt], 1)
+    v[:, 2] = vz1
+    mv = torch.where(active.unsqueeze(1), mv, torch.zeros_like(mv))
+    st["v"], st["ground"] = v, ground
+    return mv, vz0
+
+
+def _inside(q, lo, hi):
+    return ((q.unsqueeze(1) > lo + 0.01) & (q.unsqueeze(1) < hi - 0.01)).all(2)      # [B,N]
+
+
+def _axis_move(q, d, ax, lo, hi):
+    """move points q along horizontal axis ax by d; stop at the first box entered (backed off 0.02) -> coord, hit"""
+    np_ = q.clone()
+    np_[:, ax] = q[:, ax] + d
+    inside = _inside(np_, lo, hi)
+    pos = d > 0
+    lim_pos = torch.where(inside, lo[..., ax] - 0.02, torch.full_like(inside, 1e9, dtype=torch.float32)).min(1).values
+    lim_neg = torch.where(inside, hi[..., ax] + 0.02, torch.full_like(inside, -1e9, dtype=torch.float32)).max(1).values
+    hit = inside.any(1)
+    newc = torch.where(pos, torch.minimum(np_[:, ax], lim_pos), torch.maximum(np_[:, ax], lim_neg))
+    return torch.where(hit, newc, np_[:, ax]), hit
+
+
+def _step_up(p, d, ax, newc, rows, lo, hi):
+    """PM_StepSlideMove on boxes for blocked rows: up 18 (to a ceiling), the axis move, down by the lift; kept where
+    it got further -> (axis coord, z)"""
+    ov = ((p[:, None, 0] > lo[..., 0] + 0.01) & (p[:, None, 0] < hi[..., 0] - 0.01) &
+          (p[:, None, 1] > lo[..., 1] + 0.01) & (p[:, None, 1] < hi[..., 1] - 0.01))
+    above = ov & (lo[..., 2] >= p[:, None, 2] - 0.01)
+    zc = torch.minimum(p[:, 2] + STEPSIZE,
+                       torch.where(above, lo[..., 2] - 0.02, torch.full_like(above, 1e9, dtype=torch.float32)).min(1).values)
+    zc = torch.maximum(zc, p[:, 2])
+    pu = p.clone(); pu[:, 2] = zc
+    ac, _ = _axis_move(pu, d, ax, lo, hi)
+    pu[:, ax] = ac
+    ov = ((pu[:, None, 0] > lo[..., 0] + 0.01) & (pu[:, None, 0] < hi[..., 0] - 0.01) &
+          (pu[:, None, 1] > lo[..., 1] + 0.01) & (pu[:, None, 1] < hi[..., 1] - 0.01))
+    under = ov & (hi[..., 2] <= zc[:, None] + 0.01) & (hi[..., 2] >= p[:, None, 2])
+    zd = torch.maximum(p[:, 2], torch.where(under, hi[..., 2], torch.full_like(under, -1e9, dtype=torch.float32)).max(1).values)
+    better = rows & ((ac - p[:, ax]).abs() > (newc - p[:, ax]).abs() + 1e-3)
+    return torch.where(better, ac, newc), torch.where(better, zd, p[:, 2]), better
+
+
+def sim_out(st, frame_ms):
+    hurt = st["landed"] & hurt_rule(st["zstart"], st["p"][:, 2], st["H"])
+    return {"landed": st["landed"], "pos": st["p"], "apex": st["apex"], "impact": st["impact"], "hurt": hurt,
+            "holdms": st["holdq"], "hitceil": st["hitceil"], "fp": st["fp"]}
+
+
 def simulate(boxes, start, vel, wish, level, hold_ms=None, until_z=None, record=False, frame_ms=FRAME_MS, device=DEV,
-             aim=None, turn_ms=None, row_level=None):
-    """B jumps at once. start [B,3] feet on the ground, vel [B,3], wish [B,2] the air input as a velocity (direction *
-    wishspeed), level [B] Force level. Jump is pressed on frame 0 and held while (t < hold_ms) or, height mode, while
-    feet z < until_z (capped 1500 ms). Returns dict of tensors (landed, land pos, apex, impact speed, hold frames,
-    hit ceiling) and optionally the per-frame feet positions [F,B,3]."""
+             aim=None, turn_ms=None, row_level=None, fp0=FP0):
+    """B jumps at once. start [B,3] feet on the ground, vel [B,3], wish [B,2] the stick in the air (command units:
+    facing direction * forwardmove f, see stick()), level [B] Force level. Jump is pressed on frame 0 and held while
+    (t < hold_ms, at least one 50 ms server frame) or, height mode, while feet z < until_z (decided on server frames,
+    capped 1500 ms). Returns dict of tensors (landed, land pos, apex, impact speed, hurt (fall damage), hold ms (a
+    multiple of 50), hit ceiling, Force points left) and optionally the per-frame feet positions [F,B,3]."""
     f32 = torch.float32
     bx = torch.as_tensor(np.asarray(boxes, np.float32), device=device)     # [N,6], or [NL,N,6] with row_level
     lo = bx[..., :3] - torch.tensor([HALF, HALF, HEIGHT], device=device)   # feet-space expanded boxes
@@ -285,124 +464,51 @@ def simulate(boxes, start, vel, wish, level, hold_ms=None, until_z=None, record=
         lo, hi = lo[rl], hi[rl]                                             # [B,N,3]
     else:
         lo, hi = lo.unsqueeze(0), hi.unsqueeze(0)                           # [1,N,3]
-    p = torch.as_tensor(start, dtype=f32, device=device).clone()
-    v = torch.as_tensor(vel, dtype=f32, device=device).clone()
-    w = torch.as_tensor(wish, dtype=f32, device=device)
-    lvl = torch.as_tensor(level, dtype=torch.long, device=device)
-    Bn = p.shape[0]
-    H = torch.tensor(FJ_H, device=device)[lvl]
-    S = torch.tensor(FJ_S, device=device)[lvl]
-    holdms = torch.as_tensor(hold_ms, dtype=f32, device=device) if hold_ms is not None else None
-    untz = torch.as_tensor(until_z, dtype=f32, device=device) if until_z is not None else None
-    ground = torch.ones(Bn, dtype=torch.bool, device=device)
-    jumping = torch.zeros_like(ground)
-    held = torch.zeros_like(ground)
-    released = torch.zeros_like(ground)
-    left = torch.zeros_like(ground)          # has left the ground (jump happened)
-    landed = torch.zeros_like(ground)
-    hitceil = torch.zeros_like(ground)
-    zstart = p[:, 2].clone()
-    apex = p[:, 2].clone()
-    impact = torch.zeros(Bn, device=device)
-    holdf = torch.zeros(Bn, device=device)
-    dt = frame_ms / 1000.0
-    wl = torch.linalg.norm(w, dim=1)
-    wdir0 = w / wl.clamp(min=1e-6).unsqueeze(1)
-    aimt = torch.as_tensor(aim, dtype=f32, device=device) if aim is not None else None
-    turnt = torch.as_tensor(turn_ms, dtype=f32, device=device) if turn_ms is not None else None
-    tjump = torch.full((Bn,), 1e9, device=device)          # when it left the ground (ms)
+    st = ctl_init(start, vel, wish, level, hold_ms, until_z, aim, turn_ms, fp0, device)
     path = [] if record else None
     for fr in range(MAX_FRAMES):
-        t = fr * frame_ms
-        active = ~landed
-        if holdms is not None:
-            up = (t < holdms) | (fr == 0)
-        else:
-            up = ((p[:, 2] < untz) & (t < 1500)) | (fr == 0)
-        up = up & ~released & active
-        released = released | (~up & left)
-        holdf = holdf + (up & active).float()
-        held = held & up
-        # PM_CheckJump: on the ground, a press (not still held) jumps
-        jump_now = ground & up & ~held & active
-        v[:, 2] = torch.where(jump_now, torch.full_like(v[:, 2], JUMP_V), v[:, 2])
-        zstart = torch.where(jump_now, p[:, 2], zstart)
-        jumping = jumping | jump_now
-        held = held | jump_now
-        ground = ground & ~jump_now
-        left = left | jump_now
-        tjump = torch.where(jump_now, torch.full_like(tjump, float(t)), tjump)
-        if aimt is not None:
-            to = aimt - p[:, :2]
-            tol = torch.linalg.norm(to, dim=1, keepdim=True)
-            steer = (~ground & (t - tjump >= turnt) & (tol[:, 0] > 4)).unsqueeze(1)
-            wdir = torch.where(steer, to / tol.clamp(min=1e-6), wdir0)
-        else:
-            wdir = wdir0
-        # the Force hold (in the air, rising, jump held, level > 0)
-        fh = ~ground & ~jump_now & jumping & held & (v[:, 2] > 0) & (lvl > 0) & active
-        cur = p[:, 2] - zstart
-        push = JUMP_V + (H - cur) / H * S / 10.0
-        cap = torch.minimum(v[:, 2], torch.full_like(v[:, 2], JUMP_V))
-        nv = torch.where(cur < H, push, torch.where((cur > FJ_H[0]) & (cur < H - FJ_H[0]), cap, torch.zeros_like(cur)))
-        v[:, 2] = torch.where(fh, nv, v[:, 2])
-        # horizontal: ground friction + accel, air accel (wish keeps its speed)
-        hv = v[:, :2]
-        spd = torch.linalg.norm(hv, dim=1)
-        drop = torch.clamp(spd, min=STOPSPEED) * FRICTION * dt
-        scale = torch.where(spd > 0, torch.clamp(spd - drop, min=0) / spd.clamp(min=1e-6), torch.zeros_like(spd))
-        hv = torch.where(ground.unsqueeze(1), hv * scale.unsqueeze(1), hv)
-        acc = torch.where(ground, torch.full_like(spd, ACC_G), torch.full_like(spd, ACC_A))
-        cur_s = (hv * wdir).sum(1)
-        add = wl - cur_s
-        accs = torch.minimum(acc * dt * wl, add.clamp(min=0))
-        hv = hv + wdir * accs.unsqueeze(1)
-        v = torch.cat([hv, v[:, 2:]], 1)
-        # gravity (half before the move, as PM_StepSlideMove)
-        vz0 = v[:, 2].clone()
-        vz1 = torch.where(ground, torch.zeros_like(vz0), vz0 - GRAV * dt)
-        mv = torch.stack([v[:, 0] * dt, v[:, 1] * dt, (vz0 + vz1) * 0.5 * dt], 1)
-        v[:, 2] = vz1
-        mv = torch.where(active.unsqueeze(1), mv, torch.zeros_like(mv))
+        active = ~st["landed"]
+        mv, vz0 = ctl_step(st, fr, frame_ms, active)
+        p, v, ground = st["p"], st["v"], st["ground"]
         # move axis by axis against the boxes
         for ax in range(3):
-            np_ = p.clone()
-            np_[:, ax] = p[:, ax] + mv[:, ax]
-            inside = ((np_.unsqueeze(1) > lo + 0.01) & (np_.unsqueeze(1) < hi - 0.01)).all(2)      # [B,N]
             if ax < 2:
-                pos = mv[:, ax] > 0
-                lim_pos = torch.where(inside, lo[..., ax] - 0.02, torch.full_like(inside, 1e9, dtype=f32)).min(1).values
-                lim_neg = torch.where(inside, hi[..., ax] + 0.02, torch.full_like(inside, -1e9, dtype=f32)).max(1).values
-                hit = inside.any(1)
-                newc = torch.where(pos, torch.minimum(np_[:, ax], lim_pos), torch.maximum(np_[:, ax], lim_neg))
-                np_[:, ax] = torch.where(hit, newc, np_[:, ax])
-                v[:, ax] = torch.where(hit, torch.zeros_like(v[:, ax]), v[:, ax])
+                newc, hit = _axis_move(p, mv[:, ax], ax, lo, hi)
+                np_ = p.clone()
+                rows = hit & active & ~ground & st["left"] & (v[:, 2] <= 0)     # falling and blocked: step up (D7)
+                stepped = torch.zeros_like(hit)
+                if bool(rows.any()):
+                    newc, np_[:, 2], stepped = _step_up(p, mv[:, ax], ax, newc, rows, lo, hi)
+                np_[:, ax] = newc
+                v[:, ax] = torch.where(hit & ~stepped, torch.zeros_like(v[:, ax]), v[:, ax])
             else:
+                np_ = p.clone()
+                np_[:, 2] = p[:, 2] + mv[:, 2]
+                inside = _inside(np_, lo, hi)
                 down = mv[:, 2] <= 0
                 top = torch.where(inside, hi[..., 2], torch.full_like(inside, -1e9, dtype=f32)).max(1).values
                 bot = torch.where(inside, lo[..., 2], torch.full_like(inside, 1e9, dtype=f32)).min(1).values
                 hit = inside.any(1)
-                land_now = hit & down & ~ground & left
+                land_now = hit & down & ~ground & st["left"]
                 ceil_now = hit & ~down
-                impact = torch.where(land_now, -vz0.clamp(max=0) + 0 * impact, impact)
+                st["impact"] = torch.where(land_now, -vz0.clamp(max=0), st["impact"])
                 np_[:, 2] = torch.where(hit & down, top, torch.where(ceil_now, bot - 0.02, np_[:, 2]))
                 v[:, 2] = torch.where(hit, torch.zeros_like(v[:, 2]), v[:, 2])
-                hitceil = hitceil | (ceil_now & active)
-                landed = landed | land_now
+                st["hitceil"] = st["hitceil"] | (ceil_now & active)
+                st["landed"] = st["landed"] | land_now
                 ground = ground | (hit & down)
             p = np_
         # walked off an edge (a standing body with no floor under it): falls
-        if True:
-            probe = p.clone()
-            probe[:, 2] -= 0.5
-            under = ((probe.unsqueeze(1) > lo + 0.01) & (probe.unsqueeze(1) < hi - 0.01)).all(2).any(1)
-            ground = ground & under
-        apex = torch.maximum(apex, p[:, 2])
+        probe = p.clone()
+        probe[:, 2] -= 0.5
+        ground = ground & _inside(probe, lo, hi).any(1)
+        st["p"], st["v"], st["ground"] = p, v, ground
+        st["apex"] = torch.maximum(st["apex"], p[:, 2])
         if record:
             path.append(p.clone())
-        if fr % 16 == 15 and bool((landed | (p[:, 2] < -400)).all()):
+        if fr % 16 == 15 and bool((st["landed"] | (p[:, 2] < st["zstart"] - 600)).all()):
             break
-    out = {"landed": landed, "pos": p, "apex": apex, "impact": impact, "holdms": holdf * frame_ms, "hitceil": hitceil}
+    out = sim_out(st, frame_ms)
     if record:
         out["path"] = torch.stack(path, 0)
     return out
@@ -438,11 +544,11 @@ def teach_levels(levels, device=DEV):
     arrs = teacher_arrays([r[1:] for r in rows_all], [built[r[0]][1][r[1]] for r in rows_all])
     r = simulate(boxes, *arrs[:4], until_z=arrs[4], device=device, aim=arrs[5], turn_ms=arrs[6],
                  row_level=np.array([q[0] for q in rows_all], np.int64))
-    landed, pos, impact, holdms = (r[k].cpu().numpy() for k in ("landed", "pos", "impact", "holdms"))
+    landed, pos, hurt, holdms = (r[k].cpu().numpy() for k in ("landed", "pos", "hurt", "holdms"))
     out, k0 = [], 0
     for P, C, rows in built:
         n = len(rows)
-        labels, _ = teacher_label(P, C, rows, landed[k0:k0 + n], pos[k0:k0 + n], impact[k0:k0 + n], holdms[k0:k0 + n], False)
+        labels, _ = teacher_label(P, C, rows, landed[k0:k0 + n], pos[k0:k0 + n], hurt[k0:k0 + n], holdms[k0:k0 + n], False)
         out.append((P, C, labels))
         k0 += n
     return out
@@ -468,18 +574,19 @@ def teacher_arrays(rows, cands):
     lv = np.zeros(n, np.int64); untz = np.zeros(n, np.float32); aim = np.zeros((n, 2), np.float32); turn = np.zeros(n, np.float32)
     for k, ((ci, L, s, cl, yaw, tm), c) in enumerate(zip(rows, cands)):
         d = rot(c["dir"], yaw)
-        start[k] = c["takeoff"]; vel[k, :2] = d * s; wish[k] = d * max(s, 1.0); lv[k] = L
+        start[k] = c["takeoff"]; vel[k, :2] = d * s; wish[k] = d * stick(s); lv[k] = L
         untz[k] = (c["aim"][2] + cl) if cl is not None else -1e9
         aim[k] = c["aim"][:2]; turn[k] = tm
     return start, vel, wish, lv, untz, aim, turn
 
 
-def teacher_label(P, C, rows, landed, pos, impact, holdms, keep_tries):
+def teacher_label(P, C, rows, landed, pos, hurt, holdms, keep_tries):
+    """hurt: simulate's "hurt" (fall damage). ok = landed, unhurt, on the target piece"""
     best, tries = {}, {}
     for k, (ci, L, s, cl, yaw, tm) in enumerate(rows):
         c = C[ci]
         ok, m = False, 0.0
-        if landed[k] and impact[k] < MAX_IMPACT:
+        if landed[k] and not hurt[k]:
             ok, m = on_piece(P[c["to"]], pos[k])
         if keep_tries:
             tries.setdefault((ci, L), []).append((k, bool(ok)))
@@ -522,7 +629,7 @@ def teach_level(level, rng, keep_tries=False, device=DEV):
         start[k] = c["takeoff"]
         d = rot(c["dir"], yaw)
         vel[k, :2] = d * s
-        wish[k] = d * max(s, 1.0)
+        wish[k] = d * stick(s)
         lv[k] = L
         untz[k] = (c["aim"][2] + cl) if cl is not None else -1e9
         aim[k] = c["aim"][:2]
@@ -530,14 +637,14 @@ def teach_level(level, rng, keep_tries=False, device=DEV):
     r = simulate(level["boxes"], start, vel, wish, lv, until_z=untz, record=keep_tries, device=device, aim=aim, turn_ms=turn)
     landed = r["landed"].cpu().numpy()
     pos = r["pos"].cpu().numpy()
-    impact = r["impact"].cpu().numpy()
+    hurt = r["hurt"].cpu().numpy()
     holdms = r["holdms"].cpu().numpy()
     best = {}
     tries = {}
     for k, (ci, L, s, cl, yaw, tm) in enumerate(rows):
         c = C[ci]
         ok, m = False, 0.0
-        if landed[k] and impact[k] < MAX_IMPACT:
+        if landed[k] and not hurt[k]:
             ok, m = on_piece(P[c["to"]], pos[k])
         if keep_tries:
             tries.setdefault((ci, L), []).append((k, bool(ok)))
@@ -568,15 +675,15 @@ def plan_check(level, C, P, plans, device=DEV, record=True):
     for k, (ci, L, s, h, yaw, tm) in enumerate(plans):
         c = C[ci]
         d = rot(c["dir"], yaw)
-        start[k] = c["takeoff"]; vel[k, :2] = d * s; wish[k] = d * max(s, 1.0)
+        start[k] = c["takeoff"]; vel[k, :2] = d * s; wish[k] = d * stick(s)
         lv[k] = L; hold[k] = h; aim[k] = c["aim"][:2]; turn[k] = tm
     r = simulate(level["boxes"], start, vel, wish, lv, hold_ms=hold, record=record, device=device, aim=aim, turn_ms=turn)
-    landed = r["landed"].cpu().numpy(); pos = r["pos"].cpu().numpy(); impact = r["impact"].cpu().numpy()
+    landed = r["landed"].cpu().numpy(); pos = r["pos"].cpu().numpy(); hurt = r["hurt"].cpu().numpy()
     path = r["path"].cpu().numpy() if record else None
     out = []
     for k, (ci, L, s, h, yaw, tm) in enumerate(plans):
         ok, m = False, 0.0
-        if landed[k] and impact[k] < MAX_IMPACT:
+        if landed[k] and not hurt[k]:
             ok, m = on_piece(P[C[ci]["to"]], pos[k])
         arc = None
         if record:

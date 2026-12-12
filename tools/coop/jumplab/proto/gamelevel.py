@@ -95,7 +95,8 @@ def inside(pls, p, pad=0.0):
     return all(pl[0] * p[0] + pl[1] * p[1] + pl[2] * p[2] - pl[3] < -pad for pl in pls)
 
 
-def build(mapname):
+def build(mapname, keep_planes=False):
+    """keep_planes: the solids keep their planes [nx, ny, nz, d] (inside: n.p < d), for gamesim.py"""
     raw = load(mapname)
     solids, tops = [], []
     for pls in raw:
@@ -153,7 +154,8 @@ def build(mapname):
         walk.append({"poly": [[round(c, 2) for c in p] for p in f], "n": [round(x, 3) for x in t["n"]],
                      "area": round(area), "z": round(cz, 1), "partly": not all(free)})
     allp = [p for s in solids for p in (s["lo"], s["hi"])]
-    return {"map": mapname, "solids": [{k: s[k] for k in ("lo", "hi", "axial", "faces")} for s in solids],
+    keys = ("lo", "hi", "axial", "faces") + (("planes",) if keep_planes else ())
+    return {"map": mapname, "solids": [{k: s[k] for k in keys} for s in solids],
             "walk": walk, "bounds": [[min(p[k] for p in allp) for k in range(3)], [max(p[k] for p in allp) for k in range(3)]],
             "stats": {"brushes": len(solids), "axial": sum(1 for s in solids if s["axial"]), "walkable": len(walk)}}
 

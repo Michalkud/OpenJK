@@ -607,8 +607,8 @@ The phases:
 | Phase | What the executor does | Ends when |
 |---|---|---|
 | RUNUP | View yaw = plan yaw (`dir` turned by the yaw class). forwardmove = round(127·speed/250), rightmove 0. The run-up start is `takeoff − yawDir · L`, with L the distance needed to reach the speed (from the C++ sim; ≤ 64 at 250). A standing jump stops first (speed < 10) | Feet within 8 of the takeoff along the line, and speed within ±10% (or ±15 units/s), then press jump. Past the takeoff by 16 without that: FAIL (go back to the run-up start once, then give up) |
-| AIR_HOLD | upmove 127. Keep the yaw. forwardmove = min(127, round(speed)), and 0 for a standing jump. The game's air wish speed is the command's length (D1), so this gives the sim's air push for straight jumps. Full forward would push a standing or slow jump off its verified landing | Release (upmove 0) when time since takeoff ≥ holdMs, or feet z ≥ releaseZ, whichever comes first. Force 0: one frame |
-| AIR_TURN | From turnMs after takeoff (steered plans): view yaw toward the aim point each usercmd, forwardmove = min(127, round(speed)) | Landing |
+| AIR_HOLD | upmove 127. Keep the yaw. forwardmove = the run-up stick unchanged, round(127·speed/250) (0 for a standing jump), rightmove 0. The game's air wish speed is the command's length (D1); the sim models exactly this stick (`sim.stick`) | Release (upmove 0) when time since takeoff ≥ holdMs, or feet z ≥ releaseZ, whichever comes first. Force 0: one frame |
+| AIR_TURN | From turnMs after takeoff (steered plans): view yaw toward the aim point, same forwardmove round(127·speed/250) | Landing |
 | LANDED | `groundEntityNum != ENTITYNUM_NONE` after having left the ground | Check: on the target piece (`CoopNav_Nearest` on the landing, the same piece, z within 18 of the target z) → CROSSED, else FAILED |
 | FAILED | Timeout: holdMs + 2 s in the air, or 5 s overall (`BOT_HOP_MS`). Death. A landing elsewhere | — |
 
