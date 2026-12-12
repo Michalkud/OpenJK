@@ -48,6 +48,10 @@
   <div class="meter" style="height:14px"><i id="bmFill" style="background:var(--gpu);width:0"></i></div>
   <iframe id="jump3d" style="width:100%;height:760px;border:1px solid var(--line);border-radius:8px;margin-top:12px;background:#0d1117"></iframe>
 </section>
+<section class="card" id="gamesCard" style="margin:16px 24px 0;display:none">
+  <h2><span>Training data from game levels</span></h2>
+  <div id="games"></div>
+</section>
 <main id="cards"></main>
 <script>
 const hist = {};            // host -> [{t, gpu:[util...], rate}]
@@ -144,6 +148,12 @@ async function tick() {
   if (lastTotal) $('#kRate').textContent = ((s.levels - lastTotal.levels) / Math.max(1, now - lastTotal.t)).toFixed(2);
   lastTotal = { levels: s.levels, t: now };
 
+  const gm = Object.entries(s.games || {});
+  $('#gamesCard').style.display = gm.length ? '' : 'none';
+  $('#games').innerHTML = gm.map(([m, g]) => {
+    const pct = g.total ? 100 * g.done / g.total : 0;
+    return `<div class="bar"><div class="row"><span><b>${m}</b> · ${fmt(g.total)} takeoff spots to try · ${fmt(g.records)} jumps made</span><span><b>${pct.toFixed(1)}%</b> · ${fmt(g.out)} being worked on</span></div>${meter(pct, 'var(--ok)')}</div>`;
+  }).join('');
   // the big model (its run folder: proto-run-max; trained where the farm's trainer runs)
   const m = s.mac || {};
   const bm = (m.train || {})['proto-run-max'];
@@ -198,7 +208,7 @@ async function tick() {
     const g = Object.entries(dr).filter(([d]) => d !== 'cpu').reduce((a, [, v]) => a + v, 0);
     $('.rg', el).textContent = g.toFixed(2);
     $('.rc', el).textContent = (dr.cpu || 0).toFixed(2);
-    $('.lv', el).textContent = fmt(h.levels);
+    $('.lv', el).textContent = fmt(h.levels) + (h.cands ? ` · ${fmt(h.cands)} game spots (${h.candsPerSec}/s)` : '');
     const cu = hb ? hb.cpuUtil : null;
     $('.cpuu', el).textContent = cu == null ? '–' : cu + '%';
     $('.cpun', el).textContent = hb ? `(${hb.cpuCount} threads · ${hb.workers.cpu} CPU workers, ${hb.workers.gpu} GPU workers)` : '';

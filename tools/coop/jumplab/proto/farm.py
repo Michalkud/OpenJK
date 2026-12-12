@@ -25,12 +25,19 @@ DEFAULT_SETTINGS = {"cpu_percent": 50, "gpu_percent": 100, "priority": "below_no
 
 # ---------------------------------------------------------------- coordinator
 
-TRAIN_DATA = __import__("re").compile(r"^(train[\w-]*|val)\.npz$")
+TRAIN_DATA = __import__("re").compile(r"^(train[\w-]*|val[\w-]*)\.npz$")
 TRAIN_RUN_IN = __import__("re").compile(r"^(showcase|tries)-\d+\.json$")
-TRAIN_RUN_OUT = __import__("re").compile(r"^(progress\.json|epoch-\d{3}\.json|model\.pt|(showcase|tries)-\d+\.json|train\.log)$")
+TRAIN_RUN_OUT = __import__("re").compile(r"^(progress\.json|epoch-\d{3}\.json|model\.pt|best\.pt|ckpt-\d{3}\.pt|(showcase|tries)-\d+\.json|train\.log)$")
 
 
-def serve(data, port, first_seed, run=None):
+GAME_BLOCK = 48          # candidates per game-level job
+GAME_FLUSH = 20000       # rows per train-game-<map>-NNN.npz
+
+
+def serve(data, port, first_seed, run=None, game_maps=(), val_maps=()):
+    """game_maps: real levels to make training data from; val_maps: real levels kept for validation only (their rows
+    go to val-game-<map>-NNN.npz, made first). With any game level given, the farm makes game data only."""
+    game_maps = tuple(val_maps) + tuple(m for m in game_maps if m not in val_maps)
     from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
     import numpy as np
     here = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +101,76 @@ def serve(data, port, first_seed, run=None):
         if f.startswith("train-farm-") and f.endswith(".npz") and ".tmp" not in f:
             st["next"] = max(st["next"], int(np.load(os.path.join(data, f))["seed"].max()) + 1)
 
+    games = {}               # map -> {"blob", "total", "next", "done": set of block starts, "X", "Y", "S", "rows", "shard"}
+
+    def game_done_path(m):
+        return os.path.join(data, f"game-{m}-done.json")
+
+    def prepare_games():
+        import pickle, random as _r, zlib
+        sys.path.insert(0, here)
+        import gamesim
+        for m in game_maps:
+            try:
+                t0 = time.time()
+                level = gamesim.load_game_level(m)
+                P, C = gamesim.game_candidates(level, _r.Random(zlib.crc32(m.encode())))
+                # without the caches a worker rebuilds (torch tensors, the piece atlas, a second candidate list):
+                # 384 MB -> ~11 MB compressed on kejim_post. Kept on disk, not in memory (45 maps)
+                slim = {k: v for k, v in level.items() if k not in ("_t", "atlas", "cands")}
+                blob_path = os.path.join(data, f"gamelevel-{m}.pkl.z")
+                with open(blob_path + ".tmp", "wb") as f:
+                    f.write(zlib.compress(pickle.dumps({"map": m, "level": slim, "P": P, "C": C}, protocol=4), 6))
+                os.replace(blob_path + ".tmp", blob_path)
+                blob = blob_path
+                del level, slim
+                try:
+                    with open(game_done_path(m)) as f:
+                        done = set(json.load(f))
+                except Exception:
+                    done = set()
+                shard = len([f for f in os.listdir(data) if f.startswith(f"train-game-{m}-") or f.startswith(f"val-game-{m}-")])
+                with lock:
+                    games[m] = {"blob": blob, "v": int(time.time()), "total": len(C), "next": 0, "done": done, "X": [], "Y": [], "S": [],
+                                "rows": 0, "shard": shard, "records": 0}
+                print(f"game level {m}: {len(P)} pieces, {len(C)} candidates, {len(done) * GAME_BLOCK} done "
+                      f"({time.time() - t0:.0f} s)", flush=True)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                print(f"game level {m}: not available ({e})", flush=True)
+    if game_maps:
+        threading.Thread(target=prepare_games, daemon=True).start()
+
+    def game_flush(m, force=False):
+        g = games[m]
+        if not g["X"] or (g["rows"] < GAME_FLUSH and not force):
+            return
+        kind = "val" if m in val_maps else "train"
+        path = os.path.join(data, f"{kind}-game-{m}-{g['shard']:03d}.npz")
+        np.savez_compressed(path + ".tmp.npz", X=np.concatenate(g["X"]), Y=np.concatenate(g["Y"]), seed=np.concatenate(g["S"]))
+        os.replace(path + ".tmp.npz", path)
+        print(f"wrote {path}", flush=True)
+        g["shard"] += 1
+        g["X"], g["Y"], g["S"], g["rows"] = [], [], [], 0
+        with open(game_done_path(m), "w") as f:
+            json.dump(sorted(g["done"]), f)
+
+    def next_game_job(now, host):
+        """a block of a game level's candidates not done and not out (game levels go first)"""
+        for m, g in games.items():
+            out = {v[0]["cands"][0] for v in st["out"].values() if v[0].get("game") == m}
+            while g["next"] < g["total"] and (g["next"] in g["done"] or g["next"] in out):
+                g["next"] += GAME_BLOCK
+            if g["next"] < g["total"]:
+                a = g["next"]
+                g["next"] += GAME_BLOCK
+                payload = {"game": m, "v": g["v"], "cands": [a, min(a + GAME_BLOCK, g["total"])]}
+                j = f"g:{m}:{a}"
+                st["out"][j] = (payload, now, host)
+                return j, payload
+        return None
+
     def flush(force=False):
         if not st["X"] or (st["pending"] < FLUSH and not force):
             return
@@ -108,7 +185,8 @@ def serve(data, port, first_seed, run=None):
     def progress():
         now = time.time()
         hosts = {h: {"levels": v["levels"], "perSec": round(v["levels"] / max(1, now - v["first"]), 2),
-                     "lastSeen": round(now - v["last"]), "device": v["device"], "procs": v["procs"], "jobsByDevice": v.get("devices", {})} for h, v in st["hosts"].items()}
+                     "lastSeen": round(now - v["last"]), "device": v["device"], "procs": v["procs"], "jobsByDevice": v.get("devices", {}),
+                     "cands": v.get("cands", 0), "candsPerSec": round(v.get("cands", 0) / max(1, now - v["first"]), 1)} for h, v in st["hosts"].items()}
         for h, v in hosts.items():
             v["devRate"] = {d: round(n / max(1, now - st["hosts"][h]["first"]), 2) for d, n in st["hosts"][h].get("devLevels", {}).items()}
             v["heartbeat"] = hb.get(h)
@@ -126,6 +204,8 @@ def serve(data, port, first_seed, run=None):
                     pass
         p = {"levels": st["levels"], "records": st["records"], "inFlight": len(st["out"]), "hosts": hosts, "time": now,
              "shards": st["shard"], "started": st["started"], "mac": mac,
+             "games": {m: {"total": g["total"], "done": len(g["done"]) * GAME_BLOCK, "records": g["records"],
+                           "out": sum(1 for v in st["out"].values() if v[0].get("game") == m) * GAME_BLOCK} for m, g in games.items()},
              "trainer": dict(st["trainer"], ago=round(now - st["trainer"]["last"])) if st.get("trainer") else None}
         with open(os.path.join(data, "farm-progress.json.tmp"), "w") as f:
             json.dump(p, f)
@@ -146,8 +226,18 @@ def serve(data, port, first_seed, run=None):
         def do_GET(self):
             path, _, q = self.path.partition("?")
             args = dict(kv.split("=", 1) for kv in q.split("&") if "=" in kv)
-            if path in ("/farm.py", "/sim.py"):
-                return self.send(200, open(os.path.join(here, path[1:]), "rb").read(), "text/x-python")
+            if path == "/farm.py" or path[1:] in CODE_FILES:
+                f = os.path.join(here, path[1:])
+                if not os.path.exists(f):
+                    return self.send(404, {"error": "no such file"})
+                return self.send(200, open(f, "rb").read(), "text/x-python")
+            if path.startswith("/gamelevel/"):           # a game level's geometry and candidates (pickled; the LAN's own coordinator)
+                name = path[len("/gamelevel/"):]
+                g = games.get(name)
+                if not g or not g.get("blob"):
+                    return self.send(404, {"error": "not ready"})
+                with open(g["blob"], "rb") as f:
+                    return self.send(200, f.read(), "application/octet-stream")
             if path in ("/", "/farm"):
                 return self.send(200, open(os.path.join(here, "viewer", "farm.html"), "rb").read(), "text/html; charset=utf-8")
             if path == "/version":
@@ -177,18 +267,25 @@ def serve(data, port, first_seed, run=None):
                     stale = [j for j, (s, t, h) in st["out"].items() if now - t > REISSUE_S]
                     if stale:
                         j = stale[0]
-                        seeds = st["out"][j][0]
-                        st["out"][j] = (seeds, now, host)
+                        payload = st["out"][j][0]
+                        st["out"][j] = (payload, now, host)
                     else:
-                        seeds = list(range(st["next"], st["next"] + n))
-                        st["next"] += n
-                        j = f"{seeds[0]}-{seeds[-1]}"
-                        st["out"][j] = (seeds, now, host)
+                        got = next_game_job(now, host)
+                        if got:
+                            j, payload = got
+                        elif game_maps:              # game data only: nothing to hand out right now
+                            return self.send(200, {"wait": 20, "job": ""})
+                        else:
+                            seeds = list(range(st["next"], st["next"] + n))
+                            st["next"] += n
+                            j = f"{seeds[0]}-{seeds[-1]}"
+                            payload = {"seeds": seeds}
+                            st["out"][j] = (payload, now, host)
                     hv = st["hosts"].setdefault(host, {"levels": 0, "first": now, "last": now, "device": args.get("device", "?"), "procs": args.get("procs", "?")})
                     hv["last"] = now
                     dv = hv.setdefault("devices", {})
                     dv[args.get("device", "?")] = dv.get(args.get("device", "?"), 0) + 1
-                return self.send(200, {"job": j, "seeds": seeds})
+                return self.send(200, dict(payload, job=j))
             if path == "/status":
                 with lock:
                     progress()
@@ -264,8 +361,25 @@ def serve(data, port, first_seed, run=None):
                 job = st["out"].pop(args.get("job", ""), None)
                 if job is None:
                     return self.send(200, {"ok": True, "dup": True})
+                if job[0].get("game"):
+                    m, (a, b) = job[0]["game"], job[0]["cands"]
+                    g = games[m]
+                    g["X"].append(X); g["Y"].append(Y); g["S"].append(S)
+                    g["rows"] += len(X)
+                    g["records"] += len(X)
+                    g["done"].add(a)
+                    st["records"] += len(X)
+                    finished = len(g["done"]) >= -(-g["total"] // GAME_BLOCK)
+                    hv = st["hosts"].setdefault(host, {"levels": 0, "first": time.time(), "last": time.time(), "device": "?", "procs": "?"})
+                    hv["last"] = time.time()
+                    hv["cands"] = hv.get("cands", 0) + (b - a)
+                    dl = hv.setdefault("devCands", {})
+                    dl[args.get("device", "?")] = dl.get(args.get("device", "?"), 0) + (b - a)
+                    game_flush(m, force=finished)         # a finished map's last rows go to disk at once
+                    progress()
+                    return self.send(200, {"ok": True})
                 st["X"].append(X); st["Y"].append(Y); st["S"].append(S)
-                nl = len(job[0])
+                nl = len(job[0]["seeds"])
                 st["levels"] += nl
                 st["pending"] += nl
                 st["records"] += len(X)
@@ -289,14 +403,15 @@ def serve(data, port, first_seed, run=None):
     finally:
         with lock:
             flush(force=True)
+            for m in games:
+                game_flush(m, force=True)
+
+
+CODE_FILES = ("sim.py", "gamesim.py", "gamelevel.py")     # downloaded by workers next to farm.py's own copy
 
 
 def code_version(here):
-    h = hashlib.sha1()
-    for n in ("farm.py", "sim.py"):
-        with open(os.path.join(here, n), "rb") as f:
-            h.update(f.read())
-    return h.hexdigest()[:12]
+    return code_version_of(os.path.join(here, "farm.py"), here)
 
 
 def lan_ip():
@@ -346,6 +461,38 @@ def set_priority(name):
         pass
 
 
+_GAMES = {}
+
+
+def game_job(url, job, dev, code_dir):
+    """one block of a game level's candidates: the teacher's labels as training rows"""
+    import pickle
+    import urllib.request
+    import gamesim
+    import torch
+    dev = torch.device("cpu")                   # the brush sim is launch-bound on GPUs: CPU is faster
+    m = job["game"]
+    m_key = f"{m}-{job.get('v', 0)}"           # a new coordinator run may have rebuilt the level
+    if m_key not in _GAMES:
+        while len(_GAMES) >= 2:                 # the farm goes map by map: keep the last two in memory
+            _GAMES.pop(next(iter(_GAMES)))
+        cache = os.path.join(code_dir, f"gamelevel-{m_key}.pkl.z")
+        if not os.path.exists(cache):
+            body = urllib.request.urlopen(f"{url}/gamelevel/{m}", timeout=600).read()
+            with open(cache + f".{os.getpid()}", "wb") as f:
+                f.write(body)
+            os.replace(cache + f".{os.getpid()}", cache)
+        with open(cache, "rb") as f:
+            import zlib
+            g = pickle.loads(zlib.decompress(f.read()))
+        g["level"]["atlas"] = gamesim.atlas(g["P"])     # left out of the download (rebuilt in ~0.01 s)
+        _GAMES[m_key] = g
+    g = _GAMES[m_key]
+    a, b = job["cands"]
+    X, Y = gamesim.game_rows(g["level"], list(range(a, b)), dev, P=g["P"], C=g["C"])
+    return X, Y, [a] * len(X)
+
+
 def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots):
     """slot: this worker's number among those of its kind (CPU or GPU); slots: how many of that kind there are"""
     import urllib.request
@@ -370,6 +517,28 @@ def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots)
         duty = min(1.0, pct / 100 * slots / active) if active else 0
         try:
             job = json.load(urllib.request.urlopen(f"{url}/job?n={chunk}&host={host}&device={device_name}&procs={procs}", timeout=30))
+            if job.get("wait"):
+                time.sleep(job["wait"])
+                continue
+            if job.get("game"):
+                t0 = time.time()
+                X, Y, S = game_job(url, job, dev, sim_dir)
+                buf = io.BytesIO()
+                np.savez_compressed(buf, X=np.array(X, np.float32).reshape(-1, 24), Y=np.array(Y, np.float32).reshape(-1, 6),
+                                    seed=np.array(S, np.int32))
+                for attempt in range(30):
+                    try:
+                        req = urllib.request.Request(f"{url}/result?job={job['job']}&host={host}&device={device_name}", data=buf.getvalue(), method="POST")
+                        urllib.request.urlopen(req, timeout=60).read()
+                        break
+                    except Exception as e:
+                        print(f"[{idx}] upload failed ({e}); retrying", flush=True)
+                        time.sleep(10)
+                took = time.time() - t0
+                print(f"[{idx}] {device_name}: {job['game']} candidates {job['cands'][0]}-{job['cands'][1]} done, {len(X)} rows, {took:.1f} s", flush=True)
+                if duty < 1.0:
+                    time.sleep(min(120.0, took * (1.0 / max(duty, 0.05) - 1.0)))
+                continue
         except Exception as e:
             print(f"[{idx}] coordinator not reachable ({e}); retrying in 10 s", flush=True)
             time.sleep(10)
@@ -398,11 +567,12 @@ def worker_loop(url, idx, device_name, chunk, host, sim_dir, procs, slot, slots)
             time.sleep(min(120.0, took * (1.0 / max(duty, 0.05) - 1.0)))
 
 
-def code_version_of(farm_path, sim_path):
+def code_version_of(farm_path, code_dir):
     h = hashlib.sha1()
-    for p in (farm_path, sim_path):
-        with open(p, "rb") as f:
-            h.update(f.read())
+    for p in [farm_path] + [os.path.join(code_dir, n) for n in CODE_FILES]:
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                h.update(f.read())
     return h.hexdigest()[:12]
 
 
@@ -442,6 +612,10 @@ def cpu_util():
         return None
 
 
+UPDATING = {"on": False}
+CHILDREN = []          # the trainer's train.py: stopped too when the code updates
+
+
 def heartbeat(url, host, info, ps):
     """every 3 s: tell the coordinator how this computer is doing; take the settings it wants; update when the code changes"""
     import urllib.request
@@ -463,11 +637,19 @@ def heartbeat(url, host, info, ps):
                 new = urllib.request.urlopen(f"{url}/farm.py", timeout=30).read()
                 with open(os.path.abspath(__file__), "wb") as f:
                     f.write(new)
+                UPDATING["on"] = True
                 for p in ps:
                     p.terminate()
+                for c in CHILDREN:
+                    try:
+                        c.terminate()
+                    except Exception:
+                        pass
+                if os.name == "nt":
+                    os._exit(subprocess.call([sys.executable, os.path.abspath(__file__)] + sys.argv[1:]))
                 os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
         except Exception as e:
-            print(f"heartbeat: {e}", flush=True)
+            print(f"heartbeat: {type(e).__name__}: {e}", flush=True)
         time.sleep(3)
 
 
@@ -481,7 +663,7 @@ def train_remote(url, epochs=30, batch=8192):
     for d in (code, data, run):
         os.makedirs(d, exist_ok=True)
     for f in os.listdir(run):                       # a fresh run: nothing from an earlier one goes up
-        if f.startswith("epoch-") or f in ("progress.json", "model.pt"):
+        if f.startswith(("epoch-", "ckpt-")) or f in ("progress.json", "model.pt", "best.pt"):
             os.remove(os.path.join(run, f))
     session = str(int(time.time()))
     get = lambda path, timeout=120: urllib.request.urlopen(f"{url}{path}", timeout=timeout).read()
@@ -491,7 +673,12 @@ def train_remote(url, epochs=30, batch=8192):
 
     def sync_down():
         n = 0
-        for e in json.loads(get("/trainfiles"))["files"]:
+        files = json.loads(get("/trainfiles"))["files"]
+        names = {e["name"] for e in files if e["kind"] == "data"}
+        for f in os.listdir(data):                  # data from an earlier farm (e.g. box levels) must not mix in
+            if TRAIN_DATA.match(f) and f not in names:
+                os.remove(os.path.join(data, f))
+        for e in files:
             if e["kind"] != "data":
                 continue                            # the showcase is made here, with this sim.py, and sent up
             dest = os.path.join(data, e["name"])
@@ -504,10 +691,17 @@ def train_remote(url, epochs=30, batch=8192):
             n += 1
         return n
     print(f"trainer: downloading the training data from {url}", flush=True)
-    print(f"trainer: {sync_down()} files", flush=True)
+    while True:                                     # train.py needs some training and some validation data
+        print(f"trainer: {sync_down()} files", flush=True)
+        have = os.listdir(data)
+        if any(f.startswith("train") for f in have) and any(f.startswith("val") for f in have):
+            break
+        print("trainer: waiting for training and validation data", flush=True)
+        time.sleep(60)
     log = open(os.path.join(base, "train.log"), "w")
     proc = subprocess.Popen([sys.executable, "train.py", "--run", run, "--data", data, "--epochs", str(epochs),
                              "--batch", str(batch), "--grow"], cwd=code, stdout=log, stderr=subprocess.STDOUT)
+    CHILDREN.append(proc)
     print(f"trainer: training started ({epochs} epochs; log {os.path.join(base, 'train.log')})", flush=True)
     sent = {}
     last_down = time.time()
@@ -549,6 +743,13 @@ def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None, train=Fa
     import tempfile, urllib.request
     url = url.rstrip("/")
     sim_dir = tempfile.mkdtemp(prefix="jumplab-")
+    for name in CODE_FILES[1:]:
+        try:
+            body = urllib.request.urlopen(f"{url}/{name}", timeout=60).read()
+            with open(os.path.join(sim_dir, name), "wb") as f:
+                f.write(body)
+        except Exception:
+            pass                                    # (an older coordinator without game levels)
     with open(os.path.join(sim_dir, "sim.py"), "wb") as f:
         f.write(urllib.request.urlopen(f"{url}/sim.py", timeout=30).read())
     cfg = read_settings()
@@ -562,9 +763,11 @@ def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None, train=Fa
     host = socket.gethostname()
     ncpu = os.cpu_count() or 4
     cuda = torch.cuda.is_available()
-    ngpu = gpus if gpus is not None else (MAX_GPU_WORKERS * torch.cuda.device_count() if cuda else 0)
+    mps = not cuda and torch.backends.mps.is_available()
+    ngpu = gpus if gpus is not None else (MAX_GPU_WORKERS * torch.cuda.device_count() if cuda else MAX_GPU_WORKERS if mps else 0)
     ncpu_workers = procs if procs is not None else max(1, ncpu - 1)
-    plan = [(f"cuda:{i % torch.cuda.device_count()}", CHUNK_GPU) for i in range(ngpu)] if cuda else []
+    plan = [(f"cuda:{i % torch.cuda.device_count()}", CHUNK_GPU) for i in range(ngpu)] if cuda else \
+        [("mps", CHUNK_GPU)] * ngpu if mps else []
     plan += [("cpu", CHUNK_CPU)] * ncpu_workers
     nproc = len(plan)
     print(f"{host}: {nproc} workers ({sum(1 for p in plan if p[0] != 'cpu')} on GPU"
@@ -574,7 +777,7 @@ def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None, train=Fa
     slots = {True: sum(kinds), False: len(kinds) - sum(kinds)}
     ps = [mp.Process(target=worker_loop, args=(url, i, d, c, host, sim_dir, nproc, slot_of[i], slots[kinds[i]]), daemon=True)
           for i, (d, c) in enumerate(plan)]
-    my_version = code_version_of(os.path.abspath(__file__), os.path.join(sim_dir, "sim.py"))
+    my_version = code_version_of(os.path.abspath(__file__), sim_dir)
     info = {"cuda": cuda, "gpuNames": [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())] if cuda else [],
             "cpuCount": ncpu, "workers": {"gpu": sum(kinds), "cpu": len(kinds) - sum(kinds)}, "torch": torch.__version__,
             "platform": sys.platform, "version": my_version}
@@ -588,6 +791,8 @@ def work(url, procs=None, gpus=None, cpu=None, gpu=None, priority=None, train=Fa
     try:
         for p in ps:
             p.join()
+        while UPDATING["on"]:                       # the heartbeat thread runs the updated code
+            time.sleep(1)
     except KeyboardInterrupt:
         print("stopped", flush=True)
 
@@ -602,8 +807,11 @@ if __name__ == "__main__":
         ap.add_argument("--first-seed", type=int, default=100001)
         ap.add_argument("--run", default=os.path.expanduser("~/jedi-coop/jumplab/proto-run-max"),
                         help="where a remote trainer's progress goes (the 3D view's run folder)")
+        ap.add_argument("--game", default="", help="game levels to make data from, comma separated (e.g. kejim_post)")
+        ap.add_argument("--val-game", default="", help="game levels for validation only, comma separated")
         a = ap.parse_args()
-        serve(os.path.expanduser(a.data), a.port, a.first_seed, os.path.expanduser(a.run))
+        serve(os.path.expanduser(a.data), a.port, a.first_seed, os.path.expanduser(a.run),
+              tuple(m for m in a.game.split(",") if m), tuple(m for m in a.val_game.split(",") if m))
     elif len(sys.argv) >= 3 and sys.argv[1] == "work":
         import argparse
         ap = argparse.ArgumentParser()

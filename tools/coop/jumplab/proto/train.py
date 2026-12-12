@@ -181,8 +181,9 @@ def main():
     xs, ys = new_shards()
     shards = sorted(loaded)
     Xtr, Ytr = np.concatenate(xs), np.concatenate(ys)
-    va = np.load(os.path.join(a.data or a.run, "val.npz"))
-    Xva, Yva = va["X"], va["Y"]
+    vfiles = sorted(glob.glob(os.path.join(a.data or a.run, "val*.npz")))   # val.npz, or val-game-<map>-NNN.npz
+    vas = [np.load(f) for f in vfiles]
+    Xva, Yva = np.concatenate([v["X"] for v in vas]), np.concatenate([v["Y"] for v in vas])
     print(f"{len(shards)} training shards", flush=True)
     mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-3
     mu[-4:], sd[-4:] = 0, 1
