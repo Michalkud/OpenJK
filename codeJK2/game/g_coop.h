@@ -56,6 +56,7 @@ void		G_CoopForwardDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *att
 				const vec3_t point, int damage, int dflags, int mod, int hitLoc );	// G_Damage on a target we do not own
 qboolean	G_CoopForwardUse( gentity_t *self, gentity_t *other, gentity_t *activator );	// qtrue: not ours, sent / dropped
 qboolean	G_CoopSharedItem( const gitem_t *item );				// keys: both players get them
+qboolean	G_CoopKylesItem( const gitem_t *item );					// holocrons: Kyle gets them, whoever touches them
 gentity_t	*G_CoopKeyHolder( gentity_t *activator );				// whose keys a lock checks: a player's use, our player's (the team's)
 void		G_CoopKeyTaken( const char *keyname, const gentity_t *body );	// our player got a key from a body: the partner's too
 void		G_CoopSendKeys( void );									// host: the guest's keys become ours (it came without its state)

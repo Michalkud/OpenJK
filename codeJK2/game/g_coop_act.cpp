@@ -167,6 +167,14 @@ qboolean G_CoopSharedItem( const gitem_t *item ) {
 	return (qboolean)( item->giType == IT_HOLDABLE && ( item->giTag == INV_SECURITY_KEY || item->giTag == INV_GOODIE_KEY ) );
 }
 
+// A holocron's Force goes to Kyle (the host's player), as if he had touched it, whoever did: Jan never has the Force,
+// and Luke has Kyle's (design 15). In the partner's hands it was lost for both (yavin_trial: Jan took the push holocron,
+// Kyle never got push, the trials need it). The partner still gets the pickup: its message and sound, and as Luke the power
+// a moment before the mirroring brings it (G_CoopP2Restrict takes it from Jan again).
+qboolean G_CoopKylesItem( const gitem_t *item ) {
+	return (qboolean)( item->giType == IT_HOLOCRON );
+}
+
 static int G_CoopTakerBit( const gentity_t *player ) {
 	return 1 << ( G_CoopOwnsEnt( player ) ? g_coopMode : G_CoopPartnerMode() );
 }
@@ -313,8 +321,8 @@ static void G_CoopCmd_Pickup( void ) {
 	const int index = atoi( gi.argv( 2 ) );
 	gentity_t *player = &g_entities[0];
 	if ( index <= 0 || index >= bg_numItems || !player->inuse || !player->client
-		|| ( player->health <= 0 && !G_CoopSharedItem( &bg_itemlist[index] ) ) ) {
-		return;		// keys reach our player dead too (they are the team's, a revive keeps them)
+		|| ( player->health <= 0 && !G_CoopSharedItem( &bg_itemlist[index] ) && !G_CoopKylesItem( &bg_itemlist[index] ) ) ) {
+		return;		// keys reach our player dead too (they are the team's, a revive keeps them), and so does a holocron's pickup
 	}
 	static gentity_t tmp;	// stands in for the host's item entity
 	memset( &tmp, 0, sizeof( tmp ) );
@@ -329,6 +337,10 @@ static void G_CoopCmd_Pickup( void ) {
 	gi.Printf( "COOP: picked up %s (the partner decided)\n", tmp.item->classname );
 	G_ItemPickupInto( &tmp, player );
 	G_CoopP2Restrict( player );
+	if ( G_CoopKylesItem( tmp.item ) ) {
+		gi.Printf( "COOP: %s went to Kyle; our force known 0x%x, level %d\n", tmp.item->classname,
+			player->client->ps.forcePowersKnown, player->client->ps.forcePowerLevel[tmp.item->giTag] );
+	}
 	const gentity_t *item = G_CoopLocalEnt( gi.argv( 7 ), qfalse );	// our replica of the partner's item
 	if ( item && item->s.number >= MAX_CLIENTS && tmp.item->giType == IT_WEAPON ) {
 		g_coopItemTaken[item->s.number] |= 1 << g_coopMode;	// the weapon stays for the partner only
