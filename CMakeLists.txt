@@ -412,6 +412,11 @@ endif()
 # Always use bundled minizip (sets MINIZIP_{LIBRARIES,INCLUDE_DIR})
 add_subdirectory(lib/minizip)
 
+# Recast & Detour (the JK2 coop guide line's navigation mesh)
+if(BuildJK2SPGame OR BuildCoopTests)
+	add_subdirectory(lib/recastnavigation)
+endif()
+
 # Add projects
 add_subdirectory(${SPDir})
 if(BuildJK2SPGame)
