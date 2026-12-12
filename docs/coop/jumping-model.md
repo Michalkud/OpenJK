@@ -523,10 +523,21 @@ There are two ways to schedule this. Both give the same connections; they differ
 
 Start with "all at load". Switch the overflow to on demand if the budget stops it on real maps.
 
-**3. Putting the connections into Detour.** Off-mesh connections live in the tile data, so they are added when the
-tiles are built (`dtNavMeshCreateParams.offMeshCon*` at `dtCreateNavMeshData`). To avoid a second tile build after the
-network runs, add **every candidate** as a connection, then switch them on or off with polygon flags
-(`dtNavMesh::setPolyFlags` on the connection's polygon), which needs no rebuild:
+**3. Putting the connections into Detour.** Off-mesh connections live in the tile data
+(`dtNavMeshCreateParams.offMeshCon*` at `dtCreateNavMeshData`). The candidates come from the built mesh, so this
+takes two passes:
+
+1. **Pass 1** is today's build (`CoopNav_Build`). Keep each tile's `rcPolyMesh` and `rcPolyMeshDetail` (or the
+   `dtNavMeshCreateParams` arrays) in `coopNavBuilt_t` until pass 2 is done.
+2. Make a mesh from the pass-1 tiles, find the pieces and the candidates (step 1).
+3. **Pass 2** calls `dtCreateNavMeshData` again, only for the tiles that hold a connection's start vertex, with the
+   kept poly and detail meshes plus that tile's connections. No re-rasterising. Detour keeps a connection only in the
+   tile whose bounds contain its start vertex (`dtCreateNavMeshData` drops the others); the end may lie in another
+   tile and is linked when the tiles are added.
+4. Run the network and the check (step 2). Switch each connection on or off with polygon flags
+   (`dtNavMesh::setPolyFlags` on the connection's polygon), which needs no rebuild.
+
+Each candidate becomes a connection:
 
 | Field | Value |
 |---|---|
@@ -535,14 +546,19 @@ network runs, add **every candidate** as a connection, then switch them on or of
 | radius | 32 |
 | direction | one-way (`offMeshConDir` 0): a jump up is not a jump down |
 | area | `COOPNAV_AREA_JUMP0`..`COOPNAV_AREA_JUMP3`, one per Force level, so each level has its own cost |
-| flags | `COOPNAV_FLAG_JUMP_UNKNOWN` before the check; after it `COOPNAV_FLAG_JUMP` plus `COOPNAV_FLAG_FORCE1..3` for the level, or 0 (disabled) when no jump works |
+| flags | before the check `COOPNAV_FLAG_JUMP` + `COOPNAV_FLAG_JUMP_UNKNOWN`; after it `COOPNAV_FLAG_JUMP` + `COOPNAV_FLAG_FORCE1..3` for the plan's level (none for Force 0), or 0 (disabled) when no jump works. Bits: walk 1, crouch 2 (as today), JUMP 4, JUMP_UNKNOWN 8, FORCE1 16, FORCE2 32, FORCE3 64 |
 | userId | index into a side table of `coopJumpPlan_t` (the verified plan) |
 
 - **Cost.** Set the area costs so a jump costs about what `CoopMove_Cost` charges today: flat + 100 + 300·needForce.
-- **Force level.** Each bot's query filter includes `COOPNAV_FLAG_FORCE1..L` only up to its `FP_LEVITATION` level, so
-  a bot never plans a jump it cannot make.
-- **The default filter** (`CoopNav_FindPath`, used by the guide line) excludes the jump flags, so the guide line is
+- **Force level.** Detour's `passFilter` is `(flags & include) != 0 && (flags & exclude) == 0`, so a Force level
+  cannot be limited with include bits (JUMP|FORCE2 would pass a filter that includes JUMP). Each bot's filter
+  includes walk | crouch | JUMP and **excludes** `COOPNAV_FLAG_FORCEk` for every k above its `FP_LEVITATION` level.
+  It also excludes JUMP_UNKNOWN when the work is done at load. A bot never plans a jump it cannot make.
+- **The default filter** (`CoopNav_FindPath`, used by the guide line) includes `0xffff` today
+  (`coop_navmesh.cpp`, `CoopNav_CreateMesh`). Add JUMP | JUMP_UNKNOWN to its exclude flags, so the guide line is
   unchanged.
+- **No trained model.** With the placeholder header (`COOPJUMP_MODEL_TRAINED 0`) the code must compile and pass 2
+  is skipped: no connections, the bot walks as before.
 - **Cache.** Off-mesh connections are part of the tile data, so they serialise with the tiles. Add the plan table
   and the flags. Raise `COOPNAV_VERSION` from 3 to 4 and XOR `COOPJUMP_MODEL_HASH` into `nav.key` (3d step 6).
 
