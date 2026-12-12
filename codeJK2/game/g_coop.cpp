@@ -89,6 +89,7 @@ void G_CoopEntityInit( gentity_t *ent ) {
 	g_coopPortal[n] = 0;
 	G_CoopItemReset( n );
 	G_CoopNpcSlotInit( n );
+	G_CoopDriveSlotInit( n );
 	if ( n < MAX_CLIENTS ) {
 		return;	// set in G_CoopInitGame
 	}
@@ -258,6 +259,10 @@ void G_CoopSend( const char *fmt, ... ) {
 	Q_vsnprintf( text, sizeof( text ), fmt, argptr );
 	va_end( argptr );
 	gi.Coop_SendGameCommand( text );
+}
+
+qboolean G_CoopSendChecked( const char *text ) {
+	return (qboolean)( G_CoopPartnerInWorld() && gi.Coop_SendGameCommand( text ) );
 }
 
 void G_CoopGTest_f( void ) {

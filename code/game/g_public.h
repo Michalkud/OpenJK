@@ -389,7 +389,7 @@ Ghoul2 Insert End
 
 #ifdef JK2_MODE
 	// coop (code/game/coop_shared.h)
-	void		(*Coop_SendGameCommand)( const char *text );	// reliable, in order; the partner's game gets it in Coop_GameCommand
+	int			(*Coop_SendGameCommand)( const char *text );	// reliable, in order; the partner's game gets it in Coop_GameCommand; 0 dropped
 	int			(*Coop_PartnerInWorld)( void );				// the partner plays in this map right now
 	int			(*Coop_WorldSynced)( void );				// the partner's whole world is in (guest: doors, NPCs of the first full snapshot)
 	const char	*(*Coop_SoundName)( int sfx );			// a sound handle's name, "" for none: handles differ per machine

@@ -81,7 +81,14 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 		// a tap of use lasts one frame here, and the partner applies only its newest snapshot: the press
 		// would often never reach the partner's triggers (switches with USE_BUTTON). Report it a while longer.
 		static int lastUse;
-		if ( out->buttons & BUTTON_USE ) {
+		const int view = ent->client ? ent->client->ps.viewEntity : 0;
+		if ( view > 0 && view < ENTITYNUM_WORLD && g_entities[view].NPC ) {
+			// driving an NPC (a droid): the buttons are its, our body presses nothing (SP clears the body's usercmd,
+			// ClientThink), so the droid's use does not set off a switch our body stands in on the partner's machine,
+			// not even held over after a jump out
+			out->buttons = 0;
+			lastUse = 0;
+		} else if ( out->buttons & BUTTON_USE ) {
 			lastUse = level.time;
 		} else if ( lastUse && level.time - lastUse < COOP_USE_HOLD_MS && level.time >= lastUse ) {
 			out->buttons |= BUTTON_USE;
@@ -270,6 +277,12 @@ static gentity_t *G_CoopSpawnReplica( int num, const coopEntExtra_t *ex ) {
 	}
 	ent->classname = G_NewString( ex->classname );
 	if ( !ex->hasClient ) {
+		if ( !Q_stricmp( ex->classname, "func_usable" ) ) {
+			// a panel the host switched off (hidden: freed here) and on again: without its use function TryUse
+			// finds nothing to press (ValidUseTarget) and the press never reaches the host (G_CoopForwardUse).
+			// kejim_base's poot1, which the mouse droid presses to open mouse_door for 6 s, comes back like that.
+			ent->e_UseFunc = useF_func_usable_use;
+		}
 		return ent;
 	}
 	// an NPC: built like NPC_Spawn_Go does (NPC_spawn.cpp:1191-1266), without spawner, AI or scripts

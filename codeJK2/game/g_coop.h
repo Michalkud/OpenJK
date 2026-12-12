@@ -49,6 +49,8 @@ void		G_CoopEntInfo_f( void );								// console: coop_entinfo <num>
 int			G_CoopWireNum( int entNum );							// our entity number in the partner's numbering
 qboolean	G_CoopPartnerInWorld( void );
 void		G_CoopSend( const char *fmt, ... );						// "<name> <args>", dropped when the partner is not here
+qboolean	G_CoopSendChecked( const char *text );					// G_CoopSend of a ready line: qfalse dropped (queue full, ...)
+qboolean	G_CoopNpcMigrationAllowed( void );						// host: the guest can take NPCs (and give them back)
 void		G_Coop_GameCommand( void );								// game export: argv(1) is the name
 void		G_CoopGTest_f( void );									// console: coop_gtest <text>
 // interactions across the ownership boundary (g_coop_act.cpp, design 7, 16-19)
@@ -90,6 +92,10 @@ void		G_CoopUse_f( void );									// console: coop_use <entity>
 void		G_CoopNpcInit( void );
 void		G_CoopNpcFrame( void );									// G_RunFrame (host): who should run which NPC
 qboolean	G_CoopNpcGiving( const gentity_t *ent );				// handed to the partner, frozen until it confirms
+#define COOP_SET_TEAM		1
+#define COOP_SET_ENEMYTEAM	2
+#define COOP_SET_NOTARGET	4
+void		G_CoopNpcScriptSet( const gentity_t *ent, int what );	// Q3_Set (host): a script set COOP_SET_* on an NPC the guest runs
 void		G_CoopGiveNpc( gentity_t *ent );
 qboolean	G_CoopPullAllToHost( qboolean pull );					// host: qtrue when every NPC is home
 qboolean	G_CoopNpcDeathToHost( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod, int dflags, int hitLoc );	// GEntity_DieFunc: a guest NPC dies on the host
@@ -187,6 +193,13 @@ void		G_CoopClaimFrame( void );
 qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_UseFunc (host): qtrue = handled
 qboolean	G_CoopClaimKeep( const gentity_t *ent );
 void		G_CoopClaimLoaded( void );									// ReadLevel: guns the guest sat in are empty
+// a script's view entity (SET_VIEWENTITY on "kyle": the kejim_base mouse droid) goes to the player who set it off
+qboolean	G_CoopScriptViewEntity( gentity_t *self, gentity_t *view );	// Q3_SetViewEntity: qtrue = coop took care of it
+void		G_CoopDriveFrame( void );								// G_RunFrame: hand-over of the view and the end of a drive
+void		G_CoopScriptViewChange( void );							// Q3_SetViewEntity on player 0: no older view waits
+void		G_CoopDriveSlotInit( int n );							// G_CoopEntityInit: a new entity is driven by no one
+int			G_CoopNpcDriver( const gentity_t *ent );				// the player (0 host, 1 guest) driving this NPC, -1 none
+gentity_t	*G_CoopScriptActivator( int ent );						// g_target.cpp: who set off the run that gave ent its commands
 qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );	// ForceTelepathy: qtrue = the owner applies it
 void		G_CoopTriggerInit( void );								// G_CoopInitGame: no trigger states from the previous map
 void		G_CoopTriggerRecordSpawn( void );						// InitGame, after G_SpawnEntitiesFromString (host): the map's triggers
