@@ -8,8 +8,9 @@
 #include "../../code/coop/coop_standin.h"
 
 // Player 2 (design 11, 12, 15, 22): the guest plays Jan in the missions where Kyle fights without a
-// saber and Luke once Kyle has one - decided by the host at level start from Kyle's weapons. Jan never
-// has the Force or a saber; Luke has Kyle's Force levels (plus coop_lukeForceBonus).
+// saber and Luke once Kyle has one - decided by the host at level start from Kyle's weapons, and Jan becomes
+// Luke when Kyle gets the saber in the level (yavin_trial). Jan never has the Force or a saber; Luke has Kyle's
+// Force levels (plus coop_lukeForceBonus).
 
 extern void		G_SetG2PlayerModel( gentity_t * const ent, const char *modelName, const char *customSkin, const char *surfOff, const char *surfOn );
 extern void		G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *psWeaponModel );
@@ -32,6 +33,7 @@ static int			g_coopStandInScanTime;		// a cutscene actor stands in: look for the
 // whose goal was not found (the old goal still set)
 static int			g_coopNavTask[MAX_GENTITIES];
 static int			g_coopNavGoal[MAX_GENTITIES];
+static void			G_CoopStandInRelease( void );
 
 const char *G_CoopP2Name( void ) {
 	return g_coopP2Char == COOP_P2_LUKE ? "luke" : "jan";
@@ -608,6 +610,16 @@ void G_CoopP2Frame( void ) {
 		}
 		g_coopP2Char = ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ? COOP_P2_LUKE : COOP_P2_JAN;
 		gi.Printf( "COOP: player 2 plays %s (Kyle's weapons 0x%x)\n", G_CoopP2Name(), kyle->client->ps.stats[STAT_WEAPONS] );
+	} else if ( g_coopP2Char == COOP_P2_JAN && ( kyle->client->ps.stats[STAT_WEAPONS] & ( 1 << WP_SABER ) ) ) {
+		// Kyle got the saber in this level (yavin_trial: weapon_saber, getsaber): player 2 is Luke from now on, as at the
+		// start of every later level. The guest keeps its health, armor and weapons (G_CoopBecome), the next p2force
+		// gives it the saber and Kyle's Force, and the puppet here is rebuilt as Luke from its next snapshot
+		G_CoopStandInRelease();
+		g_coopP2Char = COOP_P2_LUKE;
+		g_coopP2Sent = qfalse;
+		g_coopP2NextForceCheck = 0;
+		memset( g_coopP2ForceSent, -1, sizeof( g_coopP2ForceSent ) );
+		gi.Printf( "COOP: Kyle has the saber now (weapons 0x%x): player 2 plays luke from here on\n", kyle->client->ps.stats[STAT_WEAPONS] );
 	}
 	if ( !G_CoopPartnerInWorld() ) {
 		g_coopP2Sent = qfalse;
@@ -666,6 +678,28 @@ static void G_CoopStandInShow( gentity_t *ent ) {
 	ent->flags &= ~FL_NOTARGET;
 	ent->svFlags &= ~SVF_IGNORE_ENEMIES;
 	ent->NPC->scriptFlags &= ~SCF_DONT_FIRE;
+}
+
+// player 2 becomes another character (Kyle got the saber): the old stand-in is no longer player 2's and plays by the SP
+// rules again (shown, solid, mortal); the next G_CoopStandIn picks the new character's NPC
+static void G_CoopStandInRelease( void ) {
+	if ( g_coopStandIn >= 0 ) {
+		gentity_t *ent = &g_entities[g_coopStandIn];
+		if ( ent->inuse && ent->NPC && ent->client ) {
+			if ( g_coopStandInHidden ) {
+				G_CoopStandInShow( ent );
+			}
+			if ( g_coopStandInGod ) {
+				ent->flags &= ~FL_GODMODE;
+			}
+			gi.Printf( "COOP: %s (%d) no longer stands in for player 2\n", ent->targetname ? ent->targetname : ent->NPC_type, ent->s.number );
+		}
+	}
+	g_coopStandIn = -1;
+	g_coopStandInHidden = qfalse;
+	g_coopStandInGod = qfalse;
+	g_coopStandInParked = qfalse;
+	g_coopStandInScanTime = -1;
 }
 
 gentity_t *G_CoopStandIn( void ) {
