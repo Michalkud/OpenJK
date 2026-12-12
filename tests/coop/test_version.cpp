@@ -52,6 +52,20 @@ COOP_TEST( version_reasons_are_one_ascii_line_that_fits_the_wire ) {
 	}
 }
 
+COOP_TEST( version_safe_arg_keeps_quotes_from_shifting_the_arguments ) {
+	char out[64];
+	CoopVersion_SafeArg( "Kyle \"the\" Jedi", out, sizeof( out ) );
+	CHECK( !strcmp( out, "Kyle 'the' Jedi" ) );
+	CoopVersion_SafeArg( "a\nb\tc", out, sizeof( out ) );
+	CHECK( !strcmp( out, "a b c" ) );
+	CoopVersion_SafeArg( "Padawan", out, sizeof( out ) );
+	CHECK( !strcmp( out, "Padawan" ) );
+	CoopVersion_SafeArg( NULL, out, sizeof( out ) );
+	CHECK( !strcmp( out, "" ) );
+	CoopVersion_SafeArg( "abcdef", out, 4 );
+	CHECK( !strcmp( out, "abc" ) );
+}
+
 COOP_TEST( version_screen_text_breaks_at_the_dash ) {
 	char out[128];
 	CoopVersion_ScreenText( "Hra hosta je starsi nez hra hostitele - aktualizujte obe hry", out, sizeof( out ) );

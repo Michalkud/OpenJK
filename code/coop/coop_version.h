@@ -23,5 +23,10 @@ int CoopVersion_Parse( const char *arg );
 // one line: it travels in a coopReject / coopDisconnect and both players see it. It says which side is older.
 const char *CoopVersion_Refusal( int hostVersion, int guestVersion );
 
+// a player's text (coop_name, coop_password) made safe inside a quoted argument of an out-of-band line: a '"' would
+// end the quotes early and shift every later argument (the version too), a control character could end the line.
+// '"' becomes '\'', control characters a space.
+void CoopVersion_SafeArg( const char *in, char *out, int outSize );
+
 // the reason split for a center print, which does not wrap: " - " becomes a new line
 void CoopVersion_ScreenText( const char *reason, char *out, int outSize );

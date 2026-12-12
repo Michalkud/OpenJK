@@ -29,6 +29,18 @@ const char *CoopVersion_Refusal( int hostVersion, int guestVersion ) {
 		: "Hra hostitele je starsi nez hra hosta - aktualizujte obe hry";
 }
 
+void CoopVersion_SafeArg( const char *in, char *out, int outSize ) {
+	if ( outSize <= 0 ) {
+		return;
+	}
+	int n = 0;
+	for ( const char *p = in ? in : ""; *p && n < outSize - 1; p++ ) {
+		const unsigned char ch = (unsigned char)*p;
+		out[n++] = ch == '"' ? '\'' : ( ch < ' ' || ch == 127 ) ? ' ' : (char)ch;
+	}
+	out[n] = 0;
+}
+
 void CoopVersion_ScreenText( const char *reason, char *out, int outSize ) {
 	if ( outSize <= 0 ) {
 		return;

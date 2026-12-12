@@ -224,7 +224,7 @@ static void Coop_ReportCancel_f( void ) {
 }
 
 // console, testing the menus without a person: coop_press <key number> [x y] - the mouse goes to x y (640x480), the key
-// is pressed; coop_type <text>
+// is pressed; coop_type <text> (\q types a double quote)
 static void Coop_Press_f( void ) {
 	if ( Cmd_Argc() >= 4 ) {
 		_UI_MouseEvent( -2000, -2000 );
@@ -240,6 +240,11 @@ static void Coop_Press_f( void ) {
 static void Coop_Type_f( void ) {
 	const std::string text = Cmd_Args();
 	for ( size_t i = 0; i < text.size(); i++ ) {
+		if ( text[i] == '\\' && i + 1 < text.size() && text[i + 1] == 'q' ) {
+			CL_CharEvent( '"' );	// \q: a double quote, which the console's tokenizer cannot pass
+			i++;
+			continue;
+		}
 		CL_CharEvent( (unsigned char)text[i] );
 	}
 }

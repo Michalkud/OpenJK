@@ -76,14 +76,38 @@ static char	coopTellLast[MAX_STRING_CHARS];
 static int	coopTellLastTime;
 
 static void Coop_TellRefusal( const char *text ) {
+	if ( coop.state == COOP_LINK_ACTIVE ) {
+		return;	// a stray sender must not put a center print on a host in the middle of a game
+	}
 	const int now = Sys_Milliseconds();
-	if ( coop.role == COOP_ROLE_HOST && !strcmp( text, coopTellLast ) && now - coopTellLastTime < 3000 ) {
-		return;	// the guest sends coopConnect again every second until it hears back
+	const qboolean repeat = (qboolean)( coop.role == COOP_ROLE_HOST && !strcmp( text, coopTellLast )
+		&& now - coopTellLastTime < 3000 );
+	coopTellLastTime = now;	// sliding: the guest sends coopConnect again every second until it hears back
+	if ( repeat ) {
+		return;
 	}
 	Q_strncpyz( coopTellLast, text, sizeof( coopTellLast ) );
-	coopTellLastTime = now;
 	Q_strncpyz( coopTellPending, text, sizeof( coopTellPending ) );
 	coopTellSince = now;
+}
+
+// a new session (link up, coop_host, coop_connect, coop_disconnect): an old refusal must not show in it
+static void Coop_TellCancel( void ) {
+	coopTellPending[0] = 0;
+	coopTellLast[0] = 0;
+}
+
+// coop_name / coop_password for a quoted wire argument (CoopVersion_SafeArg); one buffer each, both go in one line
+static const char *Coop_SafeName( void ) {
+	static char buf[MAX_STRING_CHARS];
+	CoopVersion_SafeArg( coop_name->string, buf, sizeof( buf ) );
+	return buf;
+}
+
+static const char *Coop_SafePassword( void ) {
+	static char buf[MAX_STRING_CHARS];
+	CoopVersion_SafeArg( coop_password->string, buf, sizeof( buf ) );
+	return buf;
 }
 
 static void Coop_TellFrame( void ) {
@@ -206,6 +230,7 @@ qboolean Coop_LocalMapReady( void ) {
 }
 
 static void Coop_LinkUp( netadr_t from ) {
+	Coop_TellCancel();
 	Cvar_Set( "coop_peername", coop.peerName );	// cgame shows it over the partner (design 27)
 	CoopNetchan_Setup( coop.role == COOP_ROLE_HOST ? NS_SERVER : NS_CLIENT, &coop.chan, from );
 	coop.peer = from;
@@ -213,7 +238,7 @@ static void Coop_LinkUp( netadr_t from ) {
 	coop.lastReceived = Sys_Milliseconds();
 	coop.lastSent = 0;
 	Com_Printf( "COOP: link up (%s, peer \"%s\")\n", NET_AdrToString( from ), coop.peerName );
-	Coop_AddReliable( va( "hello \"%s\"", coop_name->string ) );
+	Coop_AddReliable( va( "hello \"%s\"", Coop_SafeName() ) );
 	if ( coop_autotest->integer > 0 ) {
 		coop.testPending = Coop_TestClamp( coop_autotest->integer );
 		coop.testRepeats = coop_autotestCount->integer < 1 ? 1 : coop_autotestCount->integer;
@@ -249,6 +274,7 @@ static void Coop_Host_f( void ) {
 		return;
 	}
 	Coop_Reset( COOP_ROLE_HOST, COOP_LINK_LISTENING );
+	Coop_TellCancel();
 	Com_Printf( "COOP: hosting on UDP port %d\n", NET_IP_LocalPort() );
 }
 
@@ -323,6 +349,7 @@ static void Coop_Connect_f( void ) {
 		return;
 	}
 	Coop_Reset( COOP_ROLE_GUEST, COOP_LINK_CONNECTING );
+	Coop_TellCancel();
 	coop.peer = adr;
 	coop.challenge = ( ( rand() << 16 ) ^ rand() ^ Sys_Milliseconds() ) & 0x7fffffff;
 	coop.connectStart = Sys_Milliseconds();
@@ -330,6 +357,7 @@ static void Coop_Connect_f( void ) {
 }
 
 static void Coop_Disconnect_f( void ) {
+	Coop_TellCancel();
 	if ( coop.state == COOP_LINK_IDLE ) {
 		return;
 	}
@@ -397,7 +425,7 @@ static void Coop_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 	const char *c = Cmd_Argv( 0 );
 
 	if ( coop.role == COOP_ROLE_HOST && !Q_stricmp( c, "coopDiscover" ) ) {
-		NET_OutOfBandPrint( NS_SERVER, from, "coopInfo \"%s\" \"%s\" %d%s", coop_name->string,
+		NET_OutOfBandPrint( NS_SERVER, from, "coopInfo \"%s\" \"%s\" %d%s", Coop_SafeName(),
 			sv_mapname ? sv_mapname->string : "", coop.state == COOP_LINK_ACTIVE ? 1 : 0, Coop_VersionArg() );
 		return;
 	}
@@ -429,13 +457,13 @@ static void Coop_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 				return;
 			}
 		}
-		if ( coop_password->string[0] && strcmp( Cmd_Argv( 3 ), coop_password->string ) ) {
+		if ( coop_password->string[0] && strcmp( Cmd_Argv( 3 ), Coop_SafePassword() ) ) {	// the guest sends it made safe too
 			NET_OutOfBandPrint( NS_SERVER, from, "coopReject \"Spatne heslo\"" );
 			return;
 		}
 		if ( coop.state == COOP_LINK_ACTIVE ) {
 			if ( NET_CompareAdr( from, coop.peer ) && challenge == coop.challenge ) {
-				NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"%s", challenge, coop_name->string,
+				NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"%s", challenge, Coop_SafeName(),
 					Coop_VersionArg() );	// our accept was lost
 			} else {
 				NET_OutOfBandPrint( NS_SERVER, from, "coopReject \"Hra je plna - partner uz je pripojen\"" );
@@ -443,8 +471,8 @@ static void Coop_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 			return;
 		}
 		coop.challenge = challenge;
-		Q_strncpyz( coop.peerName, Cmd_Argv( 2 ), sizeof( coop.peerName ) );
-		NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"%s", challenge, coop_name->string, Coop_VersionArg() );
+		CoopVersion_SafeArg( Cmd_Argv( 2 ), coop.peerName, sizeof( coop.peerName ) );
+		NET_OutOfBandPrint( NS_SERVER, from, "coopAccept %d \"%s\"%s", challenge, Coop_SafeName(), Coop_VersionArg() );
 		Coop_LinkUp( from );
 		return;
 	}
@@ -471,7 +499,7 @@ static void Coop_ConnectionlessPacket( netadr_t from, msg_t *msg ) {
 				Coop_TellRefusal( reason );
 				return;
 			}
-			Q_strncpyz( coop.peerName, Cmd_Argv( 2 ), sizeof( coop.peerName ) );
+			CoopVersion_SafeArg( Cmd_Argv( 2 ), coop.peerName, sizeof( coop.peerName ) );
 			Coop_LinkUp( from );
 		} else if ( !Q_stricmp( c, "coopReject" ) ) {
 			char reason[MAX_STRING_CHARS];
@@ -670,7 +698,7 @@ void Coop_Frame( void ) {
 			Coop_Reset( COOP_ROLE_NONE, COOP_LINK_IDLE );
 		} else if ( now - coop.lastSent >= COOP_CONNECT_RESEND_MS ) {
 			NET_OutOfBandPrint( NS_CLIENT, coop.peer, "coopConnect %d \"%s\" \"%s\"%s",
-				coop.challenge, coop_name->string, coop_password->string, Coop_VersionArg() );
+				coop.challenge, Coop_SafeName(), Coop_SafePassword(), Coop_VersionArg() );
 			coop.lastSent = now;
 		}
 		return;
