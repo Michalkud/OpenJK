@@ -21,6 +21,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <SDL.h>
 #include <SDL_syswm.h>
+#include <SDL_vulkan.h>					// Vulkan renderer (rdsp-vulkan / rdjosp-vulkan)
 #include "qcommon/qcommon.h"
 #include "rd-common/tr_types.h"
 #include "sys/sys_local.h"
@@ -140,9 +141,11 @@ GLimp_Minimize
 Minimize the game so that user is back at the desktop
 ===============
 */
+void WIN_VK_MinimizeFix( void ); // Vulkan
 void GLimp_Minimize(void)
 {
 	SDL_MinimizeWindow( screen );
+	WIN_VK_MinimizeFix(); // Vulkan: the swapchain is not drawn to while minimized
 }
 
 void WIN_Present( window_t *window )
@@ -334,6 +337,10 @@ static rserr_t GLimp_SetMode(glconfig_t *glConfig, const windowDesc_t *windowDes
 	{
 		flags |= SDL_WINDOW_OPENGL;
 	}
+	else if ( windowDesc->api == GRAPHICS_API_VULKAN )
+	{
+		flags |= SDL_WINDOW_VULKAN;
+	}
 
 	Com_Printf( "Initializing display\n");
 
@@ -457,7 +464,7 @@ static rserr_t GLimp_SetMode(glconfig_t *glConfig, const windowDesc_t *windowDes
 	stencilBits = r_stencilbits->integer;
 	samples = r_ext_multisample->integer;
 
-	if ( windowDesc->api == GRAPHICS_API_OPENGL )
+	if ( windowDesc->api == GRAPHICS_API_OPENGL || windowDesc->api == GRAPHICS_API_VULKAN )
 	{
 		for (i = 0; i < 16; i++)
 		{
@@ -614,15 +621,18 @@ static rserr_t GLimp_SetMode(glconfig_t *glConfig, const windowDesc_t *windowDes
 				}
 			}
 
-			if( ( opengl_context = SDL_GL_CreateContext( screen ) ) == NULL )
+			if ( windowDesc->api == GRAPHICS_API_OPENGL )
 			{
-				Com_Printf( "SDL_GL_CreateContext failed: %s\n", SDL_GetError( ) );
-				continue;
-			}
+				if( ( opengl_context = SDL_GL_CreateContext( screen ) ) == NULL )
+				{
+					Com_Printf( "SDL_GL_CreateContext failed: %s\n", SDL_GetError( ) );
+					continue;
+				}
 
-			if ( SDL_GL_SetSwapInterval( r_swapInterval->integer ) == -1 )
-			{
-				Com_DPrintf( "SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError() );
+				if ( SDL_GL_SetSwapInterval( r_swapInterval->integer ) == -1 )
+				{
+					Com_DPrintf( "SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError() );
+				}
 			}
 
 #ifdef MACOS_X
@@ -630,7 +640,10 @@ static rserr_t GLimp_SetMode(glconfig_t *glConfig, const windowDesc_t *windowDes
 			{
 				// the desktop fullscreen window has the display's size, not the requested mode's
 				int drawW, drawH;
-				SDL_GL_GetDrawableSize( screen, &drawW, &drawH );
+				if ( windowDesc->api == GRAPHICS_API_VULKAN )
+					SDL_Vulkan_GetDrawableSize( screen, &drawW, &drawH );
+				else
+					SDL_GL_GetDrawableSize( screen, &drawW, &drawH );
 				if ( drawW > 0 && drawH > 0 )
 				{
 					glConfig->vidWidth = drawW;
@@ -649,7 +662,7 @@ static rserr_t GLimp_SetMode(glconfig_t *glConfig, const windowDesc_t *windowDes
 			break;
 		}
 
-		if (opengl_context == NULL) {
+		if ( windowDesc->api == GRAPHICS_API_OPENGL ? opengl_context == NULL : screen == NULL ) {
 			SDL_FreeSurface(icon);
 			return RSERR_UNKNOWN;
 		}
@@ -924,4 +937,43 @@ void *WIN_GL_GetProcAddress( const char *proc )
 qboolean WIN_GL_ExtensionSupported( const char *extension )
 {
 	return SDL_GL_ExtensionSupported( extension ) == SDL_TRUE ? qtrue : qfalse;
+}
+
+// Vulkan: the window side of the Vulkan renderers (from JKSunny's OpenJK)
+void WIN_VK_MinimizeFix( void )
+{
+	Cvar_SetValue( "com_minimized", 1 );
+}
+
+qboolean WIN_VK_IsMinimized( void )
+{
+	if ( com_minimized->integer )
+	{
+		// double check
+		Uint32 flags = SDL_GetWindowFlags( screen );
+
+		if ( ( flags & SDL_WINDOW_MINIMIZED ) || ( flags & SDL_WINDOW_HIDDEN ) )
+			return qtrue;
+
+		Cvar_SetValue( "com_minimized", 0 );
+	}
+
+	return qfalse;
+}
+
+void *WIN_VK_GetInstanceProcAddress( void )
+{
+	int code = SDL_Vulkan_LoadLibrary( NULL );
+
+	if ( code ) {
+		Com_Error( ERR_FATAL, "Failed to load Vulkan library (code %d): %s", code, SDL_GetError() );
+	}
+
+	return (void *)SDL_Vulkan_GetVkGetInstanceProcAddr();
+}
+
+qboolean WIN_VK_createSurfaceImpl( void *instance, void **surface )
+{
+	return SDL_Vulkan_CreateSurface( screen, reinterpret_cast<VkInstance>( instance ),
+		reinterpret_cast<VkSurfaceKHR *>( surface ) ) ? qtrue : qfalse;
 }

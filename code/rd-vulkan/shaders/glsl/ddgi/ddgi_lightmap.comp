@@ -1,0 +1,61 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// DDGI: lightmap texels = direct light + irradiance from the probes, packed as the lightmap images hold them
+layout(local_size_x = 64) in;
+#include "ddgi_common.glsl"
+
+void main() {
+	uint i = gl_GlobalInvocationID.x;
+	if ( PC.mode == 7u ) {
+		// r_ddgiDebug 5, 6: per probe its mean irradiance and state, for the CPU to draw
+		ivec3 dims = P.gridDims.xyz;
+		if ( i >= uint( dims.x * dims.y * dims.z ) )
+			return;
+		ivec2 tile = probe_tile( int( i ), IRR_N + 2 ) + 1;
+		vec3 sum = vec3( 0.0 );
+		for ( int y = 0; y < IRR_N; y++ )
+			for ( int x = 0; x < IRR_N; x++ )
+				sum += texelFetch( u_irradiance, tile + ivec2( x, y ), 0 ).rgb;
+		probeSummary[i] = vec4( sum / float( IRR_N * IRR_N ), float( probeState[i] & 255u ) );
+		return;
+	}
+	if ( i >= uint( P.counts.z ) )
+		return;
+	vec4 t0 = texels[i * 2u + 0u];
+	vec4 t1 = texels[i * 2u + 1u];
+	vec3 N = t1.xyz;
+	uint pixel = floatBitsToUint( t0.w );
+	if ( PC.mode == 4u ) {
+		// ddgi_fit: the probes' irradiance, unpacked (overwrites the direct light, computed again after)
+		direct[pixel] = vec4( ddgi_irradiance( t0.xyz, N, N ), 1.0 );
+		return;
+	}
+	if ( PC.mode == 6u ) {
+		// r_ddgiDebug 4: the lightmap's pixels as a checkerboard, coloured by what their texel is
+		int size = P.lm.y;
+		int px = int( pixel ) % size, py = ( int( pixel ) / size ) % size;
+		float check = ( ( px + py ) & 1 ) != 0 ? 1.0 : 0.75;
+		uint cls = texel_class( t1.w );
+		vec3 c = vec3( 0.6 );								// exact: grey
+		if ( cls == 1u ) c = vec3( 0.2, 0.75, 0.9 );		// edge, on the plane: cyan
+		if ( cls == 2u ) c = vec3( 1.0, 0.55, 0.1 ) * ( 0.3 + 0.7 * texel_weight( t1.w ) );	// edge in solid: orange, darker the darker it is lit
+		if ( cls == 3u ) c = vec3( 0.9, 0.2, 0.9 );		// gutter: magenta
+		lightmapOut[pixel] = pack_lightmap( c * check / float( 1 << P.lm.z ) );
+		return;
+	}
+	vec3 e = vec3( 0.0 );
+	if ( PC.mode != 3u )
+		e += direct[pixel].rgb;
+	if ( PC.mode != 2u )
+		e += ddgi_irradiance( t0.xyz, N, N ) * PC.indirect;
+	if ( PC.mode == 5u ) {
+		// r_ddgiDebug 3: against the baked lightmap: red = DDGI brighter, blue = darker, grey = equal
+		uint b = baked[pixel];
+		vec3 bk = vec3( b & 255u, ( b >> 8 ) & 255u, ( b >> 16 ) & 255u ) / 255.0;
+		float d = dot( e - bk, vec3( 0.333 ) );
+		vec3 c = vec3( 0.25 ) + ( d > 0.0 ? vec3( 1.0, -0.25, -0.25 ) : vec3( -0.25, -0.25, 1.0 ) ) * min( abs( d ) * 4.0, 0.75 );
+		lightmapOut[pixel] = pack_lightmap( c / float( 1 << P.lm.z ) );
+		return;
+	}
+	lightmapOut[pixel] = pack_lightmap( e );
+}

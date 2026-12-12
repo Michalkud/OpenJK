@@ -1,0 +1,69 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// DDGI: rays of the probes updated this frame; radiance and distance of what each ray hits
+layout(local_size_x = 64) in;
+#include "ddgi_common.glsl"
+
+vec3 sph_fib( float i, float n ) {
+	const float b = 0.61803398875;	// golden ratio - 1
+	float phi = 2.0 * PI * fract( i * b );
+	float cosT = 1.0 - ( 2.0 * i + 1.0 ) / n;
+	float sinT = sqrt( clamp( 1.0 - cosT * cosT, 0.0, 1.0 ) );
+	return vec3( cos( phi ) * sinT, sin( phi ) * sinT, cosT );
+}
+
+void main() {
+	uint R = uint( P.counts.w );
+	uint slot = gl_GlobalInvocationID.x / R;
+	uint ray = gl_GlobalInvocationID.x % R;
+	if ( slot >= PC.probeCount )
+		return;
+
+	int probe = int( activeProbes[( PC.probeOffset + slot ) % uint( P.counts.y )] );
+	vec3 origin = probe_position( probe_coords( probe ) );
+	vec3 dir = normalize( mat3( PC.rot0.xyz, PC.rot1.xyz, PC.rot2.xyz ) * sph_fib( float( ray ), float( R ) ) );
+	uint out_index = slot * R + ray;
+
+	rayQueryEXT q;
+	rayQueryInitializeEXT( q, u_tlas, gl_RayFlagsOpaqueEXT, 0xFF, origin, 0.0, dir, 65536.0 );
+	while ( rayQueryProceedEXT( q ) ) {}
+
+	if ( rayQueryGetIntersectionTypeEXT( q, true ) == gl_RayQueryCommittedIntersectionNoneEXT ) {
+		vec3 sky = vec3( PC.sky );
+		if ( P.sunDir.w > 0.0 )
+			sky += P.sunColor.rgb * PC.sky;
+		rayData[out_index] = vec4( sky, 1.0e6 );
+		return;
+	}
+
+	float t = rayQueryGetIntersectionTEXT( q, true );
+	uint prim = uint( rayQueryGetIntersectionInstanceCustomIndexEXT( q, true ) + rayQueryGetIntersectionPrimitiveIndexEXT( q, true ) );
+	vec4 tri0 = tris[prim * 2u + 0u];
+	vec4 tri1 = tris[prim * 2u + 1u];
+	vec3 N = tri1.xyz;
+
+	if ( dot( N, dir ) > 0.0 ) {
+		// back of a surface: the probe may be inside geometry
+		rayData[out_index] = vec4( 0.0, 0.0, 0.0, -t );
+		return;
+	}
+
+	vec3 pos = origin + dir * t;
+	vec3 d;
+	int page = int( tri1.w );
+	if ( page >= 0 ) {
+		vec2 bary = rayQueryGetIntersectionBarycentricsEXT( q, true );
+		uint i0 = indices[prim * 3u + 0u], i1 = indices[prim * 3u + 1u], i2 = indices[prim * 3u + 2u];
+		vec2 uv = lmuv[i0] * ( 1.0 - bary.x - bary.y ) + lmuv[i1] * bary.x + lmuv[i2] * bary.y;
+		int size = P.lm.y;
+		ivec2 px = clamp( ivec2( uv * float( size ) ), ivec2( 0 ), ivec2( size - 1 ) );
+		d = direct[page * size * size + px.y * size + px.x].rgb;
+	} else {
+		uint seed = hash( gl_GlobalInvocationID.x ^ ( PC.frame * 0x9e3779b9u ) );
+		d = direct_light_sampled( pos + N * 1.0, N, seed );
+	}
+
+	vec3 irr = PC.indirect > 0.0 ? ddgi_irradiance( pos, N, -dir ) * PC.indirect : vec3( 0.0 );
+	vec3 radiance = tri0.rgb * ( d + irr ) + tri0.rgb * tri0.w;
+	rayData[out_index] = vec4( radiance, t );
+}

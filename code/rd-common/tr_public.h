@@ -127,6 +127,11 @@ typedef struct {
 	qboolean			*(*gbAlreadyDoingLoad)				( void );
 	int					(*com_frameTime)					( void );
 
+	// Vulkan (the Vulkan renderers rdsp-vulkan / rdjosp-vulkan; the OpenGL ones ignore these)
+	qboolean			(*VK_IsMinimized)					( void );
+	void				*(*VK_GetInstanceProcAddress)		( void );
+	qboolean			(*VK_createSurfaceImpl)				( void *instance, void **surface );
+
 } refimport_t;
 
 extern refimport_t ri;

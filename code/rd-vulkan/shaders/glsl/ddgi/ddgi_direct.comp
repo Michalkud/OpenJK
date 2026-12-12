@@ -1,0 +1,16 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// DDGI: direct light of every lightmap texel, all lights with a shadow ray each (once per map, or when the scales change)
+layout(local_size_x = 64) in;
+#include "ddgi_common.glsl"
+
+void main() {
+	uint i = gl_GlobalInvocationID.x + PC.texelOffset;
+	if ( i >= uint( P.counts.z ) )
+		return;
+	vec4 t0 = texels[i * 2u + 0u];
+	vec4 t1 = texels[i * 2u + 1u];
+	uint pixel = floatBitsToUint( t0.w );
+	// t1.w: the luxel's share outside solid (q3map darkens luxels past a polygon's edge, into a wall)
+	direct[pixel] = vec4( direct_light( t0.xyz + t1.xyz * 1.0, t1.xyz ) * texel_weight( t1.w ), 1.0 );
+}
