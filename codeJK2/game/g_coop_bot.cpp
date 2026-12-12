@@ -1362,6 +1362,20 @@ static int Bot_JumpStick( float speed ) {
 	return f < 0 ? 0 : f > 127 ? 127 : f;
 }
 
+// where the run-up starts (feet): the list's, but a running jump at least 32 back from the takeoff along its facing
+// (the bot stops within 10 of it: a shorter run-up starts inside the press window, standing)
+static void Bot_JumpRunSpot( const botJumpDef_t *j, vec3_t out ) {
+	if ( j->speed < 10 ) {
+		VectorCopy( j->to, out );
+		return;
+	}
+	VectorCopy( j->run, out );
+	if ( DistanceHorizontalSquared( j->run, j->to ) < 32 * 32 ) {
+		const float yr = DEG2RAD( j->yaw );
+		VectorSet( out, j->to[0] - (float)cos( yr ) * 32, j->to[1] - (float)sin( yr ) * 32, j->to[2] );
+	}
+}
+
 int G_CoopNavVersion( void );
 
 // the mesh's pieces at a jump's ends
@@ -1918,8 +1932,7 @@ static qboolean Bot_PlanJumpLeg( gentity_t *self, coopNavMesh_t *mesh, const coo
 
 // the jump's run-up start as an origin (for the walk there)
 static void Bot_JumpRunOrigin( vec3_t out ) {
-	const botJumpDef_t *j = &botJumps[botJump.idx];
-	VectorCopy( j->speed < 10 ? j->to : j->run, out );
+	Bot_JumpRunSpot( &botJumps[botJump.idx], out );
 	out[2] -= playerMins[2];
 }
 
@@ -4034,7 +4047,8 @@ static void Bot_JumpStep( gentity_t *self, qboolean onGround, vec3_t angles, int
 	const float hspeed = (float)sqrt( ps->velocity[0] * ps->velocity[0] + ps->velocity[1] * ps->velocity[1] );
 	const int f = Bot_JumpStick( j->speed );
 	const qboolean standing = (qboolean)( j->speed < 10 );
-	const float *spot = standing ? j->to : j->run;		// a standing jump stands at its takeoff
+	vec3_t spot;
+	Bot_JumpRunSpot( j, spot );							// a standing jump stands at its takeoff
 	const vec3_t fwd = { (float)cos( DEG2RAD( j->yaw ) ), (float)sin( DEG2RAD( j->yaw ) ), 0 };
 	bot.faceMoveUntil = level.time + 1000;				// no enemy turns the view
 	bot.jumpUntil = bot.crouchUntil = bot.strafeUntil = bot.autoUseUntil = 0;
@@ -4089,7 +4103,7 @@ static void Bot_JumpStep( gentity_t *self, qboolean onGround, vec3_t angles, int
 		const float along = ( j->to[0] - feet[0] ) * fwd[0] + ( j->to[1] - feet[1] ) * fwd[1];
 		// the run-up's own length limits the speed at the takeoff (the list's speed is the stick's); a run-up start on
 		// the takeoff is a standing start with that stick: no speed to check
-		const float runLen = (float)sqrt( DistanceHorizontalSquared( j->run, j->to ) );
+		const float runLen = (float)sqrt( DistanceHorizontalSquared( spot, j->to ) );
 		const float expect = runLen < 8 ? 0 : Bot_JumpSpeedAfter( runLen ) < j->speed ? Bot_JumpSpeedAfter( runLen ) : j->speed;
 		if ( onGround && along <= ( standing || runLen < 8 ? 12 : 8 ) ) {
 			if ( hspeed < expect * 0.85f - 15 ) {
