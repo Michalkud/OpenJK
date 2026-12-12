@@ -1299,7 +1299,7 @@ static botJumpDef_t	botJumps[BOT_MAX_JUMPS];
 static int			botNumJumps;
 static qboolean		botJumpsLoaded;		// tried this level
 static int			botJumpsMeshVersion;	// the mesh their pieces were looked up on
-static cvar_t		*bot_jumps, *bot_jumpForce, *bot_jumpSetForce, *bot_jumpSim, *bot_jumpSimMs;
+static cvar_t		*bot_jumps, *bot_jumpForce, *bot_jumpSetForce, *bot_jumpSim, *bot_jumpSimMs, *bot_showPlan;
 static std::vector< std::vector<int> > botJumpsByComp;	// by the run-up start's mesh piece
 
 #define BOTJ_NONE		0
@@ -1909,6 +1909,7 @@ static void Bot_JumpsInit( void ) {
 	bot_jumpSetForce = gi.cvar( "bot_jumpSetForce", "0", 0 );
 	bot_jumpSim = gi.cvar( "bot_jumpSim", "1", 0 );
 	bot_jumpSimMs = gi.cvar( "bot_jumpSimMs", "4", 0 );
+	bot_showPlan = gi.cvar( "bot_showPlan", "0", 0 );
 	botJump.forceSet = qfalse;
 	botJump.simState = BOTSIM_NONE;
 	botJumpsLoaded = qfalse;
@@ -4374,6 +4375,132 @@ static int Bot_JumpSimSearch( gentity_t *self, botJumpDef_t *j ) {
 		return 1;
 	}
 	return 0;
+}
+
+// ---------------------------------------------------------------- the plan as a line (bot_showPlan)
+// The guide line (g_coop_path.cpp, the H key's line, drawn by cgame) shows the bot's plan instead of the way to the
+// partner: from its feet along the walk's corners to the run-up start, the run-up, the jump's arc (the simulator's when
+// it has one), then jump after jump (the planner's chain) on to the goal. Built again four times a second.
+//   bot_showPlan 1     on (0: the line is the partner's again)
+#define BOT_PLAN_MAX		768
+static struct {
+	float	pts[BOT_PLAN_MAX][3];
+	int		num, seq, next;
+} botPlanLine;
+
+static void Bot_PlanLineAdd( const vec3_t feet ) {
+	if ( botPlanLine.num >= BOT_PLAN_MAX ) {
+		return;
+	}
+	float *p = botPlanLine.pts[botPlanLine.num];
+	if ( botPlanLine.num && Distance( botPlanLine.pts[botPlanLine.num - 1], feet ) < 2 ) {
+		return;
+	}
+	VectorSet( p, feet[0], feet[1], feet[2] + 4 );		// just over the floor, as the guide line is
+	botPlanLine.num++;
+}
+
+// a jump: its run-up and its arc (a parabola through the apex when there is no simulated one)
+static void Bot_PlanLineJump( const botJumpDef_t *j, const coopJumpResult_t *sim ) {
+	vec3_t spot;
+	Bot_JumpRunSpot( j, spot );
+	Bot_PlanLineAdd( spot );
+	Bot_PlanLineAdd( j->to );
+	if ( sim ) {
+		for ( int i = 0; i < sim->numArc; i++ ) {
+			Bot_PlanLineAdd( sim->arc[i] );
+		}
+		Bot_PlanLineAdd( sim->land );
+		return;
+	}
+	const float top = j->apexZ > ( j->to[2] > j->land[2] ? j->to[2] : j->land[2] ) ? j->apexZ : ( j->to[2] > j->land[2] ? j->to[2] : j->land[2] ) + 16;
+	for ( int i = 1; i <= 12; i++ ) {
+		const float t = i / 12.0f;
+		vec3_t p;
+		p[0] = j->to[0] + ( j->land[0] - j->to[0] ) * t;
+		p[1] = j->to[1] + ( j->land[1] - j->to[1] ) * t;
+		// through to (t 0), the top (t 0.5) and land (t 1)
+		const float a = j->to[2], c = j->land[2], b = top;
+		p[2] = a * ( 1 - t ) * ( 1 - 2 * t ) + b * 4 * t * ( 1 - t ) + c * t * ( 2 * t - 1 );
+		Bot_PlanLineAdd( p );
+	}
+}
+
+static void Bot_PlanLineWalk( coopNavMesh_t *mesh, const vec3_t from, const vec3_t to ) {
+	static float way[BOT_MESH_MAX][3];
+	static unsigned char area[BOT_MESH_MAX];
+	coopNavPathInfo_t info;
+	const int n = CoopNav_FindPath( mesh, from, to, way, area, BOT_MESH_MAX, &info );
+	for ( int i = 0; i < n; i++ ) {
+		Bot_PlanLineAdd( way[i] );
+	}
+}
+
+static void Bot_PlanLineBuild( gentity_t *self ) {
+	botPlanLine.num = 0;
+	botPlanLine.seq++;
+	coopNavMesh_t *mesh = G_CoopNavMesh( NULL );
+	if ( !mesh || bot.goalStatus != BOT_GOAL_MOVING || self->health <= 0 ) {
+		return;
+	}
+	vec3_t feet, goalFeet;
+	Bot_JumpFeet( self, feet );
+	VectorCopy( bot.goal, goalFeet );
+	goalFeet[2] += playerMins[2];
+	Bot_PlanLineAdd( feet );
+	if ( botJump.phase < BOTJ_APPROACH ) {
+		for ( int i = botMesh.at; i < botMesh.num; i++ ) {
+			vec3_t p;
+			VectorCopy( botMesh.pts[i], p );
+			p[2] += playerMins[2];
+			Bot_PlanLineAdd( p );
+		}
+	}
+	if ( botJump.phase == BOTJ_NONE || botJump.idx < 0 ) {
+		return;
+	}
+	// the jump under way, then the planner's chain from its landing to the goal
+	const botJumpDef_t *j = &botJumps[botJump.idx];
+	if ( botJump.phase < BOTJ_AIR ) {
+		Bot_PlanLineJump( j, botJump.simState == BOTSIM_FOUND ? &botJump.simRes : NULL );
+	} else {
+		Bot_PlanLineAdd( j->land );
+	}
+	const int goalComp = CoopNav_StartPiece( mesh, goalFeet );
+	vec3_t from;
+	VectorCopy( j->land, from );
+	int comp = j->landComp;
+	for ( int hop = 0; hop < 12 && comp >= 0 && goalComp >= 0; hop++ ) {
+		if ( comp == goalComp ) {
+			Bot_PlanLineWalk( mesh, from, goalFeet );
+			return;
+		}
+		int chain = 0;
+		const int ji = Bot_JumpRoute( from, comp, goalFeet, goalComp, Bot_JumpForce( self ), &chain );
+		if ( ji < 0 ) {
+			return;
+		}
+		const botJumpDef_t *n = &botJumps[ji];
+		Bot_PlanLineWalk( mesh, from, n->runMesh );
+		Bot_PlanLineJump( n, NULL );
+		VectorCopy( n->land, from );
+		comp = n->landComp;
+	}
+}
+
+// g_coop_path.cpp: the plan's floor points for the guide line; -1 when the line is not the bot's
+int G_CoopBotPlanPoints( const float ( **pts )[3], int *seq ) {
+	if ( !bot_showPlan || !bot_showPlan->integer || !G_CoopBotOn() ) {
+		return -1;
+	}
+	gentity_t *self = &g_entities[0];
+	if ( level.time >= botPlanLine.next || level.time < botPlanLine.next - 1000 ) {
+		botPlanLine.next = level.time + 250;
+		Bot_PlanLineBuild( self );
+	}
+	*pts = (const float ( * )[3])botPlanLine.pts;
+	*seq = botPlanLine.seq;
+	return botPlanLine.num;
 }
 
 // ---------------------------------------------------------------- the jump itself (bot_jumps)

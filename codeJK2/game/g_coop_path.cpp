@@ -788,7 +788,13 @@ void G_CoopPathFrame( void ) {
 
 // cgame: the floor points to draw (0: nothing), *kind 0 a route, 1 straight (no route), 2 only the reachable part,
 // *seq a new set
+extern int G_CoopBotPlanPoints( const float ( **pts )[3], int *seq );
 int G_CoopPathPoints( const float ( **pts )[3], int *kind, int *seq ) {
+	const int plan = G_CoopBotPlanPoints( pts, seq );	// bot_showPlan: the line is the bot's plan
+	if ( plan >= 0 ) {
+		*kind = 0;
+		return in_camera ? 0 : plan;
+	}
 	*pts = (const float ( * )[3])gPath.pts;
 	*kind = gPath.state == PATH_STATE_STRAIGHT ? 1 : gPath.state == PATH_STATE_PARTIAL ? 2 : 0;
 	*seq = gPath.seq;
