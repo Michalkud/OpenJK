@@ -34,3 +34,31 @@ int CoopStandIn_OwnTriggerFires( int hidden, int scripted, int followsPlayer );
 // a player walks into the hidden companion's trigger: 1 when it fires for the companion, as in SP, where the companion
 // followed Kyle into it (kejim_post join_jan after the rescue)
 int CoopStandIn_PlayerFiresForIt( int hidden, int followsPlayer );
+
+// A compiled ICARUS script (.ibi) leaves the companion behind: inside an affect(name) block it sets SET_LEADER to
+// NULL / NONE. kejim_post's stop_jan (the CLIENTONLY lines past the way back from the warehouse: Kyle went the wrong
+// way, Jan stays and says so); not join_jan or jan_control_booth2 (SET_LEADER kyle). 0 for anything that is not a
+// whole IBI buffer. name: the companion's NPC_targetname ("jan" / "luke"), any case.
+int CoopStandIn_ScriptLeavesCompanion( const unsigned char *ibi, int len, const char *name );
+
+// Player 2 walks into a player-only trigger (CLIENTONLY: in SP only Kyle). hidden: player 2 plays the companion;
+// leavesCompanion: the trigger's own script leaves the companion behind (above). 0: it does not count for player 2,
+// who is the companion: in SP Jan followed Kyle and never set off the line that says Kyle left her. The guest crossing
+// stop_jan cleared the hidden Jan's leader, and join_jan (the door scene) then waited for a leader nobody saw her lose.
+int CoopStandIn_Player2SetsOff( int hidden, int leavesCompanion );
+
+// What the players are told while the companion's trigger waits (join_jan by the need_jan console)
+enum {
+	COOP_STANDIN_HINT_NONE,		// SP's companion is busy elsewhere (Jan at control_booth3 before need_jan): press on
+	COOP_STANDIN_HINT_AWAY,		// a script put her far from player 2 and she follows nobody since (need_jan: pinned
+								// down in the warehouse until Kyle gets there, jan_control_booth2): go and get her
+	COOP_STANDIN_HINT_LEFT		// she would follow but has no leader (stop_jan): go back for her (cross join_jan)
+};
+// hidden: player 2 plays it; followsPlayer: BS_FOLLOW_LEADER with a player leader; followsNobody: BS_FOLLOW_LEADER with
+// no leader at all; placedAway: a script placed it (SET_ORIGIN / SET_TELEPORT_DEST) far from player 2 and nothing
+// has made it follow a player or walk to a navgoal since
+int CoopStandIn_WaitHint( int hidden, int followsPlayer, int followsNobody, int placedAway );
+
+// where (dx, dy) points on the map's compass (+y north, +x east), as a Czech locative without diacritics for
+// "na ...": "severu", "severovychode", "vychode", "jihovychode", "jihu", "jihozapade", "zapade", "severozapade"
+const char *CoopStandIn_Compass( float dx, float dy );

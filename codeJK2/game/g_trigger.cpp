@@ -199,10 +199,14 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 		{
 			return;
 		}
+		if ( !G_CoopP2SetsOff( self, other ) )
+		{//coop: player 2 plays the companion, and this line's script says Kyle left the companion behind
+			return;
+		}
 	}
-	else if ( G_IsPlayer( other ) && G_CoopHiddenStandIn( self ) )
+	else if ( G_IsPlayer( other ) && G_CoopHiddenStandIn( self, other ) )
 	{//coop: player 2 plays the invisible companion; as in SP, where it followed Kyle, either player sets off its trigger
-		other = G_CoopHiddenStandIn( self );
+		other = G_CoopHiddenStandIn( self, other );
 	}
 	else
 	{

@@ -1,6 +1,9 @@
 #include "coop_test.h"
 #include "coop_standin.h"
 
+#include <cstring>
+#include <vector>
+
 // The Jan / Luke NPCs of the levels with a stand-in, as the bsp entity lumps have them (NPC_targetname, spawnflags)
 // and as the host logs picked them (bot-runs/*/host.log "stands in for player 2").
 
@@ -71,4 +74,111 @@ COOP_TEST( standin_own_trigger_fires_where_a_script_takes_it ) {
 COOP_TEST( standin_own_trigger_fires_when_shown ) {
 	CHECK( CoopStandIn_OwnTriggerFires( 0, 0, 0 ) );
 	CHECK( !CoopStandIn_PlayerFiresForIt( 0, 1 ) );
+}
+
+// ---------------------------------------------------------------- the stop_jan lines and the wait hints
+
+// a compiled script as ICARUS writes it: "IBI\0", a version float, then blocks (id, member count, flags byte, members:
+// type id, size, data). Ids: affect 19, block_end 25, set 26, use 30, task 41, sound 20 (interpreter.h)
+struct IbiWriter {
+	std::vector<unsigned char> b;
+	IbiWriter() { raw( "IBI", 4 ); f32( 1.55f ); }
+	void raw( const void *p, size_t n ) { b.insert( b.end(), (const unsigned char *)p, (const unsigned char *)p + n ); }
+	void i32( int v ) { for ( int i = 0; i < 4; i++ ) b.push_back( (unsigned char)( (unsigned)v >> ( 8 * i ) ) ); }
+	void f32( float v ) { raw( &v, 4 ); }
+	void block( int id, int count ) { i32( id ); i32( count ); b.push_back( 0 ); }
+	void str( const char *s ) { i32( 3 ); i32( (int)std::strlen( s ) + 1 ); raw( s, std::strlen( s ) + 1 ); }
+	void num( float v ) { i32( 6 ); i32( 4 ); f32( v ); }
+	IbiWriter &affect( const char *who ) { block( 19, 2 ); str( who ); num( 56.0f ); return *this; }
+	IbiWriter &task( const char *name ) { block( 41, 1 ); str( name ); return *this; }
+	IbiWriter &end() { block( 25, 0 ); return *this; }
+	IbiWriter &set( const char *what, const char *value ) { block( 26, 2 ); str( what ); str( value ); return *this; }
+	IbiWriter &use( const char *name ) { block( 30, 1 ); str( name ); return *this; }
+	int leaves( const char *name ) const { return CoopStandIn_ScriptLeavesCompanion( b.data(), (int)b.size(), name ); }
+};
+
+// kejim_post/stop_jan.ibi (decoded by tools/bot/ibi.py): use deact_stop_jan; affect jan { SET_LEADER NULL ... }
+static IbiWriter StopJan() {
+	IbiWriter w;
+	w.use( "deact_stop_jan" ).affect( "jan" ).set( "SET_LEADER", "NULL" ).set( "SET_NAVGOAL", "jan" )
+		.set( "SET_BEHAVIOR_STATE", "BS_FOLLOW_LEADER" ).set( "SET_VIEWTARGET", "kyle" ).use( "wrong_way_speech" ).end();
+	return w;
+}
+
+COOP_TEST( standin_stop_jan_leaves_the_companion ) {
+	const IbiWriter w = StopJan();
+	CHECK( w.leaves( "jan" ) );
+	CHECK( w.leaves( "JAN" ) );			// affect() matches names as Q_stricmp does
+	CHECK( !w.leaves( "luke" ) );		// it affects Jan, not player 2's Luke
+}
+
+// join_jan and jan_control_booth2 (the rescue) make her follow Kyle: they still count for the guest
+COOP_TEST( standin_join_jan_and_the_rescue_do_not_leave_her ) {
+	IbiWriter join;
+	join.use( "act_stop_jan" ).affect( "jan" ).set( "SET_LEADER", "kyle" ).set( "SET_BEHAVIOR_STATE", "BS_FOLLOW_LEADER" ).end();
+	CHECK( !join.leaves( "jan" ) );
+	IbiWriter rescue;
+	rescue.affect( "jan" ).task( "long_enough" ).end().set( "SET_BEHAVIOR_STATE", "BS_FOLLOW_LEADER" )
+		.set( "SET_LEADER", "kyle" ).use( "act_join_jan" ).end();
+	CHECK( !rescue.leaves( "jan" ) );
+}
+
+// SET_LEADER NULL counts only inside an affect on the companion, nested blocks included; NONE as NULL
+COOP_TEST( standin_leaves_only_inside_the_companions_affect ) {
+	IbiWriter other;
+	other.affect( "imp_booth1" ).set( "SET_LEADER", "NULL" ).end().affect( "jan" ).set( "SET_LEADER", "kyle" ).end();
+	CHECK( !other.leaves( "jan" ) );
+	IbiWriter nested;
+	nested.affect( "jan" ).task( "go" ).set( "SET_LEADER", "NONE" ).end().end();
+	CHECK( nested.leaves( "jan" ) );
+	IbiWriter after;		// the affect has ended: a later set is the runner's own
+	after.affect( "jan" ).set( "SET_WALKING", "true" ).end().set( "SET_LEADER", "NULL" );
+	CHECK( !after.leaves( "jan" ) );
+}
+
+COOP_TEST( standin_leaves_reads_only_whole_scripts ) {
+	const IbiWriter w = StopJan();
+	CHECK( !CoopStandIn_ScriptLeavesCompanion( NULL, 0, "jan" ) );
+	CHECK( !CoopStandIn_ScriptLeavesCompanion( w.b.data(), (int)w.b.size(), NULL ) );
+	IbiWriter upToSet;		// where the SET_LEADER NULL block ends
+	upToSet.use( "deact_stop_jan" ).affect( "jan" ).set( "SET_LEADER", "NULL" );
+	const int setEnd = (int)upToSet.b.size();
+	for ( int cut = 0; cut < setEnd; cut++ ) {
+		CHECK( !CoopStandIn_ScriptLeavesCompanion( w.b.data(), cut, "jan" ) );	// cut off before the set ends
+	}
+	CHECK( CoopStandIn_ScriptLeavesCompanion( w.b.data(), setEnd, "jan" ) );
+	std::vector<unsigned char> bad( w.b );
+	bad[0] = 'X';
+	CHECK( !CoopStandIn_ScriptLeavesCompanion( bad.data(), (int)bad.size(), "jan" ) );
+	std::vector<unsigned char> huge( w.b );
+	huge[8 + 9 + 4] = 0x7f;		// the first member's size byte: far past the end
+	CHECK( !CoopStandIn_ScriptLeavesCompanion( huge.data(), (int)huge.size(), "jan" ) );
+}
+
+// the guest is Jan: a stop_jan line it crosses is not Kyle leaving her; without a hidden companion the SP rules
+COOP_TEST( standin_player2_does_not_set_off_the_line_that_leaves_it ) {
+	CHECK( !CoopStandIn_Player2SetsOff( 1, 1 ) );
+	CHECK( CoopStandIn_Player2SetsOff( 1, 0 ) );		// join_jan, the rescue trigger (need_jan): either player
+	CHECK( CoopStandIn_Player2SetsOff( 0, 1 ) );		// shown (no guest in the world, a cutscene)
+}
+
+// kejim_post: what the players read at join_jan while it waits
+COOP_TEST( standin_wait_hint ) {
+	CHECK_EQ( CoopStandIn_WaitHint( 1, 0, 0, 0 ), COOP_STANDIN_HINT_NONE );	// before need_jan: Jan at control_booth3
+	CHECK_EQ( CoopStandIn_WaitHint( 1, 0, 0, 1 ), COOP_STANDIN_HINT_AWAY );	// need_jan: pinned down in the warehouse
+	CHECK_EQ( CoopStandIn_WaitHint( 1, 0, 1, 0 ), COOP_STANDIN_HINT_LEFT );	// Kyle crossed stop_jan, no join_jan back
+	CHECK_EQ( CoopStandIn_WaitHint( 1, 0, 1, 1 ), COOP_STANDIN_HINT_LEFT );
+	CHECK_EQ( CoopStandIn_WaitHint( 1, 1, 0, 1 ), COOP_STANDIN_HINT_NONE );	// she follows a player: it fires, no wait
+	CHECK_EQ( CoopStandIn_WaitHint( 0, 0, 1, 1 ), COOP_STANDIN_HINT_NONE );	// shown: SP, no co-op hint
+}
+
+COOP_TEST( standin_compass ) {
+	CHECK( !std::strcmp( CoopStandIn_Compass( 0, 100 ), "severu" ) );
+	CHECK( !std::strcmp( CoopStandIn_Compass( 100, 0 ), "vychode" ) );
+	CHECK( !std::strcmp( CoopStandIn_Compass( 0, -100 ), "jihu" ) );
+	CHECK( !std::strcmp( CoopStandIn_Compass( -100, 0 ), "zapade" ) );
+	CHECK( !std::strcmp( CoopStandIn_Compass( 872, -990 ), "jihovychode" ) );	// need_jan console to jan_in_trouble
+	CHECK( !std::strcmp( CoopStandIn_Compass( -100, 100 ), "severozapade" ) );
+	CHECK( !std::strcmp( CoopStandIn_Compass( -100, -100 ), "jihozapade" ) );
+	CHECK( !std::strcmp( CoopStandIn_Compass( 100, 100 ), "severovychode" ) );
 }

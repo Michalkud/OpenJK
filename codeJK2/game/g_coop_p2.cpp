@@ -5,6 +5,7 @@
 #include "g_coop.h"
 #include "wp_saber.h"
 #include "Q3_Interface.h"
+#include "g_icarus.h"
 #include "../../code/coop/coop_standin.h"
 
 // Player 2 (design 11, 12, 15, 22): the guest plays Jan in the missions where Kyle fights without a
@@ -16,6 +17,7 @@ extern void		G_SetG2PlayerModel( gentity_t * const ent, const char *modelName, c
 extern void		G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *psWeaponModel );
 extern void		WP_SaberInitBladeData( gentity_t *ent );
 extern void		Q3_CoopMirrorSet( const char *type_name, const char *data );
+extern int			ICARUS_GetScript( const char *name, char **buf );
 
 int					g_coopP2Char = COOP_P2_NONE;	// both machines: who player 2 is in this level
 static qboolean		g_coopP2Sent;
@@ -28,6 +30,9 @@ static int			g_coopStandInContents;
 static qboolean		g_coopStandInHidden;
 static qboolean		g_coopStandInGod;
 static qboolean		g_coopStandInParked;		// put on player 2's spot; no script has moved it since (G_CoopStandInMayTouch)
+static qboolean		g_coopStandInAway;			// a script put it far from player 2 and it has followed no player since (in the save)
+static vec3_t		g_coopStandInAwaySpot;		// ...there (it is parked on player 2 again once the script is over)
+static int			g_coopStandInHintTime;		// level time of the players' last hint about it (G_CoopStandInHint)
 static int			g_coopStandInScanTime;		// a cutscene actor stands in: look for the companion once a frame
 // per entity, the move its script waits on from a SET_NAVGOAL that found its goal: that task and that goal, -1 none.
 // Only that move is the hidden stand-in's to end: TID_MOVE_NAV is also a blocked teleport, a ROFF, or a SET_NAVGOAL
@@ -59,6 +64,8 @@ void G_CoopP2Init( void ) {
 	g_coopStandInHidden = qfalse;
 	g_coopStandInGod = qfalse;
 	g_coopStandInParked = qfalse;
+	g_coopStandInAway = qfalse;
+	g_coopStandInHintTime = -100000;
 	g_coopStandInScanTime = -1;
 	memset( g_coopNavTask, -1, sizeof( g_coopNavTask ) );
 	memset( g_coopNavGoal, -1, sizeof( g_coopNavGoal ) );
@@ -745,6 +752,7 @@ static void G_CoopStandInRelease( void ) {
 	g_coopStandInHidden = qfalse;
 	g_coopStandInGod = qfalse;
 	g_coopStandInParked = qfalse;
+	g_coopStandInAway = qfalse;
 	g_coopStandInScanTime = -1;
 }
 
@@ -844,6 +852,39 @@ static qboolean G_CoopStandInFollowsPlayer( const gentity_t *ent ) {
 	return (qboolean)( ent->NPC->behaviorState == BS_FOLLOW_LEADER && ent->client->leader && G_IsPlayer( ent->client->leader ) );
 }
 
+// it would follow, but has no leader: a script left it behind (kejim_post stop_jan: Kyle went the wrong way, Jan stays)
+static qboolean G_CoopStandInFollowsNobody( const gentity_t *ent ) {
+	return (qboolean)( ent->NPC->behaviorState == BS_FOLLOW_LEADER && !ent->client->leader );
+}
+
+// Both players read what the hidden companion's trigger waits for (coop_standin.h): in SP Kyle saw Jan stay behind,
+// or heard her pinned down in the warehouse, where she was; the guest plays her and nobody sees the stand-in. At once
+// (now) when a script takes it away, else at most every 15 s while a player stands in its trigger. from: where the
+// compass is read from (the player)
+#define COOP_STANDIN_HINT_MSEC	15000
+#define COOP_STANDIN_AWAY		512		// a script put it this far from player 2: it is elsewhere in SP
+static void G_CoopStandInHint( const gentity_t *ent, const gentity_t *from, qboolean now ) {
+	const int hint = CoopStandIn_WaitHint( g_coopStandInHidden, G_CoopStandInFollowsPlayer( ent ),
+		G_CoopStandInFollowsNobody( ent ), g_coopStandInAway );
+	if ( hint == COOP_STANDIN_HINT_NONE || ( !now && level.time >= g_coopStandInHintTime
+		&& level.time - g_coopStandInHintTime < COOP_STANDIN_HINT_MSEC ) ) {
+		return;
+	}
+	g_coopStandInHintTime = level.time;
+	const qboolean luke = (qboolean)( g_coopP2Char == COOP_P2_LUKE );
+	char text[128];
+	if ( hint == COOP_STANDIN_HINT_LEFT ) {
+		Com_sprintf( text, sizeof( text ), luke ? "Luke zustal stat - vratte se pro nej" : "Jan zustala stat - vratte se pro ni" );
+	} else {
+		const float dx = from ? g_coopStandInAwaySpot[0] - from->currentOrigin[0] : 0;
+		const float dy = from ? g_coopStandInAwaySpot[1] - from->currentOrigin[1] : 0;
+		Com_sprintf( text, sizeof( text ), luke ? "Luke je v nesnazich na %s - zachrante ho" : "Jan je v nesnazich na %s - zachrante ji",
+			CoopStandIn_Compass( dx, dy ) );
+	}
+	gi.Printf( "COOP: hint to both players: %s\n", text );
+	gi.SendServerCommand( 0, va( "cp \"%s\"", text ) );	// the guest gets it too (Coop_ForwardServerCommand)
+}
+
 // the companion's trigger waits: once a while in the log, not every frame the trigger is touched
 static void G_CoopStandInTriggerWaits( const gentity_t *ent, const gentity_t *trigger, const char *how ) {
 	static int lastTrigger = -1, lastTime;
@@ -860,7 +901,7 @@ static void G_CoopStandInTriggerWaits( const gentity_t *ent, const gentity_t *tr
 // host: the hidden stand-in when a player walks into a trigger that waits for it (NPC_targetname "jan"), else NULL.
 // In SP the companion followed Kyle, so a player walking in was enough (kejim_post: join_jan opens the monitor room
 // once Jan follows Kyle again); while it follows nobody it is elsewhere and the trigger waits (coop_standin.h)
-gentity_t *G_CoopHiddenStandIn( const gentity_t *trigger ) {
+gentity_t *G_CoopHiddenStandIn( const gentity_t *trigger, const gentity_t *player ) {
 	const char *npcTargetname = trigger->NPC_targetname;
 	if ( g_coopMode != COOP_MODE_HOST || !npcTargetname || !npcTargetname[0] ) {
 		return NULL;
@@ -871,6 +912,7 @@ gentity_t *G_CoopHiddenStandIn( const gentity_t *trigger ) {
 	}
 	if ( !CoopStandIn_PlayerFiresForIt( g_coopStandInHidden, G_CoopStandInFollowsPlayer( ent ) ) ) {
 		G_CoopStandInTriggerWaits( ent, trigger, "a player walked in for it" );
+		G_CoopStandInHint( ent, player, qfalse );
 		return NULL;
 	}
 	return ent;
@@ -893,11 +935,87 @@ qboolean G_CoopStandInMayTouch( gentity_t *ent, const gentity_t *trigger ) {
 	return qfalse;
 }
 
-// Q3_Set SET_ORIGIN / SET_TELEPORT_DEST (host): a script put this entity somewhere; for the stand-in that is its own
-// spot again, no longer player 2's (G_CoopStandInMayTouch)
-void G_CoopStandInScriptPlaced( const gentity_t *ent ) {
-	if ( g_coopMode == COOP_MODE_HOST && g_coopStandIn >= 0 && ent == &g_entities[g_coopStandIn] ) {
-		g_coopStandInParked = qfalse;
+// Q3_Set SET_ORIGIN / SET_TELEPORT_DEST (host): a script put this entity at dest; for the stand-in that is its own
+// spot again, no longer player 2's (G_CoopStandInMayTouch). Far from player 2 while it follows nobody it is elsewhere
+// in SP and waits there for Kyle (kejim_post need_jan: Jan pinned down in the warehouse until Kyle gets there and
+// jan_control_booth2 makes her follow him): both players are told where
+void G_CoopStandInScriptPlaced( const gentity_t *ent, const vec3_t dest ) {
+	if ( g_coopMode != COOP_MODE_HOST || g_coopStandIn < 0 || ent != &g_entities[g_coopStandIn] ) {
+		return;
+	}
+	g_coopStandInParked = qfalse;
+	const gentity_t *p2 = G_PlayerNum( 1 );
+	if ( !g_coopStandInHidden || !p2 || !ent->NPC || !ent->client || !G_CoopStandInNamed( ent ) ) {
+		return;
+	}
+	const qboolean away = (qboolean)( !G_CoopStandInFollowsPlayer( ent )
+		&& DistanceSquared( dest, p2->currentOrigin ) > COOP_STANDIN_AWAY * COOP_STANDIN_AWAY );
+	if ( !away ) {
+		g_coopStandInAway = qfalse;
+		return;
+	}
+	VectorCopy( dest, g_coopStandInAwaySpot );
+	if ( !g_coopStandInAway ) {
+		g_coopStandInAway = qtrue;
+		gi.Printf( "COOP: a script put hidden %s (%d) at %.0f %.0f %.0f, %.0f from player 2, following nobody: in SP it waits there for Kyle\n",
+			ent->NPC_type, ent->s.number, dest[0], dest[1], dest[2], Distance( dest, p2->currentOrigin ) );
+		G_CoopStandInHint( ent, G_PlayerNum( 0 ), qtrue );
+	}
+}
+
+// Touch_Multi (host): player 2 walks into a player-only trigger (CLIENTONLY, in SP Kyle's). qfalse when the trigger's
+// own script leaves the companion behind (coop_standin.h): player 2 plays the companion, which in SP followed Kyle and
+// never crossed the line that says Kyle left it. kejim_post stop_jan: the guest ran over it on the way back from the
+// warehouse, the hidden Jan lost her leader, and join_jan at the console waited for a leader nobody saw her lose.
+// join_jan (SET_LEADER kyle) and the rescue (jan_control_booth2) still count for player 2.
+qboolean G_CoopP2SetsOff( const gentity_t *trigger, const gentity_t *other ) {
+	const char *script = trigger->behaviorSet[BSET_USE];
+	if ( g_coopMode != COOP_MODE_HOST || !g_coopStandInHidden || other != G_PlayerNum( 1 ) || !script || !script[0] ) {
+		return qtrue;
+	}
+	const gentity_t *ent = G_CoopStandIn();
+	if ( !ent || !G_CoopStandInNamed( ent ) ) {
+		return qtrue;
+	}
+	char *buf = NULL;
+	const int len = ICARUS_GetScript( va( "%s/%s", Q3_SCRIPT_DIR, script ), &buf );
+	const int leaves = len > 0 && CoopStandIn_ScriptLeavesCompanion( (const unsigned char *)buf, len, G_CoopP2Name() );
+	if ( CoopStandIn_Player2SetsOff( g_coopStandInHidden, leaves ) ) {
+		return qtrue;
+	}
+	static int lastTrigger = -1, lastTime;
+	if ( lastTrigger != trigger->s.number || level.time - lastTime >= 10000 || level.time < lastTime ) {
+		lastTrigger = trigger->s.number;
+		lastTime = level.time;
+		gi.Printf( "COOP: player 2 walks through trigger %d (%s, %s): not set off, its script leaves %s behind and player 2 is %s (in SP only Kyle crossed it)\n",
+			trigger->s.number, trigger->targetname ? trigger->targetname : "-", script, ent->NPC_type, ent->NPC_type );
+	}
+	return qfalse;
+}
+
+// the stand-in's hint state sleeps in the save (g_savegame.cpp, chunk COP2 after the areaportal counts): a load while
+// Jan is pinned down must still tell the players where she is
+int G_CoopStandInNotesSize( void ) {
+	return (int)( 4 * sizeof( int32_t ) );
+}
+
+void G_CoopStandInNotesWrite( void *dst ) {
+	int32_t *out = (int32_t *)dst;
+	out[0] = g_coopStandInAway ? 1 : 0;
+	for ( int i = 0; i < 3; i++ ) {
+		memcpy( &out[1 + i], &g_coopStandInAwaySpot[i], sizeof( int32_t ) );
+	}
+}
+
+void G_CoopStandInNotesRead( const void *src ) {
+	const int32_t *in = (const int32_t *)src;
+	g_coopStandInAway = (qboolean)( in[0] != 0 );
+	for ( int i = 0; i < 3; i++ ) {
+		memcpy( &g_coopStandInAwaySpot[i], &in[1 + i], sizeof( int32_t ) );
+	}
+	if ( g_coopStandInAway ) {
+		gi.Printf( "COOP: from the save: player 2's companion waits for Kyle at %.0f %.0f %.0f\n",
+			g_coopStandInAwaySpot[0], g_coopStandInAwaySpot[1], g_coopStandInAwaySpot[2] );
 	}
 }
 
@@ -922,6 +1040,7 @@ qboolean G_CoopStandInSparedKill( const gentity_t *victim ) {
 // every frame, and its script (jan_control_booth1) waited on go_control_booth3 for the rest of the level
 static void G_CoopStandInToGoal( gentity_t *ent, const vec3_t goal ) {
 	g_coopStandInParked = qfalse;	// the script moves it: it is where the script wants it (G_CoopStandInMayTouch)
+	g_coopStandInAway = qfalse;		// and no longer waits for Kyle where a script put it (G_CoopStandInHint)
 	trace_t	tr;
 	vec3_t	start, end;
 	static const float ups[] = { 48, 24, 8, 1 };	// navgoals sit at the floor or a bit above it, under low ceilings too
@@ -979,6 +1098,9 @@ static void G_CoopStandInFrame( void ) {
 		ent->NPC->confusionTime = level.time + 500;	// and picks no enemies at all (G_SetEnemy, NPC_FindEnemy)
 		if ( ent->enemy ) {
 			G_ClearEnemy( ent );
+		}
+		if ( g_coopStandInAway && G_CoopStandInFollowsPlayer( ent ) ) {
+			g_coopStandInAway = qfalse;		// Kyle got there (kejim_post jan_control_booth2): it is with him again
 		}
 		const gentity_t *p2 = G_PlayerNum( 1 );
 		const qboolean busy = G_CoopStandInBusy( ent );

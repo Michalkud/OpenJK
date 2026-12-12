@@ -178,10 +178,14 @@ qboolean	G_CoopSaveEnt( const gentity_t *ent );					// WriteGEntities: ours, and
 qboolean	G_CoopNoFriendlyFire( const gentity_t *targ, const gentity_t *attacker );	// G_Damage: players never hurt each other
 void		G_CoopAlliesFollow( void );								// G_RunFrame (host): allies follow player 2 while Kyle is down
 gentity_t	*G_CoopStandIn( void );									// host: the NPC of player 2's character, NULL if none
-gentity_t	*G_CoopHiddenStandIn( const gentity_t *trigger );		// Touch_Multi (host): a player sets off the hidden companion's trigger
+gentity_t	*G_CoopHiddenStandIn( const gentity_t *trigger, const gentity_t *player );	// Touch_Multi (host): a player sets off the hidden companion's trigger
+qboolean	G_CoopP2SetsOff( const gentity_t *trigger, const gentity_t *other );	// Touch_Multi (host): player 2 in a player-only trigger
 qboolean	G_CoopStandInMayTouch( gentity_t *ent, const gentity_t *trigger );	// Touch_Multi (host): the hidden companion's own touch
 qboolean	G_CoopStandInSparedKill( const gentity_t *victim );		// Q3_Kill (host): no script kill of the companion player 2 plays
-void		G_CoopStandInScriptPlaced( const gentity_t *ent );		// Q3_Set SET_ORIGIN / SET_TELEPORT_DEST (host): moved by a script
+void		G_CoopStandInScriptPlaced( const gentity_t *ent, const vec3_t dest );	// Q3_Set SET_ORIGIN / SET_TELEPORT_DEST (host): moved by a script
+int			G_CoopStandInNotesSize( void );							// the stand-in's hint state in the save (chunk COP2)
+void		G_CoopStandInNotesWrite( void *dst );
+void		G_CoopStandInNotesRead( const void *src );
 void		G_CoopNoteScriptNavGoal( const gentity_t *ent, int taskID );	// Q3_Set SET_NAVGOAL: the move a script waits on (-1: none set)
 int			G_CoopNavNotesSize( void );								// the save: those notes (g_savegame.cpp, chunk COP2)
 void		G_CoopNavNotesWrite( void *dst );
