@@ -24,6 +24,10 @@
   .card td:first-child { color:var(--dim); width:45%; }
   .num { font-variant-numeric:tabular-nums; }
   label { color:var(--dim); font-size:12px; display:inline-flex; gap:4px; align-items:center; }
+  .jl { max-height:260px; overflow-y:auto; border:1px solid var(--line); border-radius:6px; background:#0d1117; }
+  .ji { display:flex; gap:6px; padding:3px 6px; cursor:pointer; font-variant-numeric:tabular-nums; font-size:11px; border-bottom:1px solid #1b222b; }
+  .ji:hover { background:#1b222b; } .ji.sel { background:#263447; } .ji.bad { color:#b8625e; }
+  .ji b { width:34px; display:inline-block; } button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:3px 10px; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -55,6 +59,19 @@
     <label><input type="checkbox" id="tint" checked> tint slanted</label>
     <label><input type="checkbox" id="wire"> wireframe</label>
   </div>
+
+  <h2>Opacity</h2>
+  <div class="row"><label>solids</label><input type="range" id="solidOp" min="0.05" max="1" step="0.05" value="0.35"></div>
+
+  <h2>Jumps</h2>
+  <div class="status" id="jStatus">loading jumps...</div>
+  <div class="row" id="jFilters"></div>
+  <div class="row"><label><input type="checkbox" id="fBad" checked> failed</label>
+    <label><input type="checkbox" id="fArc" checked> arcs</label></div>
+  <div class="jl" id="jList"></div>
+  <div class="row" style="margin-top:6px"><button id="jReplay">replay</button>
+    <label>speed</label><input type="range" id="jSpeed" min="0.25" max="2" step="0.25" value="1"><span class="num" id="jSpeedV">1x</span></div>
+  <div class="status num" id="jInfo"></div>
 
   <h2>Height cut</h2>
   <div class="row">
@@ -197,7 +214,7 @@ function build(d) {
   const sl = $('cut');
   sl.min = Math.floor(lo[2]); sl.max = Math.ceil(hi[2]);
   sl.value = Math.min(hi[2], med + 200);
-  updateCut(); updateColors();
+  updateCut(); updateColors(); updateOpacity();
 }
 
 function updateCut() {
@@ -265,7 +282,134 @@ renderer.domElement.addEventListener('pointerup', ev => {
   else { pinned = i; showSurface(i); }
 });
 
-(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+// ================= jumps layer =================
+const FCOL = [0x3fb950, 0x22d3ee, 0xf2cc0f, 0xff00ff]; const BADCOL = 0x7a2a2a;
+let J = null, jsel = -1, jGroup = new THREE.Group(), jMats = [], jFace = null;
+scene.add(jGroup);
+const jFilter = [true, true, true, true];
+const player = new THREE.Group();
+player.add(new THREE.Mesh(new THREE.BoxGeometry(32, 64, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthTest: false })));
+player.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(32, 64, 32)), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })));
+player.children.forEach(c => c.renderOrder = 9); player.visible = false; scene.add(player);
+let play = null;   // {j, t0 (ms)}, played in loop
+
+function updateOpacity() {
+  if (!solidMesh) return;
+  const v = +$('solidOp').value, m = solidMesh.material;
+  m.transparent = v < 1; m.opacity = v; m.depthWrite = v >= 1; m.needsUpdate = true;
+}
+$('solidOp').oninput = updateOpacity;
+
+function jOk(j) { return j.ok ? jFilter[Math.min(3, j.L | 0)] : $('fBad').checked; }
+function jCol(j) { return j.ok ? FCOL[Math.min(3, j.L | 0)] : BADCOL; }
+
+function rebuildJumps() {
+  while (jGroup.children.length) { const o = jGroup.children.pop(); o.geometry?.dispose(); o.material?.dispose(); }
+  if (!J) return;
+  const cats = {};   // colour key -> positions
+  const add = (k, ...v) => (cats[k] ||= []).push(...v);
+  const spheres = [], rings = {};
+  J.jumps.forEach((j, i) => {
+    if (!jOk(j) || i === jsel) return;
+    const c = jCol(j), k = j.ok ? 'L' + (j.L | 0) : 'bad';
+    if ($('fArc').checked && j.arc && j.arc.length > 1) {
+      for (let a = 0; a + 1 < j.arc.length; a++) { const p = Q(...j.arc[a]), q = Q(...j.arc[a + 1]); add(k, p.x, p.y, p.z, q.x, q.y, q.z); }
+    }
+    spheres.push([Q(...j.takeoff), c]);
+    if (j.aim) { const m = Q(...j.aim); for (let s = 0; s < 12; s++) { const a0 = s / 12 * 6.2832, a1 = (s + 1) / 12 * 6.2832;
+      add('r' + k, m.x + Math.cos(a0) * 10, m.y, m.z + Math.sin(a0) * 10, m.x + Math.cos(a1) * 10, m.y, m.z + Math.sin(a1) * 10); } }
+  });
+  const fade = jsel >= 0 ? 0.15 : 1;
+  for (const k in cats) {
+    const ring = k[0] === 'r', kk = ring ? k.slice(1) : k;
+    const col = kk === 'bad' ? BADCOL : FCOL[+kk[1]];
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cats[k], 3));
+    const ls = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: (kk === 'bad' ? 0.5 : 0.9) * fade, depthWrite: false }));
+    ls.frustumCulled = false; ls.renderOrder = 4; jGroup.add(ls);
+  }
+  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(6, 8, 6), new THREE.MeshBasicMaterial({ transparent: fade < 1, opacity: Math.max(fade, .3) }), Math.max(1, spheres.length));
+  const mt = new THREE.Matrix4(); im.count = spheres.length;
+  spheres.forEach(([p, c], i) => { im.setMatrixAt(i, mt.makeTranslation(p.x, p.y, p.z)); im.setColorAt(i, new THREE.Color(c)); });
+  im.frustumCulled = false; im.renderOrder = 4; jGroup.add(im);
+  if (jsel >= 0) addSelected(J.jumps[jsel]);
+  updateJStatus();
+}
+
+function addSelected(j) {
+  const c = new THREE.Color(j.ok ? FCOL[Math.min(3, j.L | 0)] : 0xff5555);
+  if (j.arc && j.arc.length > 1) {
+    const pts = j.arc.map(p => Q(...p));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(400, pts.length * 2), 2.5, 6, false), new THREE.MeshBasicMaterial({ color: c, depthTest: false }));
+    tube.renderOrder = 6; jGroup.add(tube);
+  }
+  const mk = (p, r, col) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false })); m.position.copy(p); m.renderOrder = 7; jGroup.add(m); };
+  mk(Q(...j.takeoff), 9, c);
+  if (j.aim) { const m = new THREE.Mesh(new THREE.TorusGeometry(12, 1.5, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
+    m.rotation.x = Math.PI / 2; m.position.copy(Q(...j.aim)); m.renderOrder = 7; jGroup.add(m); }
+}
+
+function updateJStatus() {
+  const cnt = [0, 0, 0, 0]; let bad = 0;
+  J.jumps.forEach(j => j.ok ? cnt[Math.min(3, j.L | 0)]++ : bad++);
+  const ok = cnt.reduce((a, b) => a + b, 0);
+  $('jStatus').textContent = `${J.jumps.length} jumps: ${ok} ok (L0 ${cnt[0]}, L1 ${cnt[1]}, L2 ${cnt[2]}, L3 ${cnt[3]}), ${bad} failed`;
+}
+
+function renderList() {
+  const f = v => (+v).toFixed(0);
+  const rows = [];
+  J.jumps.forEach((j, i) => { if (!jOk(j)) return;
+    rows.push(`<div class="ji${j.ok ? '' : ' bad'}${i === jsel ? ' sel' : ''}" data-i="${i}"><b style="color:#${jCol(j).toString(16).padStart(6, '0')}">${j.ok ? 'F' + (j.L | 0) : 'fail'}</b>` +
+      `<span>d ${f(j.dist)}</span><span>dz ${f(j.dz)}</span><span>${f(j.holdMs)}ms</span><span>v${f(j.speed)}</span></div>`); });
+  $('jList').innerHTML = rows.join('');
+}
+$('jList').onclick = e => { const el = e.target.closest('.ji'); if (el) selectJump(+el.dataset.i); };
+
+function selectJump(i) {
+  jsel = i; const j = J.jumps[i];
+  rebuildJumps(); renderList();
+  const f = v => v == null ? '-' : (+v).toFixed(1);
+  $('jInfo').textContent = `${j.from ?? ''} -> ${j.to ?? ''}  Force ${j.L}  ${j.ok ? 'ok' : 'FAILED'}  yaw ${f(j.yaw)}  turn ${f(j.turnMs)}ms  hold ${f(j.holdMs)}ms`;
+  const pts = (j.arc && j.arc.length ? j.arc : [j.takeoff, j.aim || j.takeoff]).map(p => Q(...p));
+  const box = new THREE.Box3().setFromPoints(pts), ctr = box.getCenter(new THREE.Vector3());
+  const dist = Math.max(250, box.getSize(new THREE.Vector3()).length() * 1.6);
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(ctr); camera.position.copy(ctr).addScaledVector(dir, dist);
+  replay();
+}
+function replay() { if (jsel >= 0 && J.jumps[jsel].arc?.length) { play = { j: J.jumps[jsel], t0: performance.now(), last: performance.now(), t: 0 }; player.visible = true; } }
+$('jReplay').onclick = replay;
+$('jSpeed').oninput = () => $('jSpeedV').textContent = $('jSpeed').value + 'x';
+function tickPlayer(now) {
+  if (!play) return;
+  play.t += (now - play.last) * +$('jSpeed').value; play.last = now;
+  const arc = play.j.arc, fi = play.t / 8, n = arc.length - 1;
+  if (fi >= n + 60) { play.t = 0; return; }   // short pause at the end, then loop
+  const k = Math.min(fi, n), a = Math.floor(k), b = Math.min(n, a + 1), u = k - a;
+  const p = Q(...arc[a]).lerp(Q(...arc[b]), u);
+  player.position.set(p.x, p.y + 32, p.z);
+}
+
+$('fBad').oninput = $('fArc').oninput = () => { rebuildJumps(); renderList(); };
+function buildFilters() {
+  const box = $('jFilters');
+  for (let l = 0; l < 4; l++) {
+    const lb = document.createElement('label'); lb.innerHTML = `<input type="checkbox" checked><i class="sw" style="background:#${FCOL[l].toString(16).padStart(6, '0')}"></i>F${l}`;
+    lb.firstChild.oninput = e => { jFilter[l] = e.target.checked; rebuildJumps(); renderList(); };
+    box.appendChild(lb);
+  }
+}
+buildFilters();
+fetch(`/data/jumps-${map}.json`).then(r => {
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}).then(d => { J = d; J.jumps = d.jumps || []; rebuildJumps(); renderList(); })
+  .catch(e => { $('jStatus').textContent = 'no jumps file yet (' + e.message + ')'; });
+window.__jl = { get J() { return J; }, select: selectJump };
+
+(function loop(now) { requestAnimationFrame(loop); tickPlayer(performance.now()); controls.update(); renderer.render(scene, camera); })();
 
 fetch(`/data/gamelevel-${map}.json`).then(r => {
   if (!r.ok) throw new Error(`HTTP ${r.status} for gamelevel-${map}.json`);
