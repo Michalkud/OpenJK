@@ -103,8 +103,11 @@ def serve(data, port, first_seed, run=None, game_maps=(), val_maps=()):
 
     games = {}               # map -> {"blob", "total", "next", "done": set of block starts, "X", "Y", "S", "rows", "shard"}
 
-    def game_done_path(m):
-        return os.path.join(data, f"game-{m}-done.json")
+    def game_done_path(m, key=None):
+        """the finished blocks of a map, per candidate list: blocks are positions in that list, so a changed list
+        (new candidate rules) must not reuse them"""
+        key = key if key is not None else games[m]["key"]
+        return os.path.join(data, f"game-{m}-{key:08x}-done.json")
 
     def prepare_games():
         import pickle, random as _r, zlib
@@ -124,14 +127,16 @@ def serve(data, port, first_seed, run=None, game_maps=(), val_maps=()):
                 os.replace(blob_path + ".tmp", blob_path)
                 blob = blob_path
                 del level, slim
+                key = zlib.crc32(json.dumps([[c["from"], c["to"], [round(v, 1) for v in c["takeoff"]], [round(v, 1) for v in c["aim"]]]
+                                             for c in C]).encode())
                 try:
-                    with open(game_done_path(m)) as f:
+                    with open(game_done_path(m, key)) as f:
                         done = set(json.load(f))
                 except Exception:
                     done = set()
                 shard = len([f for f in os.listdir(data) if f.startswith(f"train-game-{m}-") or f.startswith(f"val-game-{m}-")])
                 with lock:
-                    games[m] = {"blob": blob, "v": int(time.time()), "total": len(C), "next": 0, "done": done, "X": [], "Y": [], "S": [],
+                    games[m] = {"blob": blob, "key": key, "v": int(time.time()), "total": len(C), "next": 0, "done": done, "X": [], "Y": [], "S": [],
                                 "rows": 0, "shard": shard, "records": 0}
                 print(f"game level {m}: {len(P)} pieces, {len(C)} candidates, {len(done) * GAME_BLOCK} done "
                       f"({time.time() - t0:.0f} s)", flush=True)
