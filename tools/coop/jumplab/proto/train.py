@@ -1,0 +1,235 @@
+"""Train the jump model on teacher labels (MPS), and write what the viewer shows: progress.json (curves),
+showcase-<seed>.json (levels, teacher jumps), tries-<seed>.json (every try of the teacher), epoch-NNN.json (what the
+model proposes at that epoch, checked by the simulator, with arcs).
+
+python3.11 train.py --run ~/jedi-coop/jumplab/proto-run [--epochs 40]"""
+import argparse, json, math, os, random, sys, time
+import numpy as np
+import torch
+import torch.nn as nn
+sys.path.insert(0, os.path.dirname(__file__))
+import sim
+
+SHOWCASE = [9001, 9002, 9003, 9004, 9005, 9006]
+
+
+class Net(nn.Module):
+    def __init__(self, nin=sim.NFEAT, h=128):
+        super().__init__()
+        self.f = nn.Sequential(nn.Linear(nin, h), nn.ReLU(), nn.Linear(h, h), nn.ReLU(), nn.Linear(h, h), nn.ReLU(), nn.Linear(h, 3))
+
+    def forward(self, x):
+        return self.f(x)
+
+
+def wjson(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(obj, f, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def showcase(run):
+    """the showcase levels: teacher labels, teacher arcs, all tries (written once)"""
+    out = {}
+    for seed in SHOWCASE:
+        lev = sim.gen_level(seed)
+        P, C, (labels, extra) = sim.teach_level(lev, random.Random(seed), keep_tries=True)
+        best = {}
+        for ci, L, b in labels:
+            if b:
+                best.setdefault(ci, {})[L] = b
+        # teacher arcs at each candidate's lowest working Force level
+        plans, idx = [], []
+        for ci in range(len(C)):
+            if ci in best:
+                L = min(best[ci])
+                b = best[ci][L]
+                plans.append((ci, L, b["speed"], b["holdMs"]))
+                idx.append(ci)
+        res = sim.plan_check(lev, C, P, plans)
+        cands = []
+        for ci, c in enumerate(C):
+            e = {k: c[k] for k in ("from", "to", "takeoff", "aim", "dir", "runup", "landDepth", "dist", "dz")}
+            e["teacher"] = {str(L): {"speed": b["speed"], "holdMs": b["holdMs"], "margin": round(b["margin"], 1)} for L, b in best.get(ci, {}).items()}
+            e["teacherMinL"] = min(best[ci]) if ci in best else None
+            cands.append(e)
+        for (ci, L, s, h), r in zip(plans, res):
+            cands[ci]["teacherArc"] = r["arc"]
+            cands[ci]["teacherReplayOk"] = r["ok"]
+        wjson(os.path.join(run, f"showcase-{seed}.json"), {"seed": seed, "boxes": lev["boxes"], "pieces": P, "cands": cands})
+        # every try for each candidate at its lowest working level (or Force 2 when none works)
+        path = extra["result"]["path"].numpy()
+        tries = {}
+        for (ci, L), lst in extra["tries"].items():
+            want = min(best[ci]) if ci in best else 2
+            if L != want:
+                continue
+            tries[str(ci)] = [{"ok": ok, "speed": extra["rows"][k][2], "clear": extra["rows"][k][3],
+                               "arc": sim.trim_arc(path[:, k, :], every=3)} for k, ok in lst]
+        wjson(os.path.join(run, f"tries-{seed}.json"), tries)
+        out[seed] = (lev, P, C)
+    return out
+
+
+def propose(net, mu, sd, C, dev):
+    """per candidate: the lowest Force level the model says works, and its plan"""
+    X = np.array([sim.features(c, L) for c in C for L in range(4)], np.float32)
+    with torch.no_grad():
+        o = net(torch.tensor((X - mu) / sd, device=dev)).cpu().numpy()
+    p = 1 / (1 + np.exp(-o[:, 0]))
+    out = []
+    for ci in range(len(C)):
+        pick = None
+        for L in range(4):
+            k = ci * 4 + L
+            if p[k] > 0.5:
+                pick = (L, float(p[k]), max(0.0, float(o[k, 1]) * 1000), min(250.0, max(0.0, float(o[k, 2]) * 250)))
+                break
+        best_p = float(p[ci * 4: ci * 4 + 4].max())
+        out.append((pick, best_p))
+    return out
+
+
+def check(lev, P, C, proposals):
+    """the simulator check of each proposal, with neighbours (hold +-1 frame, speed +-10%); first that works wins"""
+    plans, owner = [], []
+    for ci, (pick, _) in enumerate(proposals):
+        if not pick:
+            continue
+        L, p, h, s = pick
+        hf = round(h / sim.FRAME_MS) * sim.FRAME_MS
+        for hh, ss in ((hf, s), (hf - sim.FRAME_MS, s), (hf + sim.FRAME_MS, s), (hf, s * 0.9), (hf, min(250.0, s * 1.1))):
+            plans.append((ci, L, ss, max(0.0, hh)))
+            owner.append(ci)
+    res = sim.plan_check(lev, C, P, plans) if plans else []
+    first = {}
+    for k, ci in enumerate(owner):
+        if ci not in first:
+            first[ci] = (k, res[k])                       # the model's own plan, kept if nothing passes
+        if res[k]["ok"] and not first[ci][1]["ok"]:
+            first[ci] = (k, res[k])
+        elif res[k]["ok"] and first[ci][1]["ok"] and first[ci][0] == k:
+            pass
+    return {ci: (plans[k], r) for ci, (k, r) in first.items()}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", default=os.path.expanduser("~/jedi-coop/jumplab/proto-run"))
+    ap.add_argument("--epochs", type=int, default=40)
+    ap.add_argument("--batch", type=int, default=4096)
+    ap.add_argument("--data", default=None, help="where train*.npz and val.npz are (default: --run)")
+    a = ap.parse_args()
+    dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    import glob
+    shards = sorted(glob.glob(os.path.join(a.data or a.run, "train*.npz")))
+    parts = [np.load(f) for f in shards]
+    Xtr, Ytr = np.concatenate([q["X"] for q in parts]), np.concatenate([q["Y"] for q in parts])
+    va = np.load(os.path.join(a.data or a.run, "val.npz"))
+    Xva, Yva = va["X"], va["Y"]
+    print(f"{len(shards)} training shards", flush=True)
+    mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-3
+    mu[-4:], sd[-4:] = 0, 1
+    t = lambda x: torch.tensor(x, device=dev)
+    Xt, Yt = t((Xtr - mu) / sd), t(Ytr)
+    Xv, Yv = t((Xva - mu) / sd), t(Yva)
+    print(f"device {dev}, train {len(Xtr)}, val {len(Xva)}, feasible {Ytr[:, 0].mean():.1%}", flush=True)
+    prog = {"status": "preparing showcase", "device": str(dev), "train": int(len(Xtr)), "val": int(len(Xva)),
+            "epochs": a.epochs, "frameMs": sim.FRAME_MS, "showcase": SHOWCASE, "history": [], "started": time.time()}
+    wjson(os.path.join(a.run, "progress.json"), prog)
+    shows = showcase(a.run)
+    prog["status"] = "training"
+    wjson(os.path.join(a.run, "progress.json"), prog)
+    torch.manual_seed(1)
+    net = Net().to(dev)
+    opt = torch.optim.AdamW(net.parameters(), lr=3e-3, weight_decay=1e-4)
+    steps = a.epochs * math.ceil(len(Xt) / a.batch)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=steps, pct_start=0.1)
+    bce = nn.BCEWithLogitsLoss()
+    done_steps = 0
+    prog["steps"] = steps
+    for ep in range(a.epochs):
+        t0 = time.time()
+        net.train()
+        perm = torch.randperm(len(Xt), device=dev)
+        tot = 0.0
+        for i in range(0, len(Xt), a.batch):
+            idx = perm[i:i + a.batch]
+            x, y = Xt[idx], Yt[idx]
+            o = net(x)
+            feas = y[:, 0]
+            loss = bce(o[:, 0], feas)
+            m = feas > 0.5
+            if m.any():
+                loss = loss + 2.0 * (o[m, 1] - y[m, 1] / 1000).abs().mean() + (o[m, 2] - y[m, 2] / 250).abs().mean()
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            sched.step()
+            tot += loss.item() * len(idx)
+            done_steps += 1
+            if done_steps % 40 == 0:
+                prog["step"] = done_steps
+                prog["percent"] = round(100.0 * done_steps / steps, 1)
+                prog["epochNow"] = ep
+                wjson(os.path.join(a.run, "progress.json"), prog)
+        net.eval()
+        with torch.no_grad():
+            o = net(Xv)
+            pv = torch.sigmoid(o[:, 0]) > 0.5
+            fv = Yv[:, 0] > 0.5
+            acc = (pv == fv).float().mean().item()
+            rec = (pv & fv).float().sum().item() / max(1, fv.sum().item())
+            prec = (pv & fv).float().sum().item() / max(1, pv.sum().item())
+            herr = (o[fv, 1] * 1000 - Yv[fv, 1]).abs()
+            serr = (o[fv, 2] * 250 - Yv[fv, 2]).abs()
+            vloss = (bce(o[:, 0], Yv[:, 0]) + 2.0 * (o[fv, 1] - Yv[fv, 1] / 1000).abs().mean() + (o[fv, 2] - Yv[fv, 2] / 250).abs().mean()).item()
+        # the showcase: model proposals, checked
+        ep_out, found, kept, missed, refused = {}, 0, 0, 0, 0
+        for seed, (lev, P, C) in shows.items():
+            pr = propose(net, mu, sd, C, dev)
+            chk = check(lev, P, C, pr)
+            items = []
+            for ci, (pick, bp) in enumerate(pr):
+                teach = any(True for _ in [0]) and None
+                e = {"p": round(bp, 3)}
+                if pick:
+                    plan, r = chk[ci]
+                    e.update({"L": pick[0], "holdMs": round(plan[3]), "speed": round(plan[2]), "ok": r["ok"], "arc": r["arc"],
+                              "margin": round(r["margin"], 1), "predHoldMs": round(pick[2]), "predSpeed": round(pick[3])})
+                    kept += r["ok"]
+                    refused += not r["ok"]
+                items.append(e)
+            ep_out[str(seed)] = items
+        # recall on the showcase against the teacher (candidates the teacher can do at any level)
+        for seed, (lev, P, C) in shows.items():
+            sc = json.load(open(os.path.join(a.run, f"showcase-{seed}.json")))
+            for ci, c in enumerate(sc["cands"]):
+                if c["teacherMinL"] is not None:
+                    found += 1
+                    e = ep_out[str(seed)][ci]
+                    if not e.get("ok"):
+                        missed += 1
+        wjson(os.path.join(a.run, f"epoch-{ep:03d}.json"), ep_out)
+        h = {"epoch": ep, "loss": tot / len(Xt), "valLoss": vloss, "acc": acc, "recall": rec, "precision": prec,
+             "holdErrMedMs": herr.median().item() if len(herr) else 0, "holdWithinFrame": (herr <= sim.FRAME_MS).float().mean().item() if len(herr) else 0,
+             "speedErrMed": serr.median().item() if len(serr) else 0,
+             "showKept": kept, "showRefused": refused, "showTeacher": found, "showRecall": (found - missed) / max(1, found),
+             "sec": time.time() - t0}
+        prog["history"].append(h)
+        prog["lastEpoch"] = ep
+        prog["step"] = done_steps
+        prog["percent"] = round(100.0 * done_steps / steps, 1)
+        wjson(os.path.join(a.run, "progress.json"), prog)
+        print(f"{prog['percent']:5.1f}% ep {ep:2d} loss {h['loss']:.4f} val {vloss:.4f} acc {acc:.3f} rec {rec:.3f} prec {prec:.3f} hold±{h['holdErrMedMs']:.0f}ms "
+              f"within1f {h['holdWithinFrame']:.2f} show {kept}/{found} refused {refused} ({h['sec']:.1f}s)", flush=True)
+    torch.save({"state": net.state_dict(), "mu": mu, "sd": sd}, os.path.join(a.run, "model.pt"))
+    prog["status"] = "done"
+    prog["percent"] = 100.0
+    prog["finished"] = time.time()
+    wjson(os.path.join(a.run, "progress.json"), prog)
+
+
+if __name__ == "__main__":
+    main()
