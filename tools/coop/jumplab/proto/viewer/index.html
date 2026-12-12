@@ -37,6 +37,11 @@
 <div id="side">
   <h1>Jump Lab</h1>
   <div class="status" id="status">loading…</div>
+  <div id="gbar" style="margin-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--dim);font-size:12px">Making training data (teacher) <span id="gname"></span></span><b id="gpct" class="num" style="font-size:16px">–</b></div>
+    <div style="height:6px;background:#0d1117;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px"><div id="gfill" style="height:100%;width:0%;background:#d29922;transition:width .5s"></div></div>
+    <div id="geta" class="status num" style="margin-top:3px"></div>
+  </div>
   <div id="pbar" style="margin-top:10px">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:var(--dim);font-size:12px">Neural network learning</span><b id="pct" class="num" style="font-size:22px">0%</b></div>
     <div style="height:10px;background:#0d1117;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:4px"><div id="pfill" style="height:100%;width:0%;background:linear-gradient(90deg,#3fb950,#58a6ff);transition:width .5s"></div></div>
@@ -51,12 +56,14 @@
     <label><input type="checkbox" id="showModel" checked> model jumps</label>
     <label><input type="checkbox" id="showMissed" checked> missed</label>
     <label><input type="checkbox" id="showTeacher"> teacher</label>
+    <label><input type="checkbox" id="showNone" checked> no jump possible</label>
   </div>
   <div class="legend" style="margin-top:6px">
     <span><i class="sw" style="background:var(--ok)"></i>checked, works</span>
     <span><i class="sw" style="background:var(--bad)"></i>refused by simulator</span>
     <span><i class="sw" style="background:var(--miss)"></i>missed by model</span>
     <span><i class="sw" style="background:var(--teach)"></i>teacher</span>
+    <span><i class="sw" style="background:repeating-linear-gradient(90deg,#f85149 0 3px,transparent 3px 6px)"></i>tried, no jump works</span>
   </div>
 
   <h2>Learning — epoch <span id="epochNum" class="num">–</span></h2>
@@ -85,6 +92,9 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 
 const $ = id => document.getElementById(id);
 const Q = (x, y, z) => new THREE.Vector3(x, z, -y);          // Quake (z up) -> three (y up)
@@ -109,7 +119,9 @@ const grid = new THREE.GridHelper(2048, 32, 0x30363d, 0x1c2128); grid.position.y
 const levelGroup = new THREE.Group(), arcGroup = new THREE.Group(), triesGroup = new THREE.Group(), flyGroup = new THREE.Group();
 scene.add(levelGroup, arcGroup, triesGroup, flyGroup);
 
-function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const lineMats = new Set();       // fat-line materials need the canvas size
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  for (const m of lineMats) m.resolution.set(w, h); }
 addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- state
@@ -124,7 +136,7 @@ function buildLevel(lv) {
     const [x0, y0, z0, x1, y1, z1] = b;
     const geo = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
     const isFloor = (x1 - x0) > 1500;
-    const mat = new THREE.MeshStandardMaterial({ color: isFloor ? 0x22272e : 0x6e7681, roughness: 0.9, transparent: !isFloor, opacity: isFloor ? 1 : 0.82 });
+    const mat = new THREE.MeshStandardMaterial({ color: isFloor ? 0x1b1f24 : 0x4d555e, roughness: 0.9, transparent: !isFloor, opacity: isFloor ? 1 : 0.7 });
     const m = new THREE.Mesh(geo, mat);
     m.position.copy(Q((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
     levelGroup.add(m);
@@ -137,15 +149,27 @@ function buildLevel(lv) {
     const [x0, y0, x1, y1] = p.rect;
     const g = new THREE.PlaneGeometry(Math.max(1, x1 - x0 - 32), Math.max(1, y1 - y0 - 32));
     g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: heightColor(p.z), transparent: true, opacity: 0.55, depthWrite: false }));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: heightColor(p.z), transparent: true, opacity: 0.35, depthWrite: false }));
     m.position.copy(Q((x0 + x1) / 2, (y0 + y1) / 2, p.z + 1.5));
     levelGroup.add(m);
   }
 }
 
-function arcLine(pts, color, opacity = 1, width = 1) {
-  const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => Q(p[0], p[1], p[2] + 24)));
-  return new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity, linewidth: width }));
+function arcLine(pts, color, opacity = 1, width = 3.5, dashed = false) {
+  // a thick line (pixels), a dot at the takeoff and one at the landing
+  const g = new LineGeometry();
+  g.setPositions(pts.flatMap(p => { const v = Q(p[0], p[1], p[2] + 24); return [v.x, v.y, v.z]; }));
+  const m = new LineMaterial({ color, linewidth: width, transparent: opacity < 1, opacity, dashed, dashSize: 10, gapSize: 8 });
+  m.resolution.set(view.clientWidth, view.clientHeight); lineMats.add(m);
+  const l = new Line2(g, m); l.computeLineDistances();
+  const grp = new THREE.Group(); grp.add(l);
+  if (opacity > 0.3) {
+    const dot = (p, r) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity }));
+      s.position.copy(Q(p[0], p[1], p[2] + 3)); grp.add(s); };
+    dot(pts[0], 5); dot(pts[pts.length - 1], 7);
+  }
+  grp.isArc = true; grp.line = l;
+  return grp;
 }
 
 function drawArcs() {
@@ -157,26 +181,31 @@ function drawArcs() {
     const e = ep ? ep[ci] : null;
     const hasTeacher = c.teacherMinL !== null;
     if (hasTeacher) teach++;
-    if ($('showTeacher').checked && hasTeacher && c.teacherArc) {
-      const l = arcLine(c.teacherArc, 0x58a6ff, 0.35); l.userData = { ci, kind: 'teacher' }; arcGroup.add(l);
+    if ((!ep || $('showTeacher').checked) && hasTeacher && c.teacherArc) {     // before the model has learnt: the teacher's jumps
+      const l = arcLine(c.teacherArc, 0x79c0ff, ep ? 0.45 : 1, ep ? 2.5 : 3.5); l.userData = { ci, kind: 'teacher' }; arcGroup.add(l);
     }
     if (e && e.L !== undefined) {
       e.ok ? ok++ : bad++;
       if ($('showModel').checked && e.arc) {
-        const l = arcLine(e.arc, e.ok ? 0x3fb950 : 0xf85149, e.ok ? 1 : 0.8); l.userData = { ci, kind: 'model' }; arcGroup.add(l);
+        const l = arcLine(e.arc, e.ok ? 0x56f06e : 0xff5f57, 1, e.ok ? 4 : 3); l.userData = { ci, kind: 'model' }; arcGroup.add(l);
       }
-    } else if (hasTeacher) {
+    } else if (hasTeacher && ep) {
       miss++;
       if ($('showMissed').checked && c.teacherArc) {
-        const l = arcLine(c.teacherArc, 0x8b949e, 0.45); l.userData = { ci, kind: 'missed' }; arcGroup.add(l);
+        const l = arcLine(c.teacherArc, 0xc9d1d9, 0.7, 2.5); l.userData = { ci, kind: 'missed' }; arcGroup.add(l);
       }
+    }
+    if (!hasTeacher && $('showNone').checked) {                                 // tried, nothing works: a dashed straight line
+      const l = arcLine([c.takeoff, c.aim], 0xff7b72, 0.75, 2, true); l.userData = { ci, kind: 'none' }; arcGroup.add(l);
     }
     if (selected === ci) {
       const s = new THREE.Mesh(new THREE.SphereGeometry(8), new THREE.MeshBasicMaterial({ color: 0xd29922 }));
       s.position.copy(Q(c.takeoff[0], c.takeoff[1], c.takeoff[2] + 2)); arcGroup.add(s);
     }
   });
-  $('hud').innerHTML = `level <b>${curSeed}</b> · ${lv.pieces.length} navmesh pieces · ${lv.cands.length} jump candidates · teacher can do <b>${teach}</b>` +
+  const pairs = new Map(); lv.cands.forEach(c => { const k = c.from + '>' + c.to; pairs.set(k, (pairs.get(k) || false) || c.teacherMinL !== null); });
+  const pairsOk = [...pairs.values()].filter(v => v).length;
+  $('hud').innerHTML = `level <b>${curSeed}</b> · ${lv.pieces.length} navmesh pieces · ${pairs.size} platform pairs tried, <b>${pairsOk}</b> with a jump · ${lv.cands.length} takeoff spots, teacher can do <b>${teach}</b>` +
     (ep ? ` · model: <b style="color:#3fb950">${ok} work</b>, <b style="color:#f85149">${bad} refused</b>, <b style="color:#8b949e">${miss} missed</b>` : '');
 }
 
@@ -185,9 +214,11 @@ renderer.domElement.addEventListener('click', ev => {
   const r = renderer.domElement.getBoundingClientRect();
   const m = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(m, camera);
-  const hit = raycaster.intersectObjects(arcGroup.children.filter(o => o.isLine), false)[0];
+  raycaster.params.Line2 = { threshold: 8 };
+  const lines = arcGroup.children.filter(o => o.isArc).map(o => o.line);
+  const hit = raycaster.intersectObjects(lines, false)[0];
   if (!hit) return;
-  selected = hit.object.userData.ci; triesGroup.clear(); drawArcs(); showCard();
+  selected = hit.object.parent.userData.ci; triesGroup.clear(); drawArcs(); showCard();
 });
 
 function showCard() {
@@ -204,6 +235,7 @@ function showCard() {
     h += row('Force level', e.L);
     h += row('Hold space', `${e.holdMs} ms <span style="color:#8b949e">(predicted ${e.predHoldMs})</span>`);
     h += row('Run speed', `${e.speed} <span style="color:#8b949e">(predicted ${e.predSpeed})</span>`);
+    h += row('Direction', e.yaw ? `take off ${Math.abs(e.yaw)}° ${e.yaw > 0 ? 'left' : 'right'}, turn to target after ${e.turnMs} ms` : 'straight at the target');
     h += row('Confidence', (e.p * 100).toFixed(1) + ' %');
     if (e.ok) h += row('Landing margin', e.margin);
   } else if (e) {
@@ -213,6 +245,7 @@ function showCard() {
     h += `<tr><td colspan=2 style="padding-top:6px;color:#58a6ff"><b>Teacher (brute force)</b></td></tr>`;
     h += row('Lowest Force level', c.teacherMinL);
     h += row('Hold / speed', `${Math.round(t.holdMs)} ms / ${t.speed}`);
+    h += row('Direction', t.yaw ? `${Math.abs(t.yaw)}° ${t.yaw > 0 ? 'left' : 'right'}, turn after ${t.turnMs} ms` : 'straight');
     h += row('Landing margin', t.margin);
   } else h += `<tr><td colspan=2 style="padding-top:6px;color:#8b949e">Teacher: no jump works here.</td></tr>`;
   h += '</table><div class="row" style="margin-top:8px"><button id="fly">▶ fly it</button><button id="triesBtn">teacher tries</button></div>';
@@ -239,7 +272,7 @@ async function showTries() {
   if (!tries[curSeed]) tries[curSeed] = await (await fetch(`data/tries-${curSeed}.json`)).json();
   triesGroup.clear();
   const list = tries[curSeed][String(selected)] || [];
-  for (const t of list) triesGroup.add(arcLine(t.arc, t.ok ? 0x3fb950 : 0xf85149, t.ok ? 0.6 : 0.18));
+  for (const t of list) triesGroup.add(arcLine(t.arc, t.ok ? 0x56f06e : 0xff5f57, t.ok ? 0.9 : 0.25, t.ok ? 2.5 : 1.5));
   $('epochStats').textContent = `teacher tried ${list.length} jumps here, ${list.filter(t => t.ok).length} landed`;
 }
 
@@ -267,7 +300,7 @@ function drawCharts() {
   const hm = Math.max(16, ...h.map(e => e.holdErrMedMs));
   chart($('cHold'), [{ v: h.map(e => e.holdErrMedMs / hm), c: '#58a6ff' }, { v: h.map(e => e.holdWithinFrame), c: '#3fb950' }], 1);
   const e = h[curEpoch];
-  if (e) $('epochStats').innerHTML = `recall <b>${(e.recall * 100).toFixed(1)}%</b> · precision ${(e.precision * 100).toFixed(1)}% · hold error ${e.holdErrMedMs.toFixed(0)} ms (≤1 frame ${(e.holdWithinFrame * 100).toFixed(0)}%) · showcase ${e.showKept} work / ${e.showRefused} refused of ${e.showTeacher}`;
+  if (e) $('epochStats').innerHTML = `direction right ${((e.yawAcc ?? 0) * 100).toFixed(0)}% (${((e.steerShare ?? 0) * 100).toFixed(0)}% of jumps turn) · recall <b>${(e.recall * 100).toFixed(1)}%</b> · precision ${(e.precision * 100).toFixed(1)}% · hold error ${e.holdErrMedMs.toFixed(0)} ms (≤1 frame ${(e.holdWithinFrame * 100).toFixed(0)}%) · showcase ${e.showKept} work / ${e.showRefused} refused of ${e.showTeacher}`;
 }
 
 // ---------------------------------------------------------------- loading
@@ -284,6 +317,17 @@ async function selectLevel(seed) {
   $('card').innerHTML = '<span class="status">Click an arc.</span>';
   [...$('levels').children].forEach(b => b.classList.toggle('on', +b.dataset.seed === seed));
 }
+
+async function pollGen() {
+  try {
+    const g = await (await fetch('data/gen-progress.json?' + Date.now())).json();
+    $('gpct').textContent = g.percent.toFixed(1) + '%'; $('gfill').style.width = g.percent + '%';
+    $('gname').textContent = '· ' + g.out;
+    $('geta').textContent = `${g.levels.toLocaleString()} of ${g.of.toLocaleString()} levels · ${g.records.toLocaleString()} jumps` + (g.percent < 100 ? ` · about ${(g.etaSec / 60).toFixed(1)} min left` : ' · done');
+  } catch { $('geta').textContent = 'not started'; }
+  setTimeout(pollGen, 2000);
+}
+pollGen();
 
 async function poll() {
   try {
@@ -316,7 +360,7 @@ $('play').onclick = () => {
   $('live').checked = false; let n = 0; $('play').textContent = '■ stop';
   playing = setInterval(() => { if (n > +$('epoch').max) { clearInterval(playing); playing = null; $('play').textContent = '▶ play epochs'; return; } loadEpoch(n++); }, 450);
 };
-for (const id of ['showModel', 'showMissed', 'showTeacher']) $(id).onchange = drawArcs;
+for (const id of ['showModel', 'showMissed', 'showTeacher', 'showNone']) $(id).onchange = drawArcs;
 
 (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
 poll();

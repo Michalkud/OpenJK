@@ -11,12 +11,15 @@ sys.path.insert(0, os.path.dirname(__file__))
 import sim
 
 SHOWCASE = [9001, 9002, 9003, 9004, 9005, 9006]
+YAWS = [0.0, -50.0, -25.0, 25.0, 50.0]        # sim.STEERS' takeoff turns (class heads)
+TURNS = [150.0, 350.0]
+NOUT = 3 + len(YAWS) + len(TURNS)            # logit, hold, speed, yaw classes, turn classes
 
 
 class Net(nn.Module):
     def __init__(self, nin=sim.NFEAT, h=128):
         super().__init__()
-        self.f = nn.Sequential(nn.Linear(nin, h), nn.ReLU(), nn.Linear(h, h), nn.ReLU(), nn.Linear(h, h), nn.ReLU(), nn.Linear(h, 3))
+        self.f = nn.Sequential(nn.Linear(nin, h), nn.ReLU(), nn.Linear(h, h), nn.ReLU(), nn.Linear(h, h), nn.ReLU(), nn.Linear(h, NOUT))
 
     def forward(self, x):
         return self.f(x)
@@ -32,9 +35,14 @@ def wjson(path, obj):
 def showcase(run):
     """the showcase levels: teacher labels, teacher arcs, all tries (written once)"""
     out = {}
+    dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     for seed in SHOWCASE:
         lev = sim.gen_level(seed)
-        P, C, (labels, extra) = sim.teach_level(lev, random.Random(seed), keep_tries=True)
+        if os.path.exists(os.path.join(run, f"showcase-{seed}.json")) and os.path.exists(os.path.join(run, f"tries-{seed}.json")):
+            P, C = sim.candidates(lev, random.Random(seed))         # written already (same seed: same candidates)
+            out[seed] = (lev, P, C)
+            continue
+        P, C, (labels, extra) = sim.teach_level(lev, random.Random(seed), keep_tries=True, device=dev)
         best = {}
         for ci, L, b in labels:
             if b:
@@ -45,27 +53,27 @@ def showcase(run):
             if ci in best:
                 L = min(best[ci])
                 b = best[ci][L]
-                plans.append((ci, L, b["speed"], b["holdMs"]))
+                plans.append((ci, L, b["speed"], b["holdMs"], b["yaw"], b["turnMs"]))
                 idx.append(ci)
-        res = sim.plan_check(lev, C, P, plans)
+        res = sim.plan_check(lev, C, P, plans, device=dev)
         cands = []
         for ci, c in enumerate(C):
             e = {k: c[k] for k in ("from", "to", "takeoff", "aim", "dir", "runup", "landDepth", "dist", "dz")}
-            e["teacher"] = {str(L): {"speed": b["speed"], "holdMs": b["holdMs"], "margin": round(b["margin"], 1)} for L, b in best.get(ci, {}).items()}
+            e["teacher"] = {str(L): {"speed": b["speed"], "holdMs": b["holdMs"], "margin": round(b["margin"], 1), "yaw": b["yaw"], "turnMs": b["turnMs"]} for L, b in best.get(ci, {}).items()}
             e["teacherMinL"] = min(best[ci]) if ci in best else None
             cands.append(e)
-        for (ci, L, s, h), r in zip(plans, res):
+        for (ci, L, s, h, yw, tm), r in zip(plans, res):
             cands[ci]["teacherArc"] = r["arc"]
             cands[ci]["teacherReplayOk"] = r["ok"]
         wjson(os.path.join(run, f"showcase-{seed}.json"), {"seed": seed, "boxes": lev["boxes"], "pieces": P, "cands": cands})
         # every try for each candidate at its lowest working level (or Force 2 when none works)
-        path = extra["result"]["path"].numpy()
+        path = extra["result"]["path"].cpu().numpy()
         tries = {}
         for (ci, L), lst in extra["tries"].items():
             want = min(best[ci]) if ci in best else 2
             if L != want:
                 continue
-            tries[str(ci)] = [{"ok": ok, "speed": extra["rows"][k][2], "clear": extra["rows"][k][3],
+            tries[str(ci)] = [{"ok": ok, "speed": extra["rows"][k][2], "clear": extra["rows"][k][3], "yaw": extra["rows"][k][4], "turnMs": extra["rows"][k][5],
                                "arc": sim.trim_arc(path[:, k, :], every=3)} for k, ok in lst]
         wjson(os.path.join(run, f"tries-{seed}.json"), tries)
         out[seed] = (lev, P, C)
@@ -84,7 +92,10 @@ def propose(net, mu, sd, C, dev):
         for L in range(4):
             k = ci * 4 + L
             if p[k] > 0.5:
-                pick = (L, float(p[k]), max(0.0, float(o[k, 1]) * 1000), min(250.0, max(0.0, float(o[k, 2]) * 250)))
+                ya = np.argsort(-o[k, 3:3 + len(YAWS)])[:2]
+                tu = int(np.argmax(o[k, 3 + len(YAWS):]))
+                pick = (L, float(p[k]), max(0.0, float(o[k, 1]) * 1000), min(250.0, max(0.0, float(o[k, 2]) * 250)),
+                        [YAWS[j] for j in ya], TURNS[tu])
                 break
         best_p = float(p[ci * 4: ci * 4 + 4].max())
         out.append((pick, best_p))
@@ -97,10 +108,12 @@ def check(lev, P, C, proposals):
     for ci, (pick, _) in enumerate(proposals):
         if not pick:
             continue
-        L, p, h, s = pick
+        L, p, h, s, yaws, tm = pick
         hf = round(h / sim.FRAME_MS) * sim.FRAME_MS
-        for hh, ss in ((hf, s), (hf - sim.FRAME_MS, s), (hf + sim.FRAME_MS, s), (hf, s * 0.9), (hf, min(250.0, s * 1.1))):
-            plans.append((ci, L, ss, max(0.0, hh)))
+        y0 = yaws[0]
+        tries = [(hf, s, y0), (hf - sim.FRAME_MS, s, y0), (hf + sim.FRAME_MS, s, y0), (hf, s * 0.9, y0), (hf, min(250.0, s * 1.1), y0), (hf, s, yaws[1])]
+        for hh, ss, yy in tries:
+            plans.append((ci, L, ss, max(0.0, hh), yy, tm if yy != 0 else 0.0))
             owner.append(ci)
     res = sim.plan_check(lev, C, P, plans) if plans else []
     first = {}
@@ -147,6 +160,9 @@ def main():
     steps = a.epochs * math.ceil(len(Xt) / a.batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=steps, pct_start=0.1)
     bce = nn.BCEWithLogitsLoss()
+    ce = nn.CrossEntropyLoss()
+    yaw_t = torch.tensor(YAWS, device=dev)
+    yaw_cls = lambda v: (v.unsqueeze(1) - yaw_t.unsqueeze(0)).abs().argmin(1)
     done_steps = 0
     prog["steps"] = steps
     for ep in range(a.epochs):
@@ -163,6 +179,10 @@ def main():
             m = feas > 0.5
             if m.any():
                 loss = loss + 2.0 * (o[m, 1] - y[m, 1] / 1000).abs().mean() + (o[m, 2] - y[m, 2] / 250).abs().mean()
+                loss = loss + 0.5 * ce(o[m, 3:3 + len(YAWS)], yaw_cls(y[m, 4]))
+                mt = m & (y[:, 4] != 0)
+                if mt.any():
+                    loss = loss + 0.3 * ce(o[mt, 3 + len(YAWS):], (y[mt, 5] > 200).long())
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -184,6 +204,8 @@ def main():
             prec = (pv & fv).float().sum().item() / max(1, pv.sum().item())
             herr = (o[fv, 1] * 1000 - Yv[fv, 1]).abs()
             serr = (o[fv, 2] * 250 - Yv[fv, 2]).abs()
+            yacc = (o[fv, 3:3 + len(YAWS)].argmax(1) == yaw_cls(Yv[fv, 4])).float().mean().item() if fv.any() else 0
+            steer_share = (Yv[fv, 4] != 0).float().mean().item() if fv.any() else 0
             vloss = (bce(o[:, 0], Yv[:, 0]) + 2.0 * (o[fv, 1] - Yv[fv, 1] / 1000).abs().mean() + (o[fv, 2] - Yv[fv, 2] / 250).abs().mean()).item()
         # the showcase: model proposals, checked
         ep_out, found, kept, missed, refused = {}, 0, 0, 0, 0
@@ -196,7 +218,7 @@ def main():
                 e = {"p": round(bp, 3)}
                 if pick:
                     plan, r = chk[ci]
-                    e.update({"L": pick[0], "holdMs": round(plan[3]), "speed": round(plan[2]), "ok": r["ok"], "arc": r["arc"],
+                    e.update({"L": pick[0], "holdMs": round(plan[3]), "speed": round(plan[2]), "yaw": plan[4], "turnMs": plan[5], "ok": r["ok"], "arc": r["arc"],
                               "margin": round(r["margin"], 1), "predHoldMs": round(pick[2]), "predSpeed": round(pick[3])})
                     kept += r["ok"]
                     refused += not r["ok"]
@@ -214,7 +236,7 @@ def main():
         wjson(os.path.join(a.run, f"epoch-{ep:03d}.json"), ep_out)
         h = {"epoch": ep, "loss": tot / len(Xt), "valLoss": vloss, "acc": acc, "recall": rec, "precision": prec,
              "holdErrMedMs": herr.median().item() if len(herr) else 0, "holdWithinFrame": (herr <= sim.FRAME_MS).float().mean().item() if len(herr) else 0,
-             "speedErrMed": serr.median().item() if len(serr) else 0,
+             "speedErrMed": serr.median().item() if len(serr) else 0, "yawAcc": yacc, "steerShare": steer_share,
              "showKept": kept, "showRefused": refused, "showTeacher": found, "showRecall": (found - missed) / max(1, found),
              "sec": time.time() - t0}
         prog["history"].append(h)
@@ -222,7 +244,7 @@ def main():
         prog["step"] = done_steps
         prog["percent"] = round(100.0 * done_steps / steps, 1)
         wjson(os.path.join(a.run, "progress.json"), prog)
-        print(f"{prog['percent']:5.1f}% ep {ep:2d} loss {h['loss']:.4f} val {vloss:.4f} acc {acc:.3f} rec {rec:.3f} prec {prec:.3f} hold±{h['holdErrMedMs']:.0f}ms "
+        print(f"{prog['percent']:5.1f}% ep {ep:2d} loss {h['loss']:.4f} val {vloss:.4f} acc {acc:.3f} rec {rec:.3f} prec {prec:.3f} hold±{h['holdErrMedMs']:.0f}ms yaw {yacc:.2f} (steered {steer_share:.0%}) "
               f"within1f {h['holdWithinFrame']:.2f} show {kept}/{found} refused {refused} ({h['sec']:.1f}s)", flush=True)
     torch.save({"state": net.state_dict(), "mu": mu, "sd": sd}, os.path.join(a.run, "model.pt"))
     prog["status"] = "done"

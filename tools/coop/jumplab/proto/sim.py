@@ -18,6 +18,9 @@ FRAME_MS = 16
 MAX_FRAMES = 190
 SPEEDS = [0.0, 90.0, 170.0, 250.0]
 CLEARS = [None, 12.0, 40.0, 90.0]       # height-based hold: hold until feet rise this far over the target's top
+# direction change: take off turned by YAW degrees from the line to the aim, then from TURN ms after takeoff steer the
+# air move toward the aim point (air accel 4: PM_AirMove). (0, 0) is the straight jump.
+STEERS = [(0.0, 0.0)] + [(y, t) for y in (-50.0, -25.0, 25.0, 50.0) for t in (150.0, 350.0)]
 NFEAT = 24
 MARGIN = 8.0
 MAX_IMPACT = 700.0                      # landing faster than this hurts (a fall of ~300)
@@ -145,8 +148,33 @@ def column_profile(B, x0, y0, z0, x1, y1, n=8):
     return obst, ceil
 
 
-def candidates(level, rng, per_pair=3):
-    """(takeoff piece, target piece) pairs within reach; a few takeoff spots each, aimed into the target"""
+def takeoff_spots(ra, rb, rng):
+    """where on piece a to take off for piece b: the point of a nearest to b, the middles of b's sides pushed out
+    onto a (a floor round a platform), and one random spot of a near b"""
+    inset = [ra[0] + 16, ra[1] + 16, ra[2] - 16, ra[3] - 16] if ra[2] - ra[0] > 32 and ra[3] - ra[1] > 32 else \
+        [(ra[0] + ra[2]) / 2, (ra[1] + ra[3]) / 2] * 2
+    out = []
+    cx, cy = (rb[0] + rb[2]) / 2, (rb[1] + rb[3]) / 2
+    out.append(rect_nearest(inset, cx, cy))
+    out.append(rect_nearest(inset, *rect_nearest(rb, rng.uniform(inset[0], inset[2]), rng.uniform(inset[1], inset[3]))))
+    for px, py in ((rb[0] - 48, cy), (rb[2] + 48, cy), (cx, rb[1] - 48), (cx, rb[3] + 48)):
+        if inset[0] <= px <= inset[2] and inset[1] <= py <= inset[3]:
+            out.append((px, py))
+    for _ in range(3):
+        x, y = rng.uniform(inset[0], inset[2]), rng.uniform(inset[1], inset[3])
+        if math.hypot(*(a - b for a, b in zip(rect_nearest(rb, x, y), (x, y)))) < 260:
+            out.append((x, y))
+            break
+    # drop near-duplicates
+    uniq = []
+    for p in out:
+        if all(math.hypot(p[0] - q[0], p[1] - q[1]) > 24 for q in uniq):
+            uniq.append(p)
+    return uniq
+
+
+def candidates(level, rng, max_per_pair=4):
+    """(takeoff piece, target piece) pairs within reach; several takeoff spots each, aimed into the target"""
     B = level["boxes"]
     P = pieces(level)
     out = []
@@ -162,22 +190,14 @@ def candidates(level, rng, per_pair=3):
             gy = max(rb[1] - ra[3], ra[1] - rb[3], 0)
             if math.hypot(gx, gy) > 420:
                 continue
-            for _ in range(per_pair):
-                # a takeoff spot on a, outside b's footprint (+20), within 260 of b
-                for _t in range(12):
-                    x = rng.uniform(ra[0] + 16, ra[2] - 16) if ra[2] - ra[0] > 32 else (ra[0] + ra[2]) / 2
-                    y = rng.uniform(ra[1] + 16, ra[3] - 16) if ra[3] - ra[1] > 32 else (ra[1] + ra[3]) / 2
-                    if rng.random() < 0.6:          # pull it to a's edge nearest b
-                        nx, ny = rect_nearest([ra[0] + 16, ra[1] + 16, ra[2] - 16, ra[3] - 16] if ra[2] - ra[0] > 32 and ra[3] - ra[1] > 32 else ra,
-                                              *rect_nearest(rb, x, y))
-                        x, y = nx, ny
-                    inside = rb[0] - 20 < x < rb[2] + 20 and rb[1] - 20 < y < rb[3] + 20
-                    near = rect_nearest(rb, x, y)
-                    dist = math.hypot(near[0] - x, near[1] - y)
-                    if inside or dist > 300 or not free_at(B, (x, y, a["z"])):
-                        continue
+            n = 0
+            for x, y in takeoff_spots(ra, rb, rng):
+                if n >= max_per_pair:
                     break
-                else:
+                inside = rb[0] - 20 < x < rb[2] + 20 and rb[1] - 20 < y < rb[3] + 20
+                near = rect_nearest(rb, x, y)
+                dist = math.hypot(near[0] - x, near[1] - y)
+                if inside or dist > 440 or not free_at(B, (x, y, a["z"])):
                     continue
                 # aim: the nearest point of b, pushed inside by 40 (or b's middle if it is small)
                 cx, cy = (rb[0] + rb[2]) / 2, (rb[1] + rb[3]) / 2
@@ -191,13 +211,13 @@ def candidates(level, rng, per_pair=3):
                     continue
                 dx, dy = dx / dl, dy / dl
                 runup = ray_in_rect(ra, x, y, -dx, -dy, 400.0)
-                # floor of b past where the line enters it
                 ex, ey = rect_nearest(rb, x, y)
                 land_depth = ray_in_rect(rb, ex + dx * 0.5, ey + dy * 0.5, dx, dy, 400.0)
                 obst, ceil = column_profile(B, x, y, a["z"], ax, ay)
                 out.append({"from": ia, "to": ib, "takeoff": [x, y, a["z"]], "aim": [ax, ay, b["z"]], "dir": [dx, dy],
                             "runup": runup, "landDepth": land_depth, "obst": obst, "ceil": ceil,
-                            "dist": math.hypot(near[0] - x, near[1] - y), "dz": dz})
+                            "dist": dist, "dz": dz})
+                n += 1
     return P, out
 
 
@@ -223,15 +243,21 @@ def speed_after(runup):
     return v if d >= runup or v >= RUN - 0.01 else v
 
 
-def simulate(boxes, start, vel, wish, level, hold_ms=None, until_z=None, record=False, frame_ms=FRAME_MS, device=DEV):
+def simulate(boxes, start, vel, wish, level, hold_ms=None, until_z=None, record=False, frame_ms=FRAME_MS, device=DEV,
+             aim=None, turn_ms=None, row_level=None):
     """B jumps at once. start [B,3] feet on the ground, vel [B,3], wish [B,2] the air input as a velocity (direction *
     wishspeed), level [B] Force level. Jump is pressed on frame 0 and held while (t < hold_ms) or, height mode, while
     feet z < until_z (capped 1500 ms). Returns dict of tensors (landed, land pos, apex, impact speed, hold frames,
     hit ceiling) and optionally the per-frame feet positions [F,B,3]."""
     f32 = torch.float32
-    bx = torch.tensor(boxes, dtype=f32, device=device)                      # [N,6]
-    lo = bx[:, :3] - torch.tensor([HALF, HALF, HEIGHT], device=device)      # feet-space expanded boxes
-    hi = bx[:, 3:] + torch.tensor([HALF, HALF, 0.0], device=device)
+    bx = torch.as_tensor(np.asarray(boxes, np.float32), device=device)     # [N,6], or [NL,N,6] with row_level
+    lo = bx[..., :3] - torch.tensor([HALF, HALF, HEIGHT], device=device)   # feet-space expanded boxes
+    hi = bx[..., 3:] + torch.tensor([HALF, HALF, 0.0], device=device)
+    if row_level is not None:                                               # several levels in one batch: per row
+        rl = torch.as_tensor(row_level, dtype=torch.long, device=device)
+        lo, hi = lo[rl], hi[rl]                                             # [B,N,3]
+    else:
+        lo, hi = lo.unsqueeze(0), hi.unsqueeze(0)                           # [1,N,3]
     p = torch.as_tensor(start, dtype=f32, device=device).clone()
     v = torch.as_tensor(vel, dtype=f32, device=device).clone()
     w = torch.as_tensor(wish, dtype=f32, device=device)
@@ -254,7 +280,10 @@ def simulate(boxes, start, vel, wish, level, hold_ms=None, until_z=None, record=
     holdf = torch.zeros(Bn, device=device)
     dt = frame_ms / 1000.0
     wl = torch.linalg.norm(w, dim=1)
-    wdir = w / wl.clamp(min=1e-6).unsqueeze(1)
+    wdir0 = w / wl.clamp(min=1e-6).unsqueeze(1)
+    aimt = torch.as_tensor(aim, dtype=f32, device=device) if aim is not None else None
+    turnt = torch.as_tensor(turn_ms, dtype=f32, device=device) if turn_ms is not None else None
+    tjump = torch.full((Bn,), 1e9, device=device)          # when it left the ground (ms)
     path = [] if record else None
     for fr in range(MAX_FRAMES):
         t = fr * frame_ms
@@ -275,6 +304,14 @@ def simulate(boxes, start, vel, wish, level, hold_ms=None, until_z=None, record=
         held = held | jump_now
         ground = ground & ~jump_now
         left = left | jump_now
+        tjump = torch.where(jump_now, torch.full_like(tjump, float(t)), tjump)
+        if aimt is not None:
+            to = aimt - p[:, :2]
+            tol = torch.linalg.norm(to, dim=1, keepdim=True)
+            steer = (~ground & (t - tjump >= turnt) & (tol[:, 0] > 4)).unsqueeze(1)
+            wdir = torch.where(steer, to / tol.clamp(min=1e-6), wdir0)
+        else:
+            wdir = wdir0
         # the Force hold (in the air, rising, jump held, level > 0)
         fh = ~ground & ~jump_now & jumping & held & (v[:, 2] > 0) & (lvl > 0) & active
         cur = p[:, 2] - zstart
@@ -307,16 +344,16 @@ def simulate(boxes, start, vel, wish, level, hold_ms=None, until_z=None, record=
             inside = ((np_.unsqueeze(1) > lo + 0.01) & (np_.unsqueeze(1) < hi - 0.01)).all(2)      # [B,N]
             if ax < 2:
                 pos = mv[:, ax] > 0
-                lim_pos = torch.where(inside, lo[:, ax].unsqueeze(0) - 0.02, torch.full_like(inside, 1e9, dtype=f32)).min(1).values
-                lim_neg = torch.where(inside, hi[:, ax].unsqueeze(0) + 0.02, torch.full_like(inside, -1e9, dtype=f32)).max(1).values
+                lim_pos = torch.where(inside, lo[..., ax] - 0.02, torch.full_like(inside, 1e9, dtype=f32)).min(1).values
+                lim_neg = torch.where(inside, hi[..., ax] + 0.02, torch.full_like(inside, -1e9, dtype=f32)).max(1).values
                 hit = inside.any(1)
                 newc = torch.where(pos, torch.minimum(np_[:, ax], lim_pos), torch.maximum(np_[:, ax], lim_neg))
                 np_[:, ax] = torch.where(hit, newc, np_[:, ax])
                 v[:, ax] = torch.where(hit, torch.zeros_like(v[:, ax]), v[:, ax])
             else:
                 down = mv[:, 2] <= 0
-                top = torch.where(inside, hi[:, 2].unsqueeze(0), torch.full_like(inside, -1e9, dtype=f32)).max(1).values
-                bot = torch.where(inside, lo[:, 2].unsqueeze(0), torch.full_like(inside, 1e9, dtype=f32)).min(1).values
+                top = torch.where(inside, hi[..., 2], torch.full_like(inside, -1e9, dtype=f32)).max(1).values
+                bot = torch.where(inside, lo[..., 2], torch.full_like(inside, 1e9, dtype=f32)).min(1).values
                 hit = inside.any(1)
                 land_now = hit & down & ~ground & left
                 ceil_now = hit & ~down
@@ -356,6 +393,80 @@ def on_piece(piece, pos, margin=MARGIN):
 
 # ---------------------------------------------------------------- teacher
 
+PAD_BOX = [1e6, 1e6, 1e6, 1e6 + 1, 1e6 + 1, 1e6 + 1]      # far away: pads a level's box list
+
+
+def teach_levels(levels, device=DEV):
+    """several levels in one simulator batch (keeps the GPU busy): [(P, C, labels)] per level, seeded by its seed"""
+    built, rows_all, rl = [], [], []
+    for li, lev in enumerate(levels):
+        P, C = candidates(lev, random.Random(lev["seed"]))
+        rows = teacher_rows(C)
+        built.append((P, C, rows))
+        rows_all += [(li,) + r for r in rows]
+    if not rows_all:
+        return [(P, C, []) for P, C, _ in built]
+    nmax = max(len(l["boxes"]) for l in levels)
+    boxes = np.array([l["boxes"] + [PAD_BOX] * (nmax - len(l["boxes"])) for l in levels], np.float32)
+    arrs = teacher_arrays([r[1:] for r in rows_all], [built[r[0]][1][r[1]] for r in rows_all])
+    r = simulate(boxes, *arrs[:4], until_z=arrs[4], device=device, aim=arrs[5], turn_ms=arrs[6],
+                 row_level=np.array([q[0] for q in rows_all], np.int64))
+    landed, pos, impact, holdms = (r[k].cpu().numpy() for k in ("landed", "pos", "impact", "holdms"))
+    out, k0 = [], 0
+    for P, C, rows in built:
+        n = len(rows)
+        labels, _ = teacher_label(P, C, rows, landed[k0:k0 + n], pos[k0:k0 + n], impact[k0:k0 + n], holdms[k0:k0 + n], False)
+        out.append((P, C, labels))
+        k0 += n
+    return out
+
+
+def teacher_rows(C):
+    rows = []      # (ci, lvl, speed, clear, yaw, turn)
+    for ci, c in enumerate(C):
+        vmax = speed_after(c["runup"])
+        for L in range(4):
+            for s in SPEEDS:
+                if s > vmax + 1:
+                    continue
+                for cl in (CLEARS if L > 0 else [None]):
+                    for st in (STEERS if s > 0 else STEERS[:1]):
+                        rows.append((ci, L, s, cl, st[0], st[1]))
+    return rows
+
+
+def teacher_arrays(rows, cands):
+    n = len(rows)
+    start = np.zeros((n, 3), np.float32); vel = np.zeros((n, 3), np.float32); wish = np.zeros((n, 2), np.float32)
+    lv = np.zeros(n, np.int64); untz = np.zeros(n, np.float32); aim = np.zeros((n, 2), np.float32); turn = np.zeros(n, np.float32)
+    for k, ((ci, L, s, cl, yaw, tm), c) in enumerate(zip(rows, cands)):
+        d = rot(c["dir"], yaw)
+        start[k] = c["takeoff"]; vel[k, :2] = d * s; wish[k] = d * max(s, 1.0); lv[k] = L
+        untz[k] = (c["aim"][2] + cl) if cl is not None else -1e9
+        aim[k] = c["aim"][:2]; turn[k] = tm
+    return start, vel, wish, lv, untz, aim, turn
+
+
+def teacher_label(P, C, rows, landed, pos, impact, holdms, keep_tries):
+    best, tries = {}, {}
+    for k, (ci, L, s, cl, yaw, tm) in enumerate(rows):
+        c = C[ci]
+        ok, m = False, 0.0
+        if landed[k] and impact[k] < MAX_IMPACT:
+            ok, m = on_piece(P[c["to"]], pos[k])
+        if keep_tries:
+            tries.setdefault((ci, L), []).append((k, bool(ok)))
+        if not ok:
+            continue
+        key = (holdms[k] if L > 0 else 0.0, abs(yaw), s, -m)
+        cur = best.get((ci, L))
+        if cur is None or key < cur[0]:
+            best[(ci, L)] = (key, {"speed": s, "holdMs": float(holdms[k]), "margin": float(m), "k": k,
+                                   "yaw": yaw, "turnMs": tm, "landing": pos[k].tolist()})
+    labels = [(ci, L, best[(ci, L)][1] if (ci, L) in best else None) for ci in range(len(C)) for L in range(4)]
+    return labels, tries
+
+
 def teach_level(level, rng, keep_tries=False, device=DEV):
     """every candidate x Force level: the best plan by brute force (speeds x holds), as a label"""
     P, C = candidates(level, rng)
@@ -369,28 +480,34 @@ def teach_level(level, rng, keep_tries=False, device=DEV):
                 if s > vmax + 1:
                     continue
                 for cl in (CLEARS if L > 0 else [None]):
-                    rows.append((ci, L, s, cl))
+                    for st in (STEERS if s > 0 else STEERS[:1]):
+                        rows.append((ci, L, s, cl, st[0], st[1]))
     n = len(rows)
     start = np.zeros((n, 3), np.float32)
     vel = np.zeros((n, 3), np.float32)
     wish = np.zeros((n, 2), np.float32)
     lv = np.zeros(n, np.int64)
     untz = np.zeros(n, np.float32)
-    for k, (ci, L, s, cl) in enumerate(rows):
+    aim = np.zeros((n, 2), np.float32)
+    turn = np.zeros(n, np.float32)
+    for k, (ci, L, s, cl, yaw, tm) in enumerate(rows):
         c = C[ci]
         start[k] = c["takeoff"]
-        vel[k, :2] = np.array(c["dir"]) * s
-        wish[k] = np.array(c["dir"]) * max(s, 1.0)
+        d = rot(c["dir"], yaw)
+        vel[k, :2] = d * s
+        wish[k] = d * max(s, 1.0)
         lv[k] = L
         untz[k] = (c["aim"][2] + cl) if cl is not None else -1e9
-    r = simulate(level["boxes"], start, vel, wish, lv, until_z=untz, record=keep_tries, device=device)
+        aim[k] = c["aim"][:2]
+        turn[k] = tm
+    r = simulate(level["boxes"], start, vel, wish, lv, until_z=untz, record=keep_tries, device=device, aim=aim, turn_ms=turn)
     landed = r["landed"].cpu().numpy()
     pos = r["pos"].cpu().numpy()
     impact = r["impact"].cpu().numpy()
     holdms = r["holdms"].cpu().numpy()
     best = {}
     tries = {}
-    for k, (ci, L, s, cl) in enumerate(rows):
+    for k, (ci, L, s, cl, yaw, tm) in enumerate(rows):
         c = C[ci]
         ok, m = False, 0.0
         if landed[k] and impact[k] < MAX_IMPACT:
@@ -399,11 +516,11 @@ def teach_level(level, rng, keep_tries=False, device=DEV):
             tries.setdefault((ci, L), []).append((k, bool(ok)))
         if not ok:
             continue
-        key = (holdms[k] if L > 0 else 0.0, s, -m)
+        key = (holdms[k] if L > 0 else 0.0, abs(yaw), s, -m)
         cur = best.get((ci, L))
         if cur is None or key < cur[0]:
             best[(ci, L)] = (key, {"speed": s, "holdMs": float(holdms[k]), "margin": float(m), "k": k,
-                                   "landing": pos[k].tolist()})
+                                   "yaw": yaw, "turnMs": tm, "landing": pos[k].tolist()})
     labels = []
     for ci in range(len(C)):
         for L in range(4):
@@ -414,21 +531,23 @@ def teach_level(level, rng, keep_tries=False, device=DEV):
 
 
 def plan_check(level, C, P, plans, device=DEV, record=True):
-    """simulate model plans: list of (ci, L, speed, holdMs) -> results with arcs"""
+    """simulate model plans: list of (ci, L, speed, holdMs, yaw, turnMs) -> results with arcs"""
     if not plans:
         return []
     n = len(plans)
     start = np.zeros((n, 3), np.float32); vel = np.zeros((n, 3), np.float32); wish = np.zeros((n, 2), np.float32)
     lv = np.zeros(n, np.int64); hold = np.zeros(n, np.float32)
-    for k, (ci, L, s, h) in enumerate(plans):
+    aim = np.zeros((n, 2), np.float32); turn = np.zeros(n, np.float32)
+    for k, (ci, L, s, h, yaw, tm) in enumerate(plans):
         c = C[ci]
-        start[k] = c["takeoff"]; vel[k, :2] = np.array(c["dir"]) * s; wish[k] = np.array(c["dir"]) * max(s, 1.0)
-        lv[k] = L; hold[k] = h
-    r = simulate(level["boxes"], start, vel, wish, lv, hold_ms=hold, record=record, device=device)
+        d = rot(c["dir"], yaw)
+        start[k] = c["takeoff"]; vel[k, :2] = d * s; wish[k] = d * max(s, 1.0)
+        lv[k] = L; hold[k] = h; aim[k] = c["aim"][:2]; turn[k] = tm
+    r = simulate(level["boxes"], start, vel, wish, lv, hold_ms=hold, record=record, device=device, aim=aim, turn_ms=turn)
     landed = r["landed"].cpu().numpy(); pos = r["pos"].cpu().numpy(); impact = r["impact"].cpu().numpy()
     path = r["path"].cpu().numpy() if record else None
     out = []
-    for k, (ci, L, s, h) in enumerate(plans):
+    for k, (ci, L, s, h, yaw, tm) in enumerate(plans):
         ok, m = False, 0.0
         if landed[k] and impact[k] < MAX_IMPACT:
             ok, m = on_piece(P[C[ci]["to"]], pos[k])
@@ -437,6 +556,11 @@ def plan_check(level, C, P, plans, device=DEV, record=True):
             arc = trim_arc(path[:, k, :])
         out.append({"ok": bool(ok), "margin": float(m), "landing": pos[k].tolist(), "arc": arc})
     return out
+
+
+def rot(d, deg):
+    a = math.radians(deg)
+    return np.array([d[0] * math.cos(a) - d[1] * math.sin(a), d[0] * math.sin(a) + d[1] * math.cos(a)], np.float32)
 
 
 def trim_arc(path, every=2):
