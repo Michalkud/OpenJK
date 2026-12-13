@@ -499,6 +499,7 @@ void target_kill_use( gentity_t *self, gentity_t *other, gentity_t *activator ) 
 			extern void CGCam_Fade( vec4_t source, vec4_t dest, float duration );
 			float	src[4] = {0,0,0,0},dst[4]={0,0,0,1};
 			CGCam_Fade( src, dst, 10000 );
+			G_CoopNoteFallFade();	// coop does not reload: the revive undoes it
 		}
 	}
 	else if ( self->spawnflags & 2 ) // electrical

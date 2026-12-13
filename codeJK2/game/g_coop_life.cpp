@@ -23,6 +23,7 @@ extern void		target_level_change_use( gentity_t *self, gentity_t *other, gentity
 extern void		WP_SaberInitBladeData( gentity_t *ent );
 extern void		G_CreateG2AttachedWeaponModel( gentity_t *ent, const char *weaponModel );
 extern bool		in_camera;
+extern void		CGCam_SetFade( vec4_t dest );
 
 #define COOP_BOTH_DEAD_MS		3000
 #define COOP_P2STATE_MS			5000
@@ -123,7 +124,28 @@ static qboolean		g_coopLastGroundSet;
 static int			g_coopFallTime;		// level.time of the last fall hit since we left the ground there, 0 none
 #define COOP_FALL_RESET_MS		1000	// back on the ground this long after the last fall hit: a new takeoff
 
+// a falling death (trigger_hurt's, target_kill's) fades our view to black and locks the third person camera: SP
+// reloads after it, coop goes on, so the follow of the partner while we wait and the revive undo both. A script's
+// or a cutscene's fade is not ours to undo
+static qboolean	g_coopFallFade;
+
+void G_CoopNoteFallFade( void ) {
+	g_coopFallFade = qtrue;
+}
+
+void G_CoopClearFallFade( void ) {
+	if ( !g_coopFallFade ) {
+		return;
+	}
+	g_coopFallFade = qfalse;
+	vec4_t clear = { 0, 0, 0, 0 };
+	CGCam_SetFade( clear );
+	cg.overrides.active &= ~CG_OVERRIDE_3RD_PERSON_CDP;
+	gi.Printf( "COOP: the falling death's fade and camera lock undone\n" );
+}
+
 void G_CoopLifeInit( void ) {
+	g_coopFallFade = qfalse;
 	coop_respawnDelay = gi.cvar( "coop_respawnDelay", "10", CVAR_ARCHIVE );
 	g_coopDeathTime = 0;
 	g_coopShieldUntil = 0;
@@ -614,6 +636,8 @@ static void G_CoopRevive( gentity_t *ent, const vec3_t near ) {
 	stop_icarus = qfalse;
 	killPlayerTimer = 0;	// the allies' turn would kill us again, and a pending one blocks saves and map changes
 	cl->ps.friction = 6;	// as ClientSpawn: a fall or blast death set 0 or 1, we would slide
+	cl->ps.pm_flags &= ~PMF_SLOW_MO_FALL;	// a pit's falling death: the slow fall animation
+	G_CoopClearFallFade();
 	ent->flags &= ~FL_NO_KNOCKBACK;	// Q3_Kill
 	VectorCopy( playerMins, ent->mins );
 	VectorCopy( playerMaxs, ent->maxs );

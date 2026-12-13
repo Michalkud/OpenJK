@@ -1210,6 +1210,11 @@ void hurt_touch( gentity_t *self, gentity_t *other, trace_t *trace )
 			// G_Damage will free this ent, which makes it s.number 0, so we must check inuse...
 			if ( !other->s.number && other->health <= 0 )
 			{
+				extern void G_CoopNoteFallFade( void );
+				if ( self->count || ( self->spawnflags & 16 ) )
+				{//coop does not reload: the revive undoes them
+					G_CoopNoteFallFade();
+				}
 				if ( self->count )
 				{
 					extern void CGCam_Fade( vec4_t source, vec4_t dest, float duration );

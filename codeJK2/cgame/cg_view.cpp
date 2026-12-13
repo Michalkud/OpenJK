@@ -1576,6 +1576,7 @@ stay as they are. A cutscene's camera wins (CG_DrawActiveFrame does not ask us t
 extern int		g_coopMode;
 extern qboolean	G_CoopPartnerAlive( void );
 extern int		G_CoopRespawnLeftMs( void );
+extern void		G_CoopClearFallFade( void );
 extern qboolean	CG_CoopPuppetDrawnPos( vec3_t origin, vec3_t angles );
 
 static struct {
@@ -1641,6 +1642,10 @@ static void CG_CoopDeathCamFrame( void )
 	if ( mode != COOP_DEATHCAM_FOLLOW )
 	{
 		cg_coopCam.have = qfalse;	// back to following later: snap there, no slide from a stale place
+	}
+	else
+	{
+		G_CoopClearFallFade();		// a pit's fade to black would hide the partner we follow
 	}
 }
 
