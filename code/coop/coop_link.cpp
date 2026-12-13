@@ -12,7 +12,7 @@ coopLink_t	coop;
 cvar_t		*coop_port, *coop_name, *coop_timeout, *coop_debug, *coop_autotest;
 cvar_t		*coop_inCutscene, *coop_cutsceneDelay;
 static cvar_t *coop_role;
-static cvar_t *coop_simLoss, *coop_simLatency, *coop_autotestCount;
+static cvar_t *coop_simLoss, *coop_simLatency, *coop_simJitter, *coop_autotestCount;
 static cvar_t *coop_onlink;
 static cvar_t *coop_password;
 static cvar_t *coop_simProtocol;
@@ -604,6 +604,9 @@ static void Coop_RunInbound( void ) {
 		char text[COOP_MAX_RELIABLE_LEN];
 		Q_strncpyz( text, cmd, sizeof( text ) );
 		CoopInQ_Pop( &coop.inQueue );
+		if ( stamp >= 0 && coop.role == COOP_ROLE_GUEST ) {
+			CoopSnapshot_CommandRan( stamp );
+		}
 		Coop_ExecuteReliable( text );
 	}
 }
@@ -704,7 +707,7 @@ void Coop_MapLoadFinished( void ) {
 }
 
 void Coop_Frame( void ) {
-	NET_IP_SetSimulation( coop_simLoss->integer, coop_simLatency->integer );
+	NET_IP_SetSimulation( coop_simLoss->integer, coop_simLatency->integer, coop_simJitter->integer );
 	NET_IP_FlushSimulated();
 	const int now = Sys_Milliseconds();
 	static int lastFrame;
@@ -771,6 +774,7 @@ void Coop_Init( void ) {
 	coop_autotestCount	= Cvar_Get( "coop_autotestCount", "1", 0 );	// packets in a row that carry the coop_autotest payload
 	coop_simLoss		= Cvar_Get( "coop_simLoss", "0", 0 );		// % of outgoing coop UDP packets dropped (testing)
 	coop_simLatency		= Cvar_Get( "coop_simLatency", "0", 0 );	// ms added to outgoing coop UDP packets (testing)
+	coop_simJitter		= Cvar_Get( "coop_simJitter", "0", 0 );	// up to this many more ms, random per packet; they still leave in order (testing)
 	coop_inCutscene	= Cvar_Get( "coop_inCutscene", "0", CVAR_ROM );	// the host's game: a cutscene runs (frames are flagged, commands stamped)
 	coop_cutsceneDelay	= Cvar_Get( "coop_cutsceneDelay", "100", CVAR_ARCHIVE );	// guest: real ms its cutscene runs behind the host's (0: no buffer)
 	coop_onlink		= Cvar_Get( "coop_onlink", "", 0 );	// console commands run once after each link up (testing)

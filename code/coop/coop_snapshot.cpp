@@ -63,6 +63,18 @@ static int				cutStampTime = -1;		// the host's time on the newest stamped comma
 static int				cutInterpTime = -1;		// sv.time of the last interpolated step
 static int				cutInterpSteps, cutLateApplies;	// logging
 
+// logging: how a host cutscene played here, buffered or not. "time" is our clock minus the host's time on
+// the frame or command when we applied or ran it: the narrower its range, the closer to the host's timing
+struct cutSpan_t {
+	int		count, sum, lo, hi;
+	void	Reset() { count = sum = 0; lo = 1 << 30; hi = -( 1 << 30 ); }
+	void	Add( int v ) { count++; sum += v; lo = v < lo ? v : lo; hi = v > hi ? v : hi; }
+	int		Avg() const { return count ? sum / count : 0; }
+};
+static qboolean			cutStatsOn;
+static int				cutSkipped, cutLost;
+static cutSpan_t		cutFrameTime, cutCmdTime;
+
 // guest time follows the host's frames
 static int				guestServerTime;
 static int				guestServerTimeAt;	// Sys_Milliseconds() when guestServerTime was applied
@@ -524,6 +536,17 @@ static void CoopSnapshot_GuestClock( const coopSnapFrame_t *f ) {
 
 static void CoopSnapshot_ApplyFrame( int frameNum ) {
 	rxIncomingFrame = frameNum;
+	if ( cutStatsOn ) {
+		if ( rxAppliedFrame >= 0 && frameNum - rxAppliedFrame < COOP_FRAME_BACKUP ) {
+			for ( int n = rxAppliedFrame + 1; n < frameNum; n++ ) {
+				CoopSnap_HasFrame( &rxRing, n ) ? cutSkipped++ : cutLost++;
+			}
+		}
+		const coopSnapFrame_t *at = CoopSnap_Frame( &rxRing, frameNum );
+		if ( at ) {
+			cutFrameTime.Add( sv.time - at->serverTime );
+		}
+	}
 	if ( CoopSnap_Diff( &rxRing, rxAppliedFrame, frameNum, CoopSnapshot_ApplyChange, NULL ) == 1 ) {
 		rxNeedSweep = qtrue;
 	}
@@ -675,6 +698,18 @@ static void CoopSnapshot_Schedule( void ) {
 	// commands can come before its first cutscene frame); off once a frame after the last stamp is not
 	const qboolean want = (qboolean)( coop.role == COOP_ROLE_GUEST && rxSynced && coop_cutsceneDelay->integer > 0
 		&& ( ( newest->flags & COOP_SNAPF_CUTSCENE ) || cutStampTime >= newest->serverTime ) );
+	const qboolean hostCut = (qboolean)( coop.role == COOP_ROLE_GUEST && ( newest->flags & COOP_SNAPF_CUTSCENE ) );
+	if ( hostCut && !cutStatsOn ) {
+		cutStatsOn = qtrue;
+		cutSkipped = cutLost = 0;
+		cutFrameTime.Reset();
+		cutCmdTime.Reset();
+	} else if ( !hostCut && cutStatsOn ) {
+		cutStatsOn = qfalse;
+		Com_Printf( "COOP: the host's cutscene here: %d frames applied (time %d..%d ms, avg %d), %d skipped, %d lost; "
+			"%d stamped commands (time %d..%d ms, avg %d)\n", cutFrameTime.count, cutFrameTime.lo, cutFrameTime.hi, cutFrameTime.Avg(),
+			cutSkipped, cutLost, cutCmdTime.count, cutCmdTime.lo, cutCmdTime.hi, cutCmdTime.Avg() );
+	}
 	if ( want != cutBuffered ) {
 		cutBuffered = want;
 		if ( want ) {
@@ -695,6 +730,12 @@ static void CoopSnapshot_Schedule( void ) {
 
 qboolean CoopSnapshot_Buffered( void ) {
 	return (qboolean)( cutBuffered && coop.role == COOP_ROLE_GUEST && CoopSnapshot_InWorld() );
+}
+
+void CoopSnapshot_CommandRan( int hostTime ) {
+	if ( cutStatsOn ) {
+		cutCmdTime.Add( sv.time - hostTime );
+	}
 }
 
 void CoopSnapshot_StampArrived( int hostTime ) {
