@@ -229,6 +229,9 @@ static int CoopSnapshot_Gather( void ) {
 		ge->Coop_GetEntityExtra( n, &gatherEx[count] );
 		gatherEx[count].ownerNum = Coop_SwapEntNum( gatherEx[count].ownerNum );
 		gatherEx[count].enemyNum = Coop_SwapEntNum( gatherEx[count].enemyNum );
+		if ( gatherEx[count].lookMode == 0 ) {	// LM_ENT: an entity; LM_INTEREST: an interest point's index
+			gatherEx[count].lookTarget = Coop_SwapEntNum( gatherEx[count].lookTarget );
+		}
 		gatherPsP[count] = NULL;
 		if ( ent->client ) {
 			gatherPs[psCount] = *ent->client;

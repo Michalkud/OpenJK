@@ -40,14 +40,19 @@ typedef struct coopEntExtra_s {
 	int		altFire;
 	float	fxPos1[3], fxPos3[3], fxPos4[3];
 	float	beamEnd[3];				// laser trip mines: where the beam ends (game-only pos4, laserTrapThink; CG_General draws it)
+	// clients: what the head and eyes turn to (renderInfo, set by scripts and AI; cgame CG_GetLookAngles). A replica
+	// had none set, and lookTarget 0 is the player: every NPC stared at the receiver's player (issue #12)
+	int		lookTarget;				// an entity (lookMode 0, LM_ENT; ENTITYNUM_NONE: none) or an interest point
+	int		lookMode;
 } coopEntExtra_t;
 
 static_assert( std::is_trivially_copyable<coopEntExtra_t>::value, "coopEntExtra_t is replicated raw" );
 static_assert( sizeof( coopEntExtra_t ) % 4 == 0, "the delta codec works on 32-bit words" );
 // the layout is the wire format between a Mac and a Windows build: change these two with the struct, on purpose,
 // and bump COOP_PROTOCOL (code/coop/coop_version.h) so builds with the old layout refuse to join
-static_assert( sizeof( coopEntExtra_t ) == 360, "coopEntExtra_t changed size: the other platform's build must change with it" );
+static_assert( sizeof( coopEntExtra_t ) == 368, "coopEntExtra_t changed size: the other platform's build must change with it" );
 static_assert( offsetof( coopEntExtra_t, beamEnd ) == 348, "coopEntExtra_t's layout changed: the other platform's build must change with it" );
+static_assert( offsetof( coopEntExtra_t, lookTarget ) == 360, "coopEntExtra_t's layout changed: the other platform's build must change with it" );
 static_assert( std::is_trivially_copyable<entityState_t>::value, "coop replicates entityState_t raw" );
 static_assert( sizeof( entityState_t ) % 4 == 0, "the delta codec works on 32-bit words" );
 // playerState_t is copied raw too, except saberModel: a pointer into the sender's memory (plan-M3 R1)
