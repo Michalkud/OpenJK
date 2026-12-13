@@ -1143,6 +1143,46 @@ qboolean NPC_FindPlayer( void )
 
 /*
 -------------------------
+NPC_CoopCheckOtherPlayer
+
+coop: our enemy is one player; the other one is far nearer: turn on that one. SP never switches from a player
+(there is one), so an NPC that took the host far away walked past the guest at its elbow (issue #3, kejim_base).
+Hysteresis: under half the enemy's distance, in sight (or touching), looked at once a second. Only an NPC that
+looks for enemies (a script's SET_ENEMY with lookForEnemies off keeps its enemy; a locked one never gets here).
+-------------------------
+*/
+
+#define	COOP_RETARGET_MS	1000
+#define	COOP_RETARGET_TOUCH	64.0f	// this near it is noticed in any direction (the stealth check wakes at 40-100)
+
+static qboolean NPC_CoopCheckOtherPlayer( void )
+{
+	if ( g_coopMode == COOP_MODE_SOLO || !( NPCInfo->scriptFlags & SCF_LOOK_FOR_ENEMIES )
+		|| NPC->enemy->s.number >= MAX_CLIENTS || !TIMER_Done( NPC, "coopRetarget" ) )
+		return qfalse;
+	TIMER_Set( NPC, "coopRetarget", COOP_RETARGET_MS );
+
+	gentity_t *other = G_PlayerNum( NPC->enemy->s.number ? 0 : 1 );
+	if ( !other || !NPC_ValidEnemy( other ) || other->client->playerTeam != NPC->client->enemyTeam )
+		return qfalse;
+
+	const float otherDist = DistanceSquared( NPC->currentOrigin, other->currentOrigin );
+	if ( otherDist * 4.0f >= DistanceSquared( NPC->currentOrigin, NPC->enemy->currentOrigin ) )
+		return qfalse;
+	if ( otherDist > COOP_RETARGET_TOUCH * COOP_RETARGET_TOUCH
+		&& ( !InFOV( other, NPC, NPCInfo->stats.hfov, NPCInfo->stats.vfov ) || !NPC_ClearLOS( other ) ) )
+		return qfalse;
+
+	gi.Printf( "COOP: npc %d (%s) turns from player %d to the nearer player %d (%.0f / %.0f away)\n", NPC->s.number,
+		NPC->NPC_type, NPC->enemy->s.number, other->s.number, Distance( NPC->currentOrigin, NPC->enemy->currentOrigin ),
+		sqrtf( otherDist ) );
+	G_SetEnemy( NPC, other );
+	NPCInfo->enemyLastSeenTime = level.time;
+	return qtrue;
+}
+
+/*
+-------------------------
 NPC_CheckPlayerDistance
 -------------------------
 */
@@ -1155,7 +1195,7 @@ static qboolean NPC_CheckPlayerDistance( void )
 
 	//Only do this for non-players
 	if ( G_IsPlayer( NPC->enemy ) )
-		return qfalse;
+		return (qboolean)( NPC->client && NPC->client->enemyTeam == TEAM_PLAYER && NPC_CoopCheckOtherPlayer() );
 
 	//must be set up to get mad at player
 	if ( !NPC->client || NPC->client->enemyTeam != TEAM_PLAYER )
