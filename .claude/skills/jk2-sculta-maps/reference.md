@@ -24,13 +24,14 @@ into the game's folders.
 | `name` | Map name: `maps/<name>.bsp`, `devmap <name>`, shaders under `textures/<name>/` |
 | `title` | Shown on loading |
 | `units_per_metre` | Map units per Sculta metre (default 35.56, true scale) |
-| `parts` | `[{"generate": cmd, "sculta": file, "glb": file, "textures": "tex/x.json", "at": [x,y,z], "yaw": deg, "clip": true}]`. `generate` and `sculta` are optional (a ready GLB works). `clip: false` for parts the player may walk through |
+| `parts` | `[{"plan": "plan.json", "generate": cmd, "sculta": file, "glb": file, "textures": "tex/x.json", "at": [x,y,z], "yaw": deg, "clip": true}]`. `generate` and `sculta` are optional (a ready GLB works). `clip: false` for parts the player may walk through |
 | `props` | `[{"model": "kejim/crate_01", "at": [x,y,z], "yaw": deg, "scale": 1, "tint": "#hex"}]`, from `models/map_objects/` |
 | `start` | `{"at": [x,y,floor_z], "yaw": deg}` |
-| `spots` | `{"name": [x, y, yaw, floor_z]}` for the checks; floor_z defaults to 0 |
+| `spots` | `{"name": [x, y, yaw, floor_z]}` for the checks; floor_z defaults to 0. Or a file (`"build/plan.spots.json"`), or a list of files and objects |
+| `refs` | `{"spot name": "refs/....jpg"}`: the picture taken at that spot, for `build/gametest/compare.png` |
 | `use` | `[{"at": [x,y,z], "to": [x,y,z], "yaw": deg, "size": 0.9}]`: press use inside the `size`-metre square at `at`, get taken to `to`. Works for every player, also co-op guests |
 | `entities` | Extra entities as key/value objects; `"origin_m": [x,y,z]` in metres becomes `origin` |
-| `lights.lamps` | `[[x, y, z, "#hex", intensity, reach_m]]` |
+| `lights.lamps` | `[[x, y, z, "#hex", intensity, reach_m]]`; an item may be a file of such rows (`"build/plan.lamps.json"`) |
 | `lights.ambient` | `{"sky": "#hex", "ground": "#hex", "intensity": n}`: hemisphere light from above/below |
 | `lights.exposure`, `decay`, `nearest` | Tone mapping exposure (1.0), lamp falloff power (1.5), lamps per texel (12) |
 | `plain` | Game textures for slots without a manifest entry: `wall`, `floor`, `metal` (small parts) |
@@ -38,6 +39,30 @@ into the game's folders.
 | `floor_slab` | A clip slab under everything (true), so nothing falls out through gaps |
 
 All positions are Sculta metres, Z up, before `units_per_metre`.
+
+## Room plan: `<project>/plan.json` (plan.py)
+
+| Key | Meaning |
+|---|---|
+| `scale` | Metres per plan unit: 1 for metres, metres per pixel for a traced floor plan |
+| `flip_y` | true for pixel coordinates (image y runs down) |
+| `wall` | `{"thickness": 0.2, "slot": "wall", "trim": "trim", "trim_height": 0.2}`; `"trim": null` for none |
+| `rooms` | `[{"name", "outline": [[x, y], ...], "floor": z, "height": h, "floor_slot", "ceiling_slot", "wall_slot", "ceiling": true, "walls": true}]`. Outline in order around the room. Every edge becomes a wall; an edge two rooms share exactly is made once. `"ceiling": false` for a room open to the sky |
+| `doors` | `[{"a": [x, y], "b": [x, y], "floor": z, "height": 2.2, "frame": "trim"}]`: an opening between a and b in every wall lying along that line (both rooms' walls). `"frame": null` for none |
+| `stairs` | `[{"from": [x, y, z], "to": [x, y, z], "width": 1.2, "step": 0.18, "slot": "floor"}]`: solid steps, bottom to top |
+| `boxes` | `[{"slot", "size": [w, d, h], "at": [x, y, z_bottom], "yaw": deg, "glow": strength}]`: furniture, counters, platforms, columns, balconies |
+| `lamps` | `[{"at": [x, y, z_ceiling], "size": [l, w], "yaw", "colour": "#hex", "intensity": 25, "reach": 6, "drop": 0.3, "slot": "lamp"}]`: a glowing fitting there, and a bake light `drop` below it |
+| `colours` | `{"slot": "#hex"}`: the colour a slot shows without a texture (plain panels are tinted with it) |
+
+Writes `build/plan.sculta`, `build/plan.lamps.json` and `build/plan.spots.json` (a spot in every room, at its
+middle or 1 m inside its longest wall). Plan positions are the same metres as everything in jk2map.json.
+
+## References (refs.py)
+
+`refs/` holds the user's photos and videos; `refs/frames/` the frames taken from videos (at scene changes, near
+repeats dropped, at most 60 a video; `--every 2` for one every 2 s on slow pans). `build/refs.csv` numbers every
+picture as on the sheets. `match` compares hue, brightness and contrast of a picture region with every game
+texture (the first run fills `build/texture_stats.json`) and favours measured textures; it ranks, it doesn't choose.
 
 ## Texture manifest: `tex/<part>.json`
 
@@ -99,6 +124,8 @@ intensities or exposure if over ~0.05), `screen_median` (0–255 brightness; shi
 
 | Symptom | Cause / fix |
 |---|---|
+| Player can't get through a doorway | Under 1.0 × 2.1 m at true scale, or a frame inside it: widen it in plan.json |
+| A wall missing between rooms | A doorway's a and b lie on that wall's line: move them |
 | `the map leaked` | Something reaches outside the sky box: a part placed far away (`at` in metres, not units) |
 | Black floors or walls | Bake didn't run, or the surface has no lightmap (q3map2 `-nocollapse` missing) |
 | Whole map too dark/bright | `lights.exposure`, ambient intensity, lamp intensities; look at `screen_median` |
@@ -107,5 +134,5 @@ intensities or exposure if over ~0.05), `screen_median` (0–255 brightness; shi
 | Player stuck at a spot | Spot inside a brush, a doorway under 0.9 m at true scale, or trim at knee height; see walk.png |
 | Use spot does nothing | `check.py game` row; the trigger is 0.9 m square at the spot as built (`build/spots.json`) |
 | `Sculta did not report WT=ok NM=0` | A brush isn't closed or has degenerate size; fix the generator, don't turn off strict |
-| Sculta merges two slots | Materials with equal parameters merge: give each slot a tiny roughness step (room.py does) |
+| Sculta merges two slots | Materials with equal parameters merge: give each slot a tiny roughness step (plan.py does) |
 | `MAX_` errors in the game | Too many draw surfaces or shaders: fewer slots, fewer separate parts |

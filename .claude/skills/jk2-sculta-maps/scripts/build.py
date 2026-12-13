@@ -497,6 +497,9 @@ def sculta(folder, p, m):
     tool = m.get("sculta", ["npx", "sculta"])
     tool = [os.path.expanduser(tool[0])] + tool[1:]
     for part in p["parts"]:
+        if part.get("plan"):
+            import plan
+            plan.write(folder, part["plan"], part.get("sculta", "build/plan.sculta"))
         if part.get("generate"):
             run(part["generate"] if isinstance(part["generate"], list) else part["generate"].split(),
                 os.path.join(folder, "build/generate.log"), folder)
@@ -546,6 +549,7 @@ if __name__ == "__main__":
     os.makedirs(os.path.join(folder, "build"), exist_ok=True)
     if "--no-sculta" not in sys.argv:
         sculta(folder, p, m)
+        folder, p = project(sys.argv[1])            # again: the plan's lamps and spots exist now
     make_map(folder, p, game)
     bsp = compile_map(folder, p, m)
     print(bake.main(bsp, os.path.join(folder, "build/shaders.json"), p))

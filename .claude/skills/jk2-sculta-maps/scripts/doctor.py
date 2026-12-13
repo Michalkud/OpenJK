@@ -40,6 +40,7 @@ for mod, pip in (("numpy", "numpy"), ("PIL", "pillow")):
     except ImportError:
         check(False, f"Python module {mod}", f"{sys.executable} -m pip install {pip}")
 check(shutil.which("node") is not None, "Node.js (for Sculta)", "install Node.js 18+")
+print(("ok      " if shutil.which("ffmpeg") else "note    no ") + "ffmpeg (only for frames from videos)")
 if check(os.path.exists(SETTINGS), f"machine settings {SETTINGS}", f"write {SETTINGS} (example in this file's help)"):
     m = json.load(open(SETTINGS))
     base = os.path.expanduser(m.get("base", ""))

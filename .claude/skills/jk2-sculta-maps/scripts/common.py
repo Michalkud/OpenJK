@@ -44,6 +44,24 @@ def project(path):
     light.setdefault("exposure", 1.0)
     light.setdefault("decay", 1.5)
     light.setdefault("nearest", 12)
+    # lamps and spots may come from files written by plan.py: "lamps": ["build/plan.lamps.json", [x, y, z, ...]]
+    lamps = []
+    for item in [light["lamps"]] if isinstance(light["lamps"], str) else light["lamps"]:
+        if isinstance(item, str):
+            file = os.path.join(folder, item)
+            lamps += json.load(open(file)) if os.path.exists(file) else []
+        else:
+            lamps.append(item)
+    light["lamps"] = lamps
+    spots = {}
+    for item in [p["spots"]] if isinstance(p["spots"], (str, dict)) else p["spots"]:
+        if isinstance(item, str):
+            file = os.path.join(folder, item)
+            spots.update(json.load(open(file)) if os.path.exists(file) else {})
+        else:
+            spots.update(item)
+    p["spots"] = spots
+    p.setdefault("refs", {})
     return folder, p
 
 

@@ -193,6 +193,18 @@ def game(folder, p, m):
             sheet.paste(im, (400 * (i % 3), 300 * (i // 3)))
         sheet.save(os.path.join(folder, "build/gametest/shots.png"))
         print("screenshots: build/gametest/shots.png")
+        pairs = [(n, os.path.join(folder, p["refs"][n]), os.path.join(home, "base/screenshots", f))
+                 for n, f in zip(p["spots"], shots) if n in p["refs"]]
+        if pairs:                                   # the reference picture next to the game at the same place
+            sheet = Image.new("RGB", (800, 300 * len(pairs)))
+            for i, (n, ref, shot) in enumerate(pairs):
+                for j, path in enumerate((ref, shot)):
+                    im = Image.open(path).convert("RGB")
+                    im.thumbnail((400, 300))
+                    sheet.paste(im, (400 * j, 300 * i))
+                ImageDraw.Draw(sheet).text((406, 300 * i + 6), n, fill=(255, 255, 0))
+            sheet.save(os.path.join(folder, "build/gametest/compare.png"))
+            print("reference | game: build/gametest/compare.png")
     print("errors in the log:", errors[:5] or "none")
     print("eye z should be about 62 above the floor; a walk under 20 means stuck; 'land' back near 'walk' z")
     return bad + len(errors)
