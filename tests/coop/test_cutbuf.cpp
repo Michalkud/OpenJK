@@ -49,3 +49,16 @@ COOP_TEST( cutbuf_gap_fraction ) {
 	CHECK( std::fabs( CoopCutBuf_GapFraction( 100, 200, 175, 50 ) - 0.75f ) < 1e-5f );
 	CHECK( CoopCutBuf_GapFraction( 100, 200, 200, 50 ) < 0 );		// the next frame is due: apply it
 }
+
+COOP_TEST( cutbuf_bridge_skips_teleports_and_jumps ) {	// review: a lost frame at a cut must not slide an actor
+	const float a[3] = { 0, 0, 0 }, near[3] = { 40, 30, 0 }, far[3] = { 400, 0, 0 };
+	CHECK( CoopCutBuf_CanBridge( a, near, false ) );
+	CHECK( !CoopCutBuf_CanBridge( a, near, true ) );		// the script teleported it
+	CHECK( !CoopCutBuf_CanBridge( a, far, false ) );		// too far for one gap
+}
+
+COOP_TEST( cutbuf_delay_is_clamped ) {
+	CHECK_EQ( CoopCutBuf_ClampDelay( -5 ), 0 );
+	CHECK_EQ( CoopCutBuf_ClampDelay( 100 ), 100 );
+	CHECK_EQ( CoopCutBuf_ClampDelay( 5000 ), COOP_CUTBUF_MAX_DELAY_MS );
+}

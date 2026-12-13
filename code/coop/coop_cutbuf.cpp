@@ -11,6 +11,21 @@ int CoopCutBuf_HoldHostMs( int delayRealMs, double hostRate ) {
 	return (int)( delayRealMs * rate + 0.5 );
 }
 
+int CoopCutBuf_ClampDelay( int delayRealMs ) {
+	return delayRealMs < 0 ? 0 : delayRealMs > COOP_CUTBUF_MAX_DELAY_MS ? COOP_CUTBUF_MAX_DELAY_MS : delayRealMs;
+}
+
+bool CoopCutBuf_CanBridge( const float *from, const float *to, bool teleported ) {
+	if ( teleported ) {
+		return false;
+	}
+	float d2 = 0;
+	for ( int k = 0; k < 3; k++ ) {
+		d2 += ( to[k] - from[k] ) * ( to[k] - from[k] );
+	}
+	return d2 <= COOP_CUTBUF_MAX_BRIDGE * COOP_CUTBUF_MAX_BRIDGE;
+}
+
 int CoopCutBuf_Stamp( const char *cmd, int hostTime, char *out, int outSize ) {
 	if ( !cmd || !out || outSize <= 0 ) {
 		return -1;

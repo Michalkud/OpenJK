@@ -596,7 +596,7 @@ static void Coop_RunInbound( void ) {
 				heldSince = now;
 			}
 			if ( !CoopCutBuf_CommandDue( stamp, sv.time, CoopSnapshot_Buffered() == qtrue, now - heldSince,
-					coop_cutsceneDelay->integer + COOP_CUTBUF_MAX_EXTRA_MS ) ) {
+					CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) + COOP_CUTBUF_MAX_EXTRA_MS ) ) {
 				break;
 			}
 		}
@@ -748,7 +748,11 @@ void Coop_Frame( void ) {
 		coop.onLinkPending = qfalse;
 		Cbuf_AddText( va( "%s\n", coop_onlink->string ) );
 	}
+	const qboolean wasBuffered = CoopSnapshot_Buffered();
 	Coop_SessionFrame();
+	if ( wasBuffered && !CoopSnapshot_Buffered() && coop.state == COOP_LINK_ACTIVE ) {
+		Coop_RunInbound();	// the cutscene ended here: the commands it held run before this frame is drawn
+	}
 	int timeoutMs = ( coop_timeout->integer < COOP_MIN_TIMEOUT_SEC ? COOP_MIN_TIMEOUT_SEC : coop_timeout->integer ) * 1000;
 	if ( coop.localLoading || ( coop.peerLoading && now - coop.peerLoadingSince < COOP_LOAD_TIMEOUT_MS ) ) {
 		timeoutMs = COOP_LOAD_TIMEOUT_MS;

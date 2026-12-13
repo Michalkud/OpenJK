@@ -1,5 +1,7 @@
 #pragma once
 #define COOP_CUTBUF_MAX_EXTRA_MS	1000		// a frame or a command is held at most the delay + this (real ms)
+#define COOP_CUTBUF_MAX_DELAY_MS	500			// coop_cutsceneDelay above this would outrun the 32-frame ring
+#define COOP_CUTBUF_MAX_BRIDGE		150.0f		// units: farther between two frames is a jump, not a walk
 // coop: timing of the guest's cutscene buffer (docs/superpowers/specs/2026-12-13-cutscene-buffer-design.md).
 // Pure module: no engine headers (unit tested), compiled into the engine.
 //
@@ -19,6 +21,13 @@ const char	*CoopCutBuf_Unstamp( const char *s, int *hostTime );
 // may a command with this stamp (-1: none) run now? Outside the buffer always; a command held as long as
 // maxHoldRealMs runs anyway, so the queue never waits for ever
 bool		CoopCutBuf_CommandDue( int stamp, int guestTime, bool buffered, int heldRealMs, int maxHoldRealMs );
+
+// coop_cutsceneDelay as used: 0..COOP_CUTBUF_MAX_DELAY_MS
+int			CoopCutBuf_ClampDelay( int delayRealMs );
+
+// may a lost frame be bridged for an actor going from -> to? Not when the script teleported it (its
+// EF_TELEPORT_BIT flipped) or it jumped farther than COOP_CUTBUF_MAX_BRIDGE: it would slide across the room
+bool		CoopCutBuf_CanBridge( const float *from, const float *to, bool teleported );
 
 // times ascending: the index of the latest one <= guestTime, -1 when none is due yet
 int			CoopCutBuf_PickFrame( const int *times, int count, int guestTime );

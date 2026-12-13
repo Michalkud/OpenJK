@@ -639,6 +639,9 @@ static void CoopSnapshot_Interpolate( int fromFrame, int toFrame, float frac ) {
 		if ( VectorCompare( p.origin, pTo.origin ) && VectorCompare( p.viewangles, pTo.viewangles ) ) {
 			continue;
 		}
+		if ( !CoopCutBuf_CanBridge( p.origin, pTo.origin, ( ( p.eFlags ^ pTo.eFlags ) & EF_TELEPORT_BIT ) != 0 ) ) {
+			continue;	// moved by the script between the shots: it stays put until the next frame
+		}
 		memcpy( &s, from.es, sizeof( s ) );
 		memcpy( &sTo, to.es, sizeof( sTo ) );
 		memcpy( &x, from.ex, sizeof( x ) );
@@ -665,7 +668,7 @@ static void CoopSnapshot_PlayBuffered( void ) {
 	if ( !count ) {
 		return;
 	}
-	if ( Sys_Milliseconds() - rxLastApplied > coop_cutsceneDelay->integer + COOP_CUTBUF_MAX_EXTRA_MS
+	if ( Sys_Milliseconds() - rxLastApplied > CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) + COOP_CUTBUF_MAX_EXTRA_MS
 		|| rxDecodedFrame - rxAppliedFrame >= COOP_FRAME_BACKUP - 4 ) {
 		cutLateApplies++;	// never hold a frame for ever, nor let the applied one leave the ring
 		CoopSnapshot_ApplyFrame( rxDecodedFrame );
@@ -696,7 +699,7 @@ static void CoopSnapshot_Schedule( void ) {
 	}
 	// on while the host's newest frame is a cutscene one, or a stamped command is newer than it (the host's
 	// commands can come before its first cutscene frame); off once a frame after the last stamp is not
-	const qboolean want = (qboolean)( coop.role == COOP_ROLE_GUEST && rxSynced && coop_cutsceneDelay->integer > 0
+	const qboolean want = (qboolean)( coop.role == COOP_ROLE_GUEST && rxSynced && CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) > 0
 		&& ( ( newest->flags & COOP_SNAPF_CUTSCENE ) || cutStampTime >= newest->serverTime ) );
 	const qboolean hostCut = (qboolean)( coop.role == COOP_ROLE_GUEST && ( newest->flags & COOP_SNAPF_CUTSCENE ) );
 	if ( hostCut && !cutStatsOn ) {
@@ -714,7 +717,7 @@ static void CoopSnapshot_Schedule( void ) {
 		cutBuffered = want;
 		if ( want ) {
 			cutInterpSteps = cutLateApplies = 0;
-			Com_Printf( "COOP: cutscene buffer on (%d ms)\n", coop_cutsceneDelay->integer );
+			Com_Printf( "COOP: cutscene buffer on (%d ms)\n", CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) );
 		} else {
 			Com_Printf( "COOP: cutscene buffer off (%d interpolated steps, %d late frames)\n", cutInterpSteps, cutLateApplies );
 		}
@@ -821,7 +824,7 @@ qboolean Coop_GuestAdvanceTime( int frameMsec ) {
 		target = guestServerTime + COOP_EXTRAPOLATE_MS;	// the host's snapshots stopped: wait for them
 	}
 	if ( cutBuffered ) {
-		target -= CoopCutBuf_HoldHostMs( coop_cutsceneDelay->integer, guestHostRate );	// a cutscene plays from the buffer
+		target -= CoopCutBuf_HoldHostMs( CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ), guestHostRate );	// a cutscene plays from the buffer
 	}
 	if ( target - sv.time > COOP_TIME_JUMP_MS ) {
 		// first snapshot or a long stall: jump instead of running hundreds of frames
@@ -855,6 +858,9 @@ qboolean	CoopSnapshot_Parse( msg_t * ) { return qfalse; }
 qboolean	CoopSnapshot_ParseAck( msg_t * ) { return qfalse; }
 void		CoopSnapshot_Frame( void ) {}
 qboolean	Coop_GuestAdvanceTime( int ) { return qfalse; }
+qboolean	CoopSnapshot_Buffered( void ) { return qfalse; }
+void		CoopSnapshot_StampArrived( int ) {}
+void		CoopSnapshot_CommandRan( int ) {}
 void		CoopView_Write( msg_t * ) {}
 qboolean	CoopView_Parse( msg_t * ) { return qfalse; }
 qboolean	Coop_PeerViewOrigin( vec3_t ) { return qfalse; }

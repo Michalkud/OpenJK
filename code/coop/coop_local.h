@@ -95,7 +95,7 @@ qboolean	CoopSnapshot_Parse( msg_t *msg );			// guest, inside Com_EventLoop: onl
 qboolean	CoopSnapshot_ParseAck( msg_t *msg );		// host
 void		CoopSnapshot_Frame( void );					// Coop_Frame: decode the partner's snapshots, apply them (a guest's cutscene: on time)
 qboolean	CoopSnapshot_Buffered( void );				// guest: a cutscene plays from the buffer (stamped commands wait for their time)
-void		CoopSnapshot_StampArrived( int hostTime );
-void		CoopSnapshot_CommandRan( int hostTime );	// guest: a stamped command ran (logging)	// guest: a command the host stamped with its time came in
+void		CoopSnapshot_StampArrived( int hostTime );	// guest: a command the host stamped with its time came in
+void		CoopSnapshot_CommandRan( int hostTime );	// guest: a stamped command ran (logging)
 void		CoopView_Write( msg_t *msg );				// guest -> host: coop_view (design 8)
 qboolean	CoopView_Parse( msg_t *msg );				// host
