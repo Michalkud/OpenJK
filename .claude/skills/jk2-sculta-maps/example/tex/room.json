@@ -1,0 +1,12 @@
+{
+ "console": {
+  "texture": "textures/kejim/kej_control.jpg",
+  "size": [
+   1.7089,
+   0.8545
+  ],
+  "density": 299.6,
+  "measured": true,
+  "glow": "textures/kejim/kej_control_glow.jpg"
+ }
+}

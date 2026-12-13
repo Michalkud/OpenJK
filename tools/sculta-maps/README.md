@@ -1,18 +1,16 @@
-# Sculta models → Jedi Outcast levels
+# Sculta models → Jedi Outcast maps
 
-A Claude Code skill and the scripts it points to: model a room or ship in Sculta from Python, texture it with
-Jedi Outcast's own textures at the shipped levels' density, view it in three.js, then compile it into a playable,
-co-op-loadable map lit like the viewer.
+The Claude Code skill `jk2-sculta-maps` lives in `.claude/skills/jk2-sculta-maps/`. Claude Code finds it by itself
+when you work in this repository: ask it to make a Jedi Outcast level with Sculta.
 
-No game data is here: every script reads the textures and models from your own installed game files.
+It turns a Sculta model (written by a Python generator) into a playable map: the game's own textures at the shipped
+levels' density, collision, use-key teleports, q3map2 compile, baked lighting from the project's lamps, a pk3, and
+checks in the game that the player can walk, jump and use everything.
 
-| Folder | What |
-|---|---|
-| `skill/` | The skill. Install: `cp -r skill ~/.claude/skills/jk2-sculta-maps` |
-| `textures/` | Texture inventory and density (`scan.py`, `measure.py`), Vulkan normal maps (`normals.py`), the cockpit generators (`level.py` game detail, `gen.py` detailed model) |
-| `viewer/` | The three.js viewer with the Vulkan renderer's glow ported (`vkfx.js`) |
-| `example/` | The ship project's viewer (`index.html`, `look.js` film lighting), `md3.py` (game props), and `jk2map/`: the map build |
+Setup on a new computer (Python with numpy and pillow, Node.js, your Jedi Outcast game data, q3map2 from
+NetRadiant-custom, a settings file): see `SKILL.md` there, or run
 
-`example/jk2map/` expects to sit inside a project folder holding the viewer's GLBs, `tex/*.json` and `look.js`
-(paths relative to `jk2map/..`), the q3map2 build at `tools/q3map2-src/netradiant-custom/install/q3map2` and the
-game runs as laid out in `~/jedi-coop` (`xhn11-run`, `vk-run`). `skill/game-map.md` explains each step and the checks.
+    python3 .claude/skills/jk2-sculta-maps/scripts/doctor.py
+
+`example/` there is a complete small project. No game data is in this repository: the scripts read textures and
+models from your own game files; keep anything built from them (a project's `build/`) out of git.

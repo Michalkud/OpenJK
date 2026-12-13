@@ -1,101 +1,49 @@
 #!/usr/bin/env python3
-"""Write the browser viewer's "films" lighting into the map's lightmaps.
+"""Light the compiled map: every lightmap texel gets the light of the project's lamps and ambient light.
 
-The viewer lights with shadowless point lamps and a hemisphere fill on Lambert materials, then ACES tone
-mapping and a colour grade (look.js, index.html). The same sums are done here for every lightmap texel, over
-whatever q3map2 put there. The game draws 2 x texture x lightmap, so a texel holds the value that
-fits that best from the texture's dark texels to its bright ones. Left out: the viewer's contact shading, vignette and film grain."""
-import json, math, os, re, struct, sys
+Lamps are shadowless point lights with a distance cut-off ("reach"), the ambient light a sky/ground hemisphere,
+shading is Lambert, the result is tone mapped (ACES, "exposure") as a screen would show it. The game draws
+2 x texture x lightmap, so each texel stores the value that best gives that colour from the texture's dark
+texels to its bright ones. Lamps don't cast shadows: keep each lamp's reach inside its room.
+
+First the lightmap coordinates are laid out again (rechart): on merged misc_model surfaces q3map2 squashes
+them into lines, which shows as black floors and walls.
+"""
+import json, math, struct, sys
+
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-S, K = 0.022, 64 / 1.8 * 1.5                     # as make.py
-TUNE = {"lamps": 20, "reach": 1.6, "fill": 8}    # index.html `tune`
-DECAY, POOL, EXPOSURE = 1.5, 12, 1.05
-SKY, GROUND = 0x5a5f92, 0x1c1412
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from common import hex_lin, lin, screen  # noqa: E402,F401
 
 
-def lin(c):
-    c = np.asarray(c, float)
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+def lamps(p):
+    """-> positions (metres), linear colour x intensity, reach (metres)."""
+    rows = p["lights"]["lamps"]
+    if not rows:
+        return np.zeros((0, 3)), np.zeros((0, 3)), np.ones(0)
+    pos = np.array([r[:3] for r in rows], float)
+    power = np.array([hex_lin(r[3]) * float(r[4]) for r in rows])
+    return pos, power, np.array([float(r[5]) for r in rows])
 
 
-def srgb(c):
-    c = np.clip(c, 0, 1)
-    return np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)
-
-
-def hex_lin(h):
-    return lin([(h >> s & 255) / 255 for s in (16, 8, 0)])
-
-
-def lamps():
-    """-> positions (viewer metres: x, forward, up), linear colour x intensity, cutoff distance."""
-    look = open(os.path.join(ROOT, "look.js")).read()
-    block = look[look.index("FILM_LAMPS"):look.index("// colour multiplied")]
-    rows = re.findall(r"\[(\d+), (\d+), ([\d.]+), 0x([0-9a-f]{6}), ([\d.]+), ([\d.]+)", block)
-    pos = np.array([((float(r[0]) - 800) * S, -(float(r[1]) - 1450) * S, float(r[2])) for r in rows])
-    power = np.array([hex_lin(int(r[3], 16)) * float(r[4]) * TUNE["lamps"] for r in rows])
-    return pos, power, np.array([float(r[5]) * TUNE["reach"] for r in rows])
-
-
-def screen(linear):
-    """Scene-linear light -> what the viewer puts on screen: ACES (three.js), sRGB, the film grade."""
-    m_in = np.array([[0.59719, 0.35458, 0.04823], [0.07600, 0.90834, 0.01566], [0.02840, 0.13383, 0.83777]])
-    m_out = np.array([[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]])
-    v = (linear * EXPOSURE / 0.6) @ m_in.T
-    v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081)
-    c = srgb(v @ m_out.T)
-    lum = (c @ [0.2126, 0.7152, 0.0722])[:, None]
-
-    def step(a, b):
-        t = np.clip((lum - a) / (b - a), 0, 1)
-        return t * t * (3 - 2 * t)
-
-    c = lum + (c - lum) * 0.86
-    c = (np.maximum(c - 0.012, 0) / 0.988) ** 1.14
-    c = c + np.array([0.006, 0.004, 0.017]) * (1 - step(0.0, 0.4))
-    return c * (1 + step(0.25, 0.9) * (np.array([0.97, 0.99, 1.06]) - 1))
-
-
-def grime(p):
-    """look.js weather(): blotches and dirt near the floor. Only its coarse noise survives a lightmap's texel size."""
-    q = np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1)                      # the viewer's axes: y is up
-
-    def h(c):
-        return np.modf(np.sin(c @ [12.9898, 78.233, 37.719]) * 43758.5453)[0] % 1
-
-    def noise(x):
-        i = np.floor(x)
-        f = x - i
-        f = f * f * (3 - 2 * f)
-        out = 0
-        for dx in (0, 1):
-            for dy in (0, 1):
-                for dz in (0, 1):
-                    w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
-                    out = out + w * h(i + [dx, dy, dz])
-        return out
-
-    g = noise(q * 1.7) * 0.55 + 0.5 * 0.45
-    low = 1 - np.clip(q[:, 1] / 0.7, 0, 1) ** 2 * (3 - 2 * np.clip(q[:, 1] / 0.7, 0, 1))
-    return (0.55 + 0.8 * g) * (1 - 0.25 * low)
-
-
-def light(p, n, lamp):
-    """Irradiance at points p (viewer metres, up = z) with normals n."""
+def light(pts, n, lamp, p):
+    """Irradiance at points (metres, z up) with normals n."""
     pos, power, cutoff = lamp
-    to = pos[None, :, :] - p[:, None, :]
-    d = np.linalg.norm(to, axis=2)
-    near = np.argsort(d, axis=1)[:, :POOL]                             # the viewer lights with the nearest 12
-    d = np.take_along_axis(d, near, 1)
-    to = np.take_along_axis(to, near[:, :, None], 1)
-    facing = np.clip(np.einsum("pli,pi->pl", to, n) / np.maximum(d, 1e-6), 0, 1)
-    fall = 1 / np.maximum(d ** DECAY, 0.01) * np.clip(1 - (d / cutoff[near]) ** 4, 0, 1) ** 2
-    e = np.einsum("pl,pli->pi", facing * fall, power[near])
+    L = p["lights"]
+    sky = L["ambient"]
     up = (0.5 * n[:, 2] + 0.5)[:, None]
-    return e + (hex_lin(GROUND) * (1 - up) + hex_lin(SKY) * up) * TUNE["fill"]
+    e = (hex_lin(sky["ground"]) * (1 - up) + hex_lin(sky["sky"]) * up) * sky["intensity"]
+    if len(pos):
+        to = pos[None, :, :] - pts[:, None, :]
+        d = np.linalg.norm(to, axis=2)
+        near = np.argsort(d, axis=1)[:, :L["nearest"]]
+        d = np.take_along_axis(d, near, 1)
+        to = np.take_along_axis(to, near[:, :, None], 1)
+        facing = np.clip(np.einsum("pli,pi->pl", to, n) / np.maximum(d, 1e-6), 0, 1)
+        fall = 1 / np.maximum(d ** L["decay"], 0.01) * np.clip(1 - (d / cutoff[near]) ** 4, 0, 1) ** 2
+        e = e + np.einsum("pl,pli->pi", facing * fall, power[near])
+    return e
 
 
 def texels(tri_uv):
@@ -256,8 +204,9 @@ def rechart(d):
     return len(charts), pages, most
 
 
-def main(bsp):
-    info = json.load(open(os.path.join(HERE, "build/shaders.json")))
+def main(bsp, shaders_json, settings):
+    u = settings["units_per_metre"]
+    info = json.load(open(shaders_json))
     d = bytearray(open(bsp, "rb").read())
     charts, _, most = rechart(d)
     lump = lambda i: struct.unpack_from("<ii", d, 8 + i * 8)
@@ -289,28 +238,29 @@ def main(bsp):
             if got is None:
                 continue
             x, y, w, inside = got
-            p = v["p"].astype(float)
-            n = np.cross(p[2] - p[0], p[1] - p[0])                 # the side the game draws (clockwise)
+            corner = v["p"].astype(float)
+            n = np.cross(corner[2] - corner[0], corner[1] - corner[0])                 # the side the game draws (clockwise)
             if np.linalg.norm(n) < 1e-9:
                 continue
             n /= np.linalg.norm(n)
-            at = w @ p / K
+            at = w @ corner / u
             for key, ins, q in zip(zip([page] * len(x), y.tolist(), x.tolist()), inside.tolist(), at):
                 if ins or key not in owner or not owner[key][0]:
                     owner[key] = (ins, q, n, name)
     keys = list(owner)
-    p = np.array([owner[k][1] for k in keys])
+    pts = np.array([owner[k][1] for k in keys])
     n = np.array([owner[k][2] for k in keys])
     albedo = np.array([info[owner[k][3]]["albedo"] for k in keys])
     ref = np.array([info[owner[k][3]]["ref"] for k in keys])
     add = np.array([info[owner[k][3]]["add"] for k in keys])
-    lamp = lamps()
+    lamp = lamps(settings)
+    exposure = settings["lights"]["exposure"]
     out, value = np.zeros((len(keys), 3)), np.zeros((len(keys), 3))
     for a in range(0, len(keys), 8000):
         s = slice(a, a + 8000)
-        e = light(p[s] + n[s] * 0.02, n[s], lamp) / math.pi * grime(p[s])[:, None]
-        want = screen((albedo[s] * e[:, None, :] + add[s][:, None, :]).reshape(-1, 3)).reshape(-1, 8, 3)
-        # the one value that brings 2 x texel x value closest to what the viewer shows, dark texels to bright
+        e = light(pts[s] + n[s] * 0.02, n[s], lamp, settings) / math.pi
+        want = screen((albedo[s] * e[:, None, :] + add[s][:, None, :]).reshape(-1, 3), exposure).reshape(-1, 8, 3)
+        # the one value that brings 2 x texel x value closest to the wanted colour, dark texels to bright
         value[s] = (want * ref[s]).sum(1) / (2 * np.maximum((ref[s] ** 2).sum(1), 1e-4))
         out[s] = want.mean(1)
     image = np.zeros((pages, 128, 128, 3), np.uint8)
@@ -318,10 +268,14 @@ def main(bsp):
     image[k[:, 0], k[:, 1], k[:, 2]] = np.round(np.clip(value, 0, 1) * 255).astype(np.uint8)
     d[lo:lo + pages * 128 * 128 * 3] = image.tobytes()
     open(bsp, "wb").write(d)
-    print(json.dumps({"texels": len(keys), "pages": pages, "clipped": round(float((value > 1).any(1).mean()), 3),
+    return json.dumps({"texels": len(keys), "pages": pages, "clipped": round(float((value > 1).any(1).mean()), 3),
                       "screen_median": round(float(np.median(out @ [0.2126, 0.7152, 0.0722])) * 255),
-                      "surfaces_without_lightmap": left_out, "charts": charts, "max_verts": most}))
+                      "surfaces_without_lightmap": left_out, "charts": charts, "max_verts": most})
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    import os
+    from common import project
+    folder, settings = project(sys.argv[1])
+    print(main(os.path.join(folder, "build/fs/base/maps", settings["name"] + ".bsp"),
+               os.path.join(folder, "build/shaders.json"), settings))
