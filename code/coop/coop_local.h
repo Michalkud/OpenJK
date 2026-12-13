@@ -41,6 +41,7 @@ typedef struct {
 
 extern coopLink_t	coop;
 extern cvar_t		*coop_port, *coop_name, *coop_timeout, *coop_debug, *coop_autotest;
+extern cvar_t		*coop_inCutscene, *coop_cutsceneDelay;
 
 enum { coop_bad, coop_eof, coop_reliable, coop_snapshot, coop_snapack, coop_migrate /*M6*/,
 	coop_test /*debug: fragmentation self-test*/, coop_cs, coop_csack, coop_view };

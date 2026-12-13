@@ -274,6 +274,7 @@ static void CoopSnapshot_WriteFrame( msg_t *msg ) {
 	in.es = gatherEsP;
 	in.ps = gatherPsP;
 	in.ex = gatherExP;
+	in.flags = ( coop.role == COOP_ROLE_HOST && coop_inCutscene->integer ) ? COOP_SNAPF_CUTSCENE : 0;
 	coopSnapWriteInfo_t info;
 	const int frameNum = ++txFrameNum;
 	const int len = CoopSnap_Write( &txRing, frameNum, txAckedFrame, sv.time, &in, snapBlob, budget, &info );

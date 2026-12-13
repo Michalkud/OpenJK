@@ -295,6 +295,13 @@ static void G_CoopCmd_CamRequest( void ) {
 static qboolean g_coopCamArrived, g_coopCamAsked;
 
 void G_CoopCamFrame( void ) {
+	// the engine flags the host's snapshots and stamps its commands while a cutscene runs (the guest's buffer)
+	static int inCutscene = -1;
+	const int now = ( g_coopMode == COOP_MODE_HOST && in_camera ) ? 1 : 0;
+	if ( now != inCutscene ) {
+		inCutscene = now;
+		gi.cvar_set( "coop_inCutscene", now ? "1" : "0" );
+	}
 	if ( !G_CoopPartnerInWorld() ) {
 		g_coopCamArrived = g_coopCamAsked = qfalse;
 		return;

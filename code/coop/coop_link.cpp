@@ -1,6 +1,7 @@
 #include "coop_local.h"
 #include "coop_leave.h"
 #include "coop_version.h"
+#include "coop_cutbuf.h"
 #include "../ui/ui_shared.h"
 #include "../client/client.h"
 
@@ -9,6 +10,7 @@ extern void UI_SetActiveMenu( const char *menuname, const char *menuID );
 
 coopLink_t	coop;
 cvar_t		*coop_port, *coop_name, *coop_timeout, *coop_debug, *coop_autotest;
+cvar_t		*coop_inCutscene, *coop_cutsceneDelay;
 static cvar_t *coop_role;
 static cvar_t *coop_simLoss, *coop_simLatency, *coop_autotestCount;
 static cvar_t *coop_onlink;
@@ -140,6 +142,14 @@ static void Coop_TellFrame( void ) {
 qboolean Coop_AddReliable( const char *cmd ) {
 	if ( coop.state != COOP_LINK_ACTIVE ) {
 		return qfalse;
+	}
+	// the host in a cutscene stamps its game's commands with its time: the guest runs each when its buffered
+	// world gets there (coop_cutbuf.h). Session commands (map, loading...) stay as they are.
+	static char stamped[COOP_MAX_RELIABLE_LEN];
+	if ( coop.role == COOP_ROLE_HOST && coop_inCutscene->integer
+		&& ( !Q_strncmp( cmd, "g ", 2 ) || !Q_strncmp( cmd, "svcmd ", 6 ) )
+		&& CoopCutBuf_Stamp( cmd, sv.time, stamped, sizeof( stamped ) ) > 0 && (int)strlen( stamped ) <= COOP_MAX_WIRE_CMD_LEN ) {
+		cmd = stamped;
 	}
 	if ( (int)strlen( cmd ) > COOP_MAX_WIRE_CMD_LEN ) {
 		Com_Printf( "COOP: reliable command too long (%d chars), dropped\n", (int)strlen( cmd ) );
@@ -740,6 +750,8 @@ void Coop_Init( void ) {
 	coop_autotestCount	= Cvar_Get( "coop_autotestCount", "1", 0 );	// packets in a row that carry the coop_autotest payload
 	coop_simLoss		= Cvar_Get( "coop_simLoss", "0", 0 );		// % of outgoing coop UDP packets dropped (testing)
 	coop_simLatency		= Cvar_Get( "coop_simLatency", "0", 0 );	// ms added to outgoing coop UDP packets (testing)
+	coop_inCutscene	= Cvar_Get( "coop_inCutscene", "0", CVAR_ROM );	// the host's game: a cutscene runs (frames are flagged, commands stamped)
+	coop_cutsceneDelay	= Cvar_Get( "coop_cutsceneDelay", "100", CVAR_ARCHIVE );	// guest: real ms its cutscene runs behind the host's (0: no buffer)
 	coop_onlink		= Cvar_Get( "coop_onlink", "", 0 );	// console commands run once after each link up (testing)
 	coop_role		= Cvar_Get( "coop_role", "0", CVAR_ROM );
 	Cmd_AddCommand( "coop_host", Coop_Host_f );
