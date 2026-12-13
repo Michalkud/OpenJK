@@ -26,6 +26,17 @@ COOP_TEST( sim_drop_rate_is_close ) {
 	}
 	CHECK( dropped > 800 && dropped < 1200 );
 }
+COOP_TEST( sim_jitter_stays_in_range ) {
+	auto s = NewSim();
+	int lo = 1000, hi = -1;
+	for ( int i = 0; i < 1000; i++ ) {
+		const int j = CoopSim_Jitter( s.get(), 80 );
+		lo = j < lo ? j : lo;
+		hi = j > hi ? j : hi;
+	}
+	CHECK( lo >= 0 && lo < 10 && hi <= 80 && hi > 70 );
+	CHECK_EQ( CoopSim_Jitter( s.get(), 0 ), 0 );
+}
 COOP_TEST( sim_releases_in_order_when_due ) {
 	auto s = NewSim();
 	const char a[] = "first", b[] = "second";

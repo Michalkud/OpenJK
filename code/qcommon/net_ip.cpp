@@ -29,7 +29,7 @@
 static SOCKET	ip_socket = INVALID_SOCKET;
 static int		ip_port = 0;
 static coopNetSim_t	ip_sim;				// coop_simLoss / coop_simLatency (testing only)
-static int			ip_simLoss, ip_simLatency;
+static int			ip_simLoss, ip_simLatency, ip_simJitter;
 static_assert( sizeof( netadr_t ) <= COOP_SIM_ADDR_BYTES, "coopSimPacket_t::addr too small" );
 
 static qboolean NET_IP_Startup( void ) {
@@ -174,9 +174,10 @@ static void NET_IP_SendNow( int length, const void *data, const netadr_t *to ) {
 	}
 }
 
-void NET_IP_SetSimulation( int lossPercent, int latencyMs ) {
+void NET_IP_SetSimulation( int lossPercent, int latencyMs, int jitterMs ) {
 	ip_simLoss = lossPercent < 0 ? 0 : ( lossPercent > 100 ? 100 : lossPercent );
 	ip_simLatency = latencyMs < 0 ? 0 : ( latencyMs > 1000 ? 1000 : latencyMs );
+	ip_simJitter = jitterMs < 0 ? 0 : ( jitterMs > 1000 ? 1000 : jitterMs );
 }
 
 void Sys_SendPacket( int length, const void *data, netadr_t to ) {
@@ -186,7 +187,8 @@ void Sys_SendPacket( int length, const void *data, netadr_t to ) {
 	if ( ip_simLoss > 0 && CoopSim_Drop( &ip_sim, ip_simLoss ) ) {
 		return;
 	}
-	if ( ip_simLatency > 0 && CoopSim_Push( &ip_sim, Sys_Milliseconds() + ip_simLatency, data, length, &to, (int)sizeof( to ) ) ) {
+	if ( ( ip_simLatency > 0 || ip_simJitter > 0 )
+		&& CoopSim_Push( &ip_sim, Sys_Milliseconds() + ip_simLatency + CoopSim_Jitter( &ip_sim, ip_simJitter ), data, length, &to, (int)sizeof( to ) ) ) {
 		return;	// NET_IP_FlushSimulated sends it when it is due
 	}
 	NET_IP_SendNow( length, data, &to );

@@ -22,6 +22,7 @@ struct coopNetSim_t {
 
 void					CoopSim_Init( coopNetSim_t *s, unsigned seed );	// empties the queue
 bool					CoopSim_Drop( coopNetSim_t *s, int lossPercent );	// true: drop this packet
+int						CoopSim_Jitter( coopNetSim_t *s, int maxMs );		// 0..maxMs extra delay for one packet (packets still leave in order)
 bool					CoopSim_Push( coopNetSim_t *s, int releaseTime, const void *data, int length, const void *addr, int addrSize );	// false: full or too big
 const coopSimPacket_t	*CoopSim_Due( const coopNetSim_t *s, int now );	// oldest packet with releaseTime <= now, else nullptr
 void					CoopSim_Pop( coopNetSim_t *s );

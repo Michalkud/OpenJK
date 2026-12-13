@@ -46,6 +46,8 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	memset( out, 0, sizeof( *out ) );
 	out->ownerNum = ENTITYNUM_NONE;
 	out->enemyNum = ENTITYNUM_NONE;
+	out->lookTarget = ENTITYNUM_NONE;
+	out->lookMode = LM_ENT;
 	if ( entNum < 0 || entNum >= MAX_GENTITIES ) {
 		return;
 	}
@@ -71,6 +73,10 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	out->svFlags = ent->svFlags;
 	out->contents = ent->contents;
 	out->hasClient = ent->client ? 1 : 0;
+	if ( ent->client ) {
+		out->lookTarget = ent->client->renderInfo.lookTarget;
+		out->lookMode = ent->client->renderInfo.lookMode;
+	}
 	out->linked = ent->linked ? 1 : 0;
 	VectorCopy( ent->mins, out->mins );
 	VectorCopy( ent->maxs, out->maxs );
@@ -580,6 +586,18 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	VectorCopy( ex->maxs, ent->maxs );
 	ent->owner = G_CoopEntityPtr( ex->ownerNum );
 	ent->enemy = G_CoopEntityPtr( ex->enemyNum );
+	if ( ent->client && entNum >= MAX_CLIENTS ) {
+		// where the owner's NPC looks (a cutscene's speakers at each other). The puppet keeps none: a player's head
+		// follows its view. Unset, lookTarget is 0, our player: every NPC turned its head to us (issue #12)
+		renderInfo_t *ri = &ent->client->renderInfo;
+		if ( ex->lookMode == LM_INTEREST && ex->lookTarget >= 0 && ex->lookTarget < MAX_INTEREST_POINTS ) {
+			ri->lookMode = LM_INTEREST;
+			ri->lookTarget = ex->lookTarget;
+		} else {
+			ri->lookMode = LM_ENT;
+			ri->lookTarget = ( ex->lookMode == LM_ENT && ex->lookTarget >= 0 && ex->lookTarget < ENTITYNUM_WORLD ) ? ex->lookTarget : ENTITYNUM_NONE;
+		}
+	}
 	if ( ent->client ) {
 		VectorCopy( ent->client->ps.origin, ent->currentOrigin );
 		VectorCopy( ent->s.apos.trBase, ent->currentAngles );

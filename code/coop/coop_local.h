@@ -41,6 +41,7 @@ typedef struct {
 
 extern coopLink_t	coop;
 extern cvar_t		*coop_port, *coop_name, *coop_timeout, *coop_debug, *coop_autotest;
+extern cvar_t		*coop_inCutscene, *coop_cutsceneDelay;
 
 enum { coop_bad, coop_eof, coop_reliable, coop_snapshot, coop_snapack, coop_migrate /*M6*/,
 	coop_test /*debug: fragmentation self-test*/, coop_cs, coop_csack, coop_view };
@@ -92,6 +93,9 @@ void		CoopSnapshot_LinkReset( void );
 void		CoopSnapshot_Write( msg_t *msg );			// host: coop_snapshot, guest: coop_snapack
 qboolean	CoopSnapshot_Parse( msg_t *msg );			// guest, inside Com_EventLoop: only copies
 qboolean	CoopSnapshot_ParseAck( msg_t *msg );		// host
-void		CoopSnapshot_Frame( void );					// guest, Coop_Frame: decode and apply the newest snapshot
+void		CoopSnapshot_Frame( void );					// Coop_Frame: decode the partner's snapshots, apply them (a guest's cutscene: on time)
+qboolean	CoopSnapshot_Buffered( void );				// guest: a cutscene plays from the buffer (stamped commands wait for their time)
+void		CoopSnapshot_StampArrived( int hostTime );	// guest: a command the host stamped with its time came in
+void		CoopSnapshot_CommandRan( int hostTime );	// guest: a stamped command ran (logging)
 void		CoopView_Write( msg_t *msg );				// guest -> host: coop_view (design 8)
 qboolean	CoopView_Parse( msg_t *msg );				// host
