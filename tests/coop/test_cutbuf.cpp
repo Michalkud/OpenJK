@@ -45,6 +45,7 @@ COOP_TEST( cutbuf_pick_frame ) {
 
 COOP_TEST( cutbuf_gap_fraction ) {
 	CHECK( CoopCutBuf_GapFraction( 100, 200, 140, 50 ) < 0 );		// not yet a missing frame
+	CHECK( std::fabs( CoopCutBuf_GapFraction( 100, 200, 150, 50 ) - 0.5f ) < 1e-5f );	// one frame lost
 	CHECK( std::fabs( CoopCutBuf_GapFraction( 100, 200, 175, 50 ) - 0.75f ) < 1e-5f );
 	CHECK( CoopCutBuf_GapFraction( 100, 200, 200, 50 ) < 0 );		// the next frame is due: apply it
 }

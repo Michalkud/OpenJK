@@ -50,7 +50,7 @@ int CoopCutBuf_PickFrame( const int *times, int count, int guestTime ) {
 }
 
 float CoopCutBuf_GapFraction( int appliedTime, int nextTime, int guestTime, int frameMs ) {
-	if ( guestTime - appliedTime < frameMs * 3 / 2 || nextTime <= guestTime || nextTime <= appliedTime ) {
+	if ( guestTime - appliedTime < frameMs || nextTime <= guestTime || nextTime <= appliedTime ) {
 		return -1.0f;
 	}
 	return (float)( guestTime - appliedTime ) / (float)( nextTime - appliedTime );

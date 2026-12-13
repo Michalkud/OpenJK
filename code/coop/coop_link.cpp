@@ -565,6 +565,11 @@ static void Coop_ParsePacket( msg_t *msg ) {
 			// A full queue leaves the command unacknowledged, so the peer sends it again.
 			if ( !CoopInQ_Full( &coop.inQueue ) && CoopRel_Accept( &coop.rel, seq ) ) {
 				CoopInQ_Push( &coop.inQueue, text );
+				int stamp;
+				CoopCutBuf_Unstamp( text, &stamp );
+				if ( stamp >= 0 && coop.role == COOP_ROLE_GUEST ) {
+					CoopSnapshot_StampArrived( stamp );
+				}
 			}
 		} else if ( cmd == coop_test ) {
 			if ( !Coop_ReadTest( msg ) ) {
@@ -577,11 +582,27 @@ static void Coop_ParsePacket( msg_t *msg ) {
 	}
 }
 
+// in order; a command the host stamped in a cutscene waits until our buffered clock gets to its time, and
+// everything behind it waits with it
 static void Coop_RunInbound( void ) {
+	static int heldSince = -1;
 	const char *queued;
 	while ( coop.state == COOP_LINK_ACTIVE && ( queued = CoopInQ_Front( &coop.inQueue ) ) != nullptr ) {
+		int stamp;
+		const char *cmd = CoopCutBuf_Unstamp( queued, &stamp );
+		if ( stamp >= 0 && coop.role == COOP_ROLE_GUEST ) {
+			const int now = Sys_Milliseconds();
+			if ( heldSince < 0 ) {
+				heldSince = now;
+			}
+			if ( !CoopCutBuf_CommandDue( stamp, sv.time, CoopSnapshot_Buffered() == qtrue, now - heldSince,
+					coop_cutsceneDelay->integer + COOP_CUTBUF_MAX_EXTRA_MS ) ) {
+				break;
+			}
+		}
+		heldSince = -1;
 		char text[COOP_MAX_RELIABLE_LEN];
-		Q_strncpyz( text, queued, sizeof( text ) );
+		Q_strncpyz( text, cmd, sizeof( text ) );
 		CoopInQ_Pop( &coop.inQueue );
 		Coop_ExecuteReliable( text );
 	}

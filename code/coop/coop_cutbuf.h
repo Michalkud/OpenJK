@@ -1,4 +1,5 @@
 #pragma once
+#define COOP_CUTBUF_MAX_EXTRA_MS	1000		// a frame or a command is held at most the delay + this (real ms)
 // coop: timing of the guest's cutscene buffer (docs/superpowers/specs/2026-12-13-cutscene-buffer-design.md).
 // Pure module: no engine headers (unit tested), compiled into the engine.
 //
@@ -22,6 +23,6 @@ bool		CoopCutBuf_CommandDue( int stamp, int guestTime, bool buffered, int heldRe
 // times ascending: the index of the latest one <= guestTime, -1 when none is due yet
 int			CoopCutBuf_PickFrame( const int *times, int count, int guestTime );
 
-// a missing frame: guestTime is a frame and a half or more past the applied frame while the next one is still
-// ahead. The fraction of the way from the applied frame to the next, else -1
+// a missing frame: guestTime is a frame or more past the applied frame (the next one is overdue) while the
+// next frame we have is still ahead. The fraction of the way from the applied frame to the next, else -1
 float		CoopCutBuf_GapFraction( int appliedTime, int nextTime, int guestTime, int frameMs );
