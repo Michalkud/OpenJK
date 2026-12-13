@@ -589,6 +589,7 @@ extern	vmCvar_t		cg_fov;
 extern	vmCvar_t		cg_fovAspectAdjust;
 extern	vmCvar_t		cg_fovViewmodel;
 extern	vmCvar_t		cg_fovViewmodelAdjust;
+extern	vmCvar_t		cg_missileLights;
 extern	vmCvar_t		cg_missionstatusscreen;
 extern	vmCvar_t		cg_endcredits;
 extern	vmCvar_t		cg_updatedDataPadForcePower1;

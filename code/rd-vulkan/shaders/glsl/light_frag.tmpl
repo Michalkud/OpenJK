@@ -6,7 +6,7 @@
 layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UBO {
 	// light/env parameters:
 	vec4 eyePos;				// vertex; w, fragment: the normal map's strength (r_normalMaps)
-	vec4 lightPos;				// vertex: light origin
+	vec4 lightPos;				// vertex: light origin; w, fragment: the falloff's soft edge (r_dlightSoft)
 	vec4 lightColor;			// fragment: rgb + 1/(r*r)
 	vec4 lightVector;			// fragment: linear dynamic light
 #ifdef USE_FOG
@@ -102,6 +102,9 @@ void main() {
 
 	if (intensFactor <= 0.0)
 		discard;
+	// a soft edge: the falloff to the power 1 + r_dlightSoft (the radius is larger by as much, tr_scene.cpp),
+	// so that the light fades out instead of ending on a ring
+	intensFactor = pow( intensFactor, 1.0 + lightPos.w );
 	vec3 intens = lightColorRadius.rgb * intensFactor;
 
 #ifdef USE_FOG

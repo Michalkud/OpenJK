@@ -164,6 +164,8 @@ void vk_create_shader_modules( void )
     // normal maps on static lighting (normalmap.vert, normalmap.frag)
     vk.shaders.normalmap_vs = SHADER_MODULE(normalmap_vert_spv);
     vk.shaders.normalmap_fs = SHADER_MODULE(normalmap_frag_spv);
+    vk.shaders.gloss_fs = SHADER_MODULE(gloss_frag_spv);
+    VK_SET_OBJECT_NAME(vk.shaders.gloss_fs, "gloss fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
     VK_SET_OBJECT_NAME(vk.shaders.normalmap_vs, "normal map vertex module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
     VK_SET_OBJECT_NAME(vk.shaders.normalmap_fs, "normal map fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
 
@@ -321,6 +323,7 @@ void vk_destroy_shader_modules( void )
     qvkDestroyShaderModule(vk.device, vk.shaders.ssr_fs, NULL);
     qvkDestroyShaderModule(vk.device, vk.shaders.normalmap_vs, NULL);
     qvkDestroyShaderModule(vk.device, vk.shaders.normalmap_fs, NULL);
+    qvkDestroyShaderModule(vk.device, vk.shaders.gloss_fs, NULL);
 
     qvkDestroyShaderModule(vk.device, vk.shaders.dot_vs, NULL);
     qvkDestroyShaderModule(vk.device, vk.shaders.dot_fs, NULL);

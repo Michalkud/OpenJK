@@ -576,11 +576,15 @@ void vk_update_attachment_descriptors( void ) {
 			// the cube maps (r_ssrCube): color filtered, depth texel by texel
 			if ( vk.ssrCubeActive && vk.ssrCube.memory != VK_NULL_HANDLE ) {
 				for ( int c = 0; c < 2; c++ ) {
-					sd_depth.gl_mag_filter = sd_depth.gl_min_filter = GL_LINEAR;
+					// with its mip levels (r_gloss reads a blurred one; ssr.frag reads level 0)
+					sd_depth.gl_mag_filter = GL_LINEAR;
+					sd_depth.gl_min_filter = GL_LINEAR_MIPMAP_LINEAR;
+					sd_depth.max_lod_1_0 = qfalse;
 					depth_info.sampler = vk_find_sampler( &sd_depth );
 					depth_info.imageView = vk.ssrCube.color_view[c];
 					depth_desc.dstSet = vk.ssrCube.color_descriptor[c];
 					qvkUpdateDescriptorSets( vk.device, 1, &depth_desc, 0, NULL );
+					sd_depth.max_lod_1_0 = qtrue;
 
 					sd_depth.gl_mag_filter = sd_depth.gl_min_filter = GL_NEAREST;
 					depth_info.sampler = vk_find_sampler( &sd_depth );
@@ -1435,7 +1439,8 @@ static void vk_set_light_params( vkUniform_t *uniform, const dlight_t *dl ) {
 	// vertex data
 	VectorCopy(backEnd.ori.viewOrigin, uniform->eyePos);
 	uniform->eyePos[3] = MAX( r_normalMaps->value, 0.0f );	// light_frag: the normal map's strength
-	VectorCopy(dl->transformed, uniform->lightPos); uniform->lightPos[3] = 0.0f;
+	VectorCopy(dl->transformed, uniform->lightPos);
+	uniform->lightPos[3] = Com_Clamp( 0.0f, 2.0f, r_dlightSoft->value );	// light_frag: the falloff's soft edge
 
 	// fragment data
 	uniform->lightColor[3] = 1.0f / Square(radius);
@@ -2423,11 +2428,18 @@ static ss_input ssInput;
 vk_draw_ssr
 
 screen-space reflection pass (backEnd.reflectionFill, see RB_DrawSurfs): one draw of the surface
-with ssr.vert/ssr.frag, blended over what the main pass drew; the shader's own stages are not drawn again
+with ssr.vert/ssr.frag, blended over what the main pass drew; the shader's own stages are not drawn again.
+Bound as the dynamic light pass binds (vk_bind_lighting): the texture coordinates of its lighting stage
+(else its first), which its normal map follows
 ==================
 */
 static void vk_draw_ssr( void )
 {
+	const int stage = tess.shader->lightingStage >= 0 ? tess.shader->lightingStage : 0;
+	const int bundle = tess.shader->lightingStage >= 0 ? tess.shader->lightingBundle : 0;
+	const shaderStage_t *pStage = tess.xstages[stage];
+	const qboolean normalMap = (qboolean)( tess.shader->normalMap && pStage && r_normalMaps->value > 0.0f
+		&& r_ssrNormalMaps->value > 0.0f );
 	Vk_Pipeline_Def def;
 	vkUniform_t uniform;
 	uint32_t pipeline;
@@ -2445,6 +2457,10 @@ static void vk_draw_ssr( void )
 		def.color.alpha = (byte)Com_Clamp( 0.0f, 255.0f, tess.shader->ssrReflectModel * r_ssrModels->value * 63.75f + 0.5f );
 		def.color.rgb = 255;
 		def.state_bits = GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHTEST_DISABLE;	// premultiplied (ssr_output)
+	} else if ( tess.shader->ssrReflect <= 0.0f ) {
+		// a floor (r_ssrFloors, RB_SsrFloorShader): identity_color 0.25, ssr.frag keeps surfaces facing up
+		def.color.alpha = (byte)Com_Clamp( 0.0f, 255.0f, r_ssrFloors->value * 63.75f + 0.5f );
+		def.color.rgb = 64;
 	} else {
 		def.color.alpha = (byte)Com_Clamp( 0.0f, 255.0f, tess.shader->ssrReflect * 63.75f + 0.5f );
 	}
@@ -2460,10 +2476,19 @@ static void vk_draw_ssr( void )
 	} else {
 		Matrix16Identity( uniform.modelMatrix );
 	}
+	uniform.eyePos[3] = normalMap ? r_normalMaps->value * r_ssrNormalMaps->value : 0.0f;	// ssr.frag: the normal map's strength
 	vk_push_uniform( &uniform );
 
 	vk_bind_index();
 
+#ifdef USE_VBO
+	if ( tess.vbo_world_index == 0 )
+#endif
+	if ( pStage ) {
+		ComputeTexCoords( bundle, &pStage->bundle[bundle] );
+	}
+
+	vk_update_descriptor( VK_DESC_TEXTURE3, ( normalMap ? tess.shader->normalMap : tr.flatNormalImage )->descriptor_set );
 	vk_update_descriptor( VK_DESC_TEXTURE0, vk.ssr_color_descriptor );
 	vk_update_descriptor( VK_DESC_TEXTURE1, vk.ssr_depth_descriptor );
 	if ( vk.ssrCubeActive ) {
@@ -2475,7 +2500,7 @@ static void vk_draw_ssr( void )
 	vk_update_descriptor_offset( VK_DESC_UNIFORM_CAMERA_BINDING, vk.cmd->camera_ubo_offset );
 
 	vk_bind_pipeline( pipeline );
-	vk_bind_geometry( TESS_XYZ | TESS_NNN );
+	vk_bind_lighting( stage, bundle );
 	vk_draw_geometry( tess.depthRange, qtrue );
 }
 
@@ -2579,6 +2604,156 @@ static void vk_draw_normal_map( void )
 	vk_draw_geometry( tess.depthRange, qtrue );
 }
 
+/*
+==================
+vk_view_weapon
+
+whether the current entity is the view weapon (and the hands that hold it): a model drawn through the eyes
+only or with its depth range squeezed, md3 or ghoul2, not fading out
+==================
+*/
+static qboolean vk_view_weapon( void )
+{
+	const trRefEntity_t *ent = backEnd.currentEntity;
+	const model_t *model;
+
+	if ( !ent || ent == &tr.worldEntity || ent == &backEnd.entity2D || ent->e.reType != RT_MODEL )
+		return qfalse;
+	if ( !( ent->e.renderfx & ( RF_DEPTHHACK | RF_FIRST_PERSON ) ) )
+		return qfalse;
+	if ( ent->e.renderfx & ( RF_FORCE_ENT_ALPHA | RF_DISINTEGRATE1 | RF_DISINTEGRATE2 ) )
+		return qfalse;
+	model = R_GetModelByHandle( ent->e.hModel );
+	return (qboolean)( model && ( model->type == MOD_MESH || model->type == MOD_MDXM ) );
+}
+
+/*
+==================
+vk_gloss_stage
+
+the stage the gloss pass is drawn after: the normal map's (world surfaces), else the lighting stage (the view weapon)
+==================
+*/
+static int vk_gloss_stage( void )
+{
+	return tess.shader->normalMapStage >= 0 ? tess.shader->normalMapStage : tess.shader->lightingStage;
+}
+
+/*
+==================
+vk_gloss_pass
+
+whether this surface gets the gloss pass (vk_draw_gloss): as the normal map pass (the world or a brush model,
+an opaque textures/ shader, in a view of the world), with or without a normal map, while the reflection cube
+map is drawn; not where screen-space reflections already are. The view weapon gets it too (r_glossWeapon): it
+is in the middle of the cube, which has the world only, so the room shows on it as it would
+==================
+*/
+static qboolean vk_gloss_pass( qboolean lightmapView )
+{
+	const trRefEntity_t *ent = backEnd.currentEntity;
+	const qboolean weapon = vk_view_weapon();
+
+	if ( weapon ) {
+		if ( r_glossWeapon->value <= 0.0f || tess.shader->lightingStage < 0 || tess.shader->sort > SS_OPAQUE
+			|| tess.shader->isSky || tess.shader->useDistortion || !tr.world )
+			return qfalse;
+	} else if ( r_gloss->value <= 0.0f || tess.shader->normalMapStage < 0 || tess.shader->ssrReflect > 0.0f || !tr.world )
+		return qfalse;
+	if ( !vk.ssrCubeActive || vk.ssrCube.memory == VK_NULL_HANDLE || vk.ssrCube.read < 0 || r_ssrCube->integer <= 0 )
+		return qfalse;
+	if ( backEnd.isGlowPass || backEnd.projection2D || lightmapView || r_lightmap->integer || backEnd.viewParms.ssrCubeFace )
+		return qfalse;
+	if ( backEnd.viewParms.portalView != PV_NONE )
+		return qfalse;
+	if ( tess.vbo_model || ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) )
+		return qfalse;
+	if ( weapon )
+		return qtrue;
+	if ( ent && ent != &tr.worldEntity ) {
+		const model_t *model;
+		if ( ent == &backEnd.entity2D || ent->e.reType != RT_MODEL )
+			return qfalse;
+		if ( ent->e.renderfx & ( RF_FORCE_ENT_ALPHA | RF_DISINTEGRATE1 | RF_DISINTEGRATE2 ) )
+			return qfalse;
+		model = R_GetModelByHandle( ent->e.hModel );
+		if ( !model || model->type != MOD_BRUSH )
+			return qfalse;
+	}
+	return qtrue;
+}
+
+/*
+==================
+vk_draw_gloss
+
+glossy walls (r_gloss): the surface again, after its lighting stage (and the normal map pass), with
+normalmap.vert/gloss.frag, which blend a little of the blurred reflection cube map over it. Bound as the
+normal map pass is; the caller binds its own stages' geometry and uniform again after this
+==================
+*/
+static void vk_draw_gloss( void )
+{
+	const int stage = tess.shader->lightingStage;
+	const int bundle = tess.shader->lightingBundle;
+	const shaderStage_t *pStage = tess.xstages[stage];
+	const int c = vk.ssrCube.read;
+	Vk_Pipeline_Def def;
+	vkUniform_t u;
+	uint32_t pipeline;
+
+	Com_Memset( &def, 0, sizeof( def ) );
+	def.shader_type = TYPE_GLOSS;
+	def.state_bits = GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL;	// premultiplied (gloss.frag)
+	if ( r_glossDebug->integer ) {
+		def.state_bits = GLS_DEPTHFUNC_EQUAL;	// the reflection alone
+	}
+	def.face_culling = tess.shader->cullType;
+	def.polygon_offset = (qboolean)tess.shader->polygonOffset;
+	def.mirror = (qboolean)( backEnd.viewParms.portalView == PV_MIRROR );
+	pipeline = vk_find_pipeline_ext( 0, &def, qfalse );
+
+	Com_Memset( &u, 0, sizeof( u ) );
+	VectorCopy( backEnd.viewParms.ori.origin, u.eyePos );	// the eye, world space
+	if ( vk_view_weapon() ) {
+		// the view weapon (r_glossWeapon): a sharper reflection, no floors
+		u.eyePos[3] = Com_Clamp( 0.0f, 1.0f, r_glossWeapon->value );
+		u.lightPos[0] = 0.0f;
+		u.lightPos[1] = Com_Clamp( 0.0f, (float)( vk.ssrCube.mipLevels - 1 ), r_glossWeaponBlur->value );
+		u.lightPos[2] = 0.0f;
+	} else {
+		u.eyePos[3] = Com_Clamp( 0.0f, 1.0f, r_gloss->value );
+		u.lightPos[0] = tess.shader->normalMap ? MAX( r_normalMaps->value, 0.0f ) : 0.0f;
+		u.lightPos[1] = Com_Clamp( 0.0f, (float)( vk.ssrCube.mipLevels - 1 ), r_glossBlur->value );
+		u.lightPos[2] = ( r_ssr->integer && RB_SsrFloorShader( tess.shader ) && backEnd.currentEntity == &tr.worldEntity ) ? 1.0f : 0.0f;	// its floors reflect (ssr.frag)
+	}
+	u.lightPos[3] = (float)r_glossDebug->integer;
+	if ( backEnd.currentEntity && backEnd.currentEntity != &tr.worldEntity ) {
+		orientationr_t ori;
+		R_RotateForEntity( backEnd.currentEntity, &backEnd.viewParms, &ori );
+		Matrix16Copy( ori.modelMatrix, u.modelMatrix );
+	} else {
+		Matrix16Identity( u.modelMatrix );
+	}
+	vk_push_uniform( &u );
+
+#ifdef USE_VBO
+	if ( tess.vbo_world_index == 0 )
+#endif
+	{
+		ComputeTexCoords( bundle, &pStage->bundle[bundle] );
+	}
+
+	vk_update_descriptor( VK_DESC_TEXTURE0, ( tess.shader->normalMap ? tess.shader->normalMap : tr.flatNormalImage )->descriptor_set );
+	vk_update_descriptor( VK_DESC_TEXTURE1, vk.ssrCube.color_descriptor[c] );
+	vk_update_descriptor( VK_DESC_TEXTURE2, vk.ssrCube.depth_descriptor[c] );
+	vk_update_descriptor_offset( VK_DESC_UNIFORM_CAMERA_BINDING, vk.cmd->camera_ubo_offset );
+
+	vk_bind_pipeline( pipeline );
+	vk_bind_lighting( stage, bundle );
+	vk_draw_geometry( tess.depthRange, qtrue );
+}
+
 void RB_StageIteratorGeneric( void )
 {
 	const shaderStage_t		*pStage;
@@ -2593,6 +2768,7 @@ void RB_StageIteratorGeneric( void )
 	qboolean				push_uniform;
 	const qboolean			lightmapView = vk_ddgi_lightmap_view();	// r_ddgiDebug 1..4: the lightmaps alone, as r_lightmap
 	qboolean				normalMapPass;
+	qboolean				glossPass;
 	uint32_t				rebind = 0;		// after the normal map pass: the geometry it bound over
 
 #ifdef USE_VBO
@@ -2620,6 +2796,7 @@ void RB_StageIteratorGeneric( void )
 
 	tess_flags = tess.shader->tessFlags;
 	normalMapPass = vk_normal_map_pass( lightmapView );
+	glossPass = vk_gloss_pass( lightmapView );
 
 	fogCollapse = qfalse;
 	is_ghoul2_vbo = qfalse;
@@ -2930,8 +3107,11 @@ void RB_StageIteratorGeneric( void )
 
 		tess_flags = 0;
 
-		if ( normalMapPass && (int)stage == tess.shader->normalMapStage ) {
-			vk_draw_normal_map();
+		if ( ( normalMapPass && (int)stage == tess.shader->normalMapStage ) || ( glossPass && (int)stage == vk_gloss_stage() ) ) {
+			if ( normalMapPass && (int)stage == tess.shader->normalMapStage )
+				vk_draw_normal_map();
+			if ( glossPass && (int)stage == vk_gloss_stage() )
+				vk_draw_gloss();
 			// it bound its own xyz, texture coordinates and normals (attributes 0..2), recomputed the texture
 			// coordinates of its bundle and pushed its own uniform: the next stages bind and push theirs again
 			rebind = TESS_XYZ | TESS_RGBA0 | TESS_ST0 | ( tess.shader->lightingBundle == 1 ? TESS_ST1 : 0 );

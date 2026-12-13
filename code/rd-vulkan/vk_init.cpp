@@ -561,8 +561,9 @@ void vk_initialize( void )
 		vk.refractionActive = qtrue;
 
 	// Screen-space reflections (r_ssr): they reuse the refraction color copy and read a copy of the depth buffer,
-	// which needs a depth format the shaders can sample; a multisampled depth buffer is not handled yet
-	if ( vk.refractionActive && !vk.msaaActive ) {
+	// which needs a depth format the shaders can sample; a multisampled depth buffer is not handled yet.
+	// ssr.frag reads all the descriptor sets (the last: its normal map)
+	if ( vk.refractionActive && !vk.msaaActive && vk.maxBoundDescriptorSets >= VK_DESC_COUNT ) {
 		VkFormatProperties depth_props;
 
 		qvkGetPhysicalDeviceFormatProperties( vk.physical_device, vk.depth_format, &depth_props );

@@ -272,6 +272,7 @@ vmCvar_t	cg_gun_y;
 vmCvar_t	cg_gun_z;
 vmCvar_t	cg_fovViewmodel;
 vmCvar_t	cg_fovViewmodelAdjust;
+vmCvar_t	cg_missileLights;
 vmCvar_t	cg_autoswitch;
 vmCvar_t	cg_simpleItems;
 vmCvar_t	cg_fov;
@@ -376,6 +377,7 @@ static cvarTable_t cvarTable[] = {
 	{ &cg_centertime, "cg_centertime", "3", CVAR_CHEAT },
 	{ &cg_fovViewmodel, "cg_fovViewModel", "0", CVAR_ARCHIVE },
 	{ &cg_fovViewmodelAdjust, "cg_fovViewmodelAdjust", "1", CVAR_ARCHIVE },
+	{ &cg_missileLights, "cg_missileLights", "1", CVAR_ARCHIVE },
 
 	{ &cg_runpitch, "cg_runpitch", "0.002", CVAR_ARCHIVE},
 	{ &cg_runroll, "cg_runroll", "0.005", CVAR_ARCHIVE },

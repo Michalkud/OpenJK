@@ -1918,9 +1918,17 @@ extern cvar_t	*r_envStrength;
 extern cvar_t	*r_ssr;
 extern cvar_t	*r_ssrStrength;
 extern cvar_t	*r_ssrModels;
+extern cvar_t	*r_ssrFloors;
+extern cvar_t	*r_ssrSprites;
+extern cvar_t	*r_ssrNormalMaps;
 extern cvar_t	*r_normalMaps;
 extern cvar_t	*r_normalMapsDirect;
 extern cvar_t	*r_normalMapsDebug;
+extern cvar_t	*r_gloss;
+extern cvar_t	*r_glossBlur;
+extern cvar_t	*r_glossDebug;
+extern cvar_t	*r_glossWeapon;
+extern cvar_t	*r_glossWeaponBlur;
 extern cvar_t	*r_ssrCube;
 extern cvar_t	*r_ssrCubeSize;
 extern cvar_t	*r_emissive;
@@ -2028,6 +2036,7 @@ extern cvar_t	*r_dlightScale;			// 0.1 - 1.0
 extern cvar_t	*r_dlightIntensity;		// 0.1 - 1.0
 #endif
 extern cvar_t	*r_dlightSaturation;	// 0.0 - 1.0
+extern cvar_t	*r_dlightSoft;			// 0.0 - 2.0
 extern cvar_t	*r_roundImagesDown;
 extern cvar_t	*r_nomip;				// apply picmip only on worldspawn textures
 #ifdef USE_VBO
@@ -2151,6 +2160,7 @@ const char	*RE_ShaderNameFromIndex(int index);
 shader_t	*R_FindShader( const char *name, const int *lightmapIndex, const byte *styles, qboolean mipRawImage );
 shader_t	*R_GetShaderByHandle( qhandle_t hShader );
 shader_t	*R_FindShaderByName( const char *name );
+qboolean	RB_SsrFloorShader( const shader_t *shader );
 shader_t	*FinishShader( void );
 
 void		R_InitShaders( qboolean server );

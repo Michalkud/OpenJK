@@ -258,6 +258,8 @@ void RE_AddLightToScene( const vec3_t org, float intensity, float r, float g, fl
 		g *= r_dlightIntensity->value;
 		b *= r_dlightIntensity->value;
 		intensity *= r_dlightScale->value;
+		// a soft edge (r_dlightSoft, light_frag): the falloff is steeper, the radius larger, the middle as bright
+		intensity *= 1.0f + 0.5f * Com_Clamp( 0.0f, 2.0f, r_dlightSoft->value );
 	}
 #endif
 
@@ -324,13 +326,15 @@ static void R_RenderSsrCubeFaces( const refdef_t *fd )
 	orientationr_t	savedOri;
 	int				faces, i;
 
-	if ( !vk.ssrCubeActive || !r_ssr->integer || r_ssrCube->integer <= 0 || !tr.world
+	const qboolean gloss = (qboolean)( r_gloss->value > 0.0f );	// glossy walls read the cube too (gloss.frag)
+
+	if ( !vk.ssrCubeActive || ( !r_ssr->integer && !gloss ) || r_ssrCube->integer <= 0 || !tr.world
 		|| ( fd->rdflags & ( RDF_NOWORLDMODEL | RDF_SKYBOXPORTAL ) ) ) {
 		return;
 	}
 
 	// only while there are reflective surfaces to show it (the back end notes them as it draws)
-	if ( tr.frameCount - tr.ssrSeenFrame > 2 ) {
+	if ( tr.frameCount - tr.ssrSeenFrame > 2 && !gloss ) {
 		nextFace = 0;
 		return;
 	}

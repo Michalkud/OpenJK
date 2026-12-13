@@ -45,7 +45,7 @@ void main() {
 
 	frag_tex_coord = in_tex_coord;
 	N = in_normal;
-	L = lightPos - vec4(in_position, 1.0);
+	L = vec4( lightPos.xyz, 1.0 ) - vec4(in_position, 1.0);	// (lightPos.w: r_dlightSoft)
 	V = eyePos - vec4(in_position, 1.0);
 
 #ifdef USE_FOG

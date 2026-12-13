@@ -181,8 +181,59 @@ if(BuildSPRdVulkan OR BuildJK2SPRdVulkan)
 
 	set(SPRDVulkanRendererIncludeDirectories ${SPRDVulkanRendererIncludeDirectories} ${OpenJKLibDir})
 
+	# The shaders: shaders/glsl compiled to SPIR-V in shaders/spirv (shader_data.c and shader_binding.c by
+	# shaders/tools/compile_threaded.cpp, ddgi_*.h by glslangValidator), which vk_shaders.cpp and vk_ddgi.cpp include.
+	# The renderer's build does it again whenever a file under shaders/glsl changes. It needs glslangValidator: the
+	# Vulkan SDK's (VULKAN_SDK), one on the PATH, or set GLSLANG_VALIDATOR; without one the SPIR-V in shaders/spirv
+	# is used as it is (a change to the GLSL then does nothing)
+	set(RDVulkanShaderDir "${SPDir}/rd-vulkan/shaders")
+	file(GLOB RDVulkanHoudiniBins "C:/Program Files/Side Effects Software/Houdini*/bin")	# Houdini ships one too
+	find_program(GLSLANG_VALIDATOR glslangValidator
+		HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
+		PATHS ${RDVulkanHoudiniBins})
+
+	if(WIN32 AND GLSLANG_VALIDATOR)
+		message(STATUS "rd-vulkan shaders: compiled with ${GLSLANG_VALIDATOR}")
+		file(GLOB_RECURSE RDVulkanGlslFiles CONFIGURE_DEPENDS "${RDVulkanShaderDir}/glsl/*")
+		file(TO_NATIVE_PATH "${GLSLANG_VALIDATOR}" RDVulkanGlslang)
+
+		add_executable(rdvulkan_shader_compiler "${RDVulkanShaderDir}/tools/compile_threaded.cpp")
+		set_target_properties(rdvulkan_shader_compiler PROPERTIES PROJECT_LABEL "Vulkan Renderer Shader Compiler")
+
+		set(RDVulkanShaderOutputs
+			"${RDVulkanShaderDir}/spirv/shader_data.c"
+			"${RDVulkanShaderDir}/spirv/shader_binding.c")
+		set(RDVulkanDdgiCommands)
+		foreach(Stage direct trace blend lightmap)
+			list(APPEND RDVulkanShaderOutputs "${RDVulkanShaderDir}/spirv/ddgi_${Stage}.h")
+			list(APPEND RDVulkanDdgiCommands
+				COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.2 "glsl/ddgi/ddgi_${Stage}.comp"
+					--vn "ddgi_${Stage}_spv" -o "spirv/ddgi_${Stage}.h")
+		endforeach()
+		list(APPEND RDVulkanShaderOutputs "${RDVulkanShaderDir}/spirv/ddgi_blend_dist.h")
+
+		add_custom_command(
+			OUTPUT ${RDVulkanShaderOutputs}
+			COMMAND rdvulkan_shader_compiler glsl "${RDVulkanGlslang}" "+spirv/shader_data.c" "+spirv/shader_binding.c"
+			${RDVulkanDdgiCommands}
+			COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.2 -DDDGI_DISTANCE "glsl/ddgi/ddgi_blend.comp"
+				--vn ddgi_blend_dist_spv -o "spirv/ddgi_blend_dist.h"
+			DEPENDS ${RDVulkanGlslFiles} rdvulkan_shader_compiler
+			WORKING_DIRECTORY "${RDVulkanShaderDir}"
+			COMMENT "Compiling the Vulkan renderer's shaders (shaders/glsl -> shaders/spirv)"
+			VERBATIM)
+		add_custom_target(rdvulkan_shaders DEPENDS ${RDVulkanShaderOutputs})
+		set_target_properties(rdvulkan_shaders PROPERTIES PROJECT_LABEL "Vulkan Renderer Shaders")
+	elseif(WIN32)
+		message(WARNING "rd-vulkan shaders: no glslangValidator (install the Vulkan SDK or set GLSLANG_VALIDATOR); "
+			"the SPIR-V in shaders/spirv is used as it is, changes to shaders/glsl are not built")
+	endif()
+
 	function(add_sp_vulkan_renderer_project ProjectName Label EngineName InstallDir Component)
 		add_library(${ProjectName} SHARED ${SPRDVulkanFiles})
+		if(TARGET rdvulkan_shaders)
+			add_dependencies(${ProjectName} rdvulkan_shaders)
+		endif()
 		if(NOT MSVC)
 			# remove "lib" prefix for .so/.dylib files
 			set_target_properties(${ProjectName} PROPERTIES PREFIX "")

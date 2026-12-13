@@ -149,6 +149,7 @@ void vk_create_pipeline_layout( void )
     set_layouts[2] = vk.set_layout_sampler; // lightmap / fog-only
     set_layouts[3] = vk.set_layout_sampler; // blend
     set_layouts[4] = vk.set_layout_sampler; // collapsed fog texture
+    set_layouts[5] = vk.set_layout_sampler; // the screen-space reflections' normal map
 
     desc.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     desc.pNext = NULL;
@@ -309,13 +310,6 @@ static void vk_push_vertex_input_binding_attribute( const Vk_Pipeline_Def *def )
 			vk_push_attr( 5, 5, VK_FORMAT_R32G32B32A32_SFLOAT );
             break;
 
-        case TYPE_SSR:
-            vk_push_bind( 0, sizeof( vec4_t ) );					// xyz array
-            vk_push_bind( 5, sizeof( vec4_t ) );					// normals
-            vk_push_attr( 0, 0, VK_FORMAT_R32G32B32A32_SFLOAT );
-            vk_push_attr( 5, 5, VK_FORMAT_R32G32B32A32_SFLOAT );
-            break;
-
         case TYPE_SINGLE_TEXTURE_DF:
         case TYPE_SINGLE_TEXTURE_IDENTITY:
         case TYPE_SINGLE_TEXTURE_FIXED_COLOR:
@@ -356,6 +350,8 @@ static void vk_push_vertex_input_binding_attribute( const Vk_Pipeline_Def *def )
         case TYPE_SINGLE_TEXTURE_LIGHTING:
         case TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR:
         case TYPE_NORMAL_MAP:	// bound as the lighting pass binds (vk_bind_lighting)
+        case TYPE_GLOSS:
+        case TYPE_SSR:			// with the texture coordinates for its normal map
             vk_push_bind( 0, sizeof( vec4_t ) );					// xyz array
             vk_push_bind( 1, sizeof( vec2_t ) );					// st0 array
             vk_push_bind( 2, sizeof( vec4_t ) );					// normals array
@@ -759,6 +755,10 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
             vs_module = &vk.shaders.normalmap_vs;
             fs_module = &vk.shaders.normalmap_fs;
             break;
+        case TYPE_GLOSS:
+            vs_module = &vk.shaders.normalmap_vs;
+            fs_module = &vk.shaders.gloss_fs;
+            break;
         case TYPE_SINGLE_TEXTURE_LIGHTING:
             vs_module = &vk.shaders.vert.light[0];
             fs_module = &vk.shaders.frag.light[0][0];
@@ -945,6 +945,7 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
             case TYPE_REFRACTION:
             case TYPE_SSR:
             case TYPE_NORMAL_MAP:
+            case TYPE_GLOSS:
                 break;
             default:
                 // switch to fogged modules

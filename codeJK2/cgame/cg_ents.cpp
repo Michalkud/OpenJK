@@ -1030,6 +1030,113 @@ Ghoul2 Insert End
 
 /*
 ===============
+CG_MissileLight
+
+The light a missile casts: what weapons.dat gives it (the rocket), else, with cg_missileLights, a light in the
+colour of the bolt its effect draws (effects/<weapon>/shot.efx and the like). Thermals, trip mines and det packs
+are objects, not bolts: they get none
+===============
+*/
+static qboolean CG_MissileLight( const centity_t *cent, const weaponData_t *wData, qboolean alt, float *radius, vec3_t color )
+{
+	const float dataLight = alt ? wData->alt_missileDlight : wData->missileDlight;
+
+	if ( dataLight )
+	{
+		*radius = dataLight;
+		VectorCopy( alt ? wData->alt_missileDlightColor : wData->missileDlightColor, color );
+		return qtrue;
+	}
+
+	if ( !cg_missileLights.integer )
+	{
+		return qfalse;
+	}
+
+	switch ( cent->currentState.weapon )
+	{
+	case WP_BRYAR_PISTOL:
+	case WP_BLASTER_PISTOL:
+	case WP_BOT_LASER:
+		// yellow; the charged alt shot draws its bolt once per charge level, and glows the more
+		*radius = 160.0f;
+		if ( alt && cent->gent->count > 1 )
+		{
+			*radius += 35.0f * ( cent->gent->count > 5 ? 5 : cent->gent->count );
+		}
+		VectorSet( color, 1.0f, 0.75f, 0.2f );
+		return qtrue;
+	case WP_BLASTER:
+		VectorSet( color, 1.0f, 0.2f, 0.15f );
+		*radius = 170.0f;
+		return qtrue;
+	case WP_BOWCASTER:
+		VectorSet( color, 0.2f, 1.0f, 0.2f );
+		*radius = 190.0f;
+		return qtrue;
+	case WP_REPEATER:
+		if ( alt )
+		{
+			VectorSet( color, 0.35f, 0.4f, 1.0f );
+			*radius = 260.0f;
+		}
+		else
+		{
+			// many small sparks a second: a small light each
+			VectorSet( color, 1.0f, 0.8f, 0.45f );
+			*radius = 120.0f;
+		}
+		return qtrue;
+	case WP_DEMP2:
+		VectorSet( color, 0.45f, 0.55f, 1.0f );
+		*radius = 210.0f;
+		return qtrue;
+	case WP_FLECHETTE:
+		// the main fire is a handful of shards at once
+		VectorSet( color, 1.0f, 0.5f, 0.15f );
+		*radius = alt ? 150.0f : 90.0f;
+		return qtrue;
+	case WP_RAPID_FIRE_CONC:
+		if ( alt )
+		{
+			VectorSet( color, 0.35f, 0.4f, 1.0f );
+			*radius = 260.0f;
+			return qtrue;
+		}
+		// fall through: the main fire is the emplaced gun's bolt
+	case WP_EMPLACED_GUN:
+	case WP_TIE_FIGHTER:
+		VectorSet( color, 1.0f, 0.75f, 0.25f );
+		*radius = 200.0f;
+		return qtrue;
+	case WP_TURRET:
+		VectorSet( color, 1.0f, 0.75f, 0.2f );
+		*radius = 150.0f;
+		return qtrue;
+	case WP_ATST_MAIN:
+		VectorSet( color, 1.0f, 0.6f, 0.15f );
+		*radius = 260.0f;
+		return qtrue;
+	case WP_ATST_SIDE:
+		if ( alt )
+		{
+			// a rocket, as the rocket launcher's
+			VectorSet( color, 1.0f, 1.0f, 0.5f );
+			*radius = 125.0f;
+		}
+		else
+		{
+			VectorSet( color, 1.0f, 0.6f, 0.1f );
+			*radius = 210.0f;
+		}
+		return qtrue;
+	default:
+		return qfalse;
+	}
+}
+
+/*
+===============
 CG_Missile
 ===============
 */
@@ -1038,6 +1145,8 @@ static void CG_Missile( centity_t *cent ) {
 	entityState_t		*s1;
 	const weaponInfo_t	*weapon;
 	const weaponData_t  *wData;
+	float				lightRadius;
+	vec3_t				lightColor;
 
 	if ( !cent->gent->inuse )
 		return;
@@ -1062,9 +1171,8 @@ static void CG_Missile( centity_t *cent ) {
 			weapon->alt_missileTrailFunc( cent, weapon );
 
 		// add dynamic light
-		if ( wData->alt_missileDlight )
-				cgi_R_AddLightToScene(cent->lerpOrigin, wData->alt_missileDlight,
-					wData->alt_missileDlightColor[0], wData->alt_missileDlightColor[1], wData->alt_missileDlightColor[2] );
+		if ( CG_MissileLight( cent, wData, qtrue, &lightRadius, lightColor ) )
+			cgi_R_AddLightToScene( cent->lerpOrigin, lightRadius, lightColor[0], lightColor[1], lightColor[2] );
 
 		// add missile sound
 		if ( weapon->alt_missileSound )
@@ -1081,9 +1189,8 @@ static void CG_Missile( centity_t *cent ) {
 			weapon->missileTrailFunc( cent, weapon );
 
 		// add dynamic light
-		if ( wData->missileDlight )
-			cgi_R_AddLightToScene(cent->lerpOrigin, wData->missileDlight,
-				wData->missileDlightColor[0], wData->missileDlightColor[1], wData->missileDlightColor[2] );
+		if ( CG_MissileLight( cent, wData, qfalse, &lightRadius, lightColor ) )
+			cgi_R_AddLightToScene( cent->lerpOrigin, lightRadius, lightColor[0], lightColor[1], lightColor[2] );
 
 		// add missile sound
 		if ( weapon->missileSound )

@@ -16,7 +16,8 @@
 #define VK_DESC_TEXTURE1				2
 #define VK_DESC_TEXTURE2				3
 #define VK_DESC_FOG_COLLAPSE			4
-#define VK_DESC_COUNT					5
+#define VK_DESC_TEXTURE3				5	// the screen-space reflections' normal map (ssr.frag)
+#define VK_DESC_COUNT					6
 
 #define VK_DESC_TEXTURE_BASE			VK_DESC_TEXTURE0
 #define VK_DESC_FOG_ONLY				VK_DESC_TEXTURE1
@@ -30,6 +31,9 @@
 #define VK_DESC_UNIFORM_FOGS_BINDING	4
 #define VK_DESC_UNIFORM_GLOBAL_BINDING	5
 #define VK_DESC_UNIFORM_COUNT			6
+
+// the most glowing sprites (blaster bolts, sparks, saber blades) the screen-space reflections show (vk_ssr_sprites)
+#define SSR_MAX_SPRITES					48
 
 #ifdef GLSL
     #ifdef USE_TX2
@@ -104,7 +108,11 @@ STRUCT(
     MAT4( ssrViewProj ) // screen-space reflections: world -> clip, as the world surfaces are drawn
     VEC4( ssrParams )   // x = strength (r_ssrStrength), y = projection[10], z = projection[14] (to turn depth back into distance), w = r_ssr
     VEC4( ssrCubeOrigin ) // the reflection cube map (r_ssrCube): where it was drawn from, w = 1 when there is one to read
-    VEC4( ssrCubeParams ) // x = its faces' projection[10], y = projection[14], z = face size in pixels
+    VEC4( ssrCubeParams ) // x = its faces' projection[10], y = projection[14], z = face size in pixels,
+                          // w = the main view's projection[5] / 2 (world size / distance -> part of the screen's height; set without a cube too)
+    VEC4( ssrSpriteParams ) // the glowing sprites the reflections show (r_ssrSprites): x = how many, y = their strength
+    VEC4( ssrSprites[SSR_MAX_SPRITES * 3] ) // per sprite: start.xyz, radius; end.xyz, 1 = a line (its texture stretched
+                          // along it), 0 = a ball or capsule; rgb, unused (vk_ssr_sprites)
 , vkUniformCamera_t)
 
 // fog

@@ -3562,7 +3562,7 @@ static void FindNormalMap( void )
 	shader.normalMap = NULL;
 	shader.normalMapStage = -1;
 
-	if ( r_normalMaps->value <= 0.0f || shader.lightingStage < 0 || shader.isSky || shader.sort > SS_OPAQUE ) {
+	if ( shader.lightingStage < 0 || shader.isSky || shader.sort > SS_OPAQUE ) {
 		return;
 	}
 
@@ -3574,11 +3574,11 @@ static void FindNormalMap( void )
 		return;
 	}
 
-	COM_StripExtension( bundle->image[0]->imgName, name, sizeof( name ) );
-	Q_strcat( name, sizeof( name ), "_n" );
-	shader.normalMap = R_FindImageFile( name, IMGFLAG_MIPMAP | IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION );
-	if ( !shader.normalMap ) {
-		return;
+	// the stage is kept without a normal map too: the gloss pass (r_gloss, vk_draw_gloss) is drawn after it
+	if ( r_normalMaps->value > 0.0f ) {
+		COM_StripExtension( bundle->image[0]->imgName, name, sizeof( name ) );
+		Q_strcat( name, sizeof( name ), "_n" );
+		shader.normalMap = R_FindImageFile( name, IMGFLAG_MIPMAP | IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION );
 	}
 
 	shader.normalMapStage = shader.lightingStage;

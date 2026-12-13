@@ -17,7 +17,8 @@ DDGI (r_ddgi): the lightmaps lit at run time instead of the baked ones.
 
 The world's geometry comes from the bsp lumps (patches tessellated here), not from
 the renderer's surfaces, whose tessellation depends on the LOD. Doors and other
-brush models are not in the acceleration structure.
+brush models are not in the acceleration structure; their lightmap texels are lit
+where the bsp has them.
 ===========================================================================
 */
 
@@ -1124,15 +1125,19 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 	VectorCopy( model->mins, mins );
 	VectorCopy( model->maxs, maxs );
 
-	// geometry of the world model, texels of its lightmaps, its surface lights
-	for ( s = model->firstSurface; s < model->firstSurface + model->numSurfaces && s < numSurfs && s < w->numsurfaces; s++ ) {
+	// geometry of the world model, texels of its lightmaps, its surface lights; the brush models (doors, lifts)
+	// only get their texels, lit where the bsp has them (as q3map lit them): they move, so they neither block
+	// rays nor give light. Left out, their pixels kept the baked light only where the gutter (below) did not
+	// reach, and took texels of the world surfaces next to them in the lightmap page elsewhere
+	for ( s = 0; s < numSurfs && s < w->numsurfaces; s++ ) {
 		const dsurface_t *ds = &surfs[s];
 		const shader_t *sh = w->surfaces[s].shader;
 		const dshader_t *dsh = ( ds->shaderNum >= 0 && ds->shaderNum < numDShaders ) ? &dshaders[ds->shaderNum] : NULL;
 		const int page = ds->lightmapNum[0];
 		const qboolean hasPage = ( page >= 0 && page < ddgi.numPages ) ? qtrue : qfalse;
-		const qboolean occluder = ddgi_occluder( sh, dsh );
-		const qboolean emits = ( sh && sh->surfaceLight > 0.0f && !sh->isSky ) ? qtrue : qfalse;
+		const qboolean inWorld = ( s >= model->firstSurface && s < model->firstSurface + model->numSurfaces ) ? qtrue : qfalse;
+		const qboolean occluder = ( inWorld && ddgi_occluder( sh, dsh ) ) ? qtrue : qfalse;
+		const qboolean emits = ( inWorld && sh && sh->surfaceLight > 0.0f && !sh->isSky ) ? qtrue : qfalse;
 		vec3_t albedo, lightColor;
 
 		sv.clear();

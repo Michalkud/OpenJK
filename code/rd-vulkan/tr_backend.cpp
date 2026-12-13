@@ -200,6 +200,16 @@ static qboolean RB_ReflectionAllowed( void )
 }
 
 /*
+** RB_SsrFloorShader: an opaque textures/ world shader without a reflection of its own (r_ssrFloors): it gets
+** one on its floors (ssr.frag, identity_color 0.25: surfaces facing up only)
+*/
+qboolean RB_SsrFloorShader( const shader_t *shader )
+{
+	return (qboolean)( r_ssrFloors->value > 0.0f && shader->ssrReflect <= 0.0f && !shader->ssrReflectSet
+		&& shader->normalMapStage >= 0 && !shader->isSky && !shader->useDistortion && shader->sort <= SS_OPAQUE );
+}
+
+/*
 ** RB_ReflectiveModel: a model surface that gets a screen-space reflection (r_ssrModels): glossy and opaque,
 ** CPU-skinned (ssr.vert has no bones; r_vbo_models), not hidden, see-through or the player's own body
 */
@@ -289,6 +299,7 @@ static void RB_RenderDrawSurfListInternal( drawSurf_t *drawSurfs, drawSurf_t **d
 			// of the frame, over effects in front of it that are not in the depth buffer
 			const qboolean reflective = (qboolean)( ( entityNum == REFENTITYNUM_WORLD && shader->ssrReflect > 0.0f
 				&& ( shader->ssrReflectSet || shader->sort <= SS_OPAQUE ) && !shader->isSky && !shader->useDistortion )
+				|| ( entityNum == REFENTITYNUM_WORLD && RB_SsrFloorShader( shader ) )
 				|| RB_ReflectiveModel( shader, entityNum ) );
 			const qboolean opaque = (qboolean)( shader->sort <= SS_OPAQUE );
 
@@ -1018,7 +1029,122 @@ static void RB_LightingPass( void )
 }
 #endif
 
-static void vk_update_camera_constants( const trRefdef_t *refdef, const viewParms_t *viewParms ) 
+/*
+** vk_ssr_sprites: the glowing sprites of the view that its screen-space reflections show (r_ssrSprites, ssr.frag).
+** Sprites, lines and saber blades with an additive shader: blaster bolts, sparks, fire, glows. Blended, they write no
+** depth, so the screen's reflection cannot find them where they are; ssr.frag traces its ray past each of them
+** instead, as a ball (a sprite), a capsule (a blade) or a line with its texture stretched along it (a bolt), in the
+** colour it is drawn with. The SSR_MAX_SPRITES brightest, biggest and nearest
+*/
+static void vk_ssr_sprites( vkUniformCamera_t *uniform, const trRefdef_t *refdef, const viewParms_t *viewParms )
+{
+	float	score[SSR_MAX_SPRITES];
+	int		count = 0;
+	int		i, k;
+
+	uniform->ssrSpriteParams[0] = 0.0f;
+	if ( !r_ssr->integer || r_ssrSprites->value <= 0.0f || viewParms->ssrCubeFace || viewParms->portalView
+		|| ( refdef->rdflags & RDF_NOWORLDMODEL ) )
+		return;
+
+	for ( i = 0; i < refdef->num_entities; i++ ) {
+		const refEntity_t	*e = &refdef->entities[i].e;
+		const shader_t		*sh;
+		const shaderStage_t	*st;
+		const image_t		*image;
+		vec3_t				a, b, rgb, mid;
+		float				radius, kind, dist, bright, s;
+		int					slot;
+
+		if ( e->reType != RT_SPRITE && e->reType != RT_LINE && e->reType != RT_SABER_GLOW )
+			continue;
+		if ( e->renderfx & ( RF_FIRST_PERSON | RF_DEPTHHACK ) )	// the view weapon's
+			continue;
+		radius = e->radius;
+		if ( radius <= 0.0f || radius > 64.0f )	// a flash over the whole view, not a thing in the room
+			continue;
+
+		sh = R_GetShaderByHandle( e->customShader );
+		if ( !sh || sh == tr.defaultShader || !sh->stages[0] || !sh->stages[0]->active )
+			continue;
+		st = sh->stages[0];
+		if ( ( st->stateBits & GLS_DSTBLEND_BITS ) != GLS_DSTBLEND_ONE )	// added: it glows
+			continue;
+
+		// its colour: the entity's, where the stage takes it from there, in the hue of the texture
+		switch ( st->bundle[0].rgbGen ) {
+		case CGEN_ENTITY:
+		case CGEN_EXACT_VERTEX:
+		case CGEN_VERTEX:
+			VectorSet( rgb, e->shaderRGBA[0] / 255.0f, e->shaderRGBA[1] / 255.0f, e->shaderRGBA[2] / 255.0f );
+			break;
+		case CGEN_CONST:
+			VectorSet( rgb, st->bundle[0].constantColor[0] / 255.0f, st->bundle[0].constantColor[1] / 255.0f,
+				st->bundle[0].constantColor[2] / 255.0f );
+			break;
+		default:
+			VectorSet( rgb, 1.0f, 1.0f, 1.0f );
+			break;
+		}
+		if ( ( st->stateBits & GLS_SRCBLEND_BITS ) == GLS_SRCBLEND_SRC_ALPHA
+			&& ( st->bundle[0].alphaGen == AGEN_ENTITY || st->bundle[0].alphaGen == AGEN_VERTEX ) )
+			VectorScale( rgb, e->shaderRGBA[3] / 255.0f, rgb );
+		image = st->bundle[0].image[0];
+		if ( image ) {
+			const float m = MAX( image->avgColor[0], MAX( image->avgColor[1], image->avgColor[2] ) );
+			if ( m > 0.01f ) {
+				rgb[0] *= image->avgColor[0] / m;
+				rgb[1] *= image->avgColor[1] / m;
+				rgb[2] *= image->avgColor[2] / m;
+			}
+		}
+		bright = MAX( rgb[0], MAX( rgb[1], rgb[2] ) );
+		if ( bright < 0.02f )
+			continue;
+
+		VectorCopy( e->origin, a );
+		kind = 0.0f;
+		if ( e->reType == RT_LINE ) {
+			VectorCopy( e->oldorigin, b );
+			kind = 1.0f;
+		} else if ( e->reType == RT_SABER_GLOW ) {
+			VectorMA( a, e->saberLength, e->axis[0], b );
+		} else {
+			VectorCopy( a, b );
+		}
+
+		VectorAdd( a, b, mid );
+		VectorScale( mid, 0.5f, mid );
+		dist = Distance( mid, refdef->vieworg );
+		if ( dist > 4096.0f )
+			continue;
+
+		s = bright * ( radius + 0.25f * Distance( a, b ) ) / MAX( dist, 64.0f );
+		if ( count < SSR_MAX_SPRITES ) {
+			slot = count++;
+		} else {
+			slot = 0;
+			for ( k = 1; k < SSR_MAX_SPRITES; k++ )
+				if ( score[k] < score[slot] )
+					slot = k;
+			if ( score[slot] >= s )
+				continue;
+		}
+		score[slot] = s;
+
+		VectorCopy( a, uniform->ssrSprites[slot * 3 + 0] );
+		uniform->ssrSprites[slot * 3 + 0][3] = radius;
+		VectorCopy( b, uniform->ssrSprites[slot * 3 + 1] );
+		uniform->ssrSprites[slot * 3 + 1][3] = kind;
+		VectorCopy( rgb, uniform->ssrSprites[slot * 3 + 2] );
+		uniform->ssrSprites[slot * 3 + 2][3] = 0.0f;
+	}
+
+	uniform->ssrSpriteParams[0] = (float)count;
+	uniform->ssrSpriteParams[1] = Com_Clamp( 0.0f, 4.0f, r_ssrSprites->value );
+}
+
+static void vk_update_camera_constants( const trRefdef_t *refdef, const viewParms_t *viewParms )
 {
 	// set
 	vkUniformCamera_t uniform = {};
@@ -1050,6 +1176,10 @@ static void vk_update_camera_constants( const trRefdef_t *refdef, const viewParm
 		uniform.ssrParams[2] = viewParms->projectionMatrix[14];
 		uniform.ssrParams[3] = (float)r_ssr->integer;	// 2, 3: show the color or depth copy (ssr.frag)
 	}
+
+	uniform.ssrCubeParams[3] = fabsf( viewParms->projectionMatrix[5] ) * 0.5f;	// ssr.frag's blur
+
+	vk_ssr_sprites( &uniform, refdef, viewParms );
 
 	// the cube map to fall back to (r_ssrCube): only a recent one, from near here
 	if ( vk.ssrCubeActive && r_ssrCube->integer > 0 && vk.ssrCube.read >= 0 && !viewParms->ssrCubeFace ) {

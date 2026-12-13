@@ -107,9 +107,17 @@ cvar_t	*r_envStrength;
 cvar_t	*r_ssr;
 cvar_t	*r_ssrStrength;
 cvar_t	*r_ssrModels;
+cvar_t	*r_ssrFloors;
+cvar_t	*r_ssrSprites;
+cvar_t	*r_ssrNormalMaps;
 cvar_t	*r_normalMaps;
 cvar_t	*r_normalMapsDirect;
 cvar_t	*r_normalMapsDebug;
+cvar_t	*r_gloss;
+cvar_t	*r_glossBlur;
+cvar_t	*r_glossDebug;
+cvar_t	*r_glossWeapon;
+cvar_t	*r_glossWeaponBlur;
 cvar_t	*r_ssrCube;
 cvar_t	*r_ssrCubeSize;
 cvar_t	*r_emissive;
@@ -218,6 +226,7 @@ cvar_t	*r_dlightScale;
 cvar_t	*r_dlightIntensity;
 #endif
 cvar_t	*r_dlightSaturation;
+cvar_t	*r_dlightSoft;
 cvar_t	*r_roundImagesDown;
 cvar_t	*r_nomip;
 #ifdef USE_VBO
@@ -788,7 +797,7 @@ void R_Register( void )
 	r_ext_texture_env_add = ri.Cvar_Get( "r_ext_texture_env_add", "1", CVAR_ARCHIVE_ND | CVAR_LATCH);
 	r_ext_texture_filter_anisotropic = ri.Cvar_Get( "r_ext_texture_filter_anisotropic", "16", CVAR_ARCHIVE_ND | CVAR_LATCH );
 
-	r_DynamicGlow = ri.Cvar_Get( "r_DynamicGlow", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );	// Vulkan: requires r_fbo 1
+	r_DynamicGlow = ri.Cvar_Get( "r_DynamicGlow", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );	// Vulkan: requires r_fbo 1
 
 	// environment mapping (tcGen environment: glass, shiny floors, droids); they take effect at once
 	r_envPerPixel = ri.Cvar_Get( "r_envPerPixel", "0", CVAR_ARCHIVE_ND );	// 0 = per vertex as in the GL renderer; 1 = per pixel, which on big floor quads puts the env map's bright spot under the viewer
@@ -797,15 +806,30 @@ void R_Register( void )
 
 	// screen-space reflections on world surfaces that have an environment map or the vk_reflect shader keyword;
 	// need r_fbo 1 and no r_ext_multisample, take effect at once
-	r_ssr = ri.Cvar_Get( "r_ssr", "0", CVAR_ARCHIVE_ND );
+	r_ssr = ri.Cvar_Get( "r_ssr", "1", CVAR_ARCHIVE_ND );
 	r_ssrStrength = ri.Cvar_Get( "r_ssrStrength", "1", CVAR_ARCHIVE_ND );	// multiplies the reflection
 	// normal maps (<texture>_n.png beside the texture): their strength, 0 = off. Loaded with the shaders,
 	// so turning them on from 0 takes a map load (or vid_restart)
-	r_normalMaps = ri.Cvar_Get( "r_normalMaps", "1.5", CVAR_ARCHIVE_ND );
+	r_normalMaps = ri.Cvar_Get( "r_normalMaps", "2", CVAR_ARCHIVE_ND );
 	// how much of the static light turns with the normal map: the light grid's directed share times this (1 = as the grid says)
 	r_normalMapsDirect = ri.Cvar_Get( "r_normalMapsDirect", "2", CVAR_ARCHIVE_ND );
 	// 1: the static light from straight above, all of it directed (the relief alone); 2: the factor the pass multiplies by, grey
 	r_normalMapsDebug = ri.Cvar_Get( "r_normalMapsDebug", "0", 0 );
+	// glossy walls: a little of the reflection cube map (r_ssrCube), blurred, over opaque world surfaces; its strength
+	// at a grazing angle (0 = off), the cube's mip level it is read from (more = blurrier), 1: the reflection alone
+	r_gloss = ri.Cvar_Get( "r_gloss", "0.35", CVAR_ARCHIVE_ND );
+	r_glossBlur = ri.Cvar_Get( "r_glossBlur", "5", CVAR_ARCHIVE_ND );
+	r_glossDebug = ri.Cvar_Get( "r_glossDebug", "0", 0 );
+	// the view weapon's gloss: the same cube map over it, its strength at a grazing angle (0 = off) and mip level
+	r_glossWeapon = ri.Cvar_Get( "r_glossWeapon", "0.3", CVAR_ARCHIVE_ND );
+	r_glossWeaponBlur = ri.Cvar_Get( "r_glossWeaponBlur", "2", CVAR_ARCHIVE_ND );
+	// reflections on the floors of opaque world shaders that have none of their own (no environment map, no vk_reflect):
+	// their strength, 0 = none (ssr.frag keeps them to surfaces that face up)
+	r_ssrFloors = ri.Cvar_Get( "r_ssrFloors", "0.6", CVAR_ARCHIVE_ND );
+	// glowing sprites (blaster bolts, sparks, saber blades) in the reflections: their strength, 0 = none (vk_ssr_sprites)
+	r_ssrSprites = ri.Cvar_Get( "r_ssrSprites", "1", CVAR_ARCHIVE_ND );
+	// the normal maps in the reflections: their strength there, times r_normalMaps; 0 = the flat surface
+	r_ssrNormalMaps = ri.Cvar_Get( "r_ssrNormalMaps", "0.5", CVAR_ARCHIVE_ND );
 	r_ssrModels = ri.Cvar_Get( "r_ssrModels", "1.5", CVAR_ARCHIVE_ND );		// reflections on glossy models (stormtrooper armour), its strength; 0 = none
 	// where the screen has nothing to reflect, a cube map drawn around the camera: faces drawn each frame (0 = off, 1..6),
 	// and their size in pixels (vid_restart)
@@ -815,7 +839,7 @@ void R_Register( void )
 	// 0 = only stages with the "glow" keyword, 1 = materials (glow maps, screens, energy), 2 = also additive effects (sabers, shots, explosions, sprites)
 	r_emissive = ri.Cvar_Get( "r_emissive", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	// DDGI: lightmaps lit at run time by ray-traced lights and irradiance probes (needs ray queries)
-	r_ddgi = ri.Cvar_Get( "r_ddgi", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );
+	r_ddgi = ri.Cvar_Get( "r_ddgi", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	// 0 = the baked lightmaps, 1 = direct + indirect, 2 = direct only, 3 = indirect only
 	r_ddgiMode = ri.Cvar_Get( "r_ddgiMode", "1", CVAR_ARCHIVE_ND );
 	r_ddgiProbes = ri.Cvar_Get( "r_ddgiProbes", "2048", CVAR_ARCHIVE_ND );			// probes updated per frame
@@ -966,8 +990,8 @@ void R_Register( void )
 	ri.Cvar_CheckRange( r_ext_supersample, 0, 1, qtrue );
 	r_ext_alpha_to_coverage = ri.Cvar_Get( "r_ext_alpha_to_coverage", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	ri.Cvar_CheckRange( r_ext_alpha_to_coverage, 0, 1, qtrue );
-	r_fbo = ri.Cvar_Get( "r_fbo", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );
-	r_hdr = ri.Cvar_Get( "r_hdr", "1", CVAR_ARCHIVE | CVAR_LATCH );
+	r_fbo = ri.Cvar_Get( "r_fbo", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
+	r_hdr = ri.Cvar_Get( "r_hdr", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	r_mapGreyScale = ri.Cvar_Get( "r_mapGreyScale", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	ri.Cvar_CheckRange( r_mapGreyScale, -1, 1, qfalse );
 	r_ext_max_anisotropy = ri.Cvar_Get( "r_ext_max_anisotropy", "2", CVAR_ARCHIVE_ND | CVAR_LATCH );
@@ -992,7 +1016,7 @@ void R_Register( void )
 	// modulate extracted color: 0: off, 1: by itself, 2: by intensity
 	r_bloom_modulate = ri.Cvar_Get( "r_bloom_modulate", "0", CVAR_ARCHIVE_ND );
 #ifdef USE_PMLIGHT
-	r_dlightMode = ri.Cvar_Get( "r_dlightMode", "2", CVAR_ARCHIVE );
+	r_dlightMode = ri.Cvar_Get( "r_dlightMode", "2", CVAR_ARCHIVE_ND );
 	ri.Cvar_CheckRange( r_dlightMode, 0, 2, qtrue );
 	r_dlightScale = ri.Cvar_Get( "r_dlightScale", "0.8", CVAR_ARCHIVE_ND );
 	ri.Cvar_CheckRange( r_dlightScale, 0.1f, 1, qfalse );
@@ -1001,6 +1025,9 @@ void R_Register( void )
 #endif
 
 	r_dlightSaturation = ri.Cvar_Get( "r_dlightSaturation", "1", CVAR_ARCHIVE_ND );
+	// dynamic lights' soft edge, 0..2: their falloff to the power 1 + this, their radius 1 + this / 2 times larger
+	// (the middle as bright, no ring where they end); 0 = the falloff of quake 3
+	r_dlightSoft = ri.Cvar_Get( "r_dlightSoft", "1", CVAR_ARCHIVE_ND );
 	ri.Cvar_CheckRange( r_dlightSaturation, 0, 1, qfalse );
 
 	r_roundImagesDown = ri.Cvar_Get( "r_roundImagesDown", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
@@ -1008,8 +1035,8 @@ void R_Register( void )
 	r_nomip = ri.Cvar_Get( "r_nomip", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	ri.Cvar_CheckRange( r_nomip, 0, 1, qtrue );
 #ifdef USE_VBO
-	r_vbo = ri.Cvar_Get( "r_vbo", "0", CVAR_ARCHIVE | CVAR_LATCH );					// cache static world surfaces
-	r_vbo_models = ri.Cvar_Get( "r_vbo_models", "0", CVAR_ARCHIVE | CVAR_LATCH );	// cache ghoul2 and md3 model surfaces
+	r_vbo = ri.Cvar_Get( "r_vbo", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );					// cache static world surfaces
+	r_vbo_models = ri.Cvar_Get( "r_vbo_models", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );	// cache ghoul2 and md3 model surfaces
 #endif
 	r_renderWidth = ri.Cvar_Get( "r_renderWidth", "800", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	r_renderHeight = ri.Cvar_Get( "r_renderHeight", "600", CVAR_ARCHIVE_ND | CVAR_LATCH );

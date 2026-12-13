@@ -31,7 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "tr_local.h"
 
-static void vk_ssr_cube_create_image( VkFormat format, VkImageUsageFlags usage, VkImage *image )
+static void vk_ssr_cube_create_image( VkFormat format, VkImageUsageFlags usage, uint32_t mipLevels, VkImage *image )
 {
 	VkImageCreateInfo desc;
 
@@ -43,7 +43,7 @@ static void vk_ssr_cube_create_image( VkFormat format, VkImageUsageFlags usage, 
 	desc.extent.width = vk.ssrCube.size;
 	desc.extent.height = vk.ssrCube.size;
 	desc.extent.depth = 1;
-	desc.mipLevels = 1;
+	desc.mipLevels = mipLevels;
 	desc.arrayLayers = 6;
 	desc.samples = VK_SAMPLE_COUNT_1_BIT;
 	desc.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -55,7 +55,7 @@ static void vk_ssr_cube_create_image( VkFormat format, VkImageUsageFlags usage, 
 }
 
 static VkImageView vk_ssr_cube_create_view( VkImage image, VkFormat format, VkImageAspectFlags aspect,
-	VkImageViewType type, uint32_t layer, uint32_t layers )
+	VkImageViewType type, uint32_t layer, uint32_t layers, uint32_t levels )
 {
 	VkImageViewCreateInfo desc;
 	VkImageView view;
@@ -71,7 +71,7 @@ static VkImageView vk_ssr_cube_create_view( VkImage image, VkFormat format, VkIm
 	desc.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
 	desc.subresourceRange.aspectMask = aspect;
 	desc.subresourceRange.baseMipLevel = 0;
-	desc.subresourceRange.levelCount = 1;
+	desc.subresourceRange.levelCount = levels;
 	desc.subresourceRange.baseArrayLayer = layer;
 	desc.subresourceRange.layerCount = layers;
 
@@ -198,11 +198,27 @@ void vk_ssr_cube_create( void )
 	if ( !vk.ssrCubeActive )
 		return;
 
+	// the color cubes get mip levels, made by blits when a cube is complete (vk_ssr_cube_mipmaps): glossy walls
+	// (r_gloss, gloss.frag) read a blurred one
+	{
+		VkFormatProperties props;
+		const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT
+			| VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+
+		qvkGetPhysicalDeviceFormatProperties( vk.physical_device, vk.color_format, &props );
+		vk.ssrCube.mipLevels = 1;
+		if ( ( props.optimalTilingFeatures & need ) == need ) {
+			while ( ( vk.ssrCube.size >> vk.ssrCube.mipLevels ) > 0 )
+				vk.ssrCube.mipLevels++;
+		}
+	}
+
 	for ( c = 0; c < 2; c++ ) {
-		vk_ssr_cube_create_image( vk.color_format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-			&vk.ssrCube.color_image[c] );
+		vk_ssr_cube_create_image( vk.color_format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
+			| ( vk.ssrCube.mipLevels > 1 ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0 ),
+			vk.ssrCube.mipLevels, &vk.ssrCube.color_image[c] );
 		vk_ssr_cube_create_image( vk.depth_format, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-			&vk.ssrCube.depth_image[c] );
+			1, &vk.ssrCube.depth_image[c] );
 	}
 
 	images[0] = &vk.ssrCube.color_image[0];
@@ -234,15 +250,15 @@ void vk_ssr_cube_create( void )
 	// views: the whole cube for reading (depth: its depth aspect alone), each face for drawing
 	for ( c = 0; c < 2; c++ ) {
 		vk.ssrCube.color_view[c] = vk_ssr_cube_create_view( vk.ssrCube.color_image[c], vk.color_format,
-			VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_CUBE, 0, 6 );
+			VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_CUBE, 0, 6, vk.ssrCube.mipLevels );
 		vk.ssrCube.depth_view[c] = vk_ssr_cube_create_view( vk.ssrCube.depth_image[c], vk.depth_format,
-			VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_VIEW_TYPE_CUBE, 0, 6 );
+			VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_VIEW_TYPE_CUBE, 0, 6, 1 );
 
 		for ( f = 0; f < 6; f++ ) {
 			vk.ssrCube.color_face_view[c][f] = vk_ssr_cube_create_view( vk.ssrCube.color_image[c], vk.color_format,
-				VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_2D, f, 1 );
+				VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_2D, f, 1, 1 );
 			vk.ssrCube.depth_face_view[c][f] = vk_ssr_cube_create_view( vk.ssrCube.depth_image[c], vk.depth_format,
-				vk_ssr_cube_depth_aspect(), VK_IMAGE_VIEW_TYPE_2D, f, 1 );
+				vk_ssr_cube_depth_aspect(), VK_IMAGE_VIEW_TYPE_2D, f, 1, 1 );
 		}
 	}
 
@@ -260,10 +276,11 @@ void vk_ssr_cube_create( void )
 		barrier[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 		barrier[0].image = vk.ssrCube.color_image[c];
 		barrier[0].subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-		barrier[0].subresourceRange.levelCount = 1;
+		barrier[0].subresourceRange.levelCount = vk.ssrCube.mipLevels;
 		barrier[0].subresourceRange.layerCount = 6;
 
 		barrier[1] = barrier[0];
+		barrier[1].subresourceRange.levelCount = 1;
 		barrier[1].image = vk.ssrCube.depth_image[c];
 		barrier[1].subresourceRange.aspectMask = vk_ssr_cube_depth_aspect();
 
@@ -345,6 +362,85 @@ void vk_ssr_cube_destroy( void )
 
 /*
 ==================
+vk_ssr_cube_mipmaps
+
+outside a render pass: a complete color cube's mip levels, each from the one above, all six faces at once;
+every level waits in the layout it is read in, as level 0 does after its render passes
+==================
+*/
+static void vk_ssr_cube_mipmaps( VkCommandBuffer cmd, VkImage image )
+{
+	VkImageMemoryBarrier barrier[2];
+	uint32_t level;
+	int32_t size = (int32_t)vk.ssrCube.size;
+
+	Com_Memset( barrier, 0, sizeof( barrier ) );
+	barrier[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+	barrier[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+	barrier[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+	barrier[0].image = image;
+	barrier[0].subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	barrier[0].subresourceRange.levelCount = 1;
+	barrier[0].subresourceRange.layerCount = 6;
+	barrier[1] = barrier[0];
+
+	for ( level = 1; level < vk.ssrCube.mipLevels; level++ ) {
+		VkImageBlit region;
+		const int32_t next = MAX( size >> 1, 1 );
+
+		// the level above: drawn (level 0) or blitted to, now the source
+		barrier[0].subresourceRange.baseMipLevel = level - 1;
+		barrier[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+		barrier[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+		barrier[0].oldLayout = level == 1 ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+		barrier[0].newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+		// this level: what it had is not kept
+		barrier[1].subresourceRange.baseMipLevel = level;
+		barrier[1].srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+		barrier[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+		barrier[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+		barrier[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+		qvkCmdPipelineBarrier( cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT
+			| VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 2, barrier );
+
+		Com_Memset( &region, 0, sizeof( region ) );
+		region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+		region.srcSubresource.mipLevel = level - 1;
+		region.srcSubresource.layerCount = 6;
+		region.srcOffsets[1].x = size;
+		region.srcOffsets[1].y = size;
+		region.srcOffsets[1].z = 1;
+		region.dstSubresource = region.srcSubresource;
+		region.dstSubresource.mipLevel = level;
+		region.dstOffsets[1].x = next;
+		region.dstOffsets[1].y = next;
+		region.dstOffsets[1].z = 1;
+		qvkCmdBlitImage( cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+			1, &region, VK_FILTER_LINEAR );
+
+		// the level above is done: back to be read
+		barrier[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+		barrier[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+		barrier[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+		barrier[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+		qvkCmdPipelineBarrier( cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+			0, 0, NULL, 0, NULL, 1, barrier );
+
+		size = next;
+	}
+
+	// the last level
+	barrier[1].subresourceRange.baseMipLevel = vk.ssrCube.mipLevels - 1;
+	barrier[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+	barrier[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+	barrier[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+	barrier[1].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+	qvkCmdPipelineBarrier( cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+		0, 0, NULL, 0, NULL, 1, &barrier[1] );
+}
+
+/*
+==================
 vk_ssr_cube_begin_face / vk_ssr_cube_end_face
 
 outside a render pass: draw a face of the cube being written with the main pass's pipelines, then note it
@@ -386,6 +482,8 @@ void vk_ssr_cube_end_face( int face, const vec3_t origin, float proj10, float pr
 	}
 
 	if ( vk.ssrCube.facesDone == 6 ) {
+		if ( vk.ssrCube.mipLevels > 1 )
+			vk_ssr_cube_mipmaps( vk.cmd->command_buffer, vk.ssrCube.color_image[c] );
 		vk.ssrCube.read = c;
 		vk.ssrCube.readFrame = tr.frameCount;
 		vk.ssrCube.write = c ^ 1;

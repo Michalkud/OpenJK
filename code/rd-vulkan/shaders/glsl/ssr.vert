@@ -3,7 +3,9 @@
 
 // screen-space reflections, the vertex half: world surfaces, and models skinned on the CPU (r_ssrModels),
 // whose positions and normals are their own: the main uniform's model matrix takes them to world space
-// (identity for the world; see vk_draw_ssr in vk_shade_geometry.cpp, the fragment half is ssr.frag)
+// (identity for the world; see vk_draw_ssr in vk_shade_geometry.cpp, the fragment half is ssr.frag).
+// Vertex input as the dynamic light pass binds it (vk_bind_lighting): position, the lighting stage's
+// texture coordinates (for the normal map), normal
 
 #include "global.h"
 
@@ -22,10 +24,12 @@ layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UB
 };
 
 layout(location = 0) in vec3 in_position;
-layout(location = 5) in vec3 in_normal;
+layout(location = 1) in vec2 in_tex_coord;
+layout(location = 2) in vec3 in_normal;
 
 layout(location = 0) out vec3 ws_position;
 layout(location = 1) out vec3 ws_normal;
+layout(location = 2) out vec2 frag_tex_coord;
 
 out gl_PerVertex {
 	vec4 gl_Position;
@@ -36,4 +40,5 @@ void main() {
 
 	ws_position = ( modelMatrix * vec4( in_position, 1.0 ) ).xyz;
 	ws_normal = mat3( modelMatrix ) * in_normal;
+	frag_tex_coord = in_tex_coord;
 }

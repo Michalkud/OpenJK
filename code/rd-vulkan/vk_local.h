@@ -200,7 +200,8 @@ typedef enum {
 	TYPE_DOT,
 	TYPE_REFRACTION,
 	TYPE_SSR,						// screen-space reflection overlay: shaders/glsl/ssr.vert, ssr.frag
-	TYPE_NORMAL_MAP,				// normal maps on static lighting (r_normalMaps): shaders/glsl/normalmap.vert, normalmap.frag
+	TYPE_NORMAL_MAP,
+	TYPE_GLOSS,						// glossy walls (r_gloss): shaders/glsl/normalmap.vert, gloss.frag				// normal maps on static lighting (r_normalMaps): shaders/glsl/normalmap.vert, normalmap.frag
 
 	TYPE_SINGLE_TEXTURE_LIGHTING,
 	TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR,
@@ -602,7 +603,7 @@ typedef struct vk_tess_s {
 
 	struct {
 		uint32_t		start, end;
-		VkDescriptorSet	current[VK_DESC_COUNT];			// 0:uniform, 1:color0, 2:color1, 3:color2, 4:fog
+		VkDescriptorSet	current[VK_DESC_COUNT];			// 0:uniform, 1:color0, 2:color1, 3:color2, 4:fog, 5:ssr normal map
 		uint32_t		offset[VK_DESC_UNIFORM_COUNT];	// 0:uniform, 1:data uniform, 2:bones uniform
 	} descriptor_set;
 	
@@ -703,6 +704,7 @@ typedef struct {
 		VkDeviceMemory	memory;
 		VkRenderPass	render_pass;				// compatible with the main one: its pipelines draw here
 		uint32_t		size;
+		uint32_t		mipLevels;					// the color cubes' (r_gloss reads a blurred one), 1 when they cannot be blitted
 		// kept by the back end (vk_ssr_cube_end_face)
 		int				write;						// the cube being drawn
 		int				facesDone;					// its faces so far, in order from 0
@@ -957,6 +959,7 @@ typedef struct {
 
 		VkShaderModule normalmap_vs;
 		VkShaderModule normalmap_fs;
+		VkShaderModule gloss_fs;
 	} shaders;
 
 	uint32_t frame_count;
