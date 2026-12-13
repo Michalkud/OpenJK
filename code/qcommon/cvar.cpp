@@ -975,6 +975,8 @@ void Cvar_WriteVariables( fileHandle_t f ) {
 		if ( !var->name || Q_stricmp( var->name, "cl_cdkey" ) == 0 )
 			continue;
 
+		// a value at its default is not written, so a default changed in the code reaches every config;
+		// a cvar no module registered this run (only set by the config) keeps its line: its default is unknown
 		if ( var->flags & CVAR_ARCHIVE ) {
 			// write the latched value, even if it hasn't taken effect yet
 			if ( var->latchedString ) {
@@ -983,7 +985,7 @@ void Cvar_WriteVariables( fileHandle_t f ) {
 							"\"%s\" too long to write to file\n", var->name );
 					continue;
 				}
-				if ( (var->flags & CVAR_NODEFAULT) && !strcmp( var->latchedString, var->resetString ) ) {
+				if ( !(var->flags & CVAR_USER_CREATED) && !strcmp( var->latchedString, var->resetString ) ) {
 					continue;
 				}
 				Com_sprintf (buffer, sizeof(buffer), "seta %s \"%s\"\n", var->name, var->latchedString);
@@ -993,7 +995,7 @@ void Cvar_WriteVariables( fileHandle_t f ) {
 							"\"%s\" too long to write to file\n", var->name );
 					continue;
 				}
-				if ( (var->flags & CVAR_NODEFAULT) && !strcmp( var->string, var->resetString ) ) {
+				if ( !(var->flags & CVAR_USER_CREATED) && !strcmp( var->string, var->resetString ) ) {
 					continue;
 				}
 				Com_sprintf (buffer, sizeof(buffer), "seta %s \"%s\"\n", var->name, var->string);

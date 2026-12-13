@@ -369,6 +369,8 @@ class Side:
         args = [binary,
                 "+set", "fs_basepath", GAME_BASE, "+set", "fs_homepath", self.dir,
                 "+set", "vid_hidden", "1", "+set", "in_mouse", "0",
+                # the GL renderer: the game's default is Vulkan, but only rd-vanilla writes r_streamFile's frames
+                "+set", "cl_renderer", "rdjosp-vanilla",
                 "+set", "r_fullscreen", "0", "+set", "r_mode", "-1",
                 "+set", "r_customwidth", "640", "+set", "r_customheight", "480",
                 "+set", "com_skipIntroVideo", "1", "+set", "developer", "1", "+set", "coop_port", str(port),

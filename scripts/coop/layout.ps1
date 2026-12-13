@@ -12,5 +12,6 @@ function Get-WindowArgs([int]$slot) {
 }
 
 function Get-HeadlessArgs() {
-  "+set vid_hidden 1 +set s_initsound 0 +set in_mouse 0 +set r_fullscreen 0 +set r_mode -1 +set r_customwidth 640 +set r_customheight 480"
+  # the GL renderer: the game's default is Vulkan, which the headless tests do not need
+  "+set vid_hidden 1 +set s_initsound 0 +set in_mouse 0 +set cl_renderer rdjosp-vanilla +set r_fullscreen 0 +set r_mode -1 +set r_customwidth 640 +set r_customheight 480"
 }
