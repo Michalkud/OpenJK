@@ -1095,6 +1095,7 @@ static int Q3_PlaySound( int taskID, int entID, const char *name, const char *ch
 		{
 			//This the voice channel
 			G_SoundOnEnt( ent, voice_chan, ((char *) finalName) );
+			G_CoopSendVoice( ent, voice_chan, finalName );	// coop: the guest runs no scripts
 		}
 		//Remember we're waiting for this
 		Q3_TaskIDSet( ent, TID_CHAN_VOICE, taskID );

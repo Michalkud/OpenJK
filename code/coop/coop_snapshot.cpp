@@ -1,6 +1,7 @@
 #include "coop_local.h"
 #include "coop_snap.h"
 #include "coop_entnum.h"
+#include "coop_cutbuf.h"
 
 // Snapshots of the entities each machine owns (design 2, 4): host -> guest the world and the host's
 // player, guest -> host the guest's player and whatever else the guest owns (missiles, M6 NPCs).
@@ -44,14 +45,35 @@ static int				rxLastApplied, rxLastReceived, rxLastResult, rxNobaseCount;
 static qboolean			rxStallLogged;
 
 // receiving
-static byte				rxPending[COOP_MAX_MSGLEN];
-static int				rxPendingLen;
+#define COOP_RX_QUEUE			8			// blobs received since the last Coop_Frame
+static byte				rxQueue[COOP_RX_QUEUE][COOP_MAX_MSGLEN];
+static int				rxQueueLen[COOP_RX_QUEUE];
+static int				rxQueueCount;
+static int				rxDecodedFrame = -1;	// the newest frame decoded into rxRing (and acked)
 static int				rxAppliedFrame = -1;
 static int				rxAckFrame = -1;
 static qboolean			rxSynced;			// a complete frame was applied in this map
 static qboolean			rxNeedSweep;		// a frame was applied without a known previous one
 static int				rxIncomingFrame;	// the frame being applied (logging)
 static int				applyClients;
+
+// the guest's cutscene buffer (coop_cutbuf.h): frames and stamped commands wait for our clock
+static qboolean			cutBuffered;
+static int				cutStampTime = -1;		// the host's time on the newest stamped command
+static int				cutInterpTime = -1;		// sv.time of the last interpolated step
+static int				cutInterpSteps, cutLateApplies;	// logging
+
+// logging: how a host cutscene played here, buffered or not. "time" is our clock minus the host's time on
+// the frame or command when we applied or ran it: the narrower its range, the closer to the host's timing
+struct cutSpan_t {
+	int		count, sum, lo, hi;
+	void	Reset() { count = sum = 0; lo = 1 << 30; hi = -( 1 << 30 ); }
+	void	Add( int v ) { count++; sum += v; lo = v < lo ? v : lo; hi = v > hi ? v : hi; }
+	int		Avg() const { return count ? sum / count : 0; }
+};
+static qboolean			cutStatsOn;
+static int				cutSkipped, cutLost;
+static cutSpan_t		cutFrameTime, cutCmdTime;
 
 // guest time follows the host's frames
 static int				guestServerTime;
@@ -131,8 +153,12 @@ static void CoopSnapshot_ResetTx( void ) {
 }
 
 static void CoopSnapshot_ResetRx( void ) {
-	rxPendingLen = 0;
+	rxQueueCount = 0;
+	rxDecodedFrame = -1;
 	rxAppliedFrame = -1;
+	cutBuffered = qfalse;
+	cutStampTime = -1;
+	cutInterpTime = -1;
 	rxAckFrame = -1;
 	rxSynced = qfalse;
 	rxNeedSweep = qfalse;
@@ -230,6 +256,9 @@ static int CoopSnapshot_Gather( void ) {
 		ge->Coop_GetEntityExtra( n, &gatherEx[count] );
 		gatherEx[count].ownerNum = Coop_SwapEntNum( gatherEx[count].ownerNum );
 		gatherEx[count].enemyNum = Coop_SwapEntNum( gatherEx[count].enemyNum );
+		if ( gatherEx[count].lookMode == 0 ) {	// LM_ENT: an entity; LM_INTEREST: an interest point's index
+			gatherEx[count].lookTarget = Coop_SwapEntNum( gatherEx[count].lookTarget );
+		}
 		gatherPsP[count] = NULL;
 		if ( ent->client ) {
 			gatherPs[psCount] = *ent->client;
@@ -272,6 +301,7 @@ static void CoopSnapshot_WriteFrame( msg_t *msg ) {
 	in.es = gatherEsP;
 	in.ps = gatherPsP;
 	in.ex = gatherExP;
+	in.flags = ( coop.role == COOP_ROLE_HOST && coop_inCutscene->integer ) ? COOP_SNAPF_CUTSCENE : 0;
 	coopSnapWriteInfo_t info;
 	const int frameNum = ++txFrameNum;
 	const int len = CoopSnap_Write( &txRing, frameNum, txAckedFrame, sv.time, &in, snapBlob, budget, &info );
@@ -360,8 +390,13 @@ qboolean CoopSnapshot_Parse( msg_t *msg ) {
 		}
 		return qtrue;
 	}
-	memcpy( rxPending, blob, len );	// Coop_Frame applies it; only the newest one matters
-	rxPendingLen = len;
+	if ( rxQueueCount == COOP_RX_QUEUE ) {	// Coop_Frame did not run for a while: lose the oldest, like a lost packet
+		memmove( rxQueue[0], rxQueue[1], sizeof( rxQueue[0] ) * ( COOP_RX_QUEUE - 1 ) );
+		memmove( rxQueueLen, rxQueueLen + 1, sizeof( rxQueueLen[0] ) * ( COOP_RX_QUEUE - 1 ) );
+		rxQueueCount--;
+	}
+	memcpy( rxQueue[rxQueueCount], blob, len );	// Coop_Frame decodes them in order
+	rxQueueLen[rxQueueCount++] = len;
 	if ( rxSynced && Sys_Milliseconds() - rxLastReceived > COOP_HITCH_MS ) {
 		Com_Printf( "COOP: partner snapshot gap %d ms\n", Sys_Milliseconds() - rxLastReceived );	// stutter reports
 	}
@@ -447,7 +482,7 @@ static void CoopSnapshot_CheckStall( void ) {
 	if ( now - rxLastApplied > 2000 && !rxStallLogged ) {
 		rxStallLogged = qtrue;
 		Com_Printf( "COOP: no partner snapshot applied for %d ms (last received %d ms ago, pending %d, last result %d, nobase %d, ack %d)\n",
-			now - rxLastApplied, now - rxLastReceived, rxPendingLen, rxLastResult, rxNobaseCount, rxAckFrame );
+			now - rxLastApplied, now - rxLastReceived, rxQueueCount, rxLastResult, rxNobaseCount, rxAckFrame );
 	}
 	if ( txLastBuiltTime >= 0 && now - txLastWritten > 2000 && !txStallLogged ) {	// after our first frame
 		txStallLogged = qtrue;
@@ -456,32 +491,65 @@ static void CoopSnapshot_CheckStall( void ) {
 	}
 }
 
-void CoopSnapshot_Frame( void ) {
-	CoopSnapshot_CheckStall();
-	if ( !rxPendingLen ) {
-		return;
+// guest: our clock follows the host's, from the newest frame we have
+static void CoopSnapshot_GuestClock( const coopSnapFrame_t *f ) {
+	guestServerTime = f->serverTime;
+	guestServerTimeAt = Sys_Milliseconds();
+	const qboolean fresh = (qboolean)( !guestHaveTime || guestResync );		// a pause stood the host's clock still: follow it afresh
+	guestResync = qfalse;
+	if ( fresh ) {
+		guestRate = guestHostRate = guestRateLast = 1.0;
+		guestRateServer = guestServerTime;
+		guestRateAt = guestServerTimeAt;
+	} else if ( guestServerTimeAt - guestRateAt >= COOP_RATE_WINDOW_MS ) {
+		// a scripted slow-mo on the host (timescale) slows its clock: run at its rate instead of
+		// running ahead and standing until the next snapshot. One slow window can be a hitch, so two
+		const double rate = (double)( guestServerTime - guestRateServer ) / ( guestServerTimeAt - guestRateAt );
+		const double hostRate = ( rate < COOP_RATE_SLOW && guestRateLast < COOP_RATE_SLOW ) ? ( rate < 0.05 ? 0.05 : rate ) : 1.0;
+		if ( ( hostRate < 1.0 ) != ( guestHostRate < 1.0 ) ) {
+			Com_Printf( "COOP: host clock runs at %.2fx, following it\n", hostRate );
+		}
+		guestHostRate = hostRate;
+		guestRateLast = rate;
+		guestRateServer = guestServerTime;
+		guestRateAt = guestServerTimeAt;
 	}
-	if ( !CoopSnapshot_InWorld() || !CoopSnapshot_EnsureRing( &rxRing, &rxRingReady ) ) {
-		return;
+	const double clock = guestRate * guestServerTimeAt + guestOffset;	// our clock when this snapshot came
+	if ( fresh || guestHostRate >= 1.0 ) {
+		if ( guestRate != 1.0 ) {	// back at the normal rate, no step in our clock
+			guestOffset = clock - guestServerTimeAt;
+			guestRate = 1.0;
+		}
+		const double offset = (double)guestServerTime - guestServerTimeAt;
+		// snapshots arrive unevenly: follow their average, not each one, or our frames bunch up and stall
+		guestOffset = ( fresh || fabs( offset - guestOffset ) > COOP_TIME_JUMP_MS ) ? offset : guestOffset + ( offset - guestOffset ) * COOP_TIME_SMOOTH;
+	} else {
+		// slow-mo: few snapshots, a step back would stand for step / rate; correct through the rate
+		double err = guestServerTime - clock, at = clock;
+		if ( fabs( err ) > COOP_TIME_JUMP_MS ) {
+			at = guestServerTime;
+			err = 0;
+		}
+		guestRate = guestHostRate + err / COOP_RATE_CATCHUP_MS;
+		guestRate = guestRate < 0.05 ? 0.05 : guestRate > 1.0 ? 1.0 : guestRate;
+		guestOffset = at - guestRate * guestServerTimeAt;
 	}
-	if ( coop.role == COOP_ROLE_GUEST && !CoopCS_Synced() ) {
-		return;	// keep it until the world can take it (configstrings first: plan-M3 R3)
-	}
-	int frameNum = -1;
-	const int result = CoopSnap_Read( &rxRing, rxPending, rxPendingLen, &frameNum );
-	rxPendingLen = 0;
-	rxLastResult = result;
-	if ( result == COOP_SNAP_NOBASE ) {
-		rxNobaseCount++;
-		rxAckFrame = -1;
-		return;
-	}
-	if ( result != COOP_SNAP_OK ) {
-		Com_Printf( "COOP: bad snapshot (%d), asking for a full one\n", result );
-		rxAckFrame = -1;
-		return;
-	}
+	guestHaveTime = qtrue;
+}
+
+static void CoopSnapshot_ApplyFrame( int frameNum ) {
 	rxIncomingFrame = frameNum;
+	if ( cutStatsOn ) {
+		if ( rxAppliedFrame >= 0 && frameNum - rxAppliedFrame < COOP_FRAME_BACKUP ) {
+			for ( int n = rxAppliedFrame + 1; n < frameNum; n++ ) {
+				CoopSnap_HasFrame( &rxRing, n ) ? cutSkipped++ : cutLost++;
+			}
+		}
+		const coopSnapFrame_t *at = CoopSnap_Frame( &rxRing, frameNum );
+		if ( at ) {
+			cutFrameTime.Add( sv.time - at->serverTime );
+		}
+	}
 	if ( CoopSnap_Diff( &rxRing, rxAppliedFrame, frameNum, CoopSnapshot_ApplyChange, NULL ) == 1 ) {
 		rxNeedSweep = qtrue;
 	}
@@ -492,7 +560,6 @@ void CoopSnapshot_Frame( void ) {
 		CoopSnapshot_Sweep( frameNum );
 	}
 	rxAppliedFrame = frameNum;
-	rxAckFrame = frameNum;
 	rxLastApplied = Sys_Milliseconds();
 	if ( rxStallLogged ) {
 		rxStallLogged = qfalse;
@@ -508,50 +575,6 @@ void CoopSnapshot_Frame( void ) {
 			rxAppliedFrame = -1;
 		}
 	}
-	if ( f && coop.role == COOP_ROLE_GUEST ) {
-		guestServerTime = f->serverTime;
-		guestServerTimeAt = Sys_Milliseconds();
-		const qboolean fresh = (qboolean)( !guestHaveTime || guestResync );
-		guestResync = qfalse;
-		if ( fresh ) {
-			guestRate = guestHostRate = guestRateLast = 1.0;
-			guestRateServer = guestServerTime;
-			guestRateAt = guestServerTimeAt;
-		} else if ( guestServerTimeAt - guestRateAt >= COOP_RATE_WINDOW_MS ) {
-			// a scripted slow-mo on the host (timescale) slows its clock: run at its rate instead of
-			// running ahead and standing until the next snapshot. One slow window can be a hitch, so two
-			const double rate = (double)( guestServerTime - guestRateServer ) / ( guestServerTimeAt - guestRateAt );
-			const double hostRate = ( rate < COOP_RATE_SLOW && guestRateLast < COOP_RATE_SLOW ) ? ( rate < 0.05 ? 0.05 : rate ) : 1.0;
-			if ( ( hostRate < 1.0 ) != ( guestHostRate < 1.0 ) ) {
-				Com_Printf( "COOP: host clock runs at %.2fx, following it\n", hostRate );
-			}
-			guestHostRate = hostRate;
-			guestRateLast = rate;
-			guestRateServer = guestServerTime;
-			guestRateAt = guestServerTimeAt;
-		}
-		const double clock = guestRate * guestServerTimeAt + guestOffset;	// our clock when this snapshot came
-		if ( fresh || guestHostRate >= 1.0 ) {
-			if ( guestRate != 1.0 ) {	// back at the normal rate, no step in our clock
-				guestOffset = clock - guestServerTimeAt;
-				guestRate = 1.0;
-			}
-			const double offset = (double)guestServerTime - guestServerTimeAt;
-			// snapshots arrive unevenly: follow their average, not each one, or our frames bunch up and stall
-			guestOffset = ( fresh || fabs( offset - guestOffset ) > COOP_TIME_JUMP_MS ) ? offset : guestOffset + ( offset - guestOffset ) * COOP_TIME_SMOOTH;
-		} else {
-			// slow-mo: few snapshots, a step back would stand for step / rate; correct through the rate
-			double err = guestServerTime - clock, at = clock;
-			if ( fabs( err ) > COOP_TIME_JUMP_MS ) {
-				at = guestServerTime;
-				err = 0;
-			}
-			guestRate = guestHostRate + err / COOP_RATE_CATCHUP_MS;
-			guestRate = guestRate < 0.05 ? 0.05 : guestRate > 1.0 ? 1.0 : guestRate;
-			guestOffset = at - guestRate * guestServerTimeAt;
-		}
-		guestHaveTime = qtrue;
-	}
 	if ( !rxSynced && complete ) {
 		rxSynced = qtrue;
 		memset( sweepPresent, 0, sizeof( sweepPresent ) );
@@ -563,6 +586,202 @@ void CoopSnapshot_Frame( void ) {
 			Com_Printf( "COOP: guest synced (%d entities, %d clients)\n", ents, applyClients );
 		}
 	}
+}
+
+// ---------------------------------------------------------------- guest: the cutscene buffer
+
+struct cutEnt_t {
+	int				num;
+	const uint8_t	*es, *ps, *ex;
+};
+static cutEnt_t			cutFrom[COOP_SNAP_MAX_PS], cutTo[COOP_SNAP_MAX_PS];
+static int				cutFromCount, cutToCount;
+
+static void CoopSnapshot_CollectFrom( void *, int num, int, const uint8_t *es, const uint8_t *ps, const uint8_t *ex ) {
+	if ( ps && num > 0 && cutFromCount < COOP_SNAP_MAX_PS ) {
+		cutFrom[cutFromCount++] = { num, es, ps, ex };
+	}
+}
+
+static void CoopSnapshot_CollectTo( void *, int num, int, const uint8_t *es, const uint8_t *ps, const uint8_t *ex ) {
+	if ( ps && num > 0 && cutToCount < COOP_SNAP_MAX_PS ) {
+		cutTo[cutToCount++] = { num, es, ps, ex };
+	}
+}
+
+static void CoopSnapshot_Lerp( vec3_t a, const vec3_t b, float frac ) {
+	for ( int k = 0; k < 3; k++ ) {
+		a[k] += frac * ( b[k] - a[k] );
+	}
+}
+
+static void CoopSnapshot_LerpAngles( vec3_t a, const vec3_t b, float frac ) {
+	for ( int k = 0; k < 3; k++ ) {
+		a[k] = LerpAngle( a[k], b[k], frac );
+	}
+}
+
+// a frame is missing: the people (entities with a playerState) are put part of the way from the applied
+// frame towards the next one. Everything else is the applied frame's own data again, so no event fires and
+// no animation restarts; the next frame applies over it as usual (its records differ from the applied ones).
+static void CoopSnapshot_Interpolate( int fromFrame, int toFrame, float frac ) {
+	cutFromCount = cutToCount = 0;
+	CoopSnap_ForEach( &rxRing, fromFrame, CoopSnapshot_CollectFrom, NULL );
+	CoopSnap_ForEach( &rxRing, toFrame, CoopSnapshot_CollectTo, NULL );
+	static entityState_t	s, sTo;
+	static playerState_t	p, pTo;
+	static coopEntExtra_t	x;
+	for ( int i = 0, j = 0; i < cutFromCount && j < cutToCount; ) {
+		if ( cutFrom[i].num != cutTo[j].num ) {
+			cutFrom[i].num < cutTo[j].num ? i++ : j++;
+			continue;
+		}
+		const cutEnt_t &from = cutFrom[i++], &to = cutTo[j++];
+		memcpy( &p, from.ps, sizeof( p ) );
+		memcpy( &pTo, to.ps, sizeof( pTo ) );
+		if ( VectorCompare( p.origin, pTo.origin ) && VectorCompare( p.viewangles, pTo.viewangles ) ) {
+			continue;
+		}
+		if ( !CoopCutBuf_CanBridge( p.origin, pTo.origin, ( ( p.eFlags ^ pTo.eFlags ) & EF_TELEPORT_BIT ) != 0 ) ) {
+			continue;	// moved by the script between the shots: it stays put until the next frame
+		}
+		memcpy( &s, from.es, sizeof( s ) );
+		memcpy( &sTo, to.es, sizeof( sTo ) );
+		memcpy( &x, from.ex, sizeof( x ) );
+		CoopSnapshot_Lerp( p.origin, pTo.origin, frac );
+		CoopSnapshot_Lerp( s.pos.trBase, sTo.pos.trBase, frac );
+		CoopSnapshot_Lerp( s.origin, sTo.origin, frac );
+		CoopSnapshot_LerpAngles( p.viewangles, pTo.viewangles, frac );
+		CoopSnapshot_LerpAngles( s.apos.trBase, sTo.apos.trBase, frac );
+		CoopSnapshot_LerpAngles( s.angles, sTo.angles, frac );
+		ge->Coop_ApplyEntity( from.num, &s, &p, &x );
+	}
+}
+
+// guest in a cutscene: each frame is applied when our (held back) clock gets to its time
+static void CoopSnapshot_PlayBuffered( void ) {
+	int nums[COOP_FRAME_BACKUP], times[COOP_FRAME_BACKUP], count = 0;
+	for ( int n = rxAppliedFrame + 1; n <= rxDecodedFrame && count < COOP_FRAME_BACKUP; n++ ) {
+		const coopSnapFrame_t *f = CoopSnap_Frame( &rxRing, n );
+		if ( f ) {
+			nums[count] = n;
+			times[count++] = f->serverTime;
+		}
+	}
+	if ( !count ) {
+		return;
+	}
+	if ( Sys_Milliseconds() - rxLastApplied > CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) + COOP_CUTBUF_MAX_EXTRA_MS
+		|| rxDecodedFrame - rxAppliedFrame >= COOP_FRAME_BACKUP - 4 ) {
+		cutLateApplies++;	// never hold a frame for ever, nor let the applied one leave the ring
+		CoopSnapshot_ApplyFrame( rxDecodedFrame );
+		return;
+	}
+	const int pick = CoopCutBuf_PickFrame( times, count, sv.time );
+	if ( pick >= 0 ) {
+		cutInterpTime = -1;
+		CoopSnapshot_ApplyFrame( nums[pick] );
+		return;
+	}
+	if ( sv.time == cutInterpTime ) {
+		return;
+	}
+	const coopSnapFrame_t *applied = CoopSnap_Frame( &rxRing, rxAppliedFrame );
+	const float frac = CoopCutBuf_GapFraction( applied->serverTime, times[0], sv.time, 1000 / ( sv_fps->integer > 0 ? sv_fps->integer : 20 ) );
+	if ( frac > 0 ) {
+		cutInterpTime = sv.time;
+		cutInterpSteps++;
+		CoopSnapshot_Interpolate( rxAppliedFrame, nums[0], frac );
+	}
+}
+
+static void CoopSnapshot_Schedule( void ) {
+	const coopSnapFrame_t *newest = CoopSnap_Frame( &rxRing, rxDecodedFrame );
+	if ( !newest ) {
+		return;
+	}
+	// on while the host's newest frame is a cutscene one, or a stamped command is newer than it (the host's
+	// commands can come before its first cutscene frame); off once a frame after the last stamp is not
+	const qboolean want = (qboolean)( coop.role == COOP_ROLE_GUEST && rxSynced && CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) > 0
+		&& ( ( newest->flags & COOP_SNAPF_CUTSCENE ) || cutStampTime >= newest->serverTime ) );
+	const qboolean hostCut = (qboolean)( coop.role == COOP_ROLE_GUEST && ( newest->flags & COOP_SNAPF_CUTSCENE ) );
+	if ( hostCut && !cutStatsOn ) {
+		cutStatsOn = qtrue;
+		cutSkipped = cutLost = 0;
+		cutFrameTime.Reset();
+		cutCmdTime.Reset();
+	} else if ( !hostCut && cutStatsOn ) {
+		cutStatsOn = qfalse;
+		Com_Printf( "COOP: the host's cutscene here: %d frames applied (time %d..%d ms, avg %d), %d skipped, %d lost; "
+			"%d stamped commands (time %d..%d ms, avg %d)\n", cutFrameTime.count, cutFrameTime.lo, cutFrameTime.hi, cutFrameTime.Avg(),
+			cutSkipped, cutLost, cutCmdTime.count, cutCmdTime.lo, cutCmdTime.hi, cutCmdTime.Avg() );
+	}
+	if ( want != cutBuffered ) {
+		cutBuffered = want;
+		if ( want ) {
+			cutInterpSteps = cutLateApplies = 0;
+			Com_Printf( "COOP: cutscene buffer on (%d ms)\n", CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) );
+		} else {
+			Com_Printf( "COOP: cutscene buffer off (%d interpolated steps, %d late frames)\n", cutInterpSteps, cutLateApplies );
+		}
+	}
+	if ( !cutBuffered || rxAppliedFrame < 0 || !CoopSnap_HasFrame( &rxRing, rxAppliedFrame ) ) {
+		if ( rxDecodedFrame != rxAppliedFrame ) {
+			CoopSnapshot_ApplyFrame( rxDecodedFrame );	// as they come
+		}
+		return;
+	}
+	CoopSnapshot_PlayBuffered();
+}
+
+qboolean CoopSnapshot_Buffered( void ) {
+	return (qboolean)( cutBuffered && coop.role == COOP_ROLE_GUEST && CoopSnapshot_InWorld() );
+}
+
+void CoopSnapshot_CommandRan( int hostTime ) {
+	if ( cutStatsOn ) {
+		cutCmdTime.Add( sv.time - hostTime );
+	}
+}
+
+void CoopSnapshot_StampArrived( int hostTime ) {
+	if ( hostTime > cutStampTime ) {
+		cutStampTime = hostTime;
+	}
+}
+
+void CoopSnapshot_Frame( void ) {
+	CoopSnapshot_CheckStall();
+	if ( !CoopSnapshot_InWorld() || !CoopSnapshot_EnsureRing( &rxRing, &rxRingReady ) ) {
+		return;
+	}
+	if ( coop.role == COOP_ROLE_GUEST && !CoopCS_Synced() ) {
+		return;	// keep them until the world can take them (configstrings first: plan-M3 R3)
+	}
+	// decode (and ack) every frame on arrival; when each is applied is CoopSnapshot_Schedule's
+	const coopSnapFrame_t *newest = NULL;
+	for ( int i = 0; i < rxQueueCount; i++ ) {
+		int frameNum = -1;
+		const int result = CoopSnap_Read( &rxRing, rxQueue[i], rxQueueLen[i], &frameNum );
+		rxLastResult = result;
+		if ( result == COOP_SNAP_NOBASE ) {
+			rxNobaseCount++;
+			rxAckFrame = -1;
+			continue;
+		}
+		if ( result != COOP_SNAP_OK ) {
+			Com_Printf( "COOP: bad snapshot (%d), asking for a full one\n", result );
+			rxAckFrame = -1;
+			continue;
+		}
+		rxAckFrame = rxDecodedFrame = frameNum;
+		newest = CoopSnap_Frame( &rxRing, frameNum );
+	}
+	rxQueueCount = 0;
+	if ( newest && coop.role == COOP_ROLE_GUEST ) {
+		CoopSnapshot_GuestClock( newest );
+	}
+	CoopSnapshot_Schedule();
 }
 
 void CoopView_Write( msg_t * ) {
@@ -611,6 +830,9 @@ qboolean Coop_GuestAdvanceTime( int frameMsec ) {
 	if ( target > guestServerTime + COOP_EXTRAPOLATE_MS ) {
 		target = guestServerTime + COOP_EXTRAPOLATE_MS;	// the host's snapshots stopped: wait for them
 	}
+	if ( cutBuffered ) {
+		target -= CoopCutBuf_HoldHostMs( CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ), guestHostRate );	// a cutscene plays from the buffer
+	}
 	if ( target - sv.time > COOP_TIME_JUMP_MS ) {
 		// first snapshot or a long stall: jump instead of running hundreds of frames
 		Com_Printf( "COOP: time jumps %d ms to the host's\n", target - sv.time );
@@ -644,6 +866,9 @@ qboolean	CoopSnapshot_ParseAck( msg_t * ) { return qfalse; }
 void		CoopSnapshot_Frame( void ) {}
 qboolean	Coop_GuestAdvanceTime( int ) { return qfalse; }
 void		CoopSnapshot_ClockResync( void ) {}
+qboolean	CoopSnapshot_Buffered( void ) { return qfalse; }
+void		CoopSnapshot_StampArrived( int ) {}
+void		CoopSnapshot_CommandRan( int ) {}
 void		CoopView_Write( msg_t * ) {}
 qboolean	CoopView_Parse( msg_t * ) { return qfalse; }
 qboolean	Coop_PeerViewOrigin( vec3_t ) { return qfalse; }

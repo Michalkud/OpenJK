@@ -1,6 +1,7 @@
 #include "coop_local.h"
 #include "coop_leave.h"
 #include "coop_version.h"
+#include "coop_cutbuf.h"
 #include "../ui/ui_shared.h"
 #include "../client/client.h"
 
@@ -9,8 +10,9 @@ extern void UI_SetActiveMenu( const char *menuname, const char *menuID );
 
 coopLink_t	coop;
 cvar_t		*coop_port, *coop_name, *coop_timeout, *coop_debug, *coop_autotest;
+cvar_t		*coop_inCutscene, *coop_cutsceneDelay;
 static cvar_t *coop_role;
-static cvar_t *coop_simLoss, *coop_simLatency, *coop_autotestCount;
+static cvar_t *coop_simLoss, *coop_simLatency, *coop_simJitter, *coop_autotestCount;
 static cvar_t *coop_onlink;
 static cvar_t *coop_password;
 static cvar_t *coop_simProtocol;
@@ -141,6 +143,14 @@ static void Coop_TellFrame( void ) {
 qboolean Coop_AddReliable( const char *cmd ) {
 	if ( coop.state != COOP_LINK_ACTIVE ) {
 		return qfalse;
+	}
+	// the host in a cutscene stamps its game's commands with its time: the guest runs each when its buffered
+	// world gets there (coop_cutbuf.h). Session commands (map, loading...) stay as they are.
+	static char stamped[COOP_MAX_RELIABLE_LEN];
+	if ( coop.role == COOP_ROLE_HOST && coop_inCutscene->integer
+		&& ( !Q_strncmp( cmd, "g ", 2 ) || !Q_strncmp( cmd, "svcmd ", 6 ) )
+		&& CoopCutBuf_Stamp( cmd, sv.time, stamped, sizeof( stamped ) ) > 0 && (int)strlen( stamped ) <= COOP_MAX_WIRE_CMD_LEN ) {
+		cmd = stamped;
 	}
 	if ( (int)strlen( cmd ) > COOP_MAX_WIRE_CMD_LEN ) {
 		Com_Printf( "COOP: reliable command too long (%d chars), dropped\n", (int)strlen( cmd ) );
@@ -558,6 +568,11 @@ static void Coop_ParsePacket( msg_t *msg ) {
 			// A full queue leaves the command unacknowledged, so the peer sends it again.
 			if ( !CoopInQ_Full( &coop.inQueue ) && CoopRel_Accept( &coop.rel, seq ) ) {
 				CoopInQ_Push( &coop.inQueue, text );
+				int stamp;
+				CoopCutBuf_Unstamp( text, &stamp );
+				if ( stamp >= 0 && coop.role == COOP_ROLE_GUEST ) {
+					CoopSnapshot_StampArrived( stamp );
+				}
 			}
 		} else if ( cmd == coop_test ) {
 			if ( !Coop_ReadTest( msg ) ) {
@@ -570,12 +585,31 @@ static void Coop_ParsePacket( msg_t *msg ) {
 	}
 }
 
+// in order; a command the host stamped in a cutscene waits until our buffered clock gets to its time, and
+// everything behind it waits with it
 static void Coop_RunInbound( void ) {
+	static int heldSince = -1;
 	const char *queued;
 	while ( coop.state == COOP_LINK_ACTIVE && ( queued = CoopInQ_Front( &coop.inQueue ) ) != nullptr ) {
+		int stamp;
+		const char *cmd = CoopCutBuf_Unstamp( queued, &stamp );
+		if ( stamp >= 0 && coop.role == COOP_ROLE_GUEST ) {
+			const int now = Sys_Milliseconds();
+			if ( heldSince < 0 ) {
+				heldSince = now;
+			}
+			if ( !CoopCutBuf_CommandDue( stamp, sv.time, CoopSnapshot_Buffered() == qtrue, now - heldSince,
+					CoopCutBuf_ClampDelay( coop_cutsceneDelay->integer ) + COOP_CUTBUF_MAX_EXTRA_MS ) ) {
+				break;
+			}
+		}
+		heldSince = -1;
 		char text[COOP_MAX_RELIABLE_LEN];
-		Q_strncpyz( text, queued, sizeof( text ) );
+		Q_strncpyz( text, cmd, sizeof( text ) );
 		CoopInQ_Pop( &coop.inQueue );
+		if ( stamp >= 0 && coop.role == COOP_ROLE_GUEST ) {
+			CoopSnapshot_CommandRan( stamp );
+		}
 		Coop_ExecuteReliable( text );
 	}
 }
@@ -726,7 +760,7 @@ static void Coop_BackgroundReport( int now ) {
 }
 
 void Coop_Frame( void ) {
-	NET_IP_SetSimulation( coop_simLoss->integer, coop_simLatency->integer );
+	NET_IP_SetSimulation( coop_simLoss->integer, coop_simLatency->integer, coop_simJitter->integer );
 	NET_IP_FlushSimulated();
 	const int now = Sys_Milliseconds();
 	static int lastFrame;
@@ -769,7 +803,11 @@ void Coop_Frame( void ) {
 		coop.onLinkPending = qfalse;
 		Cbuf_AddText( va( "%s\n", coop_onlink->string ) );
 	}
+	const qboolean wasBuffered = CoopSnapshot_Buffered();
 	Coop_SessionFrame();
+	if ( wasBuffered && !CoopSnapshot_Buffered() && coop.state == COOP_LINK_ACTIVE ) {
+		Coop_RunInbound();	// the cutscene ended here: the commands it held run before this frame is drawn
+	}
 	int timeoutMs = ( coop_timeout->integer < COOP_MIN_TIMEOUT_SEC ? COOP_MIN_TIMEOUT_SEC : coop_timeout->integer ) * 1000;
 	if ( coop.localLoading || ( coop.peerLoading && now - coop.peerLoadingSince < COOP_LOAD_TIMEOUT_MS ) ) {
 		timeoutMs = COOP_LOAD_TIMEOUT_MS;
@@ -797,6 +835,9 @@ void Coop_Init( void ) {
 	coop_autotestCount	= Cvar_Get( "coop_autotestCount", "1", 0 );	// packets in a row that carry the coop_autotest payload
 	coop_simLoss		= Cvar_Get( "coop_simLoss", "0", 0 );		// % of outgoing coop UDP packets dropped (testing)
 	coop_simLatency		= Cvar_Get( "coop_simLatency", "0", 0 );	// ms added to outgoing coop UDP packets (testing)
+	coop_simJitter		= Cvar_Get( "coop_simJitter", "0", 0 );	// up to this many more ms, random per packet; they still leave in order (testing)
+	coop_inCutscene	= Cvar_Get( "coop_inCutscene", "0", CVAR_ROM );	// the host's game: a cutscene runs (frames are flagged, commands stamped)
+	coop_cutsceneDelay	= Cvar_Get( "coop_cutsceneDelay", "100", CVAR_ARCHIVE );	// guest: real ms its cutscene runs behind the host's (0: no buffer)
 	coop_onlink		= Cvar_Get( "coop_onlink", "", 0 );	// console commands run once after each link up (testing)
 	coop_role		= Cvar_Get( "coop_role", "0", CVAR_ROM );
 	Cmd_AddCommand( "coop_host", Coop_Host_f );

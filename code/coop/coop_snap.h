@@ -25,6 +25,7 @@
 #define COOP_SNAP_END			0xffff
 
 #define COOP_SNAPF_COMPLETE		1
+#define COOP_SNAPF_CUTSCENE		2		// the host built it in a cutscene: the guest plays it from its buffer
 #define COOP_SNAPREC_REMOVED	1
 #define COOP_SNAPREC_PS			2
 
@@ -60,6 +61,7 @@ struct coopSnapInput_t {				// the sender's current state, ascending entity numb
 	const uint8_t *const	*es;
 	const uint8_t *const	*ps;		// nullptr entries: no playerState_t
 	const uint8_t *const	*ex;
+	int						flags = 0;	// COOP_SNAPF_CUTSCENE goes into the frame as it is
 };
 
 struct coopSnapWriteInfo_t {

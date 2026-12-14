@@ -12,10 +12,11 @@
 //
 // History: 1..10 were the October 2026 COOP_PROTOCOL_VERSION (sent first in coopConnect, removed in 850de099).
 // The builds from 850de099 up to this check send no version at all ("missing" below). 11: the check itself; it
-// came with snapshot format changes. Never go back below 11. 12: the "sealwait" game command (a trap waits until
-// both players are past it), the "coop_menu" and "coop_pause" reliable commands (a menu of either player stands the
-// game still for both), "trkpart" (the guest's tracking goes to the host).
-#define COOP_PROTOCOL	12
+// came with snapshot format changes. Never go back below 11. 12: the "voice" game command (a script's voice line
+// played on the guest too, issue #12). 13: the "sealwait" game command (a trap waits until both players are past
+// it), the "coop_menu" and "coop_pause" reliable commands (a menu of either player stands the game still for both),
+// "trkpart" (the guest's tracking goes to the host).
+#define COOP_PROTOCOL	13
 
 // a version argument off the wire: 0 when it is missing or not a positive whole number
 int CoopVersion_Parse( const char *arg );

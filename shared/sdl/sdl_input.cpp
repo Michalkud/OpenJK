@@ -813,6 +813,7 @@ IN_ProcessEvents
 ===============
 */
 void SNDDMA_Activate( qboolean activate );
+static qboolean soundPausedUnfocused;
 static void IN_ProcessEvents( void )
 {
 	SDL_Event e;
@@ -926,14 +927,22 @@ static void IN_ProcessEvents( void )
 					case SDL_WINDOWEVENT_FOCUS_LOST:
 					{
 						Cvar_SetValue( "com_unfocused", 1 );
-						SNDDMA_Activate( qfalse );
+						// a paused sound device never finishes a voice line, and scripts wait for it (a co-op
+						// host's cutscene stands still): s_pauseUnfocused 0 keeps the sound going
+						if ( Cvar_Get( "s_pauseUnfocused", "1", CVAR_ARCHIVE_ND )->integer ) {
+							soundPausedUnfocused = qtrue;
+							SNDDMA_Activate( qfalse );
+						}
 						break;
 					}
 
 					case SDL_WINDOWEVENT_FOCUS_GAINED:
 					{
 						Cvar_SetValue( "com_unfocused", 0 );
-						SNDDMA_Activate( qtrue );
+						if ( soundPausedUnfocused ) {
+							soundPausedUnfocused = qfalse;
+							SNDDMA_Activate( qtrue );
+						}
 						break;
 					}
 				}

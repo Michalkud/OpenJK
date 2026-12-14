@@ -495,6 +495,71 @@ static void G_CoopCmd_FxGlass( void ) {
 	G_CoopFxDrawn( MAT_GLASS );
 }
 
+// ---------------------------------------------------------------- scripts' voice lines (issue #12)
+// A script's line (Q3_PlaySound on CHAN_VOICE*: every cutscene's dialogue) is a straight cgi_S_StartSound on the
+// host, not an event, and the guest runs no ICARUS: the guest heard none of it (only its subtitle, a forwarded
+// "ct"). The mouths stood still there too, because lip sync is the sound system's volume of the voice playing on
+// the speaker's entity (s_entityWavVol, gi.VoiceVolume, CG_G2PlayerHeadAnims). The host sends each line, the guest
+// plays it on its copy of the same entity.
+
+extern void CG_TryPlayCustomSound( vec3_t origin, int entityNum, soundChannel_t channel, const char *soundName, int customSoundSet );
+
+void G_CoopSendVoice( const gentity_t *ent, int channel, const char *soundPath ) {
+	if ( g_coopMode != COOP_MODE_HOST || !ent || !soundPath || !soundPath[0] || strchr( soundPath, '"' ) ) {
+		return;
+	}
+	G_CoopSend( "voice %d %d \"%s\"", G_CoopWireNum( ent->s.number ), channel, soundPath );
+}
+
+static void G_CoopCmd_Voice( void ) {
+	int entNum, channel;
+	if ( g_coopMode != COOP_MODE_GUEST ) {
+		return;		// only the host runs scripts
+	}
+	if ( gi.argc() != 5 ) {
+		G_CoopFxRefused( "argument count" );
+		return;
+	}
+	const char *name = gi.argv( 4 );
+	if ( !G_CoopArgInt( 2, 0, ENTITYNUM_WORLD - 1, &entNum ) || !G_CoopArgInt( 3, 0, CHAN_VOICE_GLOBAL, &channel )
+		|| ( channel != CHAN_VOICE && channel != CHAN_VOICE_ATTEN && channel != CHAN_VOICE_GLOBAL )
+		|| !name[0] || strlen( name ) >= MAX_QPATH || strstr( name, ".." ) || strchr( name, '\\' ) || name[0] == '/' ) {
+		G_CoopFxRefused( "a value out of range" );
+		return;
+	}
+	// entNum is already in our numbering: 1 is the host's player (its puppet here). The sound goes on entNum, not
+	// on ent->s.number: a slot we have not filled yet (a replica the next snapshot brings) has s.number 0 or
+	// ENTITYNUM_NONE.
+	const gentity_t *ent = &g_entities[entNum];
+	int playChannel = channel;
+	if ( ent->inuse ) {
+		cgi_S_UpdateEntityPosition( entNum, ent->currentOrigin );
+	} else {
+		playChannel = CHAN_VOICE_GLOBAL;	// no place for it yet: heard anyway, and its lips move once it is here
+	}
+	// The host's player is the host's listener, so the host heard that line at full volume wherever it stood (a
+	// briefing, a comm call). Here its puppet says it on the unattenuated global voice channel: as loud, and the
+	// puppet's mouth still moves (any voice channel drives the lips).
+	if ( entNum == 1 ) {
+		playChannel = CHAN_VOICE_GLOBAL;
+	}
+	// G_SoundOnEnt without G_SoundIndex: a sound configstring made here would be ours only
+	if ( name[0] == '*' ) {
+		CG_TryPlayCustomSound( NULL, entNum, (soundChannel_t)playChannel, name, -1 );
+	} else {
+		const sfxHandle_t sound = cgi_S_RegisterSound( name );
+		if ( sound ) {
+			cgi_S_StartSound( NULL, entNum, playChannel, sound );
+		}
+	}
+	static int lastLog;		// a cutscene is a line every few seconds: one log line in 10 s
+	if ( !lastLog || level.time - lastLog >= 10000 || level.time < lastLog ) {
+		lastLog = level.time;
+		gi.Printf( "COOP: the host's voice line %s on entity %d (channel %d%s)\n", name, entNum, playChannel,
+			ent->inuse ? "" : ", not here yet" );
+	}
+}
+
 // ---------------------------------------------------------------- keys: the team's (design 19)
 // Every key either player takes is the team's: each machine's player (entity 0) holds all of them, and a
 // lock either player opens takes the key from both. The partner's puppet holds none, so a lock the
@@ -1004,6 +1069,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "fxchunks",	G_CoopCmd_FxChunks },
 	{ "fxexplode",	G_CoopCmd_FxExplode },
 	{ "fxglass",	G_CoopCmd_FxGlass },
+	{ "voice",	G_CoopCmd_Voice },
 	{ "keygive",	G_CoopCmd_Key },
 	{ "keytake",	G_CoopCmd_Key },
 	{ "keyset",	G_CoopCmd_Key },

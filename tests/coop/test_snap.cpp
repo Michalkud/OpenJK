@@ -289,3 +289,21 @@ COOP_TEST( snap_foreach_lists_frame ) {
 	CoopSnap_Clear( &host.r );
 	CHECK( !CoopSnap_HasFrame( &host.r, 4 ) );
 }
+
+COOP_TEST( snap_cutscene_flag_roundtrip ) {	// the guest's cutscene buffer reads it (coop_cutbuf.h)
+	TestRing host, guest;
+	const std::vector<TestEnt> ents = ThreeEnts();
+	TestInput in( ents );
+	uint8_t buf[4096];
+	int frame = -1;
+	in.in.flags = COOP_SNAPF_CUTSCENE;
+	const int n = CoopSnap_Write( &host.r, 1, -1, 5000, &in.in, buf, sizeof( buf ), nullptr );
+	CHECK_EQ( CoopSnap_Read( &guest.r, buf, n, &frame ), COOP_SNAP_OK );
+	const coopSnapFrame_t *f = CoopSnap_Frame( &guest.r, 1 );
+	CHECK( f && ( f->flags & COOP_SNAPF_CUTSCENE ) && ( f->flags & COOP_SNAPF_COMPLETE ) );
+	in.in.flags = 0;
+	const int n2 = CoopSnap_Write( &host.r, 2, 1, 5050, &in.in, buf, sizeof( buf ), nullptr );
+	CHECK_EQ( CoopSnap_Read( &guest.r, buf, n2, &frame ), COOP_SNAP_OK );
+	f = CoopSnap_Frame( &guest.r, 2 );
+	CHECK( f && !( f->flags & COOP_SNAPF_CUTSCENE ) );
+}

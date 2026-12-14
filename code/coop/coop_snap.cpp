@@ -262,7 +262,7 @@ int CoopSnap_Write( coopSnapRing_t *r, int frameNum, int baseFrameNum, int serve
 	}
 	PutU16( out + pos, COOP_SNAP_END );
 	pos += 2;
-	b.f.flags = info->deferred ? 0 : COOP_SNAPF_COMPLETE;
+	b.f.flags = ( info->deferred ? 0 : COOP_SNAPF_COMPLETE ) | ( in->flags & COOP_SNAPF_CUTSCENE );
 	PutI32( out + 12, b.f.flags );
 	r->frames[frameNum % COOP_FRAME_BACKUP] = b.f;
 	info->bytes = pos;
@@ -354,7 +354,7 @@ int CoopSnap_Read( coopSnapRing_t *r, const uint8_t *in, int inLen, int *frameNu
 	if ( pos != inLen || b.failed ) {
 		return COOP_SNAP_BAD;
 	}
-	b.f.flags = flags & COOP_SNAPF_COMPLETE;
+	b.f.flags = flags & ( COOP_SNAPF_COMPLETE | COOP_SNAPF_CUTSCENE );
 	r->frames[frameNum % COOP_FRAME_BACKUP] = b.f;
 	if ( frameNumOut ) {
 		*frameNumOut = frameNum;

@@ -1,0 +1,23 @@
+{
+  "name": "relay",
+  "title": "Relay station (example)",
+  "units_per_metre": 35.56,
+  "parts": [
+    {"plan": "plan.json", "sculta": "build/plan.sculta", "glb": "build/plan.glb", "textures": "tex/plan.json"}
+  ],
+  "props": [
+    {"model": "kejim/crate_01", "at": [-3.2, 9.6, 0], "yaw": 15}
+  ],
+  "start": {"at": [0, 10, 0], "yaw": -90},
+  "spots": ["build/plan.spots.json", {"Under the balcony": [-3, 3.6, 90]}],
+  "refs": {},
+  "use": [
+    {"at": [0, 4.4, 0], "to": [0, 1.2, 3.0], "yaw": -90},
+    {"at": [3.5, 1.2, 3.0], "to": [3.5, 4.6, 0], "yaw": 90}
+  ],
+  "lights": {
+    "lamps": ["build/plan.lamps.json"],
+    "ambient": {"sky": "#8890a8", "ground": "#2a2622", "intensity": 3.0},
+    "exposure": 1.0
+  }
+}
