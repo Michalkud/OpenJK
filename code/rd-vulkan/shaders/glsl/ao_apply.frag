@@ -22,6 +22,7 @@ layout(location = 0) out vec4 out_color;
 // --- to tinker with ---
 const int	TAPS			= 2;		// half size texels each way around the pixel (5 x 5 in all)
 const float	SPACE_SIGMA		= 2.2;		// the blur's reach in full size pixels
+const float	WEAPON_DEPTH	= 0.3005;	// the first person weapon's depth range is 0 .. 0.3 (DEPTH_RANGE_WEAPON): left alone
 const float	EMISSIVE_LO		= 0.55;		// a pixel this bright in some channel (light panels, glowing consoles) is left alone ...
 const float	EMISSIVE_HI		= 0.85;		// ... entirely at this: occlusion is for what a light lands on, not for a light
 const float	DEPTH_SHARPNESS	= 40.0;		// how fast a tap at another depth stops counting (per part of this pixel's distance)
@@ -40,12 +41,13 @@ float fetch_distance( ivec2 p )
 void main()
 {
 	const ivec2 fp = ivec2( gl_FragCoord.xy );
-	const float far_distance = depth_distance( 1.0 );
-	const float dc = fetch_distance( fp );
+	const float far_distance = max( depth_distance( 0.0 ), depth_distance( 1.0 ) );
+	const float raw_depth = texelFetch( u_depth, clamp( fp, ivec2( 0 ), ivec2( pc.size.xy ) - 1 ), 0 ).r;
+	const float dc = depth_distance( raw_depth );
 
 	float vis = 1.0;
 	float fade = 0.0;
-	if ( dc < far_distance * 0.999 && dc >= 1.0 ) {
+	if ( raw_depth > WEAPON_DEPTH && dc < far_distance * 0.999 && dc >= 1.0 ) {
 		const ivec2 base = fp / 2;
 		const ivec2 ao_max = ivec2( pc.size.zw ) - 1;
 		float sum = 0.0;

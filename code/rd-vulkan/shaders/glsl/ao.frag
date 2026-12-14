@@ -27,6 +27,7 @@ const float	FALLOFF_RANGE	= 0.615;	// the outer part of the radius, where an occ
 const float	MIN_RADIUS_PX	= 3.0;		// a radius smaller than this on the screen: not worth the samples
 const float	MAX_RADIUS_PX	= 160.0;	// larger: far too many cache misses (a wall in front of the nose)
 const float	START_PX		= 1.5;		// the nearest sample this many pixels out, else a slanted surface occludes itself
+const float	WEAPON_DEPTH	= 0.3005;	// the first person weapon is drawn in the depth range 0 .. 0.3 (DEPTH_RANGE_WEAPON): no positions to occlude
 const float	PI				= 3.14159265;
 
 float depth_distance( float d )
@@ -57,10 +58,12 @@ float ign( vec2 p )
 void main()
 {
 	const ivec2 ip = ivec2( gl_FragCoord.xy ) * 2;
-	const float far_distance = depth_distance( 1.0 );	// the sky: nothing there to shade
+	// the sky: nothing there to shade (the far end of the depth range, whichever way it runs)
+	const float far_distance = max( depth_distance( 0.0 ), depth_distance( 1.0 ) );
 
-	const float dc = fetch_distance( ip );
-	if ( dc >= far_distance * 0.999 || dc < 1.0 ) {
+	const float raw_depth = texelFetch( u_depth, clamp( ip, ivec2( 0 ), ivec2( pc.size.xy ) - 1 ), 0 ).r;
+	const float dc = depth_distance( raw_depth );
+	if ( raw_depth <= WEAPON_DEPTH || dc >= far_distance * 0.999 || dc < 1.0 ) {
 		out_color = vec4( 1.0 );
 		return;
 	}
