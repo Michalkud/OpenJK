@@ -190,6 +190,11 @@ void vk_create_shader_modules( void )
     VK_SET_OBJECT_NAME(vk.shaders.blur_fs, "gaussian blur fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
     VK_SET_OBJECT_NAME(vk.shaders.blend_fs, "final bloom blend fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
 
+    vk.shaders.ao_fs = SHADER_MODULE(ao_frag_spv);
+    vk.shaders.ao_apply_fs = SHADER_MODULE(ao_apply_frag_spv);
+    VK_SET_OBJECT_NAME(vk.shaders.ao_fs, "ambient occlusion fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
+    VK_SET_OBJECT_NAME(vk.shaders.ao_apply_fs, "ambient occlusion apply fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
+
     vk.shaders.gamma_fs = SHADER_MODULE(gamma_frag_spv);
     vk.shaders.gamma_vs = SHADER_MODULE(gamma_vert_spv);
     VK_SET_OBJECT_NAME(vk.shaders.gamma_fs, "gamma post-processing fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
@@ -331,6 +336,9 @@ void vk_destroy_shader_modules( void )
     qvkDestroyShaderModule(vk.device, vk.shaders.bloom_fs, NULL);
     qvkDestroyShaderModule(vk.device, vk.shaders.blur_fs, NULL);
     qvkDestroyShaderModule(vk.device, vk.shaders.blend_fs, NULL);
+
+    qvkDestroyShaderModule(vk.device, vk.shaders.ao_fs, NULL);
+    qvkDestroyShaderModule(vk.device, vk.shaders.ao_apply_fs, NULL);
 
     qvkDestroyShaderModule(vk.device, vk.shaders.gamma_vs, NULL);
     qvkDestroyShaderModule(vk.device, vk.shaders.gamma_fs, NULL);

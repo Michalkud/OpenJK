@@ -2302,6 +2302,7 @@ void vk_update_post_process_pipelines( void )
 
         vk_create_bloom_pipelines();
         vk_create_dglow_pipelines();
+        vk_ao_create_pipelines();
     }
 }
 
@@ -2337,6 +2338,9 @@ void vk_destroy_pipelines( qboolean resetCounter )
     vk_destroy_pipeline( &vk.bloom_blend_pipeline );
     vk_destroy_pipeline( &vk.dglow_blend_pipeline );
     vk_destroy_pipeline( &vk.capture_pipeline );
+    vk_destroy_pipeline( &vk.ao_pipeline );
+    vk_destroy_pipeline( &vk.ao_apply_pipeline );
+    vk_destroy_pipeline( &vk.ao_debug_pipeline );
 
     for ( i = 0; i < ARRAY_LEN( vk.bloom_blur_pipeline ); i++ )
         vk_destroy_pipeline( &vk.bloom_blur_pipeline[i] );

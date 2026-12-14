@@ -368,7 +368,18 @@ static void RB_RenderDrawSurfListInternal( drawSurf_t *drawSurfs, drawSurf_t **d
 				RB_EndSurface();
 			//}
 
-			// the first surface past the opaque sorts: reflections on the opaque surfaces before it,
+			// the first surface past the opaque sorts: ambient occlusion on what is solid, before anything blended
+			// or any effect is drawn over it (a saber, a glow, smoke and glass must not be darkened) ...
+			if ( deferPost && drawSurfs && !backEnd.reflectionFill && !backEnd.refractionFill && !backEnd.isGlowPass
+				&& !backEnd.aoDone && shader->sort > SS_OPAQUE && vk_ao_allowed() )
+			{
+				backEnd.aoDone = qtrue;
+				vk_end_render_pass();
+				vk_ambient_occlusion();
+				oldEntityNum = -1; // force matrix setup
+			}
+
+			// ... then reflections on the opaque surfaces before it,
 			// so that what is drawn over them from now on (blended, without depth) stays on top
 			if ( deferPost && drawSurfs && !backEnd.reflectionFill && !backEnd.refractionFill && !backEnd.isGlowPass
 				&& backEnd.hasReflectionOpaque && !backEnd.reflectionOpaqueDone && shader->sort > SS_OPAQUE
@@ -1462,6 +1473,7 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 	backEnd.hasGlowSurfaces = qfalse;
 	backEnd.isGlowPass = qfalse;
+	backEnd.aoDone = qfalse;
 
 	backEnd.hasRefractionSurfaces = qfalse;
 	backEnd.hasReflectionOpaque = qfalse;
@@ -1508,6 +1520,13 @@ const void	*RB_DrawSurfs( const void *data ) {
 		vk_end_render_pass();
 		vk_begin_main_render_pass();
 		backEnd.screenMapDone = qtrue;
+	}
+
+	// ambient occlusion, when no surface past the opaque sorts came to trigger it (nothing blended in this view)
+	if ( !backEnd.aoDone && vk_ao_allowed() ) {
+		backEnd.aoDone = qtrue;
+		vk_end_render_pass();
+		vk_ambient_occlusion();
 	}
 
 	// screen-space reflections (r_ssr) still to do: on blended surfaces, and on opaque ones when nothing

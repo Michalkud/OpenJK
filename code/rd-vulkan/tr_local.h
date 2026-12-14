@@ -1624,6 +1624,8 @@ typedef struct backEndState_s {
 	qboolean reflectionOpaque;					// which ones: the opaque, or the rest
 } backEndState_t;
 
+	qboolean aoDone;							// ambient occlusion (r_gtao) has been drawn this view
+
 typedef struct drawSurfsCommand_s drawSurfsCommand_t;
 
 /*
@@ -1920,6 +1922,11 @@ extern cvar_t	*r_ssrStrength;
 extern cvar_t	*r_ssrModels;
 extern cvar_t	*r_ssrFloors;
 extern cvar_t	*r_ssrSprites;
+extern cvar_t	*r_gtao;			// ambient occlusion (vk_ao.cpp): 0 = off, 1 = on, 2 = the occlusion alone
+extern cvar_t	*r_gtaoRadius;		// how far an occluder counts, world units
+extern cvar_t	*r_gtaoIntensity;	// 0..1, how much it darkens
+extern cvar_t	*r_gtaoPower;		// the occlusion's contrast
+extern cvar_t	*r_gtaoDistance;	// fades out to nothing at this distance
 extern cvar_t	*r_ssrNormalMaps;
 extern cvar_t	*r_normalMaps;
 extern cvar_t	*r_normalMapsDirect;

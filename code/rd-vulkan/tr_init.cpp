@@ -108,6 +108,11 @@ cvar_t	*r_ssr;
 cvar_t	*r_ssrStrength;
 cvar_t	*r_ssrModels;
 cvar_t	*r_ssrFloors;
+cvar_t	*r_gtao;
+cvar_t	*r_gtaoRadius;
+cvar_t	*r_gtaoIntensity;
+cvar_t	*r_gtaoPower;
+cvar_t	*r_gtaoDistance;
 cvar_t	*r_ssrSprites;
 cvar_t	*r_ssrNormalMaps;
 cvar_t	*r_normalMaps;
@@ -827,6 +832,11 @@ void R_Register( void )
 	// their strength, 0 = none (ssr.frag keeps them to surfaces that face up)
 	r_ssrFloors = ri.Cvar_Get( "r_ssrFloors", "0.6", CVAR_ARCHIVE_ND );
 	// glowing sprites (blaster bolts, sparks, saber blades) in the reflections: their strength, 0 = none (vk_ssr_sprites)
+	r_gtao = ri.Cvar_Get( "r_gtao", "1", CVAR_ARCHIVE_ND );
+	r_gtaoRadius = ri.Cvar_Get( "r_gtaoRadius", "40", CVAR_ARCHIVE_ND );
+	r_gtaoIntensity = ri.Cvar_Get( "r_gtaoIntensity", "0.6", CVAR_ARCHIVE_ND );
+	r_gtaoPower = ri.Cvar_Get( "r_gtaoPower", "1.4", CVAR_ARCHIVE_ND );
+	r_gtaoDistance = ri.Cvar_Get( "r_gtaoDistance", "2400", CVAR_ARCHIVE_ND );
 	r_ssrSprites = ri.Cvar_Get( "r_ssrSprites", "1", CVAR_ARCHIVE_ND );
 	// the normal maps in the reflections: their strength there, times r_normalMaps; 0 = the flat surface
 	r_ssrNormalMaps = ri.Cvar_Get( "r_ssrNormalMaps", "0.5", CVAR_ARCHIVE_ND );

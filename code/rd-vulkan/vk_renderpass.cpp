@@ -228,6 +228,42 @@ static void vk_create_refraction_extract_renderpass( void )
     vk_create_render_pass( rp );
 }
 
+// ambient occlusion (r_gtao): the half size R8 target, written whole
+static void vk_create_ao_renderpass( void )
+{
+    vkRenderPass_t *rp = &vk.render_pass.ao;
+    Com_Memset( rp, 0, sizeof(vkRenderPass_t) );
+
+    rp->name = "ambient occlusion";
+    vkRenderPassDef_t *def = &rp->def;
+
+    def->attachment_ref.color.attachment = 0;
+    def->attachment_ref.color.layout     = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    Com_Memset( &def->subpass, 0, sizeof(VkSubpassDescription) );
+    def->subpass.pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    def->subpass.colorAttachmentCount    = 1;
+    def->subpass.pColorAttachments       = &def->attachment_ref.color;
+
+    def->attachments[0].flags            = 0;
+    def->attachments[0].format           = VK_FORMAT_R8_UNORM;
+    def->attachments[0].samples          = VK_SAMPLE_COUNT_1_BIT;
+    def->attachments[0].loadOp           = VK_ATTACHMENT_LOAD_OP_DONT_CARE;	// every pixel is written
+    def->attachments[0].storeOp          = VK_ATTACHMENT_STORE_OP_STORE;
+    def->attachments[0].stencilLoadOp    = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    def->attachments[0].stencilStoreOp   = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    def->attachments[0].initialLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    def->attachments[0].finalLayout      = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+    def->dependencyCount = 2;
+    def->dependencies[0] = vk.render_pass.subpass_deps.shader_to_color;
+    def->dependencies[1] = vk.render_pass.subpass_deps.color_to_shader;
+    def->attachmentCount = 1;
+    def->subpass_count   = 1;
+
+    vk_create_render_pass( rp );
+}
+
 static void vk_create_dglow_renderpasses( void )
 {
     vkRenderPass_t *rp;
@@ -622,6 +658,9 @@ void vk_create_render_passes()
     vk_create_screenmap_renderpass();    
     vk_create_refraction_extract_renderpass();
 
+    if ( vk.aoActive )
+        vk_create_ao_renderpass();
+
     if ( vk.bloomActive )
         vk_create_bloom_renderpasses();
 
@@ -653,6 +692,7 @@ void vk_destroy_render_passes( void )
     vk_destroy_render_pass( &vk.render_pass.gamma );
     vk_destroy_render_pass( &vk.render_pass.refraction.extract );
     vk_destroy_render_pass( &vk.render_pass.capture );
+    vk_destroy_render_pass( &vk.render_pass.ao );
     vk_destroy_render_pass( &vk.render_pass.dglow.extract );
     vk_destroy_render_pass( &vk.render_pass.dglow.blend );
 

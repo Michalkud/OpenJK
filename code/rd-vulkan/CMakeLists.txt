@@ -129,6 +129,7 @@ if(BuildSPRdVulkan OR BuildJK2SPRdVulkan)
 		"${SPDir}/rd-vulkan/tr_surface.cpp"
 		"${SPDir}/rd-vulkan/tr_surfacesprites.cpp"
 		"${SPDir}/rd-vulkan/tr_world.cpp"
+		"${SPDir}/rd-vulkan/vk_ao.cpp"
 		"${SPDir}/rd-vulkan/vk_attachments.cpp"
 		"${SPDir}/rd-vulkan/vk_ssr_cube.cpp"
 		"${SPDir}/rd-vulkan/vk_ddgi.cpp"

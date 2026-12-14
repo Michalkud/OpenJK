@@ -632,6 +632,15 @@ void vk_update_attachment_descriptors( void ) {
 				qvkUpdateDescriptorSets( vk.device, 1, &desc, 0, NULL );
 			}
 		}
+
+		// ambient occlusion (read texel by texel)
+		if ( vk.aoActive )
+		{
+			info.imageView = vk.ao_image_view;
+			desc.dstSet = vk.ao_descriptor;
+
+			qvkUpdateDescriptorSets( vk.device, 1, &desc, 0, NULL );
+		}
 	}
 }
 
@@ -714,6 +723,10 @@ void vk_init_descriptors( void ) {
 			for ( i = 0; i < ARRAY_LEN( vk.dglow_image_descriptor ); i++ )
 				VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.dglow_image_descriptor[i] ) );
 		}
+
+		// ambient occlusion
+		if ( vk.aoActive )
+			VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.ao_descriptor ) );
 
 		alloc.descriptorSetCount = 1;
 		VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.screenMap.color_descriptor ) ); // screenmap

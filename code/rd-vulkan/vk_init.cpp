@@ -571,6 +571,10 @@ void vk_initialize( void )
 			vk.ssrActive = qtrue;
 	}
 
+	// ambient occlusion (r_gtao) reads that depth copy; switching it on and off needs no restart
+	if ( vk.ssrActive )
+		vk.aoActive = qtrue;
+
 	// their cube map fallback (r_ssrCube) reads two more textures, in the fourth and fifth descriptor sets
 	if ( vk.ssrActive && vk.maxBoundDescriptorSets >= VK_DESC_COUNT ) {
 		vk.ssrCubeActive = qtrue;
@@ -667,6 +671,10 @@ void vk_shutdown( void )
 #endif
 	qvkDestroyPipelineLayout(vk.device, vk.pipeline_layout_post_process, NULL);
 	qvkDestroyPipelineLayout(vk.device, vk.pipeline_layout_blend, NULL);
+	if ( vk.pipeline_layout_ao != VK_NULL_HANDLE ) {
+		qvkDestroyPipelineLayout(vk.device, vk.pipeline_layout_ao, NULL);
+		vk.pipeline_layout_ao = VK_NULL_HANDLE;
+	}
 
 #ifdef USE_VBO	
 	vk_release_world_vbo();

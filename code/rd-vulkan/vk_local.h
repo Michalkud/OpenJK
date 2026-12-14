@@ -94,7 +94,8 @@ typedef unsigned int uvec4_t[4];
 #define USE_DEDICATED_ALLOCATION
 #endif
 // depth + msaa + msaa-resolve + screenmap.msaa + screenmap.resolve + screenmap.depth + (bloom_extract + blur pairs + dglow_extract + blur pairs) + dglow-msaa
-#define MAX_ATTACHMENTS_IN_POOL			( 6 + ( ( 1 + VK_NUM_BLUR_PASSES * 2 ) * 2 ) + 1  ) 
+// + the ambient occlusion target
+#define MAX_ATTACHMENTS_IN_POOL			( 6 + ( ( 1 + VK_NUM_BLUR_PASSES * 2 ) * 2 ) + 1 + 1 ) 
 
 #define GLOBAL_SHADER_C
 #include "shaders/glsl/global.h"
@@ -686,6 +687,11 @@ typedef struct {
 	VkImage			ssr_depth_image;
 	VkImageView		ssr_depth_image_view;		// depth and stencil aspects, as the attachment pool makes it
 	VkImageView		ssr_depth_sample_view;		// depth aspect only, for sampling
+
+	// ambient occlusion (r_gtao, vk_ao.cpp): a half size R8 target, drawn from the depth copy above
+	VkImage			ao_image;
+	VkImageView		ao_image_view;
+	VkDescriptorSet	ao_descriptor;
 	VkDescriptorSet	ssr_depth_descriptor;
 	VkDescriptorSet	ssr_color_descriptor;			// the refraction color copy again, with a linear filter
 
@@ -747,6 +753,7 @@ typedef struct {
 		vkRenderPass_t gamma;
 		vkRenderPass_t screenmap;
 		vkRenderPass_t capture;
+		vkRenderPass_t ao;
 		struct {
 			vkRenderPass_t extract;
 		} refraction;
@@ -776,6 +783,7 @@ typedef struct {
 		VkFramebuffer gamma[MAX_SWAPCHAIN_IMAGES];
 		VkFramebuffer screenmap;
 		VkFramebuffer capture;
+		VkFramebuffer ao;
 		
 		struct {
 			VkFramebuffer blur[VK_NUM_BLUR_PASSES * 2];
@@ -855,6 +863,7 @@ typedef struct {
 #endif
 	VkPipelineLayout pipeline_layout_post_process;	// post-processing
 	VkPipelineLayout pipeline_layout_blend;			// post-processing
+	VkPipelineLayout pipeline_layout_ao;			// ambient occlusion: the depth copy, the occlusion, push constants
 
 	VkPipeline gamma_pipeline;
 	VkPipeline bloom_extract_pipeline;
@@ -863,6 +872,9 @@ typedef struct {
 	VkPipeline capture_pipeline;
 	VkPipeline dglow_blur_pipeline[VK_NUM_BLUR_PASSES * 2]; // horizontal & vertical pairs
 	VkPipeline dglow_blend_pipeline;
+	VkPipeline ao_pipeline;				// the occlusion, half size
+	VkPipeline ao_apply_pipeline;		// multiplied onto the scene
+	VkPipeline ao_debug_pipeline;		// r_gtao 2: shown alone
 
 	VkPipeline refraction_capture_pipeline;
 
@@ -950,6 +962,8 @@ typedef struct {
 		VkShaderModule bloom_fs;
 		VkShaderModule blur_fs;
 		VkShaderModule blend_fs;
+		VkShaderModule ao_fs;
+		VkShaderModule ao_apply_fs;
 
 		VkShaderModule refraction_vs[3];
 		VkShaderModule refraction_fs;
@@ -992,6 +1006,7 @@ typedef struct {
 	qboolean msaaActive;
 	qboolean bloomActive;
 	qboolean dglowActive;
+	qboolean aoActive;			// ambient occlusion can run (r_gtao): the screen-space reflections' depth copy
 	qboolean refractionActive;
 	qboolean ssrActive;			// screen-space reflections can run: r_fbo, no MSAA, a sampleable depth format
 	qboolean ssrCubeActive;		// and their cube map fallback: ssrActive, 5 descriptor sets bound at once
@@ -1214,6 +1229,14 @@ qboolean	vk_bloom( void );
 // refraction
 void		vk_refraction_extract( void );
 void		vk_begin_post_refraction_extract_render_pass( void );
+
+// ambient occlusion (vk_ao.cpp)
+qboolean	vk_ao_allowed( void );
+uint32_t	vk_ao_width( void );
+uint32_t	vk_ao_height( void );
+void		vk_ao_create_pipelines( void );
+void		vk_begin_ao_render_pass( void );
+void		vk_ambient_occlusion( void );
 
 // screen-space reflections
 void		vk_ssr_depth_copy( void );

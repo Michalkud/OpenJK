@@ -289,6 +289,19 @@ void vk_create_framebuffers()
             }
         }
 
+        // ambient occlusion (r_gtao)
+        if ( vk.aoActive )
+        {
+            desc.renderPass = vk.render_pass.ao.handle;
+            desc.width = vk_ao_width();
+            desc.height = vk_ao_height();
+            desc.attachmentCount = 1;
+            attachments[0] = vk.ao_image_view;
+
+            VK_CHECK( qvkCreateFramebuffer( vk.device, &desc, NULL, &vk.framebuffers.ao ) );
+            VK_SET_OBJECT_NAME( vk.framebuffers.ao, "framebuffer - ambient occlusion", VK_DEBUG_REPORT_OBJECT_TYPE_FRAMEBUFFER_EXT );
+        }
+
         vk_debug("Created vk.framebuffers with fbo on\n");
     }
 
@@ -325,6 +338,7 @@ void vk_destroy_framebuffers( void )
 
     vk_destroy_framebuffer( &vk.framebuffers.screenmap );
     vk_destroy_framebuffer( &vk.framebuffers.capture );
+    vk_destroy_framebuffer( &vk.framebuffers.ao );
     vk_destroy_framebuffer( &vk.framebuffers.bloom.extract );
     vk_destroy_framebuffer( &vk.framebuffers.dglow.extract );
 

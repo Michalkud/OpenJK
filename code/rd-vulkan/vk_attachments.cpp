@@ -373,6 +373,14 @@ void vk_create_attachments( void )
                 VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL );
         }
 
+        // ambient occlusion (r_gtao): half size, one channel
+        if ( vk.aoActive )
+        {
+            create_color_attachment( vk_ao_width(), vk_ao_height(), VK_SAMPLE_COUNT_1_BIT, VK_FORMAT_R8_UNORM,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                &vk.ao_image, &vk.ao_image_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, qfalse );
+        }
+
         // MSAA
         if (vk.msaaActive) {
             create_color_attachment( glConfig.vidWidth, glConfig.vidHeight, (VkSampleCountFlagBits)vkSamples, vk.color_format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
@@ -535,6 +543,7 @@ void vk_destroy_attachments( void )
     vk_destroy_image( &vk.color_image, &vk.color_image_view );
     vk_destroy_image( &vk.refraction_extract_image, &vk.refraction_extract_image_view );
     vk_destroy_image( &vk.ssr_depth_image, &vk.ssr_depth_image_view );
+    vk_destroy_image( &vk.ao_image, &vk.ao_image_view );
     vk_destroy_image( NULL, &vk.ssr_depth_sample_view );
     vk_destroy_image( &vk.capture.image, &vk.capture.image_view );
 
