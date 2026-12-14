@@ -491,8 +491,9 @@ void RE_RenderScene( const refdef_t *fd ) {
 	tr.refdef.polys = &backEndData->polys[r_firstScenePoly];
 
 	// turn off dynamic lighting globally by clearing all the
-	// dlights if it needs to be disabled or if vertex lighting is enabled
-	if (r_dynamiclight->integer == 0 || r_vertexLight->integer == 1) {
+	// dlights if vertex lighting is enabled. r_dynamiclight 0 (a setting saved in a config, which put the
+	// lights of shots and explosions out for good) is not obeyed: the dynamic lights are part of the look
+	if (r_vertexLight->integer == 1) {
 		tr.refdef.num_dlights = 0;
 	}
 

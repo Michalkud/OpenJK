@@ -392,7 +392,9 @@ void R_SetupEntityLighting( const trRefdef_t *refdef, trRefEntity_t *ent ) {
 		// only direct lights
 		// but we need to deal with shadow light direction
 		VectorCopy(lightDir, shadowLightDir);
-		if (r_shadows->integer == 2) {
+		// the stencil shadows (cg_shadows 2) fall in the direction of the map's light only: the dynamic lights (shots
+		// flying past) used to swing it about, and the shadow with it
+		if (false && r_shadows->integer == 2) {
 			for (i = 0; i < refdef->num_dlights; i++) {
 				dl = &refdef->dlights[i];
 				if (dl->linear) // no support for linear lights atm
