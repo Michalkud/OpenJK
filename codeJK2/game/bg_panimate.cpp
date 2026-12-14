@@ -2196,7 +2196,7 @@ extern qboolean		MatrixMode;
 float PM_GetTimeScaleMod( gentity_t *gent )
 {
 	if ( g_coopMode != COOP_MODE_SOLO )
-	{//coop: Force Speed speeds up only its user, the clock is shared (WP_CoopSpeedScale)
+	{//coop: the world slows for both (G_CoopSpeedClock), the user compensates their own level (WP_CoopSpeedScale)
 		return ( gent && gent->client ) ? (1.0f / WP_CoopSpeedScale( &gent->client->ps )) : 1.0f;
 	}
 	if ( g_timescale->value )

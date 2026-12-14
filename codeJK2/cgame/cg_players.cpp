@@ -5555,7 +5555,7 @@ extern vmCvar_t	cg_thirdPersonAlpha;
 		//CG_RunLerpFrame( ci, &cent->pe.torso, cent->gent->client->ps.torsoAnim, cent->gent->client->renderInfo.torsoFpsMod, cent->gent->s.number );
 		if ( cent->gent && cent->gent->client && cent->gent->client->ps.weapon == WP_SABER )
 		{
-			// coop: the timescale stays 1, the Force Speed user's own speed factor stands in for it
+			// coop: the guest's timescale stays 1 (its clock follows the host's), so its Force Speed user's own factor stands in
 			const float speedScale = WP_CoopSpeedScale( &cent->gent->client->ps );
 			if ( (cg_timescale.value < 1.0f || speedScale < 1.0f) && (cent->gent->client->ps.forcePowersActive&(1<<FP_SPEED)) )
 			{

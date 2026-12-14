@@ -220,6 +220,7 @@ void		G_CoopSkipEnd( void );									// G_StopCinematicSkip, ClientThink when th
 void		G_CoopSkipScriptNamed( const char *script );			// Q3_SetCinematicSkipScript
 void		G_CoopSkipFrame( void );								// G_RunFrame (host): run a skip script named after the skip began
 // traps that shut the way behind the players fire once both are past them (g_coop_seal.cpp, coop_seal.h, issue #7)
+void		G_CoopSpeedClock( void );								// G_RunFrame, host: Force Speed of either player slows the world (issue #5)
 void		G_CoopSealInit( void );									// G_CoopInitGame
 qboolean	G_CoopSealHold( gentity_t *self, gentity_t *other );	// Touch_Multi (host): qtrue = held, not set off now
 void		G_CoopSealFrame( void );								// G_RunFrame (host): held traps fire once both are past

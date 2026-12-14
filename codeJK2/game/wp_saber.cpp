@@ -196,14 +196,15 @@ float forceSpeedValue[NUM_FORCE_POWER_LEVELS] =
 	0.25f
 };
 
-// coop: both machines share one clock (the host's), so Force Speed does not slow it with the
-// timescale - only its user (our player) runs faster. Returns the factor its own movement, animation,
-// refire and saber trace times are scaled by, as the timescale compensation does in solo; the
-// duration and the cost stay as in solo (the same world time). 1 = not sped up, always 1 in solo
+// coop: both machines share one clock (the host's) and Force Speed slows it for both players, as in
+// solo (G_CoopSpeedClock on the host sets the timescale, the guest's clock follows it). Only our own
+// player (entity 0 on each machine) is compensated: this returns the factor its movement, animation,
+// refire and saber trace times are scaled by, from their own Force Speed level, as the timescale
+// compensation does in solo. 1 = not sped up, always 1 in solo
 float WP_CoopSpeedScale( const playerState_t *ps )
 {
 	if ( g_coopMode == COOP_MODE_SOLO || ps->clientNum != 0 || !(ps->forcePowersActive&(1<<FP_SPEED)) )
-	{//NPCs keep their solo behaviour: no compensation while the clock runs normally
+	{//NPCs and the partner's puppet keep their solo behaviour (the partner's own machine compensates them)
 		return 1.0f;
 	}
 	return forceSpeedValue[ps->forcePowerLevel[FP_SPEED]];
@@ -2809,7 +2810,7 @@ void WP_SaberDamageTrace( gentity_t *ent )
 	else if ( (!ent->s.number&&ent->client->ps.forcePowersActive&(1<<FP_SPEED)) )
 	{
 		if ( g_coopMode != COOP_MODE_SOLO )
-		{//coop: the timescale stays 1, the player's own speed factor stands in for it
+		{//coop: the player's own speed factor, the timescale is the slower of both players'
 			baseDamage *= (1.0f-WP_CoopSpeedScale( &ent->client->ps ));
 		}
 		else
@@ -7751,7 +7752,7 @@ void WP_ForcePowerStart( gentity_t *self, forcePowers_t forcePower, int override
 		self->client->ps.forcePowersActive |= ( 1 << forcePower );
 		self->s.loopSound = G_SoundIndex( "sound/weapons/force/speedloop.wav" );
 		if ( g_coopMode != COOP_MODE_SOLO && !self->s.number )
-		{//coop (issue #5, a slow-mo nobody could reproduce): which machine, how strong, what the clock says
+		{//coop (issue #5): which machine, how strong, what the clock says
 			gi.Printf( "COOP: Force Speed %d starts on the %s (timescale %.2f, map %s)\n", self->client->ps.forcePowerLevel[FP_SPEED],
 				g_coopMode == COOP_MODE_HOST ? "host" : "guest", g_timescale->value, level.mapname );
 		}
@@ -7897,7 +7898,7 @@ void WP_ForcePowerStop( gentity_t *self, forcePowers_t forcePower )
 			gi.Printf( "COOP: Force Speed ends on the %s (timescale %.2f)\n", g_coopMode == COOP_MODE_HOST ? "host" : "guest", g_timescale->value );
 		}
 		if ( !self->s.number && g_coopMode == COOP_MODE_SOLO )
-		{//player using force speed (coop: never set it, so a scripted timescale is left alone)
+		{//player using force speed (coop: G_CoopSpeedClock owns the timescale)
 			if ( g_timescale->value != 1.0 )
 			{
 				gi.cvar_set("timescale", "1");
@@ -8134,7 +8135,7 @@ static void WP_ForcePowerRun( gentity_t *self, forcePowers_t forcePower, usercmd
 	case FP_SPEED:
 		speed = forceSpeedValue[self->client->ps.forcePowerLevel[FP_SPEED]];
 		if ( !self->s.number && g_coopMode == COOP_MODE_SOLO )
-		{//player using force speed (coop: the clock is shared, WP_CoopSpeedScale speeds up only the player)
+		{//player using force speed (coop: G_CoopSpeedClock sets the timescale for both players, host only)
 			gi.cvar_set("timescale", va("%4.2f", speed));
 			if ( g_timescale->value > speed )
 			{

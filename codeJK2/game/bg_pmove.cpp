@@ -7520,7 +7520,7 @@ void PM_WeaponLightsaber(void)
 		{
 			addTime = weaponData[pm->ps->weapon].altFireTime;
 			if ( g_coopMode != COOP_MODE_SOLO )
-			{//coop: Force Speed speeds up only its user, the clock is shared (WP_CoopSpeedScale)
+			{//coop: the world slows for both (G_CoopSpeedClock), the user compensates their own level (WP_CoopSpeedScale)
 				addTime *= WP_CoopSpeedScale( pm->ps );
 			}
 			else if ( g_timescale != NULL )
@@ -7548,7 +7548,7 @@ void PM_WeaponLightsaber(void)
 		{
 			addTime = weaponData[pm->ps->weapon].fireTime;
 			if ( g_coopMode != COOP_MODE_SOLO )
-			{//coop: Force Speed speeds up only its user, the clock is shared (WP_CoopSpeedScale)
+			{//coop: the world slows for both (G_CoopSpeedClock), the user compensates their own level (WP_CoopSpeedScale)
 				addTime *= WP_CoopSpeedScale( pm->ps );
 			}
 			else if ( g_timescale != NULL )
@@ -8334,7 +8334,7 @@ static void PM_Weapon( void )
 	}
 
 	if ( g_coopMode != COOP_MODE_SOLO )
-	{//coop: Force Speed speeds up only its user, the clock is shared (WP_CoopSpeedScale)
+	{//coop: the world slows for both (G_CoopSpeedClock), the user compensates their own level (WP_CoopSpeedScale)
 		addTime *= WP_CoopSpeedScale( pm->ps );
 	}
 	else if ( g_timescale != NULL )
@@ -8530,7 +8530,7 @@ void PM_SetSpecialMoveValues (void )
 	}
 
 	if ( g_coopMode != COOP_MODE_SOLO )
-	{//coop: Force Speed speeds up only its user, the clock is shared (WP_CoopSpeedScale)
+	{//coop: the world slows for both (G_CoopSpeedClock), the user compensates their own level (WP_CoopSpeedScale)
 		pml.frametime *= (1.0f/WP_CoopSpeedScale( pm->ps ));
 	}
 	else if ( g_timescale != NULL )

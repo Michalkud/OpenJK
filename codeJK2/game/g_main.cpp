@@ -1299,6 +1299,7 @@ void G_RunFrame( int levelTime ) {
 	G_CoopTriggerFrame();
 	G_CoopScriptFrame();
 	G_CoopSealFrame();
+	G_CoopSpeedClock();
 	G_CoopSkipFrame();
 	G_CoopBotFrame();
 	G_CoopPathFrame();

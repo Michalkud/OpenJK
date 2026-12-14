@@ -18,6 +18,63 @@ static void			( *g_coopEngineAdjustAreaPortalState )( gentity_t *ent, qboolean o
 
 static cvar_t *coop_testFull;	// testing, guest only: 1 = coop's own spawns see a full map (their no-free-entity paths)
 
+// Force Speed in coop slows the world for both players, as in solo (issue #5). The host owns the
+// clock: while either player has Force Speed active it runs the timescale at the slower of the two
+// levels, the guest follows the host clock's rate (CoopSnapshot_GuestClock) and each speeder is
+// compensated for their own level (WP_CoopSpeedScale). The guest never touches the timescale.
+#define COOP_SPEED_LEVELS 4	// none + the three Force Speed levels, as forceSpeedValue[] in wp_saber.cpp
+extern float forceSpeedValue[COOP_SPEED_LEVELS];
+extern cvar_t *g_timescale;
+static float g_coopSpeedSet;	// the timescale we wrote, 0 = we hold none
+
+static float G_CoopSpeedOf( const gentity_t *ent ) {
+	if ( !ent || !ent->inuse || !ent->client || ent->health <= 0 || !( ent->client->ps.forcePowersActive & ( 1 << FP_SPEED ) ) ) {
+		return 1.0f;
+	}
+	const int level = ent->client->ps.forcePowerLevel[FP_SPEED];
+	return forceSpeedValue[level < 0 ? 0 : level >= COOP_SPEED_LEVELS ? COOP_SPEED_LEVELS - 1 : level];
+}
+
+void G_CoopSpeedClock( void ) {
+	if ( g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	float want = G_CoopSpeedOf( &g_entities[0] );
+	if ( G_CoopPartnerInWorld() ) {
+		const float other = G_CoopSpeedOf( &g_entities[1] );
+		want = other < want ? other : want;
+	}
+	const float now = g_timescale->value;
+	if ( g_coopSpeedSet == 0.0f ) {
+		if ( want >= 1.0f || now != 1.0f ) {
+			return;	// nothing to do, or a script's slow-mo / fast-forward is running: leave it
+		}
+	} else if ( now != g_coopSpeedSet && now != 1.0f ) {
+		g_coopSpeedSet = 0.0f;	// a script took the clock over meanwhile: it is theirs now
+		return;
+	}
+	if ( want >= 1.0f ) {
+		if ( now != 1.0f ) {
+			gi.cvar_set( "timescale", "1" );
+		}
+		g_coopSpeedSet = 0.0f;
+		return;
+	}
+	// like solo: the clock eases down by 0.05 a frame, back to 1 at once
+	float next = want;
+	if ( now > want ) {
+		next = now - 0.05f;
+		next = next < want ? want : next;
+	}
+	if ( next != now ) {
+		gi.cvar_set( "timescale", va( "%4.2f", next ) );
+	}
+	g_coopSpeedSet = g_timescale->value;
+	if ( g_coopSpeedSet == 0.0f ) {
+		g_coopSpeedSet = next;
+	}
+}
+
 void G_CoopInitGame( void ) {
 	const cvar_t *role = gi.cvar( "coop_role", "0", CVAR_ROM );
 	g_coopMode = ( role->integer == COOP_MODE_HOST || role->integer == COOP_MODE_GUEST ) ? role->integer : COOP_MODE_SOLO;
@@ -34,6 +91,15 @@ void G_CoopInitGame( void ) {
 	G_CoopScriptInit();
 	G_CoopPathInit();
 	G_CoopSealInit();
+	g_coopSpeedSet = 0.0f;
+	if ( g_coopMode == COOP_MODE_HOST && g_timescale && g_timescale->value < 1.0f ) {
+		for ( int i = 1; i < COOP_SPEED_LEVELS; i++ ) {
+			if ( fabsf( g_timescale->value - forceSpeedValue[i] ) < 0.001f ) {
+				gi.cvar_set( "timescale", "1" );	// a Force Speed slow-mo left over from the last map
+				break;
+			}
+		}
+	}
 	g_coopOwner[0] = (signed char)( g_coopMode == COOP_MODE_GUEST ? COOP_MODE_GUEST : COOP_MODE_HOST );
 	g_coopOwner[1] = (signed char)( g_coopMode == COOP_MODE_GUEST ? COOP_MODE_HOST : COOP_MODE_GUEST );
 	if ( g_coopMode != COOP_MODE_SOLO ) {
