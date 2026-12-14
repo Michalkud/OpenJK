@@ -109,6 +109,7 @@ static struct {
 	VkPipeline		pDirect, pTrace, pBlendIrr, pBlendDist, pLightmap;
 
 	int				numProbes, numActive, numTexels, numPages, numLights;
+	int				lmScale, lmSize;	// DDGI's lightmap pages: r_ddgiLmScale times the baked ones (DDGI_LM_SIZE), set while loading
 	float			spacing;
 	int				probeCursor;
 	uint32_t		frame;
@@ -125,7 +126,10 @@ static struct {
 	int				gpuMsCount;
 } ddgi;
 
-// CPU copies for ddgi_fit: the raw baked lightmaps, the pixels that have a texel
+// DDGI's images of the lightmap pages (the baked lightmaps' images are never written; each points to its page's one)
+static std::vector<image_t *>	s_images;
+
+// CPU copies for ddgi_fit: the raw baked lightmaps (each texel repeated to DDGI's size), the pixels that have a texel
 static std::vector<byte>		s_bakedRaw;
 static std::vector<uint32_t>	s_texelPixels;
 static std::vector<float>		s_texelDebug;	// per pixel: pos, normal, quality, surface
@@ -457,12 +461,15 @@ static qboolean ddgi_occluder( const shader_t *sh, const dshader_t *dsh )
 	return qtrue;
 }
 
-// best texel coverage: a pixel takes the triangle point nearest to its centre (in pixels)
+// best texel coverage: a pixel takes the triangle point nearest to its centre. The distances that decide
+// what a texel covers (and how dark it is) are in baked luxels (DDGI_LM_SIZE per page), so the pages of
+// r_ddgiLmScale > 1 keep the extent of the baked ones; their pixels are ddgi.lmScale of them finer
 static mnode_t *ddgi_point_in_leaf( const world_t &w, const vec3_t p );
 
 static void ddgi_raster_triangle( ddgiBuild_t &b, int page, const ddgiVert_t *v0, const ddgiVert_t *v1, const ddgiVert_t *v2 )
 {
-	const float S = DDGI_LM_SIZE;
+	const int LM = ddgi.lmSize, scale = ddgi.lmScale;
+	const float S = (float)LM;
 	const float ax = v0->lm[0] * S, ay = v0->lm[1] * S;
 	const float bx = v1->lm[0] * S, by = v1->lm[1] * S;
 	const float cx = v2->lm[0] * S, cy = v2->lm[1] * S;
@@ -472,10 +479,10 @@ static void ddgi_raster_triangle( ddgiBuild_t &b, int page, const ddgiVert_t *v0
 	if ( fabs( area ) < 1e-8f )
 		return;
 
-	x0 = MAX( 0, (int)floor( MIN( ax, MIN( bx, cx ) ) - 1.0f ) );
-	y0 = MAX( 0, (int)floor( MIN( ay, MIN( by, cy ) ) - 1.0f ) );
-	x1 = MIN( DDGI_LM_SIZE - 1, (int)ceil( MAX( ax, MAX( bx, cx ) ) + 1.0f ) );
-	y1 = MIN( DDGI_LM_SIZE - 1, (int)ceil( MAX( ay, MAX( by, cy ) ) + 1.0f ) );
+	x0 = MAX( 0, (int)floor( MIN( ax, MIN( bx, cx ) ) - scale ) );
+	y0 = MAX( 0, (int)floor( MIN( ay, MIN( by, cy ) ) - scale ) );
+	x1 = MIN( LM - 1, (int)ceil( MAX( ax, MAX( bx, cx ) ) + scale ) );
+	y1 = MIN( LM - 1, (int)ceil( MAX( ay, MAX( by, cy ) ) + scale ) );
 
 	for ( y = y0; y <= y1; y++ ) {
 		for ( x = x0; x <= x1; x++ ) {
@@ -496,11 +503,11 @@ static void ddgi_raster_triangle( ddgiBuild_t &b, int page, const ddgiVert_t *v0
 			w0 /= s; w1 /= s; w2 /= s;
 			qx = w0 * ax + w1 * bx + w2 * cx;
 			qy = w0 * ay + w1 * by + w2 * cy;
-			dist = sqrtf( ( qx - px ) * ( qx - px ) + ( qy - py ) * ( qy - py ) );
+			dist = sqrtf( ( qx - px ) * ( qx - px ) + ( qy - py ) * ( qy - py ) ) / scale;	// baked luxels
 			if ( dist > 1.0f )
 				continue;
 
-			pix = (size_t)page * DDGI_LM_SIZE * DDGI_LM_SIZE + y * DDGI_LM_SIZE + x;
+			pix = (size_t)page * LM * LM + y * LM + x;
 			if ( dist >= b.texQuality[pix] )
 				continue;
 
@@ -1068,6 +1075,7 @@ void vk_ddgi_shutdown( void )
 	ddgi_destroy_buffer( &ddgi.instances );
 
 	Com_Memset( &ddgi, 0, sizeof( ddgi ) );
+	s_images.clear();	// no image_t is touched here: at a map change the old ones may be gone already
 	s_bakedRaw.clear();
 	s_texelPixels.clear();
 	s_texelDebug.clear();
@@ -1112,7 +1120,9 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 	ddgi.numPages = L[LUMP_LIGHTMAPS].filelen / ( DDGI_LM_SIZE * DDGI_LM_SIZE * 3 );
 	if ( ddgi.numPages <= 0 || ddgi.numPages > tr.numLightmaps )
 		return;
-	numPixels = ddgi.numPages * DDGI_LM_SIZE * DDGI_LM_SIZE;
+	ddgi.lmScale = Com_Clamp( 1, 2, r_ddgiLmScale->integer );
+	ddgi.lmSize = DDGI_LM_SIZE * ddgi.lmScale;
+	numPixels = ddgi.numPages * ddgi.lmSize * ddgi.lmSize;
 	b.texPos.assign( numPixels * 3, 0.0f );
 	b.texNormal.assign( numPixels * 3, 0.0f );
 	b.texQuality.assign( numPixels, 1e9f );
@@ -1247,25 +1257,26 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 	if ( numTris == 0 )
 		return;
 
-	// gutter: an uncovered pixel next to a covered one takes its texel (2 rings)
-	for ( int ring = 0; ring < 2; ring++ ) {
+	// gutter: an uncovered pixel next to a covered one takes its texel (2 baked luxels: 2 * lmScale rings)
+	const int LM = ddgi.lmSize;
+	for ( int ring = 0; ring < 2 * ddgi.lmScale; ring++ ) {
 		std::vector<float> q = b.texQuality;
 		for ( int p = 0; p < ddgi.numPages; p++ ) {
-			for ( int y = 0; y < DDGI_LM_SIZE; y++ ) {
-				for ( int x = 0; x < DDGI_LM_SIZE; x++ ) {
-					const size_t pix = (size_t)p * DDGI_LM_SIZE * DDGI_LM_SIZE + y * DDGI_LM_SIZE + x;
+			for ( int y = 0; y < LM; y++ ) {
+				for ( int x = 0; x < LM; x++ ) {
+					const size_t pix = (size_t)p * LM * LM + y * LM + x;
 					if ( q[pix] < 1e8f )
 						continue;
 					for ( int k = 0; k < 8; k++ ) {
 						static const int dx[8] = { 1, -1, 0, 0, 1, 1, -1, -1 }, dy[8] = { 0, 0, 1, -1, 1, -1, 1, -1 };
 						const int nx = x + dx[k], ny = y + dy[k];
 						size_t npix;
-						if ( nx < 0 || ny < 0 || nx >= DDGI_LM_SIZE || ny >= DDGI_LM_SIZE )
+						if ( nx < 0 || ny < 0 || nx >= LM || ny >= LM )
 							continue;
-						npix = (size_t)p * DDGI_LM_SIZE * DDGI_LM_SIZE + ny * DDGI_LM_SIZE + nx;
+						npix = (size_t)p * LM * LM + ny * LM + nx;
 						if ( q[npix] >= 1e8f )
 							continue;
-						b.texQuality[pix] = 2.0f + ring;
+						b.texQuality[pix] = 2.0f + (float)ring / ddgi.lmScale;
 						b.texSurf[pix] = b.texSurf[npix];
 						b.texWeight[pix] = b.texWeight[npix];
 						b.texClass[pix] = DDGI_TEXEL_GUTTER;
@@ -1297,7 +1308,16 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 		Com_Memcpy( &bits, &texels[t * 8 + 3], 4 );
 		s_texelPixels.push_back( bits );
 	}
-	s_bakedRaw.assign( lmData, lmData + (size_t)numPixels * 3 );
+	// the baked lightmaps at DDGI's size, each luxel repeated (the fit and the comparison view read them by DDGI pixel)
+	s_bakedRaw.resize( (size_t)numPixels * 3 );
+	for ( int p = 0; p < ddgi.numPages; p++ ) {
+		for ( int y = 0; y < ddgi.lmSize; y++ ) {
+			for ( int x = 0; x < ddgi.lmSize; x++ ) {
+				const byte *src = lmData + ( (size_t)p * DDGI_LM_SIZE * DDGI_LM_SIZE + ( y / ddgi.lmScale ) * DDGI_LM_SIZE + x / ddgi.lmScale ) * 3;
+				Com_Memcpy( &s_bakedRaw[( (size_t)p * ddgi.lmSize * ddgi.lmSize + y * ddgi.lmSize + x ) * 3], src, 3 );
+			}
+		}
+	}
 	s_texelDebug.assign( (size_t)numPixels * 8, 0.0f );
 	for ( int pix = 0; pix < numPixels; pix++ ) {
 		VectorCopy( &b.texPos[pix * 3], &s_texelDebug[pix * 8] );
@@ -1409,14 +1429,15 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 		VectorScale( tr.sunLight, 1.0f / 255.0f, params.sunColor );
 	}
 	params.lm[0] = ddgi.numPages;
-	params.lm[1] = DDGI_LM_SIZE;
+	params.lm[1] = ddgi.lmSize;
 	params.lm[2] = MAX( 0, r_mapOverBrightBits->integer - tr.overbrightBits );
 	params.lm[3] = r_ddgiPatchShadows->integer ? 0xFF : 0x01;	// q3map: curves cast no shadows
 
-	// the baked lightmaps, as the images hold them
+	// the baked lightmaps, as the images hold them, at DDGI's size (each luxel repeated): what the probe rays see
+	// until the direct light is complete, and what r_ddgiDebug 3 compares with
 	std::vector<uint32_t> baked( numPixels );
 	for ( int pix = 0; pix < numPixels; pix++ ) {
-		byte in[4] = { lmData[pix * 3 + 0], lmData[pix * 3 + 1], lmData[pix * 3 + 2], 255 }, out[4];
+		byte in[4] = { s_bakedRaw[pix * 3 + 0], s_bakedRaw[pix * 3 + 1], s_bakedRaw[pix * 3 + 2], 255 }, out[4];
 		R_ColorShiftLightingBytes( in, out, qfalse );
 		baked[pix] = out[0] | ( out[1] << 8 ) | ( out[2] << 16 ) | ( 255u << 24 );
 	}
@@ -1439,6 +1460,19 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 	ddgi_create_buffer_data( &ddgi.lmOut, baked.data(), baked.size() * 4, ssbo | VK_BUFFER_USAGE_TRANSFER_SRC_BIT );
 	ddgi_create_buffer_data( &ddgi.baked, baked.data(), baked.size() * 4, ssbo | VK_BUFFER_USAGE_TRANSFER_SRC_BIT );
 	ddgi_create_buffer_data( &ddgi.params, &params, sizeof( params ), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT );
+
+	// DDGI's own image of each lightmap page (the baked lightmaps' images stay as they are): the draws bind it
+	// instead of the baked one while DDGI lights the map (vk_bind -> vk_ddgi_lightmap_image). Same flags as the
+	// baked ones; their lifetime is the same (the images of a map go together)
+	s_images.assign( ddgi.numPages, NULL );
+	for ( int p = 0; p < ddgi.numPages; p++ ) {
+		image_t *bakedImage = tr.lightmaps[p];
+		if ( !bakedImage || !bakedImage->handle )
+			continue;
+		s_images[p] = R_CreateImage( va( "$ddgi/lightmap%d_%d", p, ddgi.lmSize ), (byte *)&baked[(size_t)p * ddgi.lmSize * ddgi.lmSize],
+			ddgi.lmSize, ddgi.lmSize, IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION | IMGFLAG_LIGHTMAP | IMGFLAG_NOSCALE | IMGFLAG_CLAMPTOEDGE );
+		bakedImage->ddgiImage = s_images[p];
+	}
 	ddgi_create_buffer( &ddgi.probeSummary, (VkDeviceSize)ddgi.numProbes * 16, ssbo, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT );
 	VK_CHECK( qvkMapMemory( vk.device, ddgi.probeSummary.memory, 0, VK_WHOLE_SIZE, 0, (void **)&ddgi.probeSummaryPtr ) );
 	Com_Memset( ddgi.probeSummaryPtr, 0, (size_t)ddgi.numProbes * 16 );
@@ -1490,11 +1524,11 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 	}
 
 	ddgi.ready = qtrue;
-	ddgi.showingBaked = qtrue;	// the images hold the baked lightmaps now
+	ddgi.showingBaked = qtrue;	// the draws bind the baked lightmaps until the direct light is complete
 
-	ri.Printf( PRINT_ALL, "DDGI: %i triangles, %i lightmap texels in %i pages, %i lights (%i of surfaces), %i light refs in %i cells, "
+	ri.Printf( PRINT_ALL, "DDGI: %i triangles, %i lightmap texels in %i pages of %i (baked %i), %i lights (%i of surfaces), %i light refs in %i cells, "
 		"%i of %i probes active (spacing %.0f), %i ms\n",
-		numTris, ddgi.numTexels, ddgi.numPages, ddgi.numLights, numAreaLights, (int)lightList.size(), numCells,
+		numTris, ddgi.numTexels, ddgi.numPages, ddgi.lmSize, DDGI_LM_SIZE,ddgi.numLights, numAreaLights, (int)lightList.size(), numCells,
 		ddgi.numActive, ddgi.numProbes, ddgi.spacing, (int)( ri.Milliseconds() - start ) );
 }
 
@@ -1504,6 +1538,7 @@ per frame
 =============================================================================
 */
 
+// DDGI's lightmap images, from the lightmap pass's output
 static void ddgi_copy_to_lightmaps( VkCommandBuffer cmd, const ddgiBuffer_t *src )
 {
 	int p;
@@ -1511,17 +1546,17 @@ static void ddgi_copy_to_lightmaps( VkCommandBuffer cmd, const ddgiBuffer_t *src
 	ddgi_barrier( cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
 		VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT );
 
-	for ( p = 0; p < ddgi.numPages; p++ ) {
-		image_t *img = tr.lightmaps[p];
+	for ( p = 0; p < ddgi.numPages && p < (int)s_images.size(); p++ ) {
+		image_t *img = s_images[p];
 		VkBufferImageCopy region;
 		if ( !img || !img->handle )
 			continue;
 		Com_Memset( &region, 0, sizeof( region ) );
-		region.bufferOffset = (VkDeviceSize)p * DDGI_LM_SIZE * DDGI_LM_SIZE * 4;
+		region.bufferOffset = (VkDeviceSize)p * ddgi.lmSize * ddgi.lmSize * 4;
 		region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		region.imageSubresource.layerCount = 1;
-		region.imageExtent.width = DDGI_LM_SIZE;
-		region.imageExtent.height = DDGI_LM_SIZE;
+		region.imageExtent.width = ddgi.lmSize;
+		region.imageExtent.height = ddgi.lmSize;
 		region.imageExtent.depth = 1;
 		vk_record_image_layout_transition( cmd, img->handle, VK_IMAGE_ASPECT_COLOR_BIT,
 			VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, 0 );
@@ -1561,11 +1596,7 @@ void vk_ddgi_frame( VkCommandBuffer cmd )
 		mode = 1;	// the probes are updated only while DDGI lights the map
 	}
 	if ( mode <= 0 ) {
-		if ( !ddgi.showingBaked ) {
-			ddgi_copy_to_lightmaps( cmd, &ddgi.baked );
-			ddgi_barrier( cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT );
-			ddgi.showingBaked = qtrue;
-		}
+		ddgi.showingBaked = qtrue;	// the draws bind the baked lightmaps' own images again (vk_ddgi_lightmap_image)
 		return;
 	}
 
@@ -1669,7 +1700,7 @@ void vk_ddgi_frame( VkCommandBuffer cmd )
 		ddgi_barrier( cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_READ_BIT );
 	}
 
-	// lightmap texels, then into the lightmap images (the baked ones stay until the direct light is complete)
+	// lightmap texels, then into DDGI's lightmap images (the baked lightmaps are drawn until the direct light is complete)
 	if ( !ddgi.directDone ) {
 		pCmdResetQueryPool( cmd, ddgi.queries, slot * DDGI_TS, DDGI_TS );	// no timing of these frames
 		return;	// the images keep what they hold
@@ -1711,6 +1742,20 @@ qboolean vk_ddgi_lightmap_view( void )
 	return ( ddgi.ready && r_ddgiDebug->integer >= 1 && r_ddgiDebug->integer <= 4 ) ? qtrue : qfalse;
 }
 
+// the world's triangles as DDGI built them, for the dynamic lights' shadows (vk_dlight_shadow.cpp); null before a map has them
+VkAccelerationStructureKHR vk_ddgi_tlas( void )
+{
+	return ddgi.ready ? ddgi.tlas : VK_NULL_HANDLE;
+}
+
+// vk_bind of a baked lightmap: DDGI's finer image of that page while DDGI lights the map, else the baked one
+image_t *vk_ddgi_lightmap_image( image_t *baked )
+{
+	if ( !ddgi.ready || ddgi.showingBaked || !baked->ddgiImage )
+		return baked;
+	return baked->ddgiImage;
+}
+
 static void ddgi_debug_flush( uint32_t pipeline )
 {
 	if ( tess.numIndexes > 0 ) {
@@ -1742,20 +1787,6 @@ void vk_ddgi_debug_draw( void )
 		return;
 
 	Com_Memset( &def, 0, sizeof( def ) );
-// the world's triangles as DDGI built them, for the dynamic lights' shadows (vk_dlight_shadow.cpp); null before a map has them
-VkAccelerationStructureKHR vk_ddgi_tlas( void )
-{
-	return ddgi.ready ? ddgi.tlas : VK_NULL_HANDLE;
-}
-
-// vk_bind of a baked lightmap: DDGI's finer image of that page while DDGI lights the map, else the baked one
-image_t *vk_ddgi_lightmap_image( image_t *baked )
-{
-	if ( !ddgi.ready || ddgi.showingBaked || !baked->ddgiImage )
-		return baked;
-	return baked->ddgiImage;
-}
-
 	def.state_bits = GLS_DEPTHMASK_TRUE;
 	def.shader_type = TYPE_SINGLE_TEXTURE;
 	def.face_culling = CT_TWO_SIDED;
@@ -1991,7 +2022,7 @@ void vk_ddgi_fit_f( void )
 
 	if ( ri.Cmd_Argc() > 1 && !Q_stricmp( ri.Cmd_Argv( 1 ), "dump" ) ) {
 		// per lightmap pixel: entities rgb, surfaces rgb, probes rgb (floats), baked rgb (bytes as floats), has texel
-		const int numPixels = ddgi.numPages * DDGI_LM_SIZE * DDGI_LM_SIZE;
+		const int numPixels = ddgi.numPages * ddgi.lmSize * ddgi.lmSize;
 		std::vector<float> out( (size_t)numPixels * 13, 0.0f );
 		for ( int pix = 0; pix < numPixels; pix++ ) {
 			for ( c = 0; c < 3; c++ ) {
@@ -2008,7 +2039,7 @@ void vk_ddgi_fit_f( void )
 		ri.FS_WriteFile( "ddgi_surf.txt", s_surfDebug.c_str(), (int)s_surfDebug.size() );
 		ri.FS_WriteFile( "ddgi_lights.bin", s_lightDebug.data(), (int)( s_lightDebug.size() * 4 ) );
 		ri.FS_WriteFile( "ddgi_tris.bin", s_triDebug.data(), (int)( s_triDebug.size() * 4 ) );
-		ri.Printf( PRINT_ALL, "ddgi_fit: wrote ddgi_fit.bin (%i pages of %ix%i, 13 floats per pixel)\n", ddgi.numPages, DDGI_LM_SIZE, DDGI_LM_SIZE );
+		ri.Printf( PRINT_ALL, "ddgi_fit: wrote ddgi_fit.bin (%i pages of %ix%i, 13 floats per pixel)\n", ddgi.numPages, ddgi.lmSize, ddgi.lmSize );
 	}
 
 	if ( ri.Cmd_Argc() > 1 && !Q_stricmp( ri.Cmd_Argv( 1 ), "apply" ) ) {

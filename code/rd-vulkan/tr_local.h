@@ -333,6 +333,7 @@ typedef struct image_s {
 	uint32_t				mipLevels;		// gl texture binding
 	VkSamplerAddressMode	wrapClampMode;
 	float					avgColor[3];				// mean texel colour 0..1, alpha weighted (DDGI albedo)
+	struct image_s			*ddgiImage;					// a baked lightmap: DDGI's finer image of the same page (vk_bind uses it while DDGI lights the map)
 
 	short					iLastLevelUsedOn;			// SP: level-based image purging (RE_RegisterImages_LevelLoadEnd)
 } image_t;
@@ -1622,9 +1623,9 @@ typedef struct backEndState_s {
 	qboolean reflectionOpaqueDone;				// the opaque ones have had their reflection pass
 	qboolean reflectionFill;					// in a reflection pass: those surfaces only, drawn with ssr.frag
 	qboolean reflectionOpaque;					// which ones: the opaque, or the rest
-} backEndState_t;
 
 	qboolean aoDone;							// ambient occlusion (r_gtao) has been drawn this view
+} backEndState_t;
 
 typedef struct drawSurfsCommand_s drawSurfsCommand_t;
 
@@ -1921,12 +1922,12 @@ extern cvar_t	*r_ssr;
 extern cvar_t	*r_ssrStrength;
 extern cvar_t	*r_ssrModels;
 extern cvar_t	*r_ssrFloors;
-extern cvar_t	*r_ssrSprites;
 extern cvar_t	*r_gtao;			// ambient occlusion (vk_ao.cpp): 0 = off, 1 = on, 2 = the occlusion alone
 extern cvar_t	*r_gtaoRadius;		// how far an occluder counts, world units
 extern cvar_t	*r_gtaoIntensity;	// 0..1, how much it darkens
 extern cvar_t	*r_gtaoPower;		// the occlusion's contrast
 extern cvar_t	*r_gtaoDistance;	// fades out to nothing at this distance
+extern cvar_t	*r_ssrSprites;
 extern cvar_t	*r_ssrNormalMaps;
 extern cvar_t	*r_normalMaps;
 extern cvar_t	*r_normalMapsDirect;
@@ -1950,6 +1951,7 @@ extern cvar_t	*r_ddgiSky;
 extern cvar_t	*r_ddgiPatchShadows;
 extern cvar_t	*r_ddgiDebug;
 extern cvar_t	*r_ddgiHysteresis;
+extern cvar_t	*r_ddgiLmScale;
 extern cvar_t	*r_ddgiStats;
 extern cvar_t	*r_DynamicGlowAllStages;
 extern cvar_t	*r_DynamicGlowPasses;
@@ -2044,11 +2046,11 @@ extern cvar_t	*r_dlightIntensity;		// 0.1 - 1.0
 #endif
 extern cvar_t	*r_dlightSaturation;	// 0.0 - 1.0
 extern cvar_t	*r_dlightSoft;			// 0.0 - 2.0
-extern cvar_t	*r_roundImagesDown;
-extern cvar_t	*r_nomip;				// apply picmip only on worldspawn textures
 extern cvar_t	*r_dlightShadows;		// the world shadows the dynamic lights (ray queries on DDGI's acceleration structure)
 extern cvar_t	*r_dlightTest;			// a test dynamic light at the eye, its radius (0: none)
 extern cvar_t	*r_dlightShadowSize;	// the lights' radius for the soft edge of those shadows, in units
+extern cvar_t	*r_roundImagesDown;
+extern cvar_t	*r_nomip;				// apply picmip only on worldspawn textures
 #ifdef USE_VBO
 extern cvar_t	*r_vbo;
 extern cvar_t	*r_vbo_models;

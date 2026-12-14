@@ -1261,6 +1261,7 @@ void		vk_ddgi_frame( VkCommandBuffer cmd );
 void		vk_ddgi_shutdown( void );
 void		vk_ddgi_fit_f( void );
 qboolean	vk_ddgi_lightmap_view( void );
+struct image_s	*vk_ddgi_lightmap_image( struct image_s *baked );	// image_t is defined after this header
 void		vk_ddgi_debug_draw( void );
 
 // dynamic glow

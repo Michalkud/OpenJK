@@ -137,6 +137,7 @@ cvar_t	*r_ddgiSky;
 cvar_t	*r_ddgiPatchShadows;
 cvar_t	*r_ddgiDebug;
 cvar_t	*r_ddgiHysteresis;
+cvar_t	*r_ddgiLmScale;
 cvar_t	*r_ddgiStats;
 cvar_t	*r_DynamicGlowAllStages;
 cvar_t	*r_DynamicGlowPasses;
@@ -232,10 +233,10 @@ cvar_t	*r_dlightIntensity;
 #endif
 cvar_t	*r_dlightSaturation;
 cvar_t	*r_dlightSoft;
-cvar_t	*r_roundImagesDown;
 cvar_t	*r_dlightShadows;
 cvar_t	*r_dlightShadowSize;
 cvar_t	*r_dlightTest;
+cvar_t	*r_roundImagesDown;
 cvar_t	*r_nomip;
 #ifdef USE_VBO
 cvar_t	*r_vbo;
@@ -834,12 +835,12 @@ void R_Register( void )
 	// reflections on the floors of opaque world shaders that have none of their own (no environment map, no vk_reflect):
 	// their strength, 0 = none (ssr.frag keeps them to surfaces that face up)
 	r_ssrFloors = ri.Cvar_Get( "r_ssrFloors", "0.6", CVAR_ARCHIVE_ND );
-	// glowing sprites (blaster bolts, sparks, saber blades) in the reflections: their strength, 0 = none (vk_ssr_sprites)
 	r_gtao = ri.Cvar_Get( "r_gtao", "1", CVAR_ARCHIVE_ND );
 	r_gtaoRadius = ri.Cvar_Get( "r_gtaoRadius", "40", CVAR_ARCHIVE_ND );
 	r_gtaoIntensity = ri.Cvar_Get( "r_gtaoIntensity", "0.6", CVAR_ARCHIVE_ND );
 	r_gtaoPower = ri.Cvar_Get( "r_gtaoPower", "1.4", CVAR_ARCHIVE_ND );
 	r_gtaoDistance = ri.Cvar_Get( "r_gtaoDistance", "2400", CVAR_ARCHIVE_ND );
+	// glowing sprites (blaster bolts, sparks, saber blades) in the reflections: their strength, 0 = none (vk_ssr_sprites)
 	r_ssrSprites = ri.Cvar_Get( "r_ssrSprites", "1", CVAR_ARCHIVE_ND );
 	// the normal maps in the reflections: their strength there, times r_normalMaps; 0 = the flat surface
 	r_ssrNormalMaps = ri.Cvar_Get( "r_ssrNormalMaps", "0.5", CVAR_ARCHIVE_ND );
@@ -863,6 +864,9 @@ void R_Register( void )
 	r_ddgiSky = ri.Cvar_Get( "r_ddgiSky", "0", CVAR_ARCHIVE_ND );					// light from the sky, where rays leave the map
 	r_ddgiPatchShadows = ri.Cvar_Get( "r_ddgiPatchShadows", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );	// curves cast the lights' shadows (q3map: no)
 	r_ddgiHysteresis = ri.Cvar_Get( "r_ddgiHysteresis", "0.97", CVAR_ARCHIVE_ND );	// probe history kept per update
+	// DDGI's own lightmaps, this many times finer than the baked ones (1 or 2; the baked lightmaps stay as they are).
+	// 2 = 4 times the texels: a texel every 8 units instead of 16, a longer lightmap pass, 4 times the memory
+	r_ddgiLmScale = ri.Cvar_Get( "r_ddgiLmScale", "2", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	// DDGI views: 1 direct light, 2 indirect light, 3 against the baked lightmaps (red brighter, blue darker),
 	// 4 lightmap texels (grey exact, cyan edge, orange edge in a wall, magenta gutter), 5 probes by their light,
 	// 6 probes by state (green on, red in a wall, yellow off)
@@ -1041,13 +1045,13 @@ void R_Register( void )
 	// dynamic lights' soft edge, 0..2: their falloff to the power 1 + this, their radius 1 + this / 2 times larger
 	// (the middle as bright, no ring where they end); 0 = the falloff of quake 3
 	r_dlightSoft = ri.Cvar_Get( "r_dlightSoft", "1", CVAR_ARCHIVE_ND );
+	r_dlightShadows = ri.Cvar_Get( "r_dlightRayShadows", "0", 0 );	// off: the lights are mostly shots, whose shadows fly about; not saved (a saved value of the first version, r_dlightShadows, is not read). Needs DDGI (r_ddgi)
+	r_dlightShadowSize = ri.Cvar_Get( "r_dlightShadowSize", "12", CVAR_ARCHIVE_ND );
+	r_dlightTest = ri.Cvar_Get( "r_dlightTest", "0", 0 );
 	ri.Cvar_CheckRange( r_dlightSaturation, 0, 1, qfalse );
 
 	r_roundImagesDown = ri.Cvar_Get( "r_roundImagesDown", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	// apply picmip only on worldspawn textures
-	r_dlightShadows = ri.Cvar_Get( "r_dlightRayShadows", "0", 0 );	// off: the lights are mostly shots, whose shadows fly about; not saved (a saved value of the first version, r_dlightShadows, is not read). Needs DDGI (r_ddgi)
-	r_dlightShadowSize = ri.Cvar_Get( "r_dlightShadowSize", "12", CVAR_ARCHIVE_ND );
-	r_dlightTest = ri.Cvar_Get( "r_dlightTest", "0", 0 );
 	r_nomip = ri.Cvar_Get( "r_nomip", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	ri.Cvar_CheckRange( r_nomip, 0, 1, qtrue );
 #ifdef USE_VBO

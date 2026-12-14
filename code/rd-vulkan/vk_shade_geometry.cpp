@@ -1581,6 +1581,10 @@ void vk_bind( image_t *image ) {
 		image = tr.defaultImage;
 	}
 
+	// a baked lightmap with a DDGI image: that one while DDGI lights the map
+	if ( image->ddgiImage )
+		image = vk_ddgi_lightmap_image( image );
+
 	image->frameUsed = tr.frameCount;
 
 	vk_update_descriptor( vk.ctmu + VK_DESC_TEXTURE_BASE, image->descriptor_set );
@@ -2187,10 +2191,6 @@ void vk_lighting_pass( void )
 
 	pStage = tess.xstages[tess.shader->lightingStage];
 
-	// we may need to update programs for fog transitions
-	if (tess.dlightUpdateParams || (!tess.light->linear && (uniform.lightVector[3] > 0.5f) != shadow)) {
-		vk_set_fog_params(&uniform, &fog_stage);
-		vk_set_light_params(&uniform, tess.light, shadow);
 	// the world's shadow of the light (r_dlightShadows): rays in DDGI's acceleration structure of the map, for a
 	// surface of the world (whose object space is the world's) and a point light
 	VkDescriptorSet tlas_set = VK_NULL_HANDLE;
@@ -2198,6 +2198,10 @@ void vk_lighting_pass( void )
 		tlas_set = vk_dlight_shadow_set();
 	const qboolean shadow = tlas_set != VK_NULL_HANDLE ? qtrue : qfalse;
 
+	// we may need to update programs for fog transitions
+	if (tess.dlightUpdateParams || (!tess.light->linear && (uniform.lightVector[3] > 0.5f) != shadow)) {
+		vk_set_fog_params(&uniform, &fog_stage);
+		vk_set_light_params(&uniform, tess.light, shadow);
 
 		uniform_offset = vk_push_uniform(&uniform);
 
@@ -2223,12 +2227,12 @@ void vk_lighting_pass( void )
 
 	if (tess.light->linear)
 		pipeline = vk.std_pipeline.dlight1_pipelines_x[cull][tess.shader->polygonOffset][fog_stage][abs_light];
+	else if (shadow)
+		pipeline = vk.std_pipeline.dlight_shadow_pipelines_x[cull][tess.shader->polygonOffset][fog_stage][abs_light];
 	else
 		pipeline = vk.std_pipeline.dlight_pipelines_x[cull][tess.shader->polygonOffset][fog_stage][abs_light];
 
 	vk_select_texture(0);
-	else if (shadow)
-		pipeline = vk.std_pipeline.dlight_shadow_pipelines_x[cull][tess.shader->polygonOffset][fog_stage][abs_light];
 	R_BindAnimatedImage(&pStage->bundle[tess.shader->lightingBundle]);
 
 	// light_frag reads a normal map (r_normalMaps): the shader's, or a flat one
@@ -2244,12 +2248,12 @@ void vk_lighting_pass( void )
 	vk_bind_pipeline(pipeline);
 	vk_bind_index();
 	vk_bind_lighting(tess.shader->lightingStage, tess.shader->lightingBundle);
+	if (shadow) // after a pass with another pipeline layout (surface sprites, post effects) it is not bound any more
+		qvkCmdBindDescriptorSets(vk.cmd->command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vk.pipeline_layout, VK_DESC_TLAS, 1, &tlas_set, 0, NULL);
 	vk_draw_geometry(tess.depthRange, qtrue);
 }
 #endif // USE_PMLIGHT
 
-	if (shadow) // after a pass with another pipeline layout (surface sprites, post effects) it is not bound any more
-		qvkCmdBindDescriptorSets(vk.cmd->command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vk.pipeline_layout, VK_DESC_TLAS, 1, &tlas_set, 0, NULL);
 void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
 {
 	int	i;
