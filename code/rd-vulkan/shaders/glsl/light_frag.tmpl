@@ -133,7 +133,7 @@ void main() {
 			float dl = length( d );
 			rayQueryEXT q;
 			rayQueryInitializeEXT( q, u_tlas, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsSkipClosestHitShaderEXT,
-				0x01, o, 0.0, d / dl, max( dl - 2.0, 0.0 ) );
+				0x03, o, 0.0, d / dl, max( dl - 2.0, 0.0 ) );	// the world's solid triangles and its curves (pipes, columns)
 			while ( rayQueryProceedEXT( q ) ) {}
 			if ( rayQueryGetIntersectionTypeEXT( q, true ) == gl_RayQueryCommittedIntersectionNoneEXT )
 				lit += 1.0 / float( SAMPLES );
