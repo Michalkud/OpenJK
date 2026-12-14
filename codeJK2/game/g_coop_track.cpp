@@ -8,6 +8,7 @@
 
 extern SavedGameJustLoaded_e g_eSavedGameJustLoaded;
 extern bool in_camera;
+extern cvar_t *g_timescale;
 
 static const char	*g_coopTrackEvent;		// a level has just started: what its first line says
 static int			g_coopTrackNext;
@@ -38,7 +39,7 @@ static void G_CoopTrackPlayer( const gentity_t *ent, char *out, int size ) {
 }
 
 static void G_CoopTrackLine( const char *event, qboolean now ) {
-	char me[128], pa[128], obj[512], line[1024];
+	char me[128], pa[128], obj[512], line[1100];
 	G_CoopTrackPlayer( &g_entities[0], me, sizeof( me ) );
 	if ( g_coopMode != COOP_MODE_SOLO && G_CoopPartnerInWorld() ) {
 		G_CoopTrackPlayer( &g_entities[1], pa, sizeof( pa ) );
@@ -46,8 +47,13 @@ static void G_CoopTrackLine( const char *event, qboolean now ) {
 		Q_strncpyz( pa, "null", sizeof( pa ) );
 	}
 	G_CoopTrackObjectives( obj, sizeof( obj ) );
-	Com_sprintf( line, sizeof( line ), "\"ev\":\"%s\",\"t\":%d,\"map\":\"%s\",\"me\":%s,\"pa\":%s,\"cam\":%d,\"obj\":[%s]}",
-		event, level.time, level.mapname, me, pa, in_camera ? 1 : 0, obj );
+	// ts: the clock's timescale on this machine; fs: Force Speed level of each player while it is on (0 = off), for
+	// the slow-mo reports (issue #5)
+	const int fsMe = ( g_entities[0].client && ( g_entities[0].client->ps.forcePowersActive & ( 1 << FP_SPEED ) ) ) ? g_entities[0].client->ps.forcePowerLevel[FP_SPEED] : 0;
+	const int fsPa = ( g_coopMode != COOP_MODE_SOLO && G_CoopPartnerInWorld() && g_entities[1].client
+		&& ( g_entities[1].client->ps.forcePowersActive & ( 1 << FP_SPEED ) ) ) ? g_entities[1].client->ps.forcePowerLevel[FP_SPEED] : 0;
+	Com_sprintf( line, sizeof( line ), "\"ev\":\"%s\",\"t\":%d,\"map\":\"%s\",\"me\":%s,\"pa\":%s,\"cam\":%d,\"ts\":%.2f,\"fs\":[%d,%d],\"obj\":[%s]}",
+		event, level.time, level.mapname, me, pa, in_camera ? 1 : 0, g_timescale->value, fsMe, fsPa, obj );
 	gi.Coop_Track( line, now );
 }
 

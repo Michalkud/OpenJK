@@ -7750,6 +7750,11 @@ void WP_ForcePowerStart( gentity_t *self, forcePowers_t forcePower, int override
 		duration = ceil(FORCE_SPEED_DURATION*forceSpeedValue[self->client->ps.forcePowerLevel[FP_SPEED]]);//FIXME: because the timescale scales down (not instant), this doesn't end up being exactly right...
 		self->client->ps.forcePowersActive |= ( 1 << forcePower );
 		self->s.loopSound = G_SoundIndex( "sound/weapons/force/speedloop.wav" );
+		if ( g_coopMode != COOP_MODE_SOLO && !self->s.number )
+		{//coop (issue #5, a slow-mo nobody could reproduce): which machine, how strong, what the clock says
+			gi.Printf( "COOP: Force Speed %d starts on the %s (timescale %.2f, map %s)\n", self->client->ps.forcePowerLevel[FP_SPEED],
+				g_coopMode == COOP_MODE_HOST ? "host" : "guest", g_timescale->value, level.mapname );
+		}
 		break;
 	case FP_PUSH:
 		break;
@@ -7887,6 +7892,10 @@ void WP_ForcePowerStop( gentity_t *self, forcePowers_t forcePower )
 		self->client->ps.forcePowerDebounce[FP_LEVITATION] = 0;
 		break;
 	case FP_SPEED:
+		if ( g_coopMode != COOP_MODE_SOLO && !self->s.number )
+		{
+			gi.Printf( "COOP: Force Speed ends on the %s (timescale %.2f)\n", g_coopMode == COOP_MODE_HOST ? "host" : "guest", g_timescale->value );
+		}
 		if ( !self->s.number && g_coopMode == COOP_MODE_SOLO )
 		{//player using force speed (coop: never set it, so a scripted timescale is left alone)
 			if ( g_timescale->value != 1.0 )
