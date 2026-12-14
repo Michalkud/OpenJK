@@ -14,6 +14,7 @@ static cvar_t *coop_simLoss, *coop_simLatency, *coop_autotestCount;
 static cvar_t *coop_onlink;
 static cvar_t *coop_password;
 static cvar_t *coop_simProtocol;
+static cvar_t *coop_simBackground;
 
 coopRole_t	Coop_Role( void )		{ return coop.role; }
 qboolean	Coop_IsLinked( void )	{ return (qboolean)( coop.state == COOP_LINK_ACTIVE ); }
@@ -535,6 +536,8 @@ static void Coop_ExecuteReliable( const char *s ) {
 		Com_Printf( "COOP: peer finished loading\n" );
 	} else if ( !Q_stricmp( c, "bugpart" ) ) {
 		Coop_ReportPart();
+	} else if ( !Q_stricmp( c, "trkpart" ) ) {
+		Coop_FeedPart();
 	} else if ( !Coop_ExecuteReliableCmd( s ) && coop_debug->integer ) {
 		Com_Printf( "COOP: unknown reliable command \"%s\"\n", c );
 	}
@@ -672,6 +675,56 @@ void Coop_MapLoadFinished( void ) {
 	Coop_SessionMapLoaded();
 }
 
+// Issue #10: a window in the background (alt+tab, minimized) must not stall the co-op link. The host runs the server,
+// so a host loop slowed by the background frame caps (com_maxfpsMinimized 50, com_maxfpsUnfocused) or blocked in
+// the swap of a window nobody sees leaves the guest without snapshots; the guest's loop stands in for its link's
+// timeout. While the link is up Com_Frame therefore ignores those caps (common.cpp), and the renderers skip
+// drawing a minimized window. coop_simBackground makes one machine act as if its window was in the background (1:
+// without focus, 2: minimized) so this can be tried without a second screen.
+int Coop_SimBackground( void ) {
+	return coop_simBackground ? coop_simBackground->integer : 0;
+}
+
+int Coop_Background( void ) {
+	const int sim = Coop_SimBackground();
+	if ( sim >= 2 || ( com_minimized && com_minimized->integer ) ) {
+		return 2;
+	}
+	if ( sim == 1 || ( com_unfocused && com_unfocused->integer ) ) {
+		return 1;
+	}
+	return 0;
+}
+
+// every few seconds while the window is in the background and the link is up: how often this machine's loop ran and
+// when the partner was last heard
+static void Coop_BackgroundReport( int now ) {
+	static int since, frames, lastKind;
+	const int kind = coop.state == COOP_LINK_ACTIVE ? Coop_Background() : 0;
+	if ( kind != lastKind ) {
+		if ( kind ) {
+			Com_Printf( "COOP: window %s%s, the %s keeps its full frame rate while the link is up\n",
+				kind == 2 ? "minimized" : "without focus", Coop_SimBackground() ? " (coop_simBackground)" : "",
+				coop.role == COOP_ROLE_HOST ? "server" : "game" );
+		} else if ( lastKind ) {
+			Com_Printf( "COOP: window back in the foreground\n" );
+		}
+		lastKind = kind;
+		since = now;
+		frames = 0;
+	}
+	if ( !kind ) {
+		return;
+	}
+	frames++;
+	if ( now - since >= 5000 ) {
+		Com_Printf( "COOP: in the background: %d frames in %d ms (%d fps), the partner was last heard %d ms ago\n",
+			frames, now - since, frames * 1000 / ( now - since ), now - coop.lastReceived );
+		since = now;
+		frames = 0;
+	}
+}
+
 void Coop_Frame( void ) {
 	NET_IP_SetSimulation( coop_simLoss->integer, coop_simLatency->integer );
 	NET_IP_FlushSimulated();
@@ -681,6 +734,8 @@ void Coop_Frame( void ) {
 		Com_Printf( "COOP: hitch, a frame took %d ms\n", now - lastFrame );	// stutter reports: this machine stood still
 	}
 	lastFrame = now;
+	Coop_BackgroundReport( now );
+	Coop_MenuFrame();
 	Coop_ReportFrame();
 	Coop_FindFrame( now );
 	Coop_TellFrame();
@@ -734,6 +789,8 @@ void Coop_Init( void ) {
 	coop_timeout	= Cvar_Get( "coop_timeout", "20", 0 );
 	coop_debug		= Cvar_Get( "coop_debug", "0", 0 );
 	coop_password	= Cvar_Get( "coop_password", "", 0 );
+	Coop_MenuInit();
+	coop_simBackground	= Cvar_Get( "coop_simBackground", "0", 0 );	// testing: 1 = act as if this window lost focus, 2 = as if it was minimized
 	coop_simProtocol	= Cvar_Get( "coop_simProtocol", "0", 0 );	// testing: >0 pretend to run that coop protocol, -1 one from before the version check
 	Cvar_Get( "coop_connectaddr", "", CVAR_ARCHIVE );		// the Coop menu's host address	// host: required from the guest; guest: sent to the host
 	coop_autotest	= Cvar_Get( "coop_autotest", "0", 0 );	// >0: send a coop_test payload of that size on link up

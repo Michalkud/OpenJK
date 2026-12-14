@@ -33,6 +33,7 @@ void G_CoopInitGame( void ) {
 	G_CoopTriggerInit();
 	G_CoopScriptInit();
 	G_CoopPathInit();
+	G_CoopSealInit();
 	g_coopOwner[0] = (signed char)( g_coopMode == COOP_MODE_GUEST ? COOP_MODE_GUEST : COOP_MODE_HOST );
 	g_coopOwner[1] = (signed char)( g_coopMode == COOP_MODE_GUEST ? COOP_MODE_HOST : COOP_MODE_GUEST );
 	if ( g_coopMode != COOP_MODE_SOLO ) {
@@ -356,6 +357,10 @@ void G_CoopAlliesFollow( void ) {
 }
 
 // a centerprint on this machine only (gi.SendServerCommand "cp" from the host also goes to the guest)
+void G_CoopHint_f( void ) {		// console (the engine runs it): coop_hint "text", a center print on this machine
+	G_CoopCenterPrint( gi.argv( 1 ) );
+}
+
 void G_CoopCenterPrint( const char *text ) {
 	extern void CG_CenterPrint( const char *str, int y );
 	CG_CenterPrint( text, SCREEN_HEIGHT * 0.25 );

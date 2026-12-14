@@ -1,0 +1,48 @@
+{
+  "bug": "#11",
+  "text": "the host's Esc menu stands the game still for both (the guest follows the host's clock)",
+  "map": "kejim_post",
+  "seconds": 70,
+  "steps": [
+    {
+      "do": "wait",
+      "seconds": 8
+    },
+    {
+      "do": "console",
+      "who": "host",
+      "cmd": "coop_press 27"
+    },
+    {
+      "do": "wait",
+      "seconds": 5
+    },
+    {
+      "do": "console",
+      "who": "host",
+      "cmd": "coop_press 27"
+    },
+    {
+      "do": "wait",
+      "seconds": 5
+    }
+  ],
+  "expect": [
+    {
+      "who": "host",
+      "log": "COOP: the game stands still \\(the host's menu open\\)"
+    },
+    {
+      "who": "host",
+      "log": "COOP: the game goes on"
+    },
+    {
+      "who": "guest",
+      "log": "COOP: the host's game stands still"
+    },
+    {
+      "who": "guest",
+      "log": "COOP: the host's game goes on"
+    }
+  ]
+}

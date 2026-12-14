@@ -1,0 +1,41 @@
+{
+  "bug": "#10",
+  "text": "a host window in the background (simulated minimized) keeps its loop at a normal rate while the link is up",
+  "map": "kejim_post",
+  "seconds": 60,
+  "steps": [
+    {
+      "do": "wait",
+      "seconds": 5
+    },
+    {
+      "do": "console",
+      "who": "host",
+      "cmd": "set coop_simBackground 2"
+    },
+    {
+      "do": "wait",
+      "seconds": 14
+    }
+  ],
+  "expect": [
+    {
+      "who": "host",
+      "log": "COOP: window minimized \\(coop_simBackground\\), the server keeps its full frame rate"
+    },
+    {
+      "who": "host",
+      "log": "COOP: in the background: \\d+ frames in \\d+ ms \\((2[1-9]|[3-9]\\d|\\d{3,}) fps\\)"
+    },
+    {
+      "who": "guest",
+      "log": "COOP: world synced"
+    }
+  ],
+  "reject": [
+    {
+      "who": "guest",
+      "log": "COOP: time stood [1-9]\\d{3,} ms waiting for the host"
+    }
+  ]
+}

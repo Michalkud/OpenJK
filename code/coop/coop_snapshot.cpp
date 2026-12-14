@@ -62,6 +62,7 @@ static double			guestRate = 1.0;	// our clock's ms per real ms: < 1 while the ho
 static double			guestHostRate = 1.0;	// the host's measured clock rate, 1 unless it runs a slow-mo
 static int				guestRateServer, guestRateAt;	// where the current rate window started
 static double			guestRateLast;		// the previous window's rate
+static qboolean			guestResync;		// the host's clock stood still (a pause): the next snapshot starts our clock afresh
 
 // the partner's eye position (design 8): from the coop_snapshot header (and coop_view, older peers)
 static vec3_t			peerView;
@@ -510,7 +511,9 @@ void CoopSnapshot_Frame( void ) {
 	if ( f && coop.role == COOP_ROLE_GUEST ) {
 		guestServerTime = f->serverTime;
 		guestServerTimeAt = Sys_Milliseconds();
-		if ( !guestHaveTime ) {
+		const qboolean fresh = (qboolean)( !guestHaveTime || guestResync );
+		guestResync = qfalse;
+		if ( fresh ) {
 			guestRate = guestHostRate = guestRateLast = 1.0;
 			guestRateServer = guestServerTime;
 			guestRateAt = guestServerTimeAt;
@@ -528,14 +531,14 @@ void CoopSnapshot_Frame( void ) {
 			guestRateAt = guestServerTimeAt;
 		}
 		const double clock = guestRate * guestServerTimeAt + guestOffset;	// our clock when this snapshot came
-		if ( !guestHaveTime || guestHostRate >= 1.0 ) {
+		if ( fresh || guestHostRate >= 1.0 ) {
 			if ( guestRate != 1.0 ) {	// back at the normal rate, no step in our clock
 				guestOffset = clock - guestServerTimeAt;
 				guestRate = 1.0;
 			}
 			const double offset = (double)guestServerTime - guestServerTimeAt;
 			// snapshots arrive unevenly: follow their average, not each one, or our frames bunch up and stall
-			guestOffset = ( !guestHaveTime || fabs( offset - guestOffset ) > COOP_TIME_JUMP_MS ) ? offset : guestOffset + ( offset - guestOffset ) * COOP_TIME_SMOOTH;
+			guestOffset = ( fresh || fabs( offset - guestOffset ) > COOP_TIME_JUMP_MS ) ? offset : guestOffset + ( offset - guestOffset ) * COOP_TIME_SMOOTH;
 		} else {
 			// slow-mo: few snapshots, a step back would stand for step / rate; correct through the rate
 			double err = guestServerTime - clock, at = clock;
@@ -596,6 +599,10 @@ qboolean Coop_PeerViewOrigin( vec3_t org ) {
 	return qtrue;
 }
 
+void CoopSnapshot_ClockResync( void ) {
+	guestResync = qtrue;
+}
+
 qboolean Coop_GuestAdvanceTime( int frameMsec ) {
 	if ( coop.role != COOP_ROLE_GUEST || !guestHaveTime || !Coop_GuestInWorld() ) {
 		return qfalse;
@@ -636,6 +643,7 @@ qboolean	CoopSnapshot_Parse( msg_t * ) { return qfalse; }
 qboolean	CoopSnapshot_ParseAck( msg_t * ) { return qfalse; }
 void		CoopSnapshot_Frame( void ) {}
 qboolean	Coop_GuestAdvanceTime( int ) { return qfalse; }
+void		CoopSnapshot_ClockResync( void ) {}
 void		CoopView_Write( msg_t * ) {}
 qboolean	CoopView_Parse( msg_t * ) { return qfalse; }
 qboolean	Coop_PeerViewOrigin( vec3_t ) { return qfalse; }

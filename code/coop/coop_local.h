@@ -57,6 +57,7 @@ qboolean	Coop_LocalMapReady( void );					// ... and the local client is in the g
 void		Coop_ReportInit( void );						// coop_report.cpp
 void		Coop_ReportFrame( void );
 void		Coop_ReportPart( void );
+void		Coop_FeedPart( void );						// host: "trkpart", the guest's tracking (coop_report.cpp, issue #14)
 
 void		Coop_OnLinkUp( void );
 void		Coop_OnLinkDown( const char *reason );
@@ -89,6 +90,12 @@ void		CoopSnapshot_Init( void );					// Coop_Init: cvars
 void		CoopSnapshot_GuestReady( void );			// host: the guest entered the map, start against nothing
 void		CoopSnapshot_NewMap( void );				// guest: coop_map arrived
 void		CoopSnapshot_LinkReset( void );
+void		CoopSnapshot_ClockResync( void );			// the host's clock stood still (a pause): the guest follows it afresh
+// coop_menu.cpp (issue #11)
+void		Coop_MenuInit( void );
+void		Coop_MenuFrame( void );						// Coop_Frame: the guest tells the host about its menu
+void		Coop_MenuLinkDown( void );
+qboolean	Coop_MenuCommand( const char *c );			// coop_menu, coop_pause
 void		CoopSnapshot_Write( msg_t *msg );			// host: coop_snapshot, guest: coop_snapack
 qboolean	CoopSnapshot_Parse( msg_t *msg );			// guest, inside Com_EventLoop: only copies
 qboolean	CoopSnapshot_ParseAck( msg_t *msg );		// host

@@ -1407,9 +1407,14 @@ void Com_Frame( void ) {
 		}
 
 		// Figure out how much time we have
-		if(com_minimized->integer && com_maxfpsMinimized->integer > 0)
+		// coop (issue #10): with the link up the window in the background keeps the normal frame rate. The host's loop
+		// runs the server and the guest's link times out when it stands still, so the caps for a window nobody looks
+		// at must not slow either (the renderers skip drawing a minimized window anyway).
+		const int background = Coop_Background();
+		const qboolean linked = Coop_IsLinked();
+		if(!linked && background == 2 && com_maxfpsMinimized->integer > 0)
 			minMsec = 1000 / com_maxfpsMinimized->integer;
-		else if(com_unfocused->integer && com_maxfpsUnfocused->integer > 0)
+		else if(!linked && background >= 1 && com_maxfpsUnfocused->integer > 0)
 			minMsec = 1000 / com_maxfpsUnfocused->integer;
 		else if(com_maxfps->integer > 0)
 			minMsec = 1000 / com_maxfps->integer;

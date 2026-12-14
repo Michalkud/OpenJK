@@ -10,7 +10,11 @@ void		Coop_ServerShutdown( const char *finalmsg );	// SV_Shutdown: a host whose 
 void		Coop_Frame( void );								// call once per frame after SV_Frame
 void		Coop_ReceivePackets( void );					// drains the coop UDP socket, called from Com_EventLoop
 qboolean	Coop_IsLinked( void );							// ACTIVE
+int			Coop_Background( void );						// 0 foreground, 1 window without focus, 2 minimized (the real state, or coop_simBackground)
+int			Coop_SimBackground( void );						// coop_simBackground: 0, 1 = act as unfocused, 2 = act as minimized (testing, issue #10)
 coopRole_t	Coop_Role( void );
+qboolean	Coop_MenuPause( void );							// host, SV_CheckPaused: a menu of either player stands the game still (issue #11)
+qboolean	Coop_GuestPaused( void );						// guest, SV_CheckPaused: the host's game stands still, so does ours
 qboolean	Coop_AddReliable( const char *cmd );			// qfalse: not linked, too long (dropped) or the queue overflowed (link closed)
 int			Coop_ReliableFree( void );						// free slots in the outgoing reliable queue, 0 when not linked
 void		Coop_MapLoadStarting( void );					// SV_SpawnServer start: tell the peer, the load blocks all packets

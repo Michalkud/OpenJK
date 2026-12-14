@@ -33,6 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "qcommon/stringed_ingame.h"
 #include "sys/sys_loadlib.h"
 #include "qcommon/ojk_saved_game.h"
+#include "../coop/coop_public.h"
 
 #define	RETRANSMIT_TIMEOUT	3000	// time between connection packet retransmits
 
@@ -1060,6 +1061,12 @@ void *CL_Malloc(int iSize, memtag_t eTag, qboolean bZeroit, int iAlign)
     return Z_Malloc(iSize, eTag, bZeroit);
 }
 
+// the renderers skip drawing while this says the window is minimized; coop_simBackground 2 (issue #10) pretends so
+static qboolean CL_VK_IsMinimized( void )
+{
+	return (qboolean)( WIN_VK_IsMinimized() || Coop_SimBackground() >= 2 );
+}
+
 /*
 ============
 CL_InitRef
@@ -1174,7 +1181,7 @@ void CL_InitRef( void ) {
     rit.WIN_Present = WIN_Present;
 	rit.GL_GetProcAddress = WIN_GL_GetProcAddress;
 	rit.GL_ExtensionSupported = WIN_GL_ExtensionSupported;
-	rit.VK_IsMinimized = WIN_VK_IsMinimized;
+	rit.VK_IsMinimized = CL_VK_IsMinimized;
 	rit.VK_GetInstanceProcAddress = WIN_VK_GetInstanceProcAddress;
 	rit.VK_createSurfaceImpl = WIN_VK_createSurfaceImpl;
 

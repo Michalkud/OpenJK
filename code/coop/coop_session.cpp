@@ -174,6 +174,7 @@ void Coop_OnLinkDown( const char *reason ) {
 	}
 	CoopCS_LinkReset();
 	CoopSnapshot_LinkReset();
+	Coop_MenuLinkDown();
 	memset( &sess, 0, sizeof( sess ) );
 }
 
@@ -252,6 +253,9 @@ void Coop_SessionFrame( void ) {
 
 qboolean Coop_ExecuteReliableCmd( const char *cmd ) {
 	const char *c = Cmd_Argv( 0 );	// Coop_ExecuteReliable tokenized cmd
+	if ( Coop_MenuCommand( c ) ) {
+		return qtrue;
+	}
 	if ( !Q_stricmp( c, "coop_map" ) ) {
 		if ( coop.role != COOP_ROLE_GUEST ) {
 			return qtrue;

@@ -1,0 +1,52 @@
+{
+  "bug": "#11",
+  "text": "the guest's Esc menu stands the game still for both; closing it goes on",
+  "map": "kejim_post",
+  "seconds": 70,
+  "steps": [
+    {
+      "do": "wait",
+      "seconds": 8
+    },
+    {
+      "do": "console",
+      "who": "guest",
+      "cmd": "coop_press 27"
+    },
+    {
+      "do": "wait",
+      "seconds": 5
+    },
+    {
+      "do": "console",
+      "who": "guest",
+      "cmd": "coop_press 27"
+    },
+    {
+      "do": "wait",
+      "seconds": 5
+    }
+  ],
+  "expect": [
+    {
+      "who": "host",
+      "log": "COOP: the guest's menu opened"
+    },
+    {
+      "who": "host",
+      "log": "COOP: the game stands still \\(the guest's menu open\\)"
+    },
+    {
+      "who": "host",
+      "log": "COOP: the game goes on"
+    },
+    {
+      "who": "guest",
+      "log": "COOP: the host's game stands still"
+    },
+    {
+      "who": "guest",
+      "log": "COOP: the host's game goes on"
+    }
+  ]
+}

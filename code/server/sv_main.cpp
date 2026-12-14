@@ -393,7 +393,13 @@ SV_CheckPaused
 ==================
 */
 qboolean SV_CheckPaused( void ) {
-	if ( !cl_paused->integer || Coop_IsLinked() ) {	// coop: a menu on one machine does not stop the game (design 28)
+	// coop: a menu of either player stops the game on both machines (issue #11, coop_menu.cpp); the pause of one
+	// machine's own menu alone (design 28) is not enough
+	qboolean paused = (qboolean)( cl_paused->integer != 0 );
+	if ( Coop_IsLinked() ) {
+		paused = (qboolean)( Coop_MenuPause() || Coop_GuestPaused() );
+	}
+	if ( !paused ) {
 		if ( sv_paused->integer ) {
 			Cvar_Set( "sv_paused", "0" );
 		}

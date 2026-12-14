@@ -152,7 +152,12 @@ void WIN_Present( window_t *window )
 {
 	if ( window->api == GRAPHICS_API_OPENGL )
 	{
-		SDL_GL_SwapWindow(screen);
+		// a minimized or hidden window shows nothing, and its swap can block for good on some systems (macOS): that
+		// would stall the whole loop, the co-op host's server with it (issue #10)
+		if ( !( SDL_GetWindowFlags( screen ) & ( SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN ) ) )
+		{
+			SDL_GL_SwapWindow(screen);
+		}
 
 		if ( r_swapInterval->modified )
 		{

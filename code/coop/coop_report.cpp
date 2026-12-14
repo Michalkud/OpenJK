@@ -3,6 +3,7 @@
 // "coop_report_send" (its Send) writes them to bugreports/<id>/ and the guest's go to the host over the link too.
 #include "coop_local.h"
 #include "coop_bug.h"
+#include "coop_feed.h"
 
 #ifdef JK2_MODE
 #include "../client/client.h"
@@ -42,6 +43,28 @@ static std::set<std::string>	coopTakenIds;	// host: whose parts it took
 static bool				coopOutboxLooked;	// guest: the reports on the disk were looked through, on this link
 static coopBugRx_t		coopRx;
 
+// Tracking on the guest (issue #14): its console log and progress record also go to the host, which stores them as
+// progress/<session>-guest-<id>.log / .jsonl next to its own. Only while the guest's own coop_track is on; low
+// priority (after the bug reports, a few packets at a time) and bounded: the oldest lines go when the buffer is full.
+#define COOP_FEED_CAP			262144		// bytes of each stream waiting for the host
+#define COOP_FEED_SEND_MS		100
+#define COOP_FEED_PENDING		2
+#define COOP_FEED_CHUNK			COOP_BUG_CHUNK
+#define COOP_FEED_HOST_MAX		( 64 * 1024 * 1024 )	// host: what one stream may grow to
+static coopFeed_t		coopFeed[2];		// 0 console log, 1 progress record
+static long long		coopFeedEnd[2];		// the end of the last chunk of each, with the sequence that carries it
+static int				coopFeedSeq[2];
+static bool				coopFeedLineStart = true;
+static char				coopFeedId[20];		// this run of the guest: names the host's files
+static int				coopFeedTurn;
+static int				coopFeedNext;
+static coopFeedRx_t		coopFeedRx[2];		// host
+static char				coopFeedRxId[2][41];
+static fileHandle_t		coopFeedFile[2];
+static int				coopFeedMark[2];
+static char				coopTrackSession[20];	// host: the start of this run's records (both machines' files carry it)
+static const char *const	coopFeedKind[2] = { "log", "jsonl" };
+
 static void Coop_Stamp( char *out, int size, const char *format ) {
 	const time_t now = time( NULL );
 	strftime( out, size, format, localtime( &now ) );
@@ -54,9 +77,30 @@ static void Coop_ReportTell( const char *text ) {
 	}
 }
 
+static const char *Coop_TrackSession( void ) {
+	if ( !coopTrackSession[0] ) {
+		Coop_Stamp( coopTrackSession, sizeof( coopTrackSession ), "%Y%m%d-%H%M%S" );
+	}
+	return coopTrackSession;
+}
+
+static void Coop_FeedAdd( int kind, const char *text ) {
+	if ( coop.role != COOP_ROLE_GUEST || !coop_track || !coop_track->integer ) {
+		return;
+	}
+	CoopFeed_Add( &coopFeed[kind], text, COOP_FEED_CAP );
+}
+
 // Com_Printf: everything the console shows
 void Coop_LogLine( const char *text ) {
 	CoopTail_Add( &coopLogTail, text );
+	if ( coop.role == COOP_ROLE_GUEST && coop_track && coop_track->integer ) {
+		char clock[12];
+		Coop_Stamp( clock, sizeof( clock ), "%H:%M:%S" );		// the guest's own clock, to line the logs up
+		std::string stamped;
+		CoopFeed_StampLines( clock, text, &coopFeedLineStart, &stamped );
+		Coop_FeedAdd( 0, stamped.c_str() );
+	}
 }
 
 // game import: one line about the players, a JSON object without its opening brace. now: for a report, with tracking off too
@@ -72,15 +116,14 @@ void Coop_Track( const char *line, int now ) {
 	if ( !tracking ) {
 		return;
 	}
+	Coop_FeedAdd( 1, text.c_str() );
 	if ( !coopTrackFile ) {
 		static qboolean tried;
 		if ( tried ) {
 			return;
 		}
 		tried = qtrue;
-		char start[20];
-		Coop_Stamp( start, sizeof( start ), "%Y%m%d-%H%M%S" );
-		coopTrackFile = FS_FOpenFileWrite( va( "progress/%s.jsonl", start ) );
+		coopTrackFile = FS_FOpenFileWrite( va( "progress/%s.jsonl", Coop_TrackSession() ) );
 		if ( !coopTrackFile ) {
 			Com_Printf( "COOP: the progress cannot be written to the disk\n" );
 			return;
@@ -283,11 +326,135 @@ static void Coop_BindReportKey( void ) {
 	Coop_BindDefault( "n", "coop_navview" );			// the navigation mesh view
 }
 
+// guest, every frame while linked and no bug report is on its way: the next chunk of each stream
+static void Coop_FeedFrame( void ) {
+	if ( !coop_track || !coop_track->integer ) {
+		CoopFeed_Clear( &coopFeed[0] );		// tracking off: nothing is kept or sent
+		CoopFeed_Clear( &coopFeed[1] );
+		coopFeedSeq[0] = coopFeedSeq[1] = 0;
+		return;
+	}
+	if ( !coopFeedId[0] ) {
+		Coop_Stamp( coopFeedId, sizeof( coopFeedId ), "%Y%m%d-%H%M%S" );
+	}
+	for ( int k = 0; k < 2; k++ ) {
+		if ( coopFeedSeq[k] && coop.rel.outAcknowledged >= coopFeedSeq[k] ) {
+			CoopFeed_Ack( &coopFeed[k], coopFeedEnd[k] );		// the host has it all up to here
+			coopFeedSeq[k] = 0;
+		}
+	}
+	const int now = Sys_Milliseconds();
+	if ( now < coopFeedNext || coop.localLoading || coop.peerLoading || Coop_ReliableFree() <= COOP_BUG_FREE_SLOTS
+		|| CoopRel_PendingCount( &coop.rel ) >= COOP_FEED_PENDING ) {
+		return;
+	}
+	for ( int i = 0; i < 2; i++ ) {
+		const int k = ( coopFeedTurn + i ) & 1;		// the two streams take turns
+		long long offset;
+		std::string chunk;
+		if ( !CoopFeed_Take( &coopFeed[k], COOP_FEED_CHUNK, &offset, &chunk ) ) {
+			continue;
+		}
+		char hex[COOP_FEED_CHUNK * 2 + 1];
+		CoopBug_Hex( (const unsigned char *)chunk.data(), (int)chunk.size(), hex );
+		if ( Coop_AddReliable( va( "trkpart %c %s %d %s", k ? 'j' : 'l', coopFeedId, (int)offset, hex ) ) ) {
+			coopFeedEnd[k] = offset + (long long)chunk.size();
+			coopFeedSeq[k] = coop.rel.outSequence;
+			coopFeedNext = now + COOP_FEED_SEND_MS;
+			coopFeedTurn = k ^ 1;
+		} else {
+			coopFeed[k].sent = offset;				// no room: it goes again
+		}
+		return;
+	}
+}
+
+static int Coop_Unhex( char c ) {
+	return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+// host: the guest's "trkpart <l|j> <id> <offset> <hex>": its tracking, appended to progress/<session>-guest-<id>.<log|jsonl>
+void Coop_FeedPart( void ) {
+	if ( coop.role != COOP_ROLE_HOST || !CoopFeed_SafeName( Cmd_Argv( 2 ) ) ) {
+		return;
+	}
+	const int k = Cmd_Argv( 1 )[0] == 'j' ? 1 : Cmd_Argv( 1 )[0] == 'l' ? 0 : -1;
+	const char *hex = Cmd_Argv( 4 );
+	const int hexLen = (int)strlen( hex );
+	if ( k < 0 || ( hexLen & 1 ) || hexLen > COOP_FEED_CHUNK * 2 ) {
+		return;
+	}
+	if ( Q_stricmp( coopFeedRxId[k], Cmd_Argv( 2 ) ) ) {		// another run of the guest: a new file
+		if ( coopFeedFile[k] ) {
+			FS_FCloseFile( coopFeedFile[k] );
+			coopFeedFile[k] = 0;
+		}
+		Q_strncpyz( coopFeedRxId[k], Cmd_Argv( 2 ), sizeof( coopFeedRxId[k] ) );
+		coopFeedRx[k] = coopFeedRx_t();
+		coopFeedMark[k] = 0;
+	}
+	unsigned char data[COOP_FEED_CHUNK];
+	const int len = hexLen / 2;
+	for ( int i = 0; i < len; i++ ) {
+		const int hi = Coop_Unhex( hex[i * 2] ), lo = Coop_Unhex( hex[i * 2 + 1] );
+		if ( hi < 0 || lo < 0 ) {
+			return;
+		}
+		data[i] = (unsigned char)( hi * 16 + lo );
+	}
+	int skip;
+	long long gap;
+	if ( !CoopFeedRx_Accept( &coopFeedRx[k], atoll( Cmd_Argv( 3 ) ), len, &skip, &gap ) ) {
+		return;		// the guest sent it again after the link broke: stored already
+	}
+	if ( coopFeedRx[k].have > COOP_FEED_HOST_MAX ) {
+		return;
+	}
+	if ( !coopFeedFile[k] ) {
+		coopFeedFile[k] = FS_FOpenFileWrite( va( "progress/%s-guest-%s.%s", Coop_TrackSession(), coopFeedRxId[k], coopFeedKind[k] ) );
+		if ( !coopFeedFile[k] ) {
+			Com_Printf( "COOP: the guest's tracking cannot be written to the disk\n" );
+			return;
+		}
+		FS_ForceFlush( coopFeedFile[k] );
+		Com_Printf( "COOP: the guest's tracking (%s) is written to progress/%s-guest-%s.%s\n", coopFeedKind[k], Coop_TrackSession(),
+			coopFeedRxId[k], coopFeedKind[k] );
+	}
+	char note[160];
+	note[0] = 0;
+	const int now = Sys_Milliseconds();
+	if ( gap > 0 ) {		// the guest's buffer was full: lines before this one never came
+		if ( k == 0 ) {
+			Com_sprintf( note, sizeof( note ), "# %lld bytes of the guest's log were dropped (its buffer was full)\n", gap );
+		} else {
+			Com_sprintf( note, sizeof( note ), "{\"gap\":%lld}\n", gap );
+		}
+	} else if ( k == 0 && ( !coopFeedMark[k] || now - coopFeedMark[k] >= 5000 ) ) {
+		char at[24];		// the host's clock beside the guest's per-line ones
+		Coop_Stamp( at, sizeof( at ), "%Y-%m-%d %H:%M:%S" );
+		Com_sprintf( note, sizeof( note ), "# host time %s\n", at );
+	}
+	if ( k == 0 && note[0] ) {
+		coopFeedMark[k] = now;
+	}
+	if ( note[0] ) {
+		FS_Write( note, (int)strlen( note ), coopFeedFile[k] );
+	}
+	FS_Write( data + skip, len - skip, coopFeedFile[k] );
+}
+
 void Coop_ReportFrame( void ) {		// every frame, linked or not
 	Coop_BindReportKey();
 	if ( coop.state != COOP_LINK_ACTIVE || coop.role != COOP_ROLE_GUEST ) {
 		coopTxPart = coopTxOff = coopTxLastSeq = 0;		// what was on its way is lost: the whole report again
 		coopOutboxLooked = false;
+		CoopFeed_Rewind( &coopFeed[0] );		// the tracking that was not confirmed goes again on the next link
+		CoopFeed_Rewind( &coopFeed[1] );
+		coopFeedSeq[0] = coopFeedSeq[1] = 0;
+		if ( coop.role != COOP_ROLE_GUEST || coop_track->integer == 0 ) {
+			CoopFeed_Clear( &coopFeed[0] );
+			CoopFeed_Clear( &coopFeed[1] );
+		}
 		return;
 	}
 	if ( !coopOutboxLooked && coopOutbox.empty() && !coop.localLoading && !coop.peerLoading && cls.state == CA_ACTIVE ) {
@@ -295,6 +462,7 @@ void Coop_ReportFrame( void ) {		// every frame, linked or not
 		Coop_OutboxFromDisk();
 	}
 	if ( coopOutbox.empty() ) {
+		Coop_FeedFrame();
 		return;
 	}
 	const coopBugReport_t &report = coopOutbox.front();
@@ -375,5 +543,6 @@ void Coop_ReportInit( void ) {
 void Coop_LogLine( const char *text ) {}
 void Coop_ReportFrame( void ) {}
 void Coop_ReportPart( void ) {}
+void Coop_FeedPart( void ) {}
 void Coop_ReportInit( void ) {}
 #endif

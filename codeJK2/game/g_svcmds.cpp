@@ -581,6 +581,8 @@ static svcmd_t svcmds[] = {
 	{ "coop_skiplevel",				G_CoopSkipLevel_f,							CMD_NONE },
 	{ "coop_findpartner",			G_CoopFindPartner_f,						CMD_NONE },
 	{ "coop_topartner",				G_CoopToPartner_f,							CMD_NONE },
+	{ "coop_hint",					G_CoopHint_f,								CMD_NONE },
+	{ "coop_crossnow",				G_CoopCrossNow_f,							CMD_NONE },
 	{ "coop_findpartnerCheck",		G_CoopFindPartnerCheck_f,					CMD_NONE },
 	{ "coop_navmeshInfo",			G_CoopNavInfo_f,							CMD_NONE },
 	{ "coop_navview",				G_CoopNavView_f,							CMD_NONE },

@@ -1,0 +1,25 @@
+{
+  "bug": "#14",
+  "text": "with tracking on, the guest's console log and progress record are written on the host",
+  "map": "kejim_post",
+  "seconds": 60,
+  "guest_args": [
+    "+set coop_track 1"
+  ],
+  "steps": [
+    {
+      "do": "wait",
+      "seconds": 15
+    }
+  ],
+  "expect": [
+    {
+      "who": "host",
+      "log": "COOP: the guest's tracking \\(log\\) is written to progress/"
+    },
+    {
+      "who": "host",
+      "log": "COOP: the guest's tracking \\(jsonl\\) is written to progress/"
+    }
+  ]
+}
