@@ -1045,7 +1045,7 @@ void R_Register( void )
 
 	r_roundImagesDown = ri.Cvar_Get( "r_roundImagesDown", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	// apply picmip only on worldspawn textures
-	r_dlightShadows = ri.Cvar_Get( "r_dlightShadows", "1", CVAR_ARCHIVE_ND );	// needs DDGI (r_ddgi): its acceleration structure
+	r_dlightShadows = ri.Cvar_Get( "r_dlightShadows", "0", CVAR_ARCHIVE_ND );	// off; needs DDGI (r_ddgi): its acceleration structure
 	r_dlightShadowSize = ri.Cvar_Get( "r_dlightShadowSize", "12", CVAR_ARCHIVE_ND );
 	r_dlightTest = ri.Cvar_Get( "r_dlightTest", "0", 0 );
 	r_nomip = ri.Cvar_Get( "r_nomip", "0", CVAR_ARCHIVE | CVAR_LATCH );
