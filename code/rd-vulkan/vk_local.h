@@ -206,6 +206,7 @@ typedef enum {
 
 	TYPE_SINGLE_TEXTURE_LIGHTING,
 	TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR,
+	TYPE_SINGLE_TEXTURE_LIGHTING_SHADOW,	// a dynamic light shadowed by the world (r_dlightShadows): light_frag.tmpl -DUSE_SHADOW
 
 	TYPE_SINGLE_TEXTURE_DF,
 
@@ -854,6 +855,7 @@ typedef struct {
 	VkDescriptorSetLayout	set_layout_sampler;		// combined image sampler
 	VkDescriptorSetLayout	set_layout_uniform;		// dynamic uniform buffer
 	VkDescriptorSetLayout	set_layout_storage;		// feedback buffer
+	VkDescriptorSetLayout	set_layout_tlas;		// the world's acceleration structure (vk_dlight_shadow.cpp)
 
 	// pipeline(s)
 	VkPipelineLayout pipeline_layout;				// default shaders
@@ -897,6 +899,7 @@ typedef struct {
 		// cullType[3], polygonOffset[2], fogStage[2], absLight[2]
 		uint32_t dlight_pipelines_x[3][2][2][2];
 		uint32_t dlight1_pipelines_x[3][2][2][2];
+		uint32_t dlight_shadow_pipelines_x[3][2][2][2];
 #endif
 
 		// debug-visualization pipelines
@@ -944,6 +947,7 @@ typedef struct {
 			VkShaderModule ident1_env[3][2][2];
 			VkShaderModule fixed_env[3][2][2];
 			VkShaderModule light[2][2]; // linear[0,1] fog[0,1]
+			VkShaderModule light_shadow[2]; // fog[0,1]: with the world's shadow
 			VkShaderModule fog[2];	// vbo[0,1,2], fog mode[0,1]
 		}	frag;
 
@@ -1011,6 +1015,7 @@ typedef struct {
 	qboolean ssrActive;			// screen-space reflections can run: r_fbo, no MSAA, a sampleable depth format
 	qboolean ssrCubeActive;		// and their cube map fallback: ssrActive, 5 descriptor sets bound at once
 	uint32_t instanceApiVersion;	// VK_API_VERSION_1_x the instance was made for
+	qboolean tlasSetActive;		// the main pipeline layout has the acceleration structure's set (VK_DESC_TLAS): ddgiSupported and the device binds a seventh set
 	qboolean ddgiSupported;		// r_ddgi and the device has ray queries (vk_ddgi.cpp)
 	qboolean ddgiStorageImageExtended;	// shaderStorageImageExtendedFormats (rg16f probe distances)
 
@@ -1231,6 +1236,11 @@ void		vk_refraction_extract( void );
 void		vk_begin_post_refraction_extract_render_pass( void );
 
 // ambient occlusion (vk_ao.cpp)
+// dynamic lights' shadows from the world (r_dlightShadows): the set with DDGI's acceleration structure, null without one
+#define VK_DESC_TLAS	VK_DESC_COUNT
+VkDescriptorSet	vk_dlight_shadow_set( void );
+void		vk_dlight_shadow_shutdown( void );
+
 qboolean	vk_ao_allowed( void );
 uint32_t	vk_ao_width( void );
 uint32_t	vk_ao_height( void );

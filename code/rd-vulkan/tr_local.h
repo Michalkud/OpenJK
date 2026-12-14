@@ -2046,6 +2046,9 @@ extern cvar_t	*r_dlightSaturation;	// 0.0 - 1.0
 extern cvar_t	*r_dlightSoft;			// 0.0 - 2.0
 extern cvar_t	*r_roundImagesDown;
 extern cvar_t	*r_nomip;				// apply picmip only on worldspawn textures
+extern cvar_t	*r_dlightShadows;		// the world shadows the dynamic lights (ray queries on DDGI's acceleration structure)
+extern cvar_t	*r_dlightTest;			// a test dynamic light at the eye, its radius (0: none)
+extern cvar_t	*r_dlightShadowSize;	// the lights' radius for the soft edge of those shadows, in units
 #ifdef USE_VBO
 extern cvar_t	*r_vbo;
 extern cvar_t	*r_vbo_models;

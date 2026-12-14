@@ -129,13 +129,17 @@ void vk_create_descriptor_layout( void )
         vk_create_layout_binding( 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT, &vk.set_layout_sampler, qfalse );
         vk_create_layout_binding( 0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT, &vk.set_layout_uniform, qtrue );
         vk_create_layout_binding( 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT, &vk.set_layout_storage, qfalse );
+        // the world's acceleration structure for the dynamic lights' shadows: a seventh set of the main layout, where the device binds one
+        vk.tlasSetActive = ( vk.ddgiSupported && vk.maxBoundDescriptorSets > VK_DESC_COUNT ) ? qtrue : qfalse;
+        if ( vk.tlasSetActive )
+            vk_create_layout_binding( 0, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, VK_SHADER_STAGE_FRAGMENT_BIT, &vk.set_layout_tlas, qfalse );
     }
 }
 
 void vk_create_pipeline_layout( void )
 {
     // Pipeline layouts
-    VkDescriptorSetLayout set_layouts[6];
+    VkDescriptorSetLayout set_layouts[VK_DESC_COUNT + 1];
     VkPipelineLayoutCreateInfo desc;
     VkPushConstantRange push_range;
     
@@ -150,11 +154,12 @@ void vk_create_pipeline_layout( void )
     set_layouts[3] = vk.set_layout_sampler; // blend
     set_layouts[4] = vk.set_layout_sampler; // collapsed fog texture
     set_layouts[5] = vk.set_layout_sampler; // the screen-space reflections' normal map
+    set_layouts[6] = vk.set_layout_tlas;    // the world's acceleration structure (VK_DESC_TLAS), only the shadowed dynamic lights read it
 
     desc.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     desc.pNext = NULL;
     desc.flags = 0;
-    desc.setLayoutCount = (vk.maxBoundDescriptorSets >= VK_DESC_COUNT) ? VK_DESC_COUNT : 4;
+    desc.setLayoutCount = vk.tlasSetActive ? ( VK_DESC_COUNT + 1 ) : ( (vk.maxBoundDescriptorSets >= VK_DESC_COUNT) ? VK_DESC_COUNT : 4 );
     desc.pSetLayouts = set_layouts;
     desc.pushConstantRangeCount = 1;
     desc.pPushConstantRanges = &push_range;
@@ -349,6 +354,7 @@ static void vk_push_vertex_input_binding_attribute( const Vk_Pipeline_Def *def )
 
         case TYPE_SINGLE_TEXTURE_LIGHTING:
         case TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR:
+        case TYPE_SINGLE_TEXTURE_LIGHTING_SHADOW:
         case TYPE_NORMAL_MAP:	// bound as the lighting pass binds (vk_bind_lighting)
         case TYPE_GLOSS:
         case TYPE_SSR:			// with the texture coordinates for its normal map
@@ -769,6 +775,11 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
             fs_module = &vk.shaders.frag.light[1][0];
             break;
 
+        case TYPE_SINGLE_TEXTURE_LIGHTING_SHADOW:
+            vs_module = &vk.shaders.vert.light[0];
+            fs_module = &vk.shaders.frag.light_shadow[0];
+            break;
+
         case TYPE_SINGLE_TEXTURE_DF:
             state_bits |= GLS_DEPTHMASK_TRUE;
             vs_module = &vk.shaders.vert.ident1[vbo][0][0][0];    // need compatible fragment shader too?
@@ -1009,6 +1020,7 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
     switch ( def->shader_type ) {
         case TYPE_SINGLE_TEXTURE_LIGHTING:
         case TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR:
+        case TYPE_SINGLE_TEXTURE_LIGHTING_SHADOW:
             frag_spec_data.abs_light = def->abs_light ? 1 : 0;
         default:
         break;
@@ -2106,6 +2118,10 @@ void vk_alloc_persistent_pipelines( void )
                         vk.std_pipeline.dlight_pipelines_x[i][j][k][l] = vk_find_pipeline_ext(0, &def, qfalse);
                         def.shader_type = TYPE_SINGLE_TEXTURE_LIGHTING_LINEAR;
                         vk.std_pipeline.dlight1_pipelines_x[i][j][k][l] = vk_find_pipeline_ext(0, &def, qfalse);
+                        if ( vk.tlasSetActive ) {
+                            def.shader_type = TYPE_SINGLE_TEXTURE_LIGHTING_SHADOW;
+                            vk.std_pipeline.dlight_shadow_pipelines_x[i][j][k][l] = vk_find_pipeline_ext(0, &def, qfalse);
+                        }
                     }
                 }
             }

@@ -390,6 +390,14 @@ void RE_RenderScene( const refdef_t *fd ) {
 		return;
 	}
 
+	// a test light at the eye (radius = the cvar), for comparing the dynamic lights' shadows still: a fight's lights move
+	if ( r_dlightTest->value > 0.0f && !( fd->rdflags & RDF_NOWORLDMODEL ) ) {
+		vec3_t org;	// 60 to the left, 30 up: not at the eye, whose view has no shadow of its own
+		VectorMA( fd->vieworg, 60.0f, fd->viewaxis[1], org );
+		VectorMA( org, 30.0f, fd->viewaxis[2], org );
+		RE_AddLightToScene( org, r_dlightTest->value, 1.0f, 0.9f, 0.7f );
+	}
+
 	if (r_norefresh->integer) {
 		return;
 	}

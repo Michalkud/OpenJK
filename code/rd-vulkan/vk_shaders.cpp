@@ -48,9 +48,17 @@ static VkShaderModule SHADER_MODULE( const uint8_t *bytes, const int count ) {
 
     return module;
 }
+// a module from a 32-bit word array (the headers glslangValidator writes)
+static VkShaderModule SHADER_MODULE_WORDS( const uint32_t *code, const size_t bytes ) {
+    return SHADER_MODULE( (const uint8_t *)code, (int)bytes );
+}
 #define SHADER_MODULE( name ) SHADER_MODULE( name, sizeof( name ) )
 
 #include "shaders/spirv/shader_binding.c"
+
+// the dynamic lights' shadows: light_frag.tmpl with ray queries (SPIR-V 1.4), compiled apart from the others (CMakeLists.txt)
+#include "shaders/spirv/dlight_shadow.h"
+#include "shaders/spirv/dlight_shadow_fog.h"
 
 #ifdef _DEBUG
 static void vk_test_generated_shaders( void )
@@ -146,6 +154,10 @@ void vk_create_shader_modules( void )
     vk.shaders.frag.light[0][1] = SHADER_MODULE(frag_light_fog);
     vk.shaders.frag.light[1][0] = SHADER_MODULE(frag_light_line);
     vk.shaders.frag.light[1][1] = SHADER_MODULE(frag_light_line_fog);
+    if ( vk.tlasSetActive ) {
+        vk.shaders.frag.light_shadow[0] = SHADER_MODULE_WORDS( dlight_shadow_spv, sizeof( dlight_shadow_spv ) );
+        vk.shaders.frag.light_shadow[1] = SHADER_MODULE_WORDS( dlight_shadow_fog_spv, sizeof( dlight_shadow_fog_spv ) );
+    }
     VK_SET_OBJECT_NAME(vk.shaders.frag.light[0][0], "light fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
     VK_SET_OBJECT_NAME(vk.shaders.frag.light[0][1], "light fog fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
     VK_SET_OBJECT_NAME(vk.shaders.frag.light[1][0], "linear light fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT);
@@ -240,6 +252,10 @@ void vk_destroy_shader_modules( void )
         }
     }
     for (i = 0; i < 2; i++) {
+        if (vk.shaders.frag.light_shadow[i] != VK_NULL_HANDLE) {
+            qvkDestroyShaderModule(vk.device, vk.shaders.frag.light_shadow[i], NULL);
+            vk.shaders.frag.light_shadow[i] = VK_NULL_HANDLE;
+        }
         if (vk.shaders.vert.light[i] != VK_NULL_HANDLE) {
             qvkDestroyShaderModule(vk.device, vk.shaders.vert.light[i], NULL);
             vk.shaders.vert.light[i] = VK_NULL_HANDLE;

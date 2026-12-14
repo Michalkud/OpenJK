@@ -130,6 +130,7 @@ if(BuildSPRdVulkan OR BuildJK2SPRdVulkan)
 		"${SPDir}/rd-vulkan/tr_surfacesprites.cpp"
 		"${SPDir}/rd-vulkan/tr_world.cpp"
 		"${SPDir}/rd-vulkan/vk_ao.cpp"
+		"${SPDir}/rd-vulkan/vk_dlight_shadow.cpp"
 		"${SPDir}/rd-vulkan/vk_attachments.cpp"
 		"${SPDir}/rd-vulkan/vk_ssr_cube.cpp"
 		"${SPDir}/rd-vulkan/vk_ddgi.cpp"
@@ -212,6 +213,7 @@ if(BuildSPRdVulkan OR BuildJK2SPRdVulkan)
 					--vn "ddgi_${Stage}_spv" -o "spirv/ddgi_${Stage}.h")
 		endforeach()
 		list(APPEND RDVulkanShaderOutputs "${RDVulkanShaderDir}/spirv/ddgi_blend_dist.h")
+		list(APPEND RDVulkanShaderOutputs "${RDVulkanShaderDir}/spirv/dlight_shadow.h" "${RDVulkanShaderDir}/spirv/dlight_shadow_fog.h")
 
 		add_custom_command(
 			OUTPUT ${RDVulkanShaderOutputs}
@@ -219,6 +221,11 @@ if(BuildSPRdVulkan OR BuildJK2SPRdVulkan)
 			${RDVulkanDdgiCommands}
 			COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.2 -DDDGI_DISTANCE "glsl/ddgi/ddgi_blend.comp"
 				--vn ddgi_blend_dist_spv -o "spirv/ddgi_blend_dist.h"
+			# the dynamic lights' shadows: the light shader with ray queries (SPIR-V 1.4)
+			COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.2 -S frag -DUSE_SHADOW "glsl/light_frag.tmpl"
+				--vn dlight_shadow_spv -o "spirv/dlight_shadow.h"
+			COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.2 -S frag -DUSE_SHADOW -DUSE_FOG "glsl/light_frag.tmpl"
+				--vn dlight_shadow_fog_spv -o "spirv/dlight_shadow_fog.h"
 			DEPENDS ${RDVulkanGlslFiles} rdvulkan_shader_compiler
 			WORKING_DIRECTORY "${RDVulkanShaderDir}"
 			COMMENT "Compiling the Vulkan renderer's shaders (shaders/glsl -> shaders/spirv)"

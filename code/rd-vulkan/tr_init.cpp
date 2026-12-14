@@ -233,6 +233,9 @@ cvar_t	*r_dlightIntensity;
 cvar_t	*r_dlightSaturation;
 cvar_t	*r_dlightSoft;
 cvar_t	*r_roundImagesDown;
+cvar_t	*r_dlightShadows;
+cvar_t	*r_dlightShadowSize;
+cvar_t	*r_dlightTest;
 cvar_t	*r_nomip;
 #ifdef USE_VBO
 cvar_t	*r_vbo;
@@ -1042,6 +1045,9 @@ void R_Register( void )
 
 	r_roundImagesDown = ri.Cvar_Get( "r_roundImagesDown", "1", CVAR_ARCHIVE_ND | CVAR_LATCH );
 	// apply picmip only on worldspawn textures
+	r_dlightShadows = ri.Cvar_Get( "r_dlightShadows", "1", CVAR_ARCHIVE_ND );	// needs DDGI (r_ddgi): its acceleration structure
+	r_dlightShadowSize = ri.Cvar_Get( "r_dlightShadowSize", "12", CVAR_ARCHIVE_ND );
+	r_dlightTest = ri.Cvar_Get( "r_dlightTest", "0", 0 );
 	r_nomip = ri.Cvar_Get( "r_nomip", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	ri.Cvar_CheckRange( r_nomip, 0, 1, qtrue );
 #ifdef USE_VBO

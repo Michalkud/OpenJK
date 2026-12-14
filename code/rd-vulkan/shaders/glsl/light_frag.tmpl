@@ -1,5 +1,8 @@
-#version 450
+#version 460
 #extension GL_GOOGLE_include_directive : enable
+#ifdef USE_SHADOW
+#extension GL_EXT_ray_query : require
+#endif
 
 #include "global.h"
 
@@ -23,6 +26,10 @@ layout(set = VK_DESC_TEXTURE0, binding = 0) uniform sampler2D texture0;
 layout(set = VK_DESC_TEXTURE2, binding = 0) uniform sampler2D normalMap;
 #ifdef USE_FOG
 layout(set = VK_DESC_FOG_ONLY, binding = 0) uniform sampler2D fogtexture;
+#endif
+#ifdef USE_SHADOW
+// the world's triangles (DDGI's acceleration structure, vk_dlight_shadow.cpp): they shadow the light
+layout(set = 6, binding = 0) uniform accelerationStructureEXT u_tlas;
 #endif
 
 layout(location = 0) centroid in vec2 frag_tex_coord;
@@ -102,10 +109,46 @@ void main() {
 
 	if (intensFactor <= 0.0)
 		discard;
+
+#ifdef USE_SHADOW
+	// the world's shadow of the light (lightVector: x the light's radius, w 1 for a world surface, whose
+	// object space is the world's): shadow rays to a few points of the light's disc; dithered penumbra
+	float lit = 1.0;
+	if ( lightVector.w > 0.5 ) {
+		vec3 n = normalize( N );
+		if ( dot( n, L.xyz ) < 0.0 )
+			n = -n;
+		vec3 o = ( lightPos.xyz - L.xyz ) + n * 1.5;
+		vec3 toL = lightPos.xyz - o;
+		vec3 dir = normalize( toL );
+		vec3 t = normalize( cross( dir, abs( dir.z ) < 0.99 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 ) ) );
+		vec3 b = cross( dir, t );
+		float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+		const int SAMPLES = 4;
+		lit = 0.0;
+		for ( int i = 0; i < SAMPLES; i++ ) {
+			float a = 6.2831853 * fract( noise + float( i ) / float( SAMPLES ) );
+			float r = sqrt( ( float( i ) + 0.5 ) / float( SAMPLES ) ) * lightVector.x;
+			vec3 d = ( lightPos.xyz + ( t * cos( a ) + b * sin( a ) ) * r ) - o;
+			float dl = length( d );
+			rayQueryEXT q;
+			rayQueryInitializeEXT( q, u_tlas, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsSkipClosestHitShaderEXT,
+				0x01, o, 0.0, d / dl, max( dl - 2.0, 0.0 ) );
+			while ( rayQueryProceedEXT( q ) ) {}
+			if ( rayQueryGetIntersectionTypeEXT( q, true ) == gl_RayQueryCommittedIntersectionNoneEXT )
+				lit += 1.0 / float( SAMPLES );
+		}
+		if ( lit <= 0.0 )
+			discard;
+	}
+#endif
 	// a soft edge: the falloff to the power 1 + r_dlightSoft (the radius is larger by as much, tr_scene.cpp),
 	// so that the light fades out instead of ending on a ring
 	intensFactor = pow( intensFactor, 1.0 + lightPos.w );
 	vec3 intens = lightColorRadius.rgb * intensFactor;
+#ifdef USE_SHADOW
+	intens *= lit;
+#endif
 
 #ifdef USE_FOG
 	// modulate base by inverted fog alpha

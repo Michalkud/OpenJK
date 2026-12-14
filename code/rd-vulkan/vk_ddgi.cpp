@@ -1742,6 +1742,20 @@ void vk_ddgi_debug_draw( void )
 		return;
 
 	Com_Memset( &def, 0, sizeof( def ) );
+// the world's triangles as DDGI built them, for the dynamic lights' shadows (vk_dlight_shadow.cpp); null before a map has them
+VkAccelerationStructureKHR vk_ddgi_tlas( void )
+{
+	return ddgi.ready ? ddgi.tlas : VK_NULL_HANDLE;
+}
+
+// vk_bind of a baked lightmap: DDGI's finer image of that page while DDGI lights the map, else the baked one
+image_t *vk_ddgi_lightmap_image( image_t *baked )
+{
+	if ( !ddgi.ready || ddgi.showingBaked || !baked->ddgiImage )
+		return baked;
+	return baked->ddgiImage;
+}
+
 	def.state_bits = GLS_DEPTHMASK_TRUE;
 	def.shader_type = TYPE_SINGLE_TEXTURE;
 	def.face_culling = CT_TWO_SIDED;
