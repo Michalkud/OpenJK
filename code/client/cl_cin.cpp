@@ -40,6 +40,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
  *****************************************************************************/
 
 #include "client.h"
+#include "../coop/coop_public.h"
 #include "client_ui.h"	// CHC
 #include "snd_local.h"
 #include "qcommon/stringed_ingame.h"
@@ -1932,6 +1933,10 @@ static void PlayCinematic(const char *arg, const char *s, qboolean qbInGame)
 			}
 
 			CL_iPlaybackStartTime = cls.realtime;	// special use to avoid accidentally skipping ingame videos via fast-firing
+			if (qbInGame)
+			{
+				Coop_CineVideoStarted(arg);	// coop: the guest plays it too when its copy of the script's call was lost
+			}
 		}
 		else
 		{
@@ -1997,7 +2002,8 @@ void CL_PlayCinematic_f(void)
 void CL_PlayInGameCinematic_f(void)
 {
 	const char *arg = Cmd_Argv( 1 );
-	if (cls.state == CA_ACTIVE)
+	Coop_CineVideoRequested(arg);	// coop: remembers a video that waits for the guest (below)
+	if (cls.state == CA_ACTIVE && !Coop_CineVideoWaits())	// coop: a map-start video waits like one on standby
 	{
 		PlayCinematic(arg,NULL,qtrue);
 	}
@@ -2067,6 +2073,10 @@ void SCR_StopCinematic( qboolean bAllowRefusal /* = qfalse */ )
 	if ( CL_IsRunningInGameCinematic())
 	{
 		Com_DPrintf("In-game Cinematic Stopped\n");
+		if (bAllowRefusal)
+		{
+			Coop_CineLocalSkipped();	// coop: a key on this machine skipped it, the partner's video goes on
+		}
 	}
 
 	if (CL_handle >= 0 && CL_handle < MAX_VIDEO_HANDLES &&

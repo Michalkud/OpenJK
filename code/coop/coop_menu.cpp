@@ -8,6 +8,7 @@
 // player, it opens over a running game). Loading screens are not paused.
 #include "coop_local.h"
 #include "coop_pause.h"
+#include "coop_cine.h"
 
 extern int		Key_GetCatcher( void );
 extern qboolean	CL_IsRunningInGameCinematic( void );
@@ -43,7 +44,7 @@ static void CoopMenu_ApplyClient( qboolean want ) {
 		clientHeld = qtrue;
 	} else if ( clientHeld ) {
 		clientHeld = qfalse;
-		if ( !CoopMenu_LocalMenu() ) {
+		if ( !CoopMenu_LocalMenu() && !CL_IsRunningInGameCinematic() ) {	// a video holds cl_paused itself until it ends
 			Cvar_Set( "cl_paused", "0" );
 		}
 	}
@@ -75,19 +76,28 @@ qboolean Coop_MenuPause( void ) {
 	in.resume = resumeNow;
 	resumeNow = qfalse;
 	const qboolean wasTimedOut = (qboolean)pauseState.timedOut;
-	const qboolean paused = (qboolean)CoopPause_Step( &pauseState, &in );
+	const qboolean menuPaused = (qboolean)CoopPause_Step( &pauseState, &in );
+	// issue #33: a video on either machine stands the game still as well (coop_video.cpp); who watches goes with
+	// the message: 0 the host's menu, 1 the guest's menu, 2 the host's video, 3 the guest's video
+	qboolean hostVideo = qfalse;
+	const qboolean videoPaused = Coop_CineVideoPause( &hostVideo );
+	const qboolean paused = (qboolean)( menuPaused || videoPaused );
 	if ( paused != toldPaused ) {
 		toldPaused = paused;
 		const qboolean ended = (qboolean)( !paused && pauseState.timedOut && !wasTimedOut );
-		Coop_AddReliable( va( "coop_pause %d %d %d", paused ? 1 : 0, in.localMenu ? 0 : 1, ended ? 1 : 0 ) );
+		const int reason = menuPaused ? ( in.localMenu ? 0 : 1 ) : ( hostVideo ? 2 : 3 );
+		Coop_AddReliable( va( "coop_pause %d %d %d", paused ? 1 : 0, reason, ended ? 1 : 0 ) );
 		Com_Printf( "COOP: the game %s (%s menu open)\n", paused ? "stands still" : ended ? "goes on, the pause ran out" : "goes on",
 			in.localMenu ? "the host's" : peerMenu ? "the guest's" : "no" );
 		if ( ended ) {
 			CoopMenu_Hint( CoopPause_EndedText() );
 		}
 	}
-	CoopMenu_ApplyClient( (qboolean)( paused && !in.localMenu ) );
-	return paused;
+	// the host's map start waits for the guest (coop_video.cpp): the host stands still, the guest is still loading
+	// and is not told
+	const qboolean startHold = Coop_CineStartHold();
+	CoopMenu_ApplyClient( (qboolean)( ( paused && !in.localMenu ) || startHold ) );
+	return (qboolean)( paused || startHold );
 }
 
 // guest, SV_CheckPaused every frame: the host's game stands still, so does ours
@@ -144,6 +154,9 @@ qboolean Coop_MenuCommand( const char *c ) {
 				Com_Printf( "COOP: the host's game %s\n", paused ? "stands still" : "goes on" );
 				if ( paused && byHost ) {
 					CoopMenu_Hint( CoopPause_PartnerText() );
+				}
+				if ( paused && atoi( Cmd_Argv( 2 ) ) == 2 ) {		// the host watches a video (issue #33)
+					CoopMenu_Hint( CoopCine_WaitText() );
 				}
 				if ( !paused ) {
 					CoopSnapshot_ClockResync();		// the host's clock stood still: no catch-up, no slow-mo guess

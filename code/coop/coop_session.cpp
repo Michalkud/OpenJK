@@ -175,6 +175,7 @@ void Coop_OnLinkDown( const char *reason ) {
 	CoopCS_LinkReset();
 	CoopSnapshot_LinkReset();
 	Coop_MenuLinkDown();
+	Coop_CineLinkDown();
 	memset( &sess, 0, sizeof( sess ) );
 }
 
@@ -190,6 +191,7 @@ void Coop_SessionMapLoaded( void ) {
 	sess.creditsSeen = qfalse;
 	coopSpawnSkill = Coop_Skill();
 	coopHostMapGen++;
+	Coop_CineMapLoaded();	// before the map is sent: the guest cannot be in the new map yet
 	if ( coop.role == COOP_ROLE_HOST && coop.state == COOP_LINK_ACTIVE ) {
 		Coop_SendMap();
 	}
@@ -253,7 +255,7 @@ void Coop_SessionFrame( void ) {
 
 qboolean Coop_ExecuteReliableCmd( const char *cmd ) {
 	const char *c = Cmd_Argv( 0 );	// Coop_ExecuteReliable tokenized cmd
-	if ( Coop_MenuCommand( c ) ) {
+	if ( Coop_MenuCommand( c ) || Coop_CineCommand( c ) ) {
 		return qtrue;
 	}
 	if ( !Q_stricmp( c, "coop_map" ) ) {

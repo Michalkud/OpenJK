@@ -770,6 +770,7 @@ void Coop_Frame( void ) {
 	lastFrame = now;
 	Coop_BackgroundReport( now );
 	Coop_MenuFrame();
+	Coop_CineFrame();
 	Coop_ReportFrame();
 	Coop_FindFrame( now );
 	Coop_TellFrame();
@@ -828,6 +829,7 @@ void Coop_Init( void ) {
 	coop_debug		= Cvar_Get( "coop_debug", "0", 0 );
 	coop_password	= Cvar_Get( "coop_password", "", 0 );
 	Coop_MenuInit();
+	Coop_CineInit();
 	coop_simBackground	= Cvar_Get( "coop_simBackground", "0", 0 );	// testing: 1 = act as if this window lost focus, 2 = as if it was minimized
 	coop_simProtocol	= Cvar_Get( "coop_simProtocol", "0", 0 );	// testing: >0 pretend to run that coop protocol, -1 one from before the version check
 	Cvar_Get( "coop_connectaddr", "", CVAR_ARCHIVE );		// the Coop menu's host address	// host: required from the guest; guest: sent to the host

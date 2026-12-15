@@ -31,3 +31,8 @@ qboolean	Coop_GuestSaveRequest( const char *name );		// SV_SaveGame_f: qtrue = t
 void		Coop_LogLine( const char *text );				// Com_Printf: the console text a bug report takes
 void		Coop_Track( const char *line, int now );		// game import: a line of the progress record (coop_report.cpp)
 qboolean	Coop_GuestLoadBlocked( void );					// SV_LoadGame_f: qtrue = the guest may not load
+// issue #33, video cutscenes of two players (coop_video.cpp)
+qboolean	Coop_CineVideoWaits( void );					// client: a map-start video must not start, the guest is not in the world yet
+void		Coop_CineVideoRequested( const char *name );	// client: the script asked for a video (host: remembers one that waits)
+void		Coop_CineVideoStarted( const char *path );		// client: an in-game video really starts (host: the guest plays the ones it missed)
+void		Coop_CineLocalSkipped( void );					// client: a key on this machine skipped its in-game video
