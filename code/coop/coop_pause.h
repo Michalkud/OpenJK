@@ -25,6 +25,10 @@ typedef struct {
 // 1: the game stands still now
 int CoopPause_Step( coopPause_t *s, const coopPauseIn_t *in );
 
+// 1: this machine's own menu is open and it counts as a pause (issue #28). The Esc menu and its sub-menus do; the
+// datapad (Tab, `dataPad` is the UI's flag, not a guess from clPaused) and an in-game cinematic's pause do not.
+int CoopPause_MenuOpen( int clPaused, int uiCatcher, int dataPad, int cinematic );
+
 // the text a player sees on the other one's menu (no diacritics: the fonts lack them)
 const char *CoopPause_PartnerText( void );
 const char *CoopPause_EndedText( void );

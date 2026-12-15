@@ -1076,6 +1076,7 @@ static qboolean UI_RunMenuScript ( const char **args )
 		}
 		else if (Q_stricmp(name, "closeingame") == 0)
 		{
+			uiDataPadOpen = qfalse;
 			trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 			trap_Key_ClearStates();
 			Cvar_Set( "cl_paused", "0" );
@@ -1093,6 +1094,7 @@ static qboolean UI_RunMenuScript ( const char **args )
 		}
 		else if (Q_stricmp(name, "closedatapad") == 0)
 		{
+			uiDataPadOpen = qfalse;
 			trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 			trap_Key_ClearStates();
 			Cvar_Set( "cl_paused", "0" );
@@ -4070,6 +4072,7 @@ void _UI_KeyEvent( int key, qboolean down )
 			trap_Key_SetCatcher( trap_Key_GetCatcher() & ~KEYCATCH_UI );
 			trap_Key_ClearStates();
 			Cvar_Set( "cl_paused", "0" );
+			uiDataPadOpen = qfalse;
 		}
 	}
 }
