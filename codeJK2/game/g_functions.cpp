@@ -205,8 +205,10 @@ void GEntity_BlockedFunc(gentity_t *self, gentity_t *other)
 
 void GEntity_TouchFunc(gentity_t *self, gentity_t *other, trace_t *trace)
 {
-	if ( G_CoopBlockTouch( self ) )
-	{//coop guest: host entities react to touches on the host, where the puppet touches them (design 17)
+	if ( G_CoopBlockTouch( self ) && !( self->e_TouchFunc == touchF_func_rotating_touch && other && G_CoopOwnsEnt( other ) ) )
+	{//coop guest: host entities react to touches on the host, where the puppet touches them (design 17).
+	 //Not a host rotator's touch-kill against what this machine runs: the host's pusher skips the partner's player,
+	 //so only here is he ever touched by it (#25)
 		return;
 	}
 	if ( other && !G_CoopOwnsEnt( other ) && G_CoopIsPhysicalTrigger( self ) )

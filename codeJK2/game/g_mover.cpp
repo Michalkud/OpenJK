@@ -262,9 +262,11 @@ qboolean	G_TryPushingEntity( gentity_t *check, gentity_t *pusher, vec3_t move, v
 
 	// blocked
 	if ( pusher->damage && ( !g_coopReplicaPush || pushBlock->s.number == ENTITYNUM_WORLD
-		|| ( pushBlock->bmodel && pushBlock != pusher ) || ( pusher->s.eFlags & EF_BLOCKED_MOVER ) ) )
+		|| ( pushBlock->bmodel && pushBlock != pusher ) || ( pusher->s.eFlags & EF_BLOCKED_MOVER )
+		|| ( pusher->classname && !Q_stricmp( pusher->classname, "func_rotating" ) && CoopMover_SweepIsStep( amove ) ) ) )
 	{//Do damage (coop guest, replaying the host's mover: only against the world or another brush, or when
-	 //the host's mover is blocked too - not when our player was inside it already, e.g. after a time jump)
+	 //the host's mover is blocked too - not when our player was inside it already, e.g. after a time jump.
+	 //A rotator's arm swinging into him is just that, though (issue #25), unless its angle jumped)
 		G_Damage(check, pusher, pusher->activator, move, check->currentOrigin, pusher->damage, 0, MOD_CRUSH );
 	}
 
@@ -679,6 +681,9 @@ static void G_CoopOnTopOfReplica( gentity_t *part ) {
 	gentity_t *player = &g_entities[0];
 	if ( !player->inuse || !player->client || player->health <= 0 || !part->bmodel ) {
 		return;
+	}
+	if ( part->s.apos.trType != TR_STATIONARY ) {
+		return;		// a rotator's bounds are a cube around its whole sweep, no place to stand on or go out of (#25)
 	}
 	float *org = player->client->ps.origin;
 	vec3_t pmins, pmaxs;
