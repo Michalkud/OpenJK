@@ -768,6 +768,25 @@ static void G_CoopCmd_Alert( void ) {
 
 // ---------------------------------------------------------------- the partner in our world
 
+// An enemy NPC that runs here and stands against the partner's puppet takes it as its enemy, as SP's player does by
+// walking into one (ClientImpacts -> NPC_Touch, no sight, light or look-for-enemies needed: it wakes the trooper a
+// script holds still). The puppet has no pmove here, and the NPC's own move only touches it when it walks into it,
+// so a trooper that stands there never heard of the partner at its elbow (issue #3, kejim_base). Only the bump at an
+// enemy: an ally's touch (touchedByPlayer) is left to its own moves. absmin/absmax are a unit larger than the body:
+// beside it counts, as the pmove's touch.
+static void G_CoopPuppetBumpsNpc( gentity_t *puppet, gentity_t *hit ) {
+	if ( !hit->inuse || hit == puppet || !hit->NPC || !hit->client || hit->health <= 0 || hit->e_TouchFunc != touchF_NPC_Touch
+		|| !G_CoopRunsLocally( hit ) || hit->client->enemyTeam != puppet->client->playerTeam || hit->enemy == puppet ) {
+		return;
+	}
+	trace_t trace;
+	memset( &trace, 0, sizeof( trace ) );
+	GEntity_TouchFunc( hit, puppet, &trace );
+	if ( hit->enemy == puppet ) {
+		gi.Printf( "COOP: npc %d (%s) bumped into the partner: enemy the partner\n", hit->s.number, hit->NPC_type ? hit->NPC_type : hit->classname );
+	}
+}
+
 // host: logical triggers react to the guest's puppet like to a player (design 17); the guest runs
 // the physical ones (push, teleport, hurt) for its own player. The guest owns the items dropped by
 // the NPCs that ran on it: the host's player takes them through its puppet there (design 19).
@@ -790,12 +809,18 @@ void G_CoopRunPuppet( gentity_t *ent ) {
 			ent->lightLevel += ( ent->client->ps.saberLength / ent->client->ps.saberLengthMax ) * 200;
 		}
 		G_TouchTriggers( ent );
+		gentity_t *beside[MAX_GENTITIES];
+		const int numNear = gi.EntitiesInBox( ent->absmin, ent->absmax, beside, MAX_GENTITIES );
+		for ( int i = 0; i < numNear; i++ ) {
+			G_CoopPuppetBumpsNpc( ent, beside[i] );
+		}
 		return;
 	}
 	gentity_t *touch[MAX_GENTITIES];
 	const int num = gi.EntitiesInBox( ent->absmin, ent->absmax, touch, MAX_GENTITIES );
 	for ( int i = 0; i < num; i++ ) {
 		gentity_t *hit = touch[i];
+		G_CoopPuppetBumpsNpc( ent, hit );
 		if ( hit->inuse && hit->s.eType == ET_ITEM && hit->e_TouchFunc == touchF_Touch_Item && G_CoopOwnsEnt( hit ) ) {
 			GEntity_TouchFunc( hit, ent, NULL );
 		}
