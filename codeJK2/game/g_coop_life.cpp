@@ -7,6 +7,7 @@
 #include "objectives.h"
 #include "wp_saber.h"
 #include "../../code/coop/coop_revive.h"
+#include "../../code/coop/coop_tram.h"
 
 // Death and respawn, player 2's carried state, skipping levels (design 10, 13, 22-24).
 
@@ -52,6 +53,8 @@ static int		g_coopPartnerGoneSince;	// dead, the partner is in the world but its
 static qboolean	g_coopRevivedOnto;		// our last revive was onto the partner (until the next one)
 static int		g_coopLastReviveAt;		// level.time of our last revive, 0 none (kept after the judgement)
 static int		g_coopBeatenSent;		// guest: level.time of our last "beaten", 0 none
+static int		g_coopTramSince;		// host: level.time the cairn_reactor tram was last seen stuck, 0 not stuck
+static qboolean	g_coopTramReloaded;		// host: the reload for it is asked (until the level is loaded again)
 
 qboolean G_CoopOntoPartner( void ) {
 	return g_coopOnto;
@@ -166,6 +169,8 @@ void G_CoopLifeInit( void ) {
 	g_coopRevivedOnto = qfalse;
 	g_coopLastReviveAt = 0;
 	g_coopBeatenSent = 0;
+	g_coopTramSince = 0;
+	g_coopTramReloaded = qfalse;
 	g_coopPartnerOnGround = qfalse;
 	g_coopThrowKnown = -1;
 	g_coopNearPending = qfalse;
@@ -1200,6 +1205,46 @@ static void G_CoopCmd_PlayerGravity( void ) {	// guest: target_gravity_change (n
 	self->svFlags |= SVF_CUSTOM_GRAVITY;
 }
 
+// cairn_reactor's tram crashes under the troopers' rockets and its two trigger_once are used up (coop_tram.h). A death
+// in the ride with no living player past the crash would revive next to a partner who cannot cross any more (SP
+// reloads): the level loads again as for two dead players, which starts the tram, its scripts and triggers over. Host
+// only (the reload is the host's); a dead guest is seen as the partner entity with no health. Not asked in a cutscene.
+static void G_CoopTramFrame( gentity_t *self ) {
+	const gentity_t *partner = G_PlayerNum( 1 );
+	if ( g_coopTramReloaded || in_camera || !self->client || !partner ) {
+		g_coopTramSince = 0;
+		return;
+	}
+	const gentity_t *tram = G_Find( NULL, FOFS( targetname ), "tram" );
+	float living[2][3];
+	int numLiving = 0, anyDead = 0;
+	const gentity_t *players[2] = { self, partner };
+	for ( int i = 0; i < 2; i++ ) {
+		if ( players[i]->health > 0 ) {
+			VectorCopy( players[i]->currentOrigin, living[numLiving] );
+			numLiving++;
+		} else {
+			anyDead = 1;
+		}
+	}
+	if ( !CoopTram_Stuck( level.mapname, tram != NULL, tram ? tram->currentOrigin : vec3_origin, anyDead, numLiving, living ) ) {
+		g_coopTramSince = 0;
+		return;
+	}
+	if ( !g_coopTramSince ) {
+		g_coopTramSince = level.time;
+		gi.Printf( "COOP: the tram has crashed, a player is dead and nobody living is past it, reloading in %d s unless one gets across\n",
+			COOP_TRAM_GRACE_MS / 1000 );
+		return;
+	}
+	if ( level.time - g_coopTramSince >= COOP_TRAM_GRACE_MS ) {
+		g_coopTramReloaded = qtrue;
+		gi.Printf( "COOP: reloading the level to bring the tram back\n" );
+		G_CoopCenterPrint( "Tram se zrutila a nikdo neprosel - nacitam level znovu" );
+		respawn( self );
+	}
+}
+
 void G_CoopLifeFrame( void ) {
 	gentity_t *self = &g_entities[0];
 	if ( g_coopMode != COOP_MODE_SOLO ) {
@@ -1221,6 +1266,9 @@ void G_CoopLifeFrame( void ) {
 		g_coopNearPending = qfalse;
 		g_coopNeedPending = qfalse;
 		return;
+	}
+	if ( g_coopMode == COOP_MODE_HOST ) {
+		G_CoopTramFrame( self );
 	}
 	if ( g_coopMode == COOP_MODE_HOST && !g_coopObjectivesSent ) {
 		g_coopObjectivesSent = qtrue;
