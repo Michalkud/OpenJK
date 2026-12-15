@@ -1058,7 +1058,7 @@ void SV_InitGameProgs (void) {
 	import.WE_IsShaking = SV_WE_IsShaking;
 	import.WE_AddWeatherZone = SV_WE_AddWeatherZone;
 	import.WE_SetTempGlobalFogColor = SV_WE_SetTempGlobalFogColor;
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 	import.Coop_SendGameCommand = Coop_SendGameCommand;
 	import.Coop_PartnerInWorld = Coop_PartnerInWorld;
 	import.Coop_WorldSynced = Coop_WorldSynced;

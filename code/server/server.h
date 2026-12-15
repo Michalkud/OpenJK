@@ -314,7 +314,7 @@ void SG_TestSave(void);
 // What it's used for is for things like mission pack etc if we need to distinguish "street-copy" savegames from
 //	any new enhanced ones that need to ask for new chunks during loading.
 //
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 #define iSAVEGAME_VERSION 2		// 2: coop build, MAX_CLIENTS 2 moves the configstring indices
 #else
 #define iSAVEGAME_VERSION 1

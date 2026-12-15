@@ -545,4 +545,5 @@ void Coop_ReportFrame( void ) {}
 void Coop_ReportPart( void ) {}
 void Coop_FeedPart( void ) {}
 void Coop_ReportInit( void ) {}
+void Coop_Track( const char *line, int now ) {}	// JA: no progress record yet
 #endif

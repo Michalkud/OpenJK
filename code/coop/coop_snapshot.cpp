@@ -11,7 +11,7 @@
 // The sender swaps entity numbers 0 <-> 1 in every field, so the receiver uses them as they come.
 // Each direction has its own ring: tx (frames we sent) and rx (frames we received).
 
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 
 #ifndef EF_PERMANENT
 #define EF_PERMANENT			0x00080000		// as in sv_snapshot.cpp: never sent to clients
@@ -215,7 +215,11 @@ static void CoopSnapshot_SwapPlayerState( playerState_t *ps ) {
 	ps->saberEntityNum = CoopSnapshot_SwapEntNumOrNone( ps->saberEntityNum );
 	ps->saberLockEnemy = Coop_SwapEntNum( ps->saberLockEnemy );
 	ps->forceGripEntityNum = Coop_SwapEntNum( ps->forceGripEntityNum );
+#ifdef JK2_MODE
 	ps->saberModel = NULL;		// a pointer into our memory; the receiver keeps its own (plan-M3 R1)
+#else
+	memset( ps->saber, 0, sizeof( ps->saber ) );	// JA: saberInfo_t holds pointers into our memory (names, models); the receiver keeps its own
+#endif
 }
 
 static int CoopSnapshot_Gather( void ) {
@@ -881,7 +885,7 @@ qboolean Coop_GuestAdvanceTime( int frameMsec ) {
 	return qtrue;
 }
 
-#else	// !JK2_MODE: the JA engine has no coop game exports
+#else	// !COOP_GAME: no coop game exports
 
 void		CoopSnapshot_Init( void ) {}
 void		CoopSnapshot_GuestReady( void ) {}

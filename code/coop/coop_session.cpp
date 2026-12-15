@@ -320,7 +320,7 @@ qboolean Coop_ExecuteReliableCmd( const char *cmd ) {
 	}
 	if ( !Q_stricmp( c, "g" ) ) {
 		// a game command from the partner's game (Coop_SendGameCommand); argv(0) is "g"
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 		if ( Coop_PartnerInWorld() && ge && ge->Coop_GameCommand ) {
 			ge->Coop_GameCommand();
 		}

@@ -25,7 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define __G_PUBLIC_H__
 // g_public.h -- game module information visible to server
 
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 #define	GAME_API_VERSION	17		// 11: coop exports at the end of game_export_t, 12: coop game commands, 13: coop world synced, 14: test bot usercmd, 15: coop sound names, 16: coop before save, 17: coop track
 #else
 #define	GAME_API_VERSION	10
@@ -387,7 +387,7 @@ Ghoul2 Insert End
 */
 
 
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 	// coop (code/game/coop_shared.h)
 	int			(*Coop_SendGameCommand)( const char *text );	// reliable, in order; the partner's game gets it in Coop_GameCommand; 0 dropped
 	int			(*Coop_PartnerInWorld)( void );				// the partner plays in this map right now
@@ -397,7 +397,7 @@ Ghoul2 Insert End
 #endif
 } game_import_t;
 
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 #include "coop_shared.h"
 #endif
 
@@ -453,7 +453,7 @@ typedef struct {
 	struct gentity_s	*gentities;
 	int			gentitySize;
 	int			num_entities;		// current number, <= MAX_GENTITIES
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 	// coop (code/game/coop_shared.h); entity numbers are this machine's
 	int			(*Coop_EntityOwner)( int entNum );		// coopOwner_t, COOP_OWNER_NONE for a free slot
 	void		(*Coop_GetEntityExtra)( int entNum, coopEntExtra_t *out );

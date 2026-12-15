@@ -1171,7 +1171,7 @@ qboolean SG_GameAllowedToSaveHere(qboolean inCamera)
 
 qboolean SG_WriteSavegame(const char *psPathlessBaseName, qboolean qbAutosave)
 {
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 	if ( ge && ge->Coop_BeforeSave )
 	{// coop: deaths the host kept for NPCs the guest runs happen before the save check and any write (portals,
 	 // configstrings, entities); inert in solo and on the guest

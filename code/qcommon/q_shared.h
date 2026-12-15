@@ -25,6 +25,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #ifndef __Q_SHARED_H
 #define __Q_SHARED_H
 
+// coop (code/coop): the engine and both SP game modules (JK2 and JA) are built with the two-player coop
+#define COOP_GAME 1
+
 // q_shared.h -- included first by ALL program modules.
 // A user mod should never modify this file
 
@@ -615,7 +618,7 @@ typedef struct {
 //
 // per-level limits
 //
-#ifdef JK2_MODE
+#ifdef COOP_GAME
 #define	MAX_CLIENTS			2		// coop: entity 0 = local player, entity 1 = partner (code/coop)
 #else
 #define	MAX_CLIENTS			1 // 128		// absolute limit
