@@ -295,6 +295,9 @@ void G_CoopSetPortalCount( gentity_t *ent, int count ) {
 		gi.Printf( "COOP: areaportal of %d off by %d, clamped\n", n, diff );
 		diff = diff > 0 ? COOP_MAX_PORTAL_STEPS : -COOP_MAX_PORTAL_STEPS;
 	}
+	if ( diff ) {
+		gi.Printf( "COOP: areaportal of %d (%s) follows the partner: %d -> %d\n", n, ent->classname ? ent->classname : "", g_coopPortal[n], g_coopPortal[n] + diff );
+	}
 	for ( ; diff > 0; diff-- ) {
 		G_CoopAdjustAreaPortal( ent, qtrue );
 	}
