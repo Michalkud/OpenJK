@@ -614,6 +614,39 @@ static void G_CoopP2KeepSkin( void ) {
 	gi.G2API_SetSkin( g2, index, skin );
 }
 
+// guest: a saber entity's s.modelindex is a slot of CS_MODELS in the order THIS machine registered its models (our Luke's
+// saber, the partner's) and the sync gives the slots to the host's models: the blade is drawn as a medpac, a power cell,
+// a weapons rack (cgame draws cgs.model_draw[modelindex], and a model of another type is not drawn as Ghoul2).
+// Look the model up by name again whenever the slot's string is not the owner's saber model any more
+static void G_CoopKeepSaberModels( void ) {
+	if ( !gi.Coop_WorldSynced || !gi.Coop_WorldSynced() ) {
+		return;		// the host's configstrings are not all in yet: a slot found now can be taken again
+	}
+	for ( int i = 0; i < globals.num_entities; i++ ) {
+		const gentity_t *owner = &g_entities[i];
+		if ( !owner->inuse || !owner->client || !owner->client->ps.saberModel ) {
+			continue;
+		}
+		const int n = owner->client->ps.saberEntityNum;
+		if ( n <= 0 || n >= ENTITYNUM_WORLD ) {
+			continue;
+		}
+		gentity_t *saber = &g_entities[n];
+		if ( !saber->inuse || saber->owner != owner || saber->s.modelindex <= 0 || saber->s.modelindex >= MAX_MODELS ) {
+			continue;
+		}
+		char slot[MAX_QPATH];
+		gi.GetConfigstring( CS_MODELS + saber->s.modelindex, slot, sizeof( slot ) );
+		if ( !Q_stricmp( slot, owner->client->ps.saberModel ) ) {
+			continue;
+		}
+		const int index = G_ModelIndex( owner->client->ps.saberModel );
+		gi.Printf( "COOP: saber model slot %d of entity %d became \"%s\", %s is slot %d now\n", saber->s.modelindex, i, slot,
+			owner->client->ps.saberModel, index );
+		saber->s.modelindex = index;
+	}
+}
+
 // host: tell the guest who it plays, before anything that depends on it (p2restore: Jan gets no saber);
 // qfalse while that is not decided yet
 qboolean G_CoopP2SendChar( void ) {
@@ -645,6 +678,7 @@ void G_CoopNoteCarriedWeapons( const gentity_t *ent, int weapons ) {
 void G_CoopP2Frame( void ) {
 	if ( g_coopMode == COOP_MODE_GUEST ) {
 		G_CoopP2KeepSkin();
+		G_CoopKeepSaberModels();
 		return;
 	}
 	if ( g_coopMode != COOP_MODE_HOST ) {
