@@ -11,6 +11,14 @@ int CoopCutBuf_HoldHostMs( int delayRealMs, double hostRate ) {
 	return (int)( delayRealMs * rate + 0.5 );
 }
 
+int CoopCutBuf_FrameMs( int frameMs, double rate ) {
+	if ( rate >= 1.0 || frameMs <= COOP_CUTBUF_MIN_FRAME_MS ) {
+		return frameMs;
+	}
+	const int ms = (int)( frameMs * ( rate < 0.05 ? 0.05 : rate ) + 0.5 );
+	return ms < COOP_CUTBUF_MIN_FRAME_MS ? COOP_CUTBUF_MIN_FRAME_MS : ms;
+}
+
 int CoopCutBuf_ClampDelay( int delayRealMs ) {
 	return delayRealMs < 0 ? 0 : delayRealMs > COOP_CUTBUF_MAX_DELAY_MS ? COOP_CUTBUF_MAX_DELAY_MS : delayRealMs;
 }

@@ -471,7 +471,7 @@ void SV_Frame( int msec,float fractionMsec ) {
 	if ( sv_fps->integer < 1 ) {
 		Cvar_Set( "sv_fps", "10" );
 	}
-	frameMsec = 1000 / sv_fps->integer ;
+	frameMsec = Coop_FrameMsec( 1000 / sv_fps->integer );	// shorter while a coop slow-mo runs, so the partner's snapshots keep their pace (issue #24)
 
 	if ( !Coop_GuestAdvanceTime( frameMsec ) )
 	{// vanilla; a coop guest's time follows the host's snapshots instead (code/coop/coop_snapshot.cpp)
