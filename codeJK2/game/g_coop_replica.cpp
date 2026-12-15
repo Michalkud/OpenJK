@@ -635,6 +635,18 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 		G_CoopDropStaleGhoul2( ent );
 		gi.G2API_InitGhoul2Model( ent->ghoul2, weaponData[es->weapon].missileMdl, 0, NULL_HANDLE, NULL_HANDLE, 0, 0 );
 	}
+	if ( !ent->client && es->eType == ET_GENERAL && es->weapon == WP_TURRET && es->modelindex > 0 && es->modelindex < MAX_MODELS
+		&& !ent->ghoul2.IsValid() ) {
+		// a sentry the partner placed (place_portable_assault_sentry: SP_PAS) or a turret whose map copy we lack is only a
+		// Ghoul2 model named by its modelindex (CG_General draws a .glm through Ghoul2 only: the bare replica was invisible)
+		char model[MAX_QPATH];
+		gi.GetConfigstring( CS_MODELS + es->modelindex, model, sizeof( model ) );
+		const int len = (int)strlen( model );
+		if ( len > 4 && !Q_stricmp( model + len - 4, ".glm" ) ) {
+			G_CoopDropStaleGhoul2( ent );
+			ent->playerModel = gi.G2API_InitGhoul2Model( ent->ghoul2, model, es->modelindex, NULL_HANDLE, NULL_HANDLE, 0, 0 );
+		}
+	}
 	if ( ex->linked ) {
 		gi.linkentity( ent );
 	} else if ( ent->linked ) {

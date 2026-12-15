@@ -463,6 +463,11 @@ static void CoopSnapshot_Sweep( int frameNum ) {
 			Com_Printf( "COOP: sweep keeps the partner's player\n" );
 			continue;
 		}
+		if ( removed < 16 ) {	// which ones, for the next report (issue #21)
+			coopEntExtra_t ex;
+			ge->Coop_GetEntityExtra( n, &ex );
+			Com_Printf( "COOP: sweep removes %d (%s)\n", n, ex.classname );
+		}
 		ge->Coop_FreeEntity( n );
 		removed++;
 	}
