@@ -65,6 +65,15 @@ pushed_t	pushed[MAX_GENTITIES], *pushed_p;
 
 static qboolean	g_coopReplicaPush;	// G_CoopRunReplicaMover: the guest replays a mover the host runs
 
+// issue #29: a door closing on the guest's player (see coop_mover.h). Guest: when it told the host and the
+// move it held; host: when it last acted on a report (the door reversed).
+typedef struct {
+	int		at;
+	vec3_t	delta[2];		// the held move's pos and apos trDelta: a reversed door has others
+} coopBlockHold_t;
+static coopBlockHold_t	g_coopBlockHold[MAX_GENTITIES];
+static int				g_coopBlockActed[MAX_GENTITIES];
+
 
 /*
 -------------------------
@@ -692,7 +701,18 @@ void G_CoopRunReplicaMover( gentity_t *ent ) {
 	if ( ent->s.pos.trType == TR_STATIONARY && ent->s.apos.trType == TR_STATIONARY ) {
 		return;
 	}
-	for ( gentity_t *part = ent ; part ; part = part->teamchain ) {
+	// Issue #29: a door closing on our player. The host never has the partner's body in a mover's way, so it
+	// would close on through him. We tell it (G_CoopPartnerBlocks: SP's Blocked_Door, the door reverses) and
+	// hold ours meanwhile, as G_MoverTeam holds a blocked mover, instead of running it through him. Not
+	// crushers or lifts (func_plat), nor while the host's is blocked too.
+	coopBlockHold_t *hold = &g_coopBlockHold[ent->s.number];
+	const qboolean sameMove = (qboolean)( VectorCompare( hold->delta[0], ent->s.pos.trDelta )
+		&& VectorCompare( hold->delta[1], ent->s.apos.trDelta ) );
+	const qboolean holding = (qboolean)CoopMover_BlockHeld( level.time, hold->at, sameMove );
+	const qboolean doorLike = (qboolean)( ent->classname && !( ent->s.eFlags & EF_BLOCKED_MOVER )
+		&& !Q_stricmp( ent->classname, "func_door" ) && !( ent->spawnflags & MOVER_CRUSHER ) );
+	qboolean blocked = qfalse;
+	for ( gentity_t *part = ent ; part && !holding ; part = part->teamchain ) {
 		vec3_t		origin, angles, move, amove;
 		gentity_t	*obstacle = NULL;
 		if ( part->s.eFlags & EF_BLOCKED_MOVER ) {
@@ -713,10 +733,32 @@ void G_CoopRunReplicaMover( gentity_t *ent ) {
 		G_CoopBodiesOff( part, move, &bodies );
 		pushed_p = pushed;
 		g_coopReplicaPush = qtrue;
-		G_MoverPush( part, move, amove, &obstacle );	// moves part even when blocked
+		const qboolean pushed_ok = G_MoverPush( part, move, amove, &obstacle );	// moves part even when blocked
 		g_coopReplicaPush = qfalse;
 		G_CoopBodiesOn( &bodies );
+		if ( !pushed_ok && doorLike && obstacle == &g_entities[0] ) {
+			blocked = qtrue;
+			break;
+		}
 		G_CoopOnTopOfReplica( part );
+	}
+	if ( holding || blocked ) {
+		for ( gentity_t *part = ent ; part ; part = part->teamchain ) {
+			// back to where it stood, as G_MoverTeam does for a blocked mover
+			const int push = CoopMover_HoldPush( level.time - level.previousTime );
+			part->s.pos.trTime += push;
+			part->s.apos.trTime += push;
+			EvaluateTrajectory( &part->s.pos, level.time, part->currentOrigin );
+			EvaluateTrajectory( &part->s.apos, level.time, part->currentAngles );
+			gi.linkentity( part );
+		}
+	}
+	if ( blocked ) {
+		hold->at = level.time;
+		VectorCopy( ent->s.pos.trDelta, hold->delta[0] );
+		VectorCopy( ent->s.apos.trDelta, hold->delta[1] );
+		gi.Printf( "COOP: our player blocks the host's mover %d (%s): told the host\n", ent->s.number, ent->classname );
+		G_CoopSend( "mblock %d", G_CoopWireNum( ent->s.number ) );
 	}
 }
 
@@ -1317,6 +1359,44 @@ void Blocked_Door( gentity_t *ent, gentity_t *other ) {
 
 	// reverse direction
 	Use_BinaryMover( ent, ent, other );
+}
+
+/*
+================
+G_CoopPartnerBlocks
+
+Coop host, the guest's "mblock <ent>" (G_CoopRunReplicaMover, issue #29): its player is in the way of this door,
+which the host's G_MoverPush never sees (it pushes only what this machine runs). The door does what SP's
+Blocked_Door does: reverses (no damage: the guest's own push hurt him already). Not lifts (func_plat, which also
+has Blocked_Door) or crushers. The report comes when the door touches him, so it may reach us a moment after
+the door arrived closed: then it opens again (not a locked or inactive one, Use_BinaryMover would unlock it).
+================
+*/
+#define COOP_BLOCK_ARRIVED_MS	1500
+void G_CoopPartnerBlocks( gentity_t *ent ) {
+	gentity_t *partner = &g_entities[1];
+	if ( g_coopMode != COOP_MODE_HOST || !ent->inuse || !ent->bmodel || !G_CoopOwnsEnt( ent ) || !partner->inuse || !partner->client ) {
+		return;
+	}
+	if ( ent->flags & FL_TEAMSLAVE ) {
+		ent = ent->teammaster;
+	}
+	if ( !ent || !ent->classname || ent->e_BlockedFunc != blockedF_Blocked_Door
+		|| Q_stricmp( ent->classname, "func_door" ) || ( ent->spawnflags & MOVER_CRUSHER ) ) {
+		return;
+	}
+	const int n = ent->s.number;
+	const qboolean closing = (qboolean)( ent->moverState == MOVER_1TO2 || ent->moverState == MOVER_2TO1 );
+	// at pos1 of a door that starts closed, just arrived (MatchTeam set the start to the arrival time)
+	const qboolean justClosed = (qboolean)( ent->moverState == MOVER_POS1 && !( ent->spawnflags & MOVER_START_ON )
+		&& level.time >= ent->s.pos.trTime && level.time - ent->s.pos.trTime < COOP_BLOCK_ARRIVED_MS );
+	if ( !( closing || justClosed ) || ( ent->spawnflags & MOVER_LOCKED ) || ( ent->svFlags & SVF_INACTIVE )
+		|| !CoopMover_BlockMayAct( level.time, g_coopBlockActed[n] ) ) {
+		return;
+	}
+	g_coopBlockActed[n] = level.time;
+	gi.Printf( "COOP: the guest's player blocks door %d: %s\n", n, closing ? "reversed" : "opened again (it had closed)" );
+	Use_BinaryMover( ent, ent, partner );
 }
 
 

@@ -27,3 +27,17 @@ coopMoverFollow_t CoopMover_Follow( const coopMoverFollowIn_t *in );
 #define COOP_MOVER_HOLD_MAX_MS	100		// a held mover's start moves on with our clock, but not over a jump of it: the
 										// start would lie in the future and the lift at the start of its move
 int CoopMover_HoldPush( int frameMs );	// how far to push the start of a held move in a frame of ours
+
+// A host door closing on the guest's player (issue #29). The host never sees the guest's body in a door's way (a
+// mover pushes only what its machine runs), so it closed on through him. The guest, who knows, tells the host
+// ("mblock <ent>", as SP's Blocked_Door would run) and holds its copy of the door meanwhile instead of running it
+// into him. It holds for this long, and sends again no sooner (the push is tried again then, and hurts him again
+// only then), unless the host's move changed in between (the door reversed).
+#define COOP_MOVER_BLOCK_HOLD_MS	300
+// The host acts on a report no sooner after the last one it acted on: the guest's resends and its delayed copy
+// of the door would otherwise make the door flip back and forth.
+#define COOP_MOVER_BLOCK_GAP_MS		1000
+// 1: a copy held at heldAt (<= 0: never) is still held. A clock gone back (a new level) ends it.
+int CoopMover_BlockHeld( int now, int heldAt, int sameMove );
+// 1: the host may act on a report now (lastActed <= 0: none yet)
+int CoopMover_BlockMayAct( int now, int lastActed );

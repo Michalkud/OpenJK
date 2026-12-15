@@ -20,3 +20,11 @@ coopMoverFollow_t CoopMover_Follow( const coopMoverFollowIn_t *in ) {
 int CoopMover_HoldPush( int frameMs ) {
 	return frameMs > COOP_MOVER_HOLD_MAX_MS ? COOP_MOVER_HOLD_MAX_MS : frameMs;
 }
+
+int CoopMover_BlockHeld( int now, int heldAt, int sameMove ) {
+	return heldAt > 0 && sameMove && now >= heldAt && now - heldAt < COOP_MOVER_BLOCK_HOLD_MS;
+}
+
+int CoopMover_BlockMayAct( int now, int lastActed ) {
+	return lastActed <= 0 || now < lastActed || now - lastActed >= COOP_MOVER_BLOCK_GAP_MS;
+}
