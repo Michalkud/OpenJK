@@ -141,8 +141,12 @@ typedef struct {
 
 // kejim_base "trap": the trigger_once past the emplaced gun room's door turns trap_field (redfield1, 8 x 64 x 128)
 // on behind it (issue #7). The rule finds it as well; listed so a change to the rule cannot lose the case it is for.
+// kejim_base "gunfield": the switch in the gun room (1000 units from trap_field) toggles trap_field. With the "trap"
+// trigger held (one player in, the other outside) the field is off and the switch would turn it ON, shutting the
+// partner out: held with the shape rule but without the distance rule (2).
 static const coopSealListed_t coopSealList[] = {
 	{ "kejim_base", "trap", 1 },
+	{ "kejim_base", "gunfield", 2 },
 };
 
 static int CoopSeal_Same( const char *a, const char *b ) {

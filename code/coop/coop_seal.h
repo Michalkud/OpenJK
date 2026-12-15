@@ -88,5 +88,6 @@ int CoopSeal_ScanScript( const unsigned char *data, int len, int *camera,
 	void ( *fn )( void *ctx, int command, const char *name ), void *ctx );
 
 // hand-checked traps (map, the trigger's target): 1 hold it whatever the blocker's shape, distance or the cutscene
-// rule say, -1 never hold it, 0 the rule decides. Names compare without case.
+// rule say, 2 hold it for blockers across a way (CoopSeal_Shape) however far from the trigger (a switch far from
+// what it toggles), -1 never hold it, 0 the rule decides. Names compare without case.
 int CoopSeal_Listed( const char *map, const char *target );
