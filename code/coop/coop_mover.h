@@ -27,3 +27,9 @@ coopMoverFollow_t CoopMover_Follow( const coopMoverFollowIn_t *in );
 #define COOP_MOVER_HOLD_MAX_MS	100		// a held mover's start moves on with our clock, but not over a jump of it: the
 										// start would lie in the future and the lift at the start of its move
 int CoopMover_HoldPush( int frameMs );	// how far to push the start of a held move in a frame of ours
+
+// Our player inside a host mover that is no longer to be got out of upwards (a lift that came down onto him, one that
+// rose into him as he stepped on at its edge): the places beside it where his box stands clear of it, the nearest
+// first. out[i] = x, y of the player's origin; the z stays. Returns the number of candidates (4: -x, +x, -y, +y).
+int CoopMover_SideExits( const float *org, const float *pmins, const float *pmaxs,
+						const float *absmin, const float *absmax, float out[4][2] );
