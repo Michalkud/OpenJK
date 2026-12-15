@@ -117,6 +117,17 @@
    "text": "ride hangarlift1 down through the opened floor doors to the lower hangar",
    "steps": [
     {
+     "do": "goto",
+     "at": [
+      3520,
+      512,
+      208
+     ],
+     "radius": 64,
+     "timeout": 90,
+     "text": "from the control room back to the hangar's west side, beside the lift shaft"
+    },
+    {
      "do": "ride",
      "mover": "hangarlift1",
      "off": [
