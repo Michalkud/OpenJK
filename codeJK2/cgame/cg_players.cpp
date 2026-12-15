@@ -4432,6 +4432,9 @@ void CG_AddSaberBlade( centity_t *cent, centity_t *scent, refEntity_t *saber, in
 		return;
 	}
 
+	// Luke has a green lightsaber (the player 2 of the coop as Luke, and the NPC), whatever the player state says
+	const saber_colors_t saberColor = ( client->NPC_class == CLASS_LUKE ) ? SABER_GREEN : client->ps.saberColor;
+
 /*
 Ghoul2 Insert Start
 */
@@ -4654,7 +4657,7 @@ Ghoul2 Insert End
 		{
 			vec3_t	rgb1={255,255,255};
 
-			switch( client->ps.saberColor )
+			switch( saberColor )
 			{
 				case SABER_RED:
 					VectorSet( rgb1, 255.0f, 0.0f, 0.0f );
@@ -4744,7 +4747,7 @@ Ghoul2 Insert End
 
 	// Pass in the renderfx flags attached to the saber weapon model...this is done so that saber glows
 	//	will get rendered properly in a mirror...not sure if this is necessary??
-	CG_DoSaber( org_, axis_[0], length, client->ps.saberLengthMax, client->ps.saberColor, renderfx );
+	CG_DoSaber( org_, axis_[0], length, client->ps.saberLengthMax, saberColor, renderfx );
 }
 
 //--------------- END SABER STUFF --------
