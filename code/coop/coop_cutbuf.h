@@ -12,6 +12,12 @@
 // D real ms as host-clock ms: a scripted slow-mo runs the host's clock at hostRate (clamped to 0.05..1)
 int			CoopCutBuf_HoldHostMs( int delayRealMs, double hostRate );
 
+// the server frame while the shared clock runs at rate (< 1: a slow-mo, Force Speed or scripted): frameMs * rate, so the
+// frames, and with them the snapshots both machines send, keep coming at the normal real-time pace instead of one per
+// frameMs of game time (200 ms apart at 0.25x). Never below COOP_CUTBUF_MIN_FRAME_MS, unchanged for rate >= 1 (a skip's fast-forward)
+#define COOP_CUTBUF_MIN_FRAME_MS	10
+int			CoopCutBuf_FrameMs( int frameMs, double rate );
+
 // "@<hostTime> <cmd>" into out; its length, or -1 when it does not fit
 int			CoopCutBuf_Stamp( const char *cmd, int hostTime, char *out, int outSize );
 

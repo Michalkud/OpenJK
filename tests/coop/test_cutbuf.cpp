@@ -11,6 +11,15 @@ COOP_TEST( cutbuf_hold_scales_with_rate ) {
 	CHECK_EQ( CoopCutBuf_HoldHostMs( 0, 1.0 ), 0 );
 }
 
+COOP_TEST( cutbuf_frame_follows_slowmo_rate ) {	// issue #24: snapshots come per server frame
+	CHECK_EQ( CoopCutBuf_FrameMs( 50, 1.0 ), 50 );
+	CHECK_EQ( CoopCutBuf_FrameMs( 50, 2.0 ), 50 );		// fast-forward: unchanged
+	CHECK_EQ( CoopCutBuf_FrameMs( 50, 0.5 ), 25 );
+	CHECK_EQ( CoopCutBuf_FrameMs( 50, 0.25 ), 13 );		// 200 ms real before, now ~50
+	CHECK_EQ( CoopCutBuf_FrameMs( 50, 0.01 ), 10 );		// never below the floor
+	CHECK_EQ( CoopCutBuf_FrameMs( 5, 0.25 ), 5 );		// a frame already below it stays
+}
+
 COOP_TEST( cutbuf_stamp_roundtrip ) {
 	char buf[64];
 	CHECK_EQ( CoopCutBuf_Stamp( "g cam move", 12345, buf, sizeof( buf ) ), (int)strlen( "@12345 g cam move" ) );

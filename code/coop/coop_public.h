@@ -20,6 +20,7 @@ int			Coop_ReliableFree( void );						// free slots in the outgoing reliable que
 void		Coop_MapLoadStarting( void );					// SV_SpawnServer start: tell the peer, the load blocks all packets
 void		Coop_MapLoadFinished( void );					// SV_SpawnServer end
 void		Coop_ConfigstringChanged( int index );			// SV_SetConfigstring: index got a new value
+int			Coop_FrameMsec( int frameMsec );				// SV_Frame: the server frame while the shared clock is slowed (issue #24)
 qboolean	Coop_GuestAdvanceTime( int frameMsec );			// SV_Frame: guest time follows the host's snapshots; qfalse = vanilla
 void		Coop_ForwardServerCommand( int clientNum, const char *cmd );	// SV_GameSendServerCommand: host -> guest too
 qboolean	Coop_PeerViewOrigin( vec3_t org );				// SV_BuildClientSnapshot: the partner's eyes (design 8)

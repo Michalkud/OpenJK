@@ -687,7 +687,7 @@ static void CoopSnapshot_PlayBuffered( void ) {
 		return;
 	}
 	const coopSnapFrame_t *applied = CoopSnap_Frame( &rxRing, rxAppliedFrame );
-	const float frac = CoopCutBuf_GapFraction( applied->serverTime, times[0], sv.time, 1000 / ( sv_fps->integer > 0 ? sv_fps->integer : 20 ) );
+	const float frac = CoopCutBuf_GapFraction( applied->serverTime, times[0], sv.time, Coop_FrameMsec( 1000 / ( sv_fps->integer > 0 ? sv_fps->integer : 20 ) ) );
 	if ( frac > 0 ) {
 		cutInterpTime = sv.time;
 		cutInterpSteps++;
@@ -822,6 +822,19 @@ void CoopSnapshot_ClockResync( void ) {
 	guestResync = qtrue;
 }
 
+// issue #24: while the shared clock is slowed (Force Speed, a script's slow-mo) the server frames shrink with it, so
+// both machines still run, and send a snapshot for, a frame every 1000 / sv_fps real ms; at 0.25x one 50 ms frame took
+// 200 ms and the partner got 5 snapshots a second. The host's rate is its timescale, the guest follows the host's
+int Coop_FrameMsec( int frameMsec ) {
+	if ( !CoopSnapshot_InWorld() ) {
+		return frameMsec;
+	}
+	if ( coop.role == COOP_ROLE_HOST ) {
+		return CoopCutBuf_FrameMs( frameMsec, com_timescale && com_timescale->value > 0 ? com_timescale->value : 1.0 );	// 0 is no scale
+	}
+	return ( coop.role == COOP_ROLE_GUEST && guestHaveTime ) ? CoopCutBuf_FrameMs( frameMsec, guestHostRate ) : frameMsec;
+}
+
 qboolean Coop_GuestAdvanceTime( int frameMsec ) {
 	if ( coop.role != COOP_ROLE_GUEST || !guestHaveTime || !Coop_GuestInWorld() ) {
 		return qfalse;
@@ -865,6 +878,7 @@ qboolean	CoopSnapshot_Parse( msg_t * ) { return qfalse; }
 qboolean	CoopSnapshot_ParseAck( msg_t * ) { return qfalse; }
 void		CoopSnapshot_Frame( void ) {}
 qboolean	Coop_GuestAdvanceTime( int ) { return qfalse; }
+int			Coop_FrameMsec( int frameMsec ) { return frameMsec; }
 void		CoopSnapshot_ClockResync( void ) {}
 qboolean	CoopSnapshot_Buffered( void ) { return qfalse; }
 void		CoopSnapshot_StampArrived( int ) {}
