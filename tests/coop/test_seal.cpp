@@ -225,9 +225,26 @@ COOP_TEST( seal_script_broken_data ) {
 	std::string empty = Header();
 	CHECK_EQ( CoopSeal_ScanScript( (const unsigned char *)empty.data(), (int)empty.size(), NULL, Note, &seen ), 1 );
 }
+COOP_TEST( seal_gunfield_switch_holds_until_partner_in ) {
+	// the gun room's switch (*85) toggles trap_field; the guest is at it, the host still outside the field
+	const float guestAtSwitch[3] = { -4640, -2650, -39 };
+	coopSeal_t s = {};
+	memcpy( s.mins, kFieldMins, sizeof( s.mins ) );
+	memcpy( s.maxs, kFieldMaxs, sizeof( s.maxs ) );
+	CHECK( CoopSeal_Shape( s.mins, s.maxs, &s.axis ) );
+	const float swMins[3] = { -4664, -2688, -64 }, swMaxs[3] = { -4616, -2664, 8 };
+	s.forward = CoopSeal_Forward( s.mins, s.maxs, s.axis, guestAtSwitch, swMins, swMaxs );
+	CHECK_EQ( s.forward, -1 );
+	coopSealInput_t in = Held( &s, guestAtSwitch, kHostAtDoor );
+	CHECK_EQ( CoopSeal_Decide( &in ), COOP_SEAL_HOLD );
+	const float hostInRoom[3] = { -3814, -2499, -39 };
+	in = Held( &s, guestAtSwitch, hostInRoom );
+	CHECK_EQ( CoopSeal_Decide( &in ), COOP_SEAL_FIRE_PAST );
+}
 COOP_TEST( seal_listed_traps ) {
 	CHECK_EQ( CoopSeal_Listed( "kejim_base", "trap" ), 1 );
 	CHECK_EQ( CoopSeal_Listed( "KEJIM_BASE", "Trap" ), 1 );
-	CHECK_EQ( CoopSeal_Listed( "kejim_base", "gunfield" ), 0 );
+	CHECK_EQ( CoopSeal_Listed( "kejim_base", "gunfield" ), 2 );		// the gun room's switch: toggles trap_field from afar
+	CHECK_EQ( CoopSeal_Listed( "kejim_base", "gun_fields" ), 0 );
 	CHECK_EQ( CoopSeal_Listed( NULL, "trap" ), 0 );
 }

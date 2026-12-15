@@ -259,7 +259,10 @@ static int G_CoopSealsNow( gentity_t *trigger, const coopSealChain_t *c, const g
 		VectorCopy( mins, s->mins );
 		VectorCopy( maxs, s->maxs );
 		const int shaped = CoopSeal_Shape( s->mins, s->maxs, &s->axis );
-		if ( c->listed <= 0 && ( !shaped || !CoopSeal_Near( trigger->absmin, trigger->absmax, s->mins, s->maxs ) ) ) {
+		if ( c->listed != 1 && !shaped ) {
+			continue;		// (listed 1: whatever its shape; listed 2: only blockers across a way, at any distance)
+		}
+		if ( c->listed <= 0 && !CoopSeal_Near( trigger->absmin, trigger->absmax, s->mins, s->maxs ) ) {
 			continue;
 		}
 		s->forward = CoopSeal_Forward( s->mins, s->maxs, s->axis, first->currentOrigin, trigger->absmin, trigger->absmax );
