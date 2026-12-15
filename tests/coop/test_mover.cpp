@@ -88,3 +88,31 @@ COOP_TEST( mover_block_report_acted_on_once_per_gap ) {
 	CHECK_EQ( CoopMover_BlockMayAct( 5000 + COOP_MOVER_BLOCK_GAP_MS, 5000 ), 1 );
 	CHECK_EQ( CoopMover_BlockMayAct( 100, 90000 ), 1 );			// a new level's clock
 }
+
+COOP_TEST( mover_side_exits_nearest_side_first ) {
+	// a dock lift platform 128 x 128 (absmin/absmax padded by 1); our player (box -15..15) stands in its -x half
+	const float pmins[3] = { -15, -15, -24 }, pmaxs[3] = { 15, 15, 40 };
+	const float absmin[3] = { 99, 199, -330 }, absmax[3] = { 229, 329, -300 };
+	const float org[3] = { 120, 260, -310 };
+	float out[4][2];
+	CHECK_EQ( CoopMover_SideExits( org, pmins, pmaxs, absmin, absmax, out ), 4 );
+	CHECK_EQ( out[0][0], 99 - 15 - 1 );		// -x is nearest: 21 units
+	CHECK_EQ( out[0][1], 260 );
+	// each spot puts the box clear of the platform's bounds
+	for ( int i = 0; i < 4; i++ ) {
+		const bool clear = out[i][0] + pmaxs[0] < absmin[0] || out[i][0] + pmins[0] > absmax[0]
+			|| out[i][1] + pmaxs[1] < absmin[1] || out[i][1] + pmins[1] > absmax[1];
+		CHECK( clear );
+	}
+	// the farthest is +x: 229 + 15 + 1 = 245, 125 units
+	CHECK_EQ( out[3][0], 245 );
+}
+COOP_TEST( mover_side_exits_keep_the_other_axis ) {
+	const float pmins[3] = { -15, -15, -24 }, pmaxs[3] = { 15, 15, 40 };
+	const float absmin[3] = { 0, 0, 0 }, absmax[3] = { 100, 100, 10 };
+	const float org[3] = { 50, 3, 5 };		// near the -y edge
+	float out[4][2];
+	CoopMover_SideExits( org, pmins, pmaxs, absmin, absmax, out );
+	CHECK_EQ( out[0][0], 50 );				// -y: x stays
+	CHECK_EQ( out[0][1], 0 - 15 - 1 );
+}

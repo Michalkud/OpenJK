@@ -28,3 +28,31 @@ int CoopMover_BlockHeld( int now, int heldAt, int sameMove ) {
 int CoopMover_BlockMayAct( int now, int lastActed ) {
 	return lastActed <= 0 || now < lastActed || now - lastActed >= COOP_MOVER_BLOCK_GAP_MS;
 }
+
+int CoopMover_SideExits( const float *org, const float *pmins, const float *pmaxs,
+						const float *absmin, const float *absmax, float out[4][2] ) {
+	// a spot per side: the player's box a unit clear of the mover's bounds (which linking has padded by 1 already)
+	float	spot[4][2], dist[4];
+	spot[0][0] = absmin[0] - pmaxs[0] - 1;	spot[0][1] = org[1];	// -x
+	spot[1][0] = absmax[0] - pmins[0] + 1;	spot[1][1] = org[1];	// +x
+	spot[2][0] = org[0];	spot[2][1] = absmin[1] - pmaxs[1] - 1;	// -y
+	spot[3][0] = org[0];	spot[3][1] = absmax[1] - pmins[1] + 1;	// +y
+	for ( int i = 0; i < 4; i++ ) {
+		const float dx = spot[i][0] - org[0], dy = spot[i][1] - org[1];
+		dist[i] = dx * dx + dy * dy;
+	}
+	int order[4] = { 0, 1, 2, 3 };
+	for ( int i = 1; i < 4; i++ ) {		// insertion sort, stable: the ties keep the -x, +x, -y, +y order
+		const int o = order[i];
+		int j = i;
+		for ( ; j > 0 && dist[order[j - 1]] > dist[o]; j-- ) {
+			order[j] = order[j - 1];
+		}
+		order[j] = o;
+	}
+	for ( int i = 0; i < 4; i++ ) {
+		out[i][0] = spot[order[i]][0];
+		out[i][1] = spot[order[i]][1];
+	}
+	return 4;
+}

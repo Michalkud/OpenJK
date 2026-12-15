@@ -654,33 +654,69 @@ Coop guest: the host's mover goes on where SP's would stop on our player. artus_
 onto him standing where it rests (the partner's body never blocks the host's lift): it crushed him and came to
 rest with him inside it, where it carried him nowhere, and its next trip dropped him out of the world. Once the
 mover's top is lower than his middle and he stands within its bounds, he stands on it instead, if he fits there.
+cairn_dock1's lifts (dock_el5, dock_el6) left him inside too (#30): a lift thicker than half his height came down
+onto him, or one rose with him half beside it. He is never left inside a lift: when he is not mostly above it, he
+goes out to the nearest side where he stands clear of it (a door's way out is the business of its own crush
+handling), and only when there is none, on top of it however deep he is in it.
 ================
 */
+static qboolean G_CoopPlayerToTopOf( const gentity_t *part, gentity_t *player ) {
+	float *org = player->client->ps.origin;
+	const float was = org[2];
+	org[2] = part->absmax[2] - player->mins[2];
+	if ( G_TestEntityPosition( player ) ) {
+		org[2] = was;		// no room above it
+		return qfalse;
+	}
+	VectorCopy( org, player->currentOrigin );
+	player->client->ps.groundEntityNum = ENTITYNUM_NONE;
+	gi.linkentity( player );
+	gi.Printf( "COOP: our player was inside the host's mover %d: on top of it now (z %.0f -> %.0f)\n", part->s.number, was, org[2] );
+	return qtrue;
+}
+
 static void G_CoopOnTopOfReplica( gentity_t *part ) {
 	gentity_t *player = &g_entities[0];
 	if ( !player->inuse || !player->client || player->health <= 0 || !part->bmodel ) {
 		return;
 	}
 	float *org = player->client->ps.origin;
+	vec3_t pmins, pmaxs;
+	VectorAdd( org, player->mins, pmins );
+	VectorAdd( org, player->maxs, pmaxs );
+	if ( !G_BoundsOverlap( pmins, pmaxs, part->absmin, part->absmax ) || G_TestEntityPosition( player ) != part ) {
+		return;
+	}
 	const float feet = org[2] + player->mins[2];
 	const float top = part->absmax[2] - 1;		// linking pads the bounds by 1
-	if ( top <= feet || top - feet > ( player->maxs[2] - player->mins[2] ) * 0.5f
-		|| org[0] < part->absmin[0] || org[0] > part->absmax[0] || org[1] < part->absmin[1] || org[1] > part->absmax[1] ) {
+	const qboolean within = (qboolean)( org[0] >= part->absmin[0] && org[0] <= part->absmax[0]
+		&& org[1] >= part->absmin[1] && org[1] <= part->absmax[1] );
+	const qboolean mostlyAbove = (qboolean)( within && top > feet && top - feet <= ( player->maxs[2] - player->mins[2] ) * 0.5f );
+	if ( mostlyAbove && G_CoopPlayerToTopOf( part, player ) ) {
 		return;
 	}
-	if ( G_TestEntityPosition( player ) != part ) {
-		return;
+	if ( !part->classname || Q_stricmp( part->classname, "func_door" ) ) {
+		float	out[4][2];
+		const int num = CoopMover_SideExits( org, player->mins, player->maxs, part->absmin, part->absmax, out );
+		const float was[2] = { org[0], org[1] };
+		for ( int i = 0; i < num; i++ ) {
+			org[0] = out[i][0];
+			org[1] = out[i][1];
+			if ( !G_TestEntityPosition( player ) ) {
+				VectorCopy( org, player->currentOrigin );
+				player->client->ps.groundEntityNum = ENTITYNUM_NONE;
+				gi.linkentity( player );
+				gi.Printf( "COOP: our player was inside the host's mover %d: out beside it now (%.0f %.0f -> %.0f %.0f)\n",
+					part->s.number, was[0], was[1], org[0], org[1] );
+				return;
+			}
+		}
+		org[0] = was[0];
+		org[1] = was[1];
+		if ( within && top > feet ) {
+			G_CoopPlayerToTopOf( part, player );	// nowhere to go aside: up out of it, as the carried rider he was
+		}
 	}
-	const float was = org[2];
-	org[2] = top + 1 - player->mins[2];
-	if ( G_TestEntityPosition( player ) ) {
-		org[2] = was;		// no room above it: as before
-		return;
-	}
-	VectorCopy( org, player->currentOrigin );
-	player->client->ps.groundEntityNum = ENTITYNUM_NONE;
-	gi.linkentity( player );
-	gi.Printf( "COOP: our player was inside the host's mover %d: on top of it now (z %.0f -> %.0f)\n", part->s.number, was, org[2] );
 }
 
 /*

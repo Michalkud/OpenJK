@@ -41,3 +41,9 @@ int CoopMover_HoldPush( int frameMs );	// how far to push the start of a held mo
 int CoopMover_BlockHeld( int now, int heldAt, int sameMove );
 // 1: the host may act on a report now (lastActed <= 0: none yet)
 int CoopMover_BlockMayAct( int now, int lastActed );
+
+// Our player inside a host mover that is no longer to be got out of upwards (a lift that came down onto him, one that
+// rose into him as he stepped on at its edge): the places beside it where his box stands clear of it, the nearest
+// first. out[i] = x, y of the player's origin; the z stays. Returns the number of candidates (4: -x, +x, -y, +y).
+int CoopMover_SideExits( const float *org, const float *pmins, const float *pmaxs,
+						const float *absmin, const float *absmax, float out[4][2] );
