@@ -618,6 +618,38 @@ static const char *ddgi_key( const char *ent, const char *key, char *out, int ou
 	return out;
 }
 
+// where each brush model stands: a model with an "origin" key (the hangar doors, lifts) has its bsp vertices around
+// the map's origin and is drawn moved by it; its lightmap texels must be lit there, not at the vertices
+static void ddgi_load_brush_origins( const char *ents, int len, std::vector<float> &out, int numModels )
+{
+	int i, start = -1, depth = 0;
+
+	out.assign( numModels * 3, 0.0f );
+	for ( i = 0; i < len && ents[i]; i++ ) {
+		if ( ents[i] == '{' ) {
+			if ( depth++ == 0 )
+				start = i;
+		} else if ( ents[i] == '}' ) {
+			if ( --depth == 0 && start >= 0 ) {
+				const std::string block( ents + start, i - start + 1 );
+				const char *ent = block.c_str();
+				char val[256];
+				vec3_t origin;
+
+				start = -1;
+				if ( ddgi_key( ent, "model", val, sizeof( val ) )[0] != '*' )
+					continue;
+				const int m = atoi( val + 1 );
+				if ( m <= 0 || m >= numModels )
+					continue;
+				ddgi_key( ent, "origin", val, sizeof( val ) );
+				if ( sscanf( val, "%f %f %f", &origin[0], &origin[1], &origin[2] ) == 3 )
+					VectorCopy( origin, &out[m * 3] );
+			}
+		}
+	}
+}
+
 static void ddgi_load_light_entities( ddgiBuild_t &b, const char *ents, int len )
 {
 	std::vector<std::string> blocks;
@@ -1100,6 +1132,9 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 	ddgiBuild_t b;
 	std::vector<ddgiVert_t> sv;
 	std::vector<int> st;
+	std::vector<float> modelOrigin;
+	std::vector<int> surfModel;
+	const int numModels = L[LUMP_MODELS].filelen / sizeof( dmodel_t );
 	vec3_t mins, maxs;
 	int i, s, numPixels, numVerts, numTris;
 	int64_t start = ri.Milliseconds();
@@ -1139,6 +1174,13 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 	// only get their texels, lit where the bsp has them (as q3map lit them): they move, so they neither block
 	// rays nor give light. Left out, their pixels kept the baked light only where the gutter (below) did not
 	// reach, and took texels of the world surfaces next to them in the lightmap page elsewhere
+	ddgi_load_brush_origins( (const char *)( base + L[LUMP_ENTITIES].fileofs ), L[LUMP_ENTITIES].filelen, modelOrigin, numModels );
+	surfModel.assign( numSurfs, 0 );
+	for ( i = 1; i < numModels; i++ )
+		for ( s = model[i].firstSurface; s < model[i].firstSurface + model[i].numSurfaces && s < numSurfs; s++ )
+			if ( s >= 0 )
+				surfModel[s] = i;
+
 	for ( s = 0; s < numSurfs && s < w->numsurfaces; s++ ) {
 		const dsurface_t *ds = &surfs[s];
 		const shader_t *sh = w->surfaces[s].shader;
@@ -1171,6 +1213,11 @@ void vk_ddgi_load_world( const void *fileBase, const void *lumps, struct world_s
 		}
 		if ( sv.empty() || st.size() < 3 )
 			continue;
+		if ( !inWorld && surfModel[s] > 0 ) {
+			const float *o = &modelOrigin[surfModel[s] * 3];
+			for ( i = 0; i < (int)sv.size(); i++ )
+				VectorAdd( sv[i].xyz, o, sv[i].xyz );
+		}
 		b.curSurf = s;
 		b.curPlanar = ( ds->surfaceType == MST_PLANAR ) ? qtrue : qfalse;
 		s_surfDebug += va( "%i %i %i %i %s 0x%x 0x%x %i\n", s, ds->surfaceType, occluder, hasPage ? page : -1, sh ? sh->name : "?",
