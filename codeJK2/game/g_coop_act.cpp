@@ -1030,6 +1030,7 @@ static void G_CoopCmd_Killed( void );
 static void G_CoopCmd_Trigger( void );
 static void G_CoopCmd_Secret( void );
 static void G_CoopCmd_Busy( void );
+static void G_CoopCmd_MoverBlock( void );
 static void G_CoopCmd_Release( void );
 static void G_CoopCmd_Drive( void );
 static void G_CoopCmd_Undrive( void );
@@ -1082,6 +1083,7 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "trig",	G_CoopCmd_Trigger },
 	{ "secret",	G_CoopCmd_Secret },
 	{ "busy",	G_CoopCmd_Busy },
+	{ "mblock",	G_CoopCmd_MoverBlock },
 	{ "sealwait",	G_CoopCmd_SealWait },
 	{ "release",	G_CoopCmd_Release },
 	{ "drive",	G_CoopCmd_Drive },
@@ -1234,6 +1236,13 @@ static void G_CoopCmd_Claimed( void ) {		// guest
 	G_CoopFreeGun( ent );	// the host's snapshot of the gun after its own player left may not be here yet
 	GEntity_UseFunc( ent, &g_entities[0], &g_entities[0] );
 	gi.Printf( "COOP: using %s (%d)\n", ent->classname, n );
+}
+
+static void G_CoopCmd_MoverBlock( void ) {	// host: the guest's player blocks a mover (issue #29)
+	gentity_t *ent = G_CoopLocalEnt( gi.argv( 2 ), qfalse );
+	if ( g_coopMode == COOP_MODE_HOST && ent ) {
+		G_CoopPartnerBlocks( ent );
+	}
 }
 
 static void G_CoopCmd_Busy( void ) {		// guest

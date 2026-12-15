@@ -115,6 +115,7 @@ void		G_CoopNpcGive_f( void );								// console: coop_npcgive <entity>
 // replica motion (design 4, 16)
 void		G_CoopRunReplica( gentity_t *ent );						// G_RunFrame on the guest, every host entity
 void		G_CoopRunReplicaMover( gentity_t *ent );				// g_mover.cpp: a host mover pushes only our entities
+void		G_CoopPartnerBlocks( gentity_t *ent );					// g_mover.cpp, host: the guest's player is in this mover's way (issue #29)
 void		G_CoopSetPortalCount( gentity_t *ent, int count );		// match the host's areaportal open count
 // two players (g_coop.cpp, M7): entity 0 is our player, entity 1 the partner's puppet
 qboolean	G_IsPlayer( const gentity_t *ent );
