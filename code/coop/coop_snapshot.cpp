@@ -243,7 +243,16 @@ static int CoopSnapshot_Gather( void ) {
 		}
 		const qboolean visible = (qboolean)( ent->linked && !( ent->svFlags & SVF_NOCLIENT ) );
 		if ( !visible && !ent->client ) {
-			continue;
+			// A func_usable a script switched off (cairn_bay: use r_light2) is SVF_NOCLIENT, yet its open areaportal
+			// is what lets one see through the hangar door. It stays in the snapshot while it holds one, else the
+			// partner never hears the count, frees its copy and keeps the portal shut: white where we see the bay.
+			if ( !ent->linked || ge->Coop_EntityOwner( n ) != self ) {
+				continue;
+			}
+			ge->Coop_GetEntityExtra( n, &gatherEx[count] );
+			if ( gatherEx[count].areaPortalOpen <= 0 ) {
+				continue;
+			}
 		}
 		if ( ge->Coop_EntityOwner( n ) != self ) {
 			continue;
