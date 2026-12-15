@@ -56,6 +56,24 @@ COOP_TEST( script_old_rule_still_holds ) {
 	e.idleAtStart = 0;			// it moved already when the run started
 	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, LIFT, &e ) );
 }
+COOP_TEST( script_endless_script_of_another_entity_does_not_hold ) {
+	// artus_mine's hall lift: an unrelated func_static (309) runs an endless script of its own; it was between two
+	// moves when the lift's run started, and its next move held every rerun of the lift ("still works on 309")
+	enum { PISTON = 309 };
+	coopScriptEnt_t e = {};
+	e.idleAtStart = 1;
+	e.taskPending = 1;
+	e.runBy = PISTON;			// its own script (G_CoopScriptRunOn), started long before the run
+	e.runAt = START - 20000;
+	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, PISTON, &e ) );
+	e.runBy = 500;				// or another run's block, handed before this run started
+	CHECK( !CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, PISTON, &e ) );
+	e.runBy = PISTON;			// its own script started while this run was under way (the run used it): holds
+	e.runAt = START + 300;
+	CHECK( CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, PISTON, &e ) );
+	e.runBy = RUNNER;			// the block this run handed it: holds
+	CHECK( CoopScript_StillWorks( START + 1000, START, RUNNER, RUNNER, LIFT, &e ) );
+}
 COOP_TEST( script_runner_body_holds_only_its_own_reuse ) {
 	// the runner's own script body (its 'wait 2000', an endless loop) holds no other runner of the same script name:
 	// they would lose their one-shot uses (bespin_undercity/updraft, doom_detention/hangarlift_end)

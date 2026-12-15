@@ -28,6 +28,12 @@ int CoopScript_StillWorks( int now, int runStart, int runOwner, int user, int nu
 		return 0;		// no run, an old one, or one from before a level change (level time starts over)
 	}
 	if ( e->idleAtStart && e->taskPending ) {
+		if ( e->runBy >= 0 && e->runAt < runStart ) {
+			// it moves for commands it got before this run started (its own endless script, another run's block):
+			// it was only between two moves when the run began. artus_mine's hall lift (el_in_hall) was held by an
+			// unrelated func_static (log: "still works on 309 (func_static)") for seconds, on every rerun
+			return 0;
+		}
 		return 1;		// it had nothing to do when the run started and a script waits for it now
 	}
 	if ( runOwner < 0 || e->runBy != runOwner || e->runAt < runStart || e->runAt > now ) {
