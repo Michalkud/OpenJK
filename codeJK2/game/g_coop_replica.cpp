@@ -5,6 +5,7 @@
 #include "g_coop.h"
 #include "../../code/coop/coop_mover.h"
 #include "../../code/coop/coop_puppet.h"
+#include "../../code/coop/coop_surf.h"
 
 #define COOP_USE_HOLD_MS	300		// a tap of use is reported this long (G_Coop_GetEntityExtra)
 
@@ -42,6 +43,53 @@ static qboolean G_CoopFxVec( const float *v ) {
 	return (qboolean)( fabs( v[0] ) <= 65536.0f && fabs( v[1] ) <= 65536.0f && fabs( v[2] ) <= 65536.0f );	// NaN fails
 }
 
+// the model surfaces an NPC's code hides and shows (NPC_GalakMech_Init, a droid losing its head: Ghoul2 overrides in
+// mSlist) are in no snapshot, and a replica built from the NPC's file never runs that code: Galak's mech was an empty
+// suit of armour on the guest (issue #32). The owner sends its overrides, the replica sets the same by name.
+static const CGhoul2Info *G_CoopSurfaceModel( const gentity_t *ent ) {
+	if ( !ent->ghoul2.IsValid() || ent->playerModel < 0 || ent->playerModel >= ent->ghoul2.size() ) {
+		return NULL;
+	}
+	return &ent->ghoul2[ent->playerModel];
+}
+
+static void G_CoopSurfacesOut( const gentity_t *ent, coopEntExtra_t *out ) {
+	const CGhoul2Info *g2 = G_CoopSurfaceModel( ent );
+	if ( !g2 ) {
+		return;
+	}
+	for ( size_t i = 0; i < g2->mSlist.size(); i++ ) {
+		out->surfCount = CoopSurf_Add( out->surfaces, out->surfCount, COOP_MAX_SURFACES, g2->mSlist[i].surface, g2->mSlist[i].offFlags );
+	}
+}
+
+static void G_CoopSurfacesApply( gentity_t *ent, const coopEntExtra_t *ex ) {
+	if ( !G_CoopSurfaceModel( ent ) ) {
+		return;
+	}
+	CGhoul2Info *g2 = &ent->ghoul2[ent->playerModel];
+	for ( int i = 0; i < ex->surfCount && i < COOP_MAX_SURFACES; i++ ) {
+		const int packed = ex->surfaces[i];
+		if ( !CoopSurf_Valid( packed ) ) {
+			continue;
+		}
+		const int surf = CoopSurf_Surface( packed ), flags = CoopSurf_Flags( packed );
+		qboolean same = qfalse;
+		for ( size_t j = 0; j < g2->mSlist.size(); j++ ) {
+			if ( g2->mSlist[j].surface == surf ) {
+				same = (qboolean)( ( g2->mSlist[j].offFlags & COOPSURF_FLAGS_MASK ) == flags );
+				break;
+			}
+		}
+		if ( !same ) {
+			const char *name = gi.G2API_GetSurfaceName( g2, surf );
+			if ( name && name[0] ) {
+				gi.G2API_SetSurfaceOnOff( g2, name, flags );
+			}
+		}
+	}
+}
+
 void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	memset( out, 0, sizeof( *out ) );
 	out->ownerNum = ENTITYNUM_NONE;
@@ -76,6 +124,7 @@ void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	if ( ent->client ) {
 		out->lookTarget = ent->client->renderInfo.lookTarget;
 		out->lookMode = ent->client->renderInfo.lookMode;
+		G_CoopSurfacesOut( ent, out );
 	}
 	out->linked = ent->linked ? 1 : 0;
 	VectorCopy( ent->mins, out->mins );
@@ -587,6 +636,7 @@ void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_
 	ent->owner = G_CoopEntityPtr( ex->ownerNum );
 	ent->enemy = G_CoopEntityPtr( ex->enemyNum );
 	if ( ent->client && entNum >= MAX_CLIENTS ) {
+		G_CoopSurfacesApply( ent, ex );
 		// where the owner's NPC looks (a cutscene's speakers at each other). The puppet keeps none: a player's head
 		// follows its view. Unset, lookTarget is 0, our player: every NPC turned its head to us (issue #12)
 		renderInfo_t *ri = &ent->client->renderInfo;

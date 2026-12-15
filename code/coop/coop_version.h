@@ -15,8 +15,9 @@
 // came with snapshot format changes. Never go back below 11. 12: the "voice" game command (a script's voice line
 // played on the guest too, issue #12). 13: the "sealwait" game command (a trap waits until both players are past
 // it), the "coop_menu" and "coop_pause" reliable commands (a menu of either player stands the game still for both),
-// "trkpart" (the guest's tracking goes to the host).
-#define COOP_PROTOCOL	13
+// "trkpart" (the guest's tracking goes to the host). 14: coopEntExtra_t carries the NPC's Ghoul2 surface overrides
+// (Galak's mech was an empty suit of armour on the guest, issue #32).
+#define COOP_PROTOCOL	14
 
 // a version argument off the wire: 0 when it is missing or not a positive whole number
 int CoopVersion_Parse( const char *arg );
