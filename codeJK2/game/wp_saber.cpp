@@ -7453,7 +7453,7 @@ void ForceShootLightning( gentity_t *self )
 
 			traceEnt = &g_entities[tr.entityNum];
 			//NOTE: only NPCs do this auto-dodge
-			if ( traceEnt && traceEnt->s.number && traceEnt->s.weapon == WP_SABER )//&& traceEnt->NPC
+			if ( traceEnt && traceEnt->s.number && traceEnt->NPC && traceEnt->s.weapon == WP_SABER )//coop: the partner's puppet has no NPC: it is hit, not dodging (its machine resolves it)
 			{//FIXME: need a more reliable way to know we hit a jedi?
 				if ( !Jedi_DodgeEvasion( traceEnt, self, &tr, HL_NONE ) )
 				{//act like we didn't even hit him

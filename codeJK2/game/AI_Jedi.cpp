@@ -1188,6 +1188,12 @@ qboolean Jedi_DodgeEvasion( gentity_t *self, gentity_t *shooter, trace_t *tr, in
 		return qfalse;
 	}
 
+	if ( self->s.number && !self->NPC )
+	{//coop: the partner's puppet (entity 1) is a client with no NPC struct: it takes the NPC branch below
+		//but has no NPC AI to dodge with (Jedi_Aggression writes self->NPC). Its own machine resolves its moves
+		return qfalse;
+	}
+
 	if ( self->client->ps.groundEntityNum == ENTITYNUM_NONE )
 	{//can't dodge in mid-air
 		return qfalse;
