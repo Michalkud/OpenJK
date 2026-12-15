@@ -1096,6 +1096,8 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "skiplevel",	G_CoopCmd_Life },
 	{ "beaten",	G_CoopCmd_Life },
 	{ "objs",	G_CoopCmd_Life },
+	{ "grav",	G_CoopCmd_Life },
+	{ "pgrav",	G_CoopCmd_Life },
 	{ "p2char",	G_CoopCmd_P2 },
 	{ "p2force",	G_CoopCmd_P2 },
 	{ "kset",	G_CoopCmd_P2 },

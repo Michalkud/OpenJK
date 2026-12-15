@@ -42,6 +42,8 @@ static int		g_coopNextP2State;
 static qboolean	g_coopNeedSent;
 static qboolean	g_coopArrived;
 static qboolean	g_coopObjectivesSent;	// host: the guest in the world has our objective table
+static qboolean	g_coopGravityKnown;		// host: the guest in the world has g_gravity as of g_coopGravitySent
+static float	g_coopGravitySent;
 static byte		g_coopDeathFailed[MAX_MISSION_OBJ];	// pending objectives our player's death failed (a revive undoes it)
 static int		g_coopNoSpotSince;		// the respawn has been waiting for a free spot next to the partner since
 static qboolean	g_coopOnto;				// G_CoopRevive: onto the partner, not next to it
@@ -156,6 +158,7 @@ void G_CoopLifeInit( void ) {
 	g_coopNeedPending = qfalse;
 	g_coopArrived = qfalse;
 	g_coopObjectivesSent = qfalse;
+	g_coopGravityKnown = qfalse;
 	memset( g_coopDeathFailed, 0, sizeof( g_coopDeathFailed ) );
 	g_coopNoSpotSince = 0;
 	g_coopOnto = qfalse;
@@ -1163,6 +1166,40 @@ static void G_CoopCmd_Objectives( void ) {		// guest
 	gi.Printf( "COOP: objectives from the host (%d shown)\n", shown );
 }
 
+// g_gravity is a cvar of each machine's own game: target_gravity_change (GLOBAL) or a script sets the host's, and the
+// guest's player moves on its own g_gravity (ClientThink). The host sends every change, and the value as the guest
+// arrives (the guest's map starts with the worldspawn's). A send that is dropped (queue full) is tried again next frame.
+static void G_CoopGravityFrame( void ) {
+	if ( g_coopMode != COOP_MODE_HOST || ( g_coopGravityKnown && g_gravity->value == g_coopGravitySent ) ) {
+		return;
+	}
+	const float value = g_gravity->value;
+	if ( G_CoopSendChecked( va( "grav %f", value ) ) ) {
+		g_coopGravityKnown = qtrue;
+		g_coopGravitySent = value;
+	}
+}
+
+static void G_CoopCmd_Gravity( void ) {			// guest
+	if ( g_coopMode != COOP_MODE_GUEST ) {
+		return;
+	}
+	const float value = atof( gi.argv( 2 ) );
+	if ( value != g_gravity->value ) {
+		gi.Printf( "COOP: the host's gravity is %g (ours was %g)\n", value, g_gravity->value );
+		gi.cvar_set( "g_gravity", va( "%f", value ) );
+	}
+}
+
+static void G_CoopCmd_PlayerGravity( void ) {	// guest: target_gravity_change (not GLOBAL) went off for our player on the host
+	gentity_t *self = &g_entities[0];
+	if ( g_coopMode != COOP_MODE_GUEST || !self->inuse || !self->client ) {
+		return;
+	}
+	self->client->ps.gravity = floor( atof( gi.argv( 2 ) ) );
+	self->svFlags |= SVF_CUSTOM_GRAVITY;
+}
+
 void G_CoopLifeFrame( void ) {
 	gentity_t *self = &g_entities[0];
 	if ( g_coopMode != COOP_MODE_SOLO ) {
@@ -1178,6 +1215,7 @@ void G_CoopLifeFrame( void ) {
 	G_CoopCamFrame();	// before "near"
 	if ( !G_CoopPartnerInWorld() ) {
 		g_coopObjectivesSent = qfalse;
+		g_coopGravityKnown = qfalse;
 		g_coopArrived = qfalse;
 		g_coopNeedSent = qfalse;
 		g_coopNearPending = qfalse;
@@ -1188,6 +1226,7 @@ void G_CoopLifeFrame( void ) {
 		g_coopObjectivesSent = qtrue;
 		G_CoopSendObjectives();
 	}
+	G_CoopGravityFrame();
 	if ( !self->inuse || !self->client ) {
 		return;
 	}
@@ -1324,6 +1363,10 @@ void G_CoopLifeCommand( const char *name ) {
 		G_CoopCmd_Near();
 	} else if ( !Q_stricmp( name, "objs" ) ) {
 		G_CoopCmd_Objectives();
+	} else if ( !Q_stricmp( name, "grav" ) ) {
+		G_CoopCmd_Gravity();
+	} else if ( !Q_stricmp( name, "pgrav" ) ) {
+		G_CoopCmd_PlayerGravity();
 	} else if ( !Q_stricmp( name, "skiplevel" ) ) {
 		G_CoopCmd_SkipLevel();
 	} else if ( !Q_stricmp( name, "beaten" ) ) {
