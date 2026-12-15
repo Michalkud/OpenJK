@@ -99,7 +99,7 @@ static void WP_DisruptorMainFire( gentity_t *ent )
 		gi.trace( &tr, start, NULL, NULL, end, ignore, MASK_SHOT, G2_RETURNONHIT, 0 );
 
 		traceEnt = &g_entities[tr.entityNum];
-		if ( traceEnt && traceEnt->s.weapon == WP_SABER )//&& traceEnt->NPC
+		if ( traceEnt && traceEnt->s.weapon == WP_SABER && ( !traceEnt->s.number || traceEnt->NPC ) )//coop: the partner's puppet has no NPC: it is hit, not dodging
 		{//FIXME: need a more reliable way to know we hit a jedi?
 			if ( Jedi_DodgeEvasion( traceEnt, ent, &tr, HL_NONE ) )
 			{//act like we didn't even hit him
@@ -279,7 +279,7 @@ void WP_DisruptorAltFire( gentity_t *ent )
 
 		traceEnt = &g_entities[tr.entityNum];
 
-		if ( traceEnt && traceEnt->s.weapon == WP_SABER )//&& traceEnt->NPC
+		if ( traceEnt && traceEnt->s.weapon == WP_SABER && ( !traceEnt->s.number || traceEnt->NPC ) )//coop: the partner's puppet has no NPC: it is hit, not dodging
 		{//FIXME: need a more reliable way to know we hit a jedi?
 			hitDodged = Jedi_DodgeEvasion( traceEnt, ent, &tr, HL_NONE );
 			//acts like we didn't even hit him
