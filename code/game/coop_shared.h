@@ -11,6 +11,8 @@ typedef enum {
 	COOP_OWNER_GUEST	= 2
 } coopOwner_t;
 
+#define COOP_MAX_SURFACES	24
+
 // Game state of an entity that the engine does not see in entityState_t / playerState_t but the other
 // machine needs to rebuild it. Entity numbers are in the receiver's numbering (the sender swaps 0 <-> 1).
 typedef struct coopEntExtra_s {
@@ -44,15 +46,20 @@ typedef struct coopEntExtra_s {
 	// had none set, and lookTarget 0 is the player: every NPC stared at the receiver's player (issue #12)
 	int		lookTarget;				// an entity (lookMode 0, LM_ENT; ENTITYNUM_NONE: none) or an interest point
 	int		lookMode;
+	// clients: which parts of the model are hidden (Ghoul2 surface overrides, code/coop/coop_surf.h): Galak's mech
+	// shows its armour and hides the man inside at spawn, which the replica never runs (issue #32)
+	int		surfCount;
+	int		surfaces[COOP_MAX_SURFACES];	// CoopSurf_Pack
 } coopEntExtra_t;
 
 static_assert( std::is_trivially_copyable<coopEntExtra_t>::value, "coopEntExtra_t is replicated raw" );
 static_assert( sizeof( coopEntExtra_t ) % 4 == 0, "the delta codec works on 32-bit words" );
 // the layout is the wire format between a Mac and a Windows build: change these two with the struct, on purpose,
 // and bump COOP_PROTOCOL (code/coop/coop_version.h) so builds with the old layout refuse to join
-static_assert( sizeof( coopEntExtra_t ) == 368, "coopEntExtra_t changed size: the other platform's build must change with it" );
+static_assert( sizeof( coopEntExtra_t ) == 468, "coopEntExtra_t changed size: the other platform's build must change with it" );
 static_assert( offsetof( coopEntExtra_t, beamEnd ) == 348, "coopEntExtra_t's layout changed: the other platform's build must change with it" );
 static_assert( offsetof( coopEntExtra_t, lookTarget ) == 360, "coopEntExtra_t's layout changed: the other platform's build must change with it" );
+static_assert( offsetof( coopEntExtra_t, surfCount ) == 368, "coopEntExtra_t's layout changed: the other platform's build must change with it" );
 static_assert( std::is_trivially_copyable<entityState_t>::value, "coop replicates entityState_t raw" );
 static_assert( sizeof( entityState_t ) % 4 == 0, "the delta codec works on 32-bit words" );
 // playerState_t is copied raw too, except saberModel: a pointer into the sender's memory (plan-M3 R1)
