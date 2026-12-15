@@ -56,3 +56,15 @@ int CoopMover_SideExits( const float *org, const float *pmins, const float *pmax
 	}
 	return 4;
 }
+
+int CoopMover_SweepIsStep( const float *amove ) {
+	int moving = 0;
+	for ( int i = 0; i < 3; i++ ) {
+		const float a = amove[i] < 0 ? -amove[i] : amove[i];
+		if ( a > COOP_MOVER_SWEEP_MAX_DEG ) {
+			return 0;
+		}
+		moving |= a > 0;
+	}
+	return moving;
+}

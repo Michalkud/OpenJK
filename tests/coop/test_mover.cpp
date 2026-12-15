@@ -116,3 +116,16 @@ COOP_TEST( mover_side_exits_keep_the_other_axis ) {
 	CHECK_EQ( out[0][0], 50 );				// -y: x stays
 	CHECK_EQ( out[0][1], 0 - 15 - 1 );
 }
+
+COOP_TEST( mover_sweep_step_is_a_rotators_frame ) {
+	const float step[3] = { 6.25f, 0, 0 };			// cairn_reactor's *43: 125 deg/s, a 50 ms frame
+	const float back[3] = { 0, -2.5f, 0 };			// *44: -50 deg/s
+	const float none[3] = { 0, 0, 0 };
+	const float jump[3] = { 0, 90.0f, 0 };			// the angle jumped (first frame of a copy, a clock jump)
+	const float jumpBack[3] = { 0, 0, -45.0f };
+	CHECK_EQ( CoopMover_SweepIsStep( step ), 1 );
+	CHECK_EQ( CoopMover_SweepIsStep( back ), 1 );
+	CHECK_EQ( CoopMover_SweepIsStep( none ), 0 );	// not turning: nothing swung into him
+	CHECK_EQ( CoopMover_SweepIsStep( jump ), 0 );
+	CHECK_EQ( CoopMover_SweepIsStep( jumpBack ), 0 );
+}

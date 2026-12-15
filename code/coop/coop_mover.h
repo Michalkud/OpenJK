@@ -47,3 +47,11 @@ int CoopMover_BlockMayAct( int now, int lastActed );
 // first. out[i] = x, y of the player's origin; the z stays. Returns the number of candidates (4: -x, +x, -y, +y).
 int CoopMover_SideExits( const float *org, const float *pmins, const float *pmaxs,
 						const float *absmin, const float *absmax, float out[4][2] );
+
+// A rotator's arm swinging into our player (issue #25: cairn_reactor's func_rotating, dmg 1000, crushed the host and
+// left the guest inside it). The guest's copy withholds the crush when its push ran into the mover itself (our player
+// inside it already, e.g. after a time jump), but an arm that sweeps a few degrees a frame into him is exactly that.
+// Only a sudden jump of its angle (a snapshot, a clock jump) is not a sweep.
+#define COOP_MOVER_SWEEP_MAX_DEG	30.0f
+// 1: amove (degrees this frame, pitch yaw roll) is a rotation step of a moving rotator
+int CoopMover_SweepIsStep( const float *amove );
