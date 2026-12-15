@@ -171,6 +171,8 @@ if(BuildSPEngine OR BuildJK2SPEngine)
 		"${SPDir}/qcommon/net_ip.cpp"
 		"${SPDir}/coop/coop_adr.cpp"
 		"${SPDir}/coop/coop_bug.cpp"
+		"${SPDir}/coop/coop_cine.cpp"
+		"${SPDir}/coop/coop_video.cpp"
 		"${SPDir}/coop/coop_report.cpp"
 		"${SPDir}/coop/coop_cs.cpp"
 		"${SPDir}/coop/coop_csrep.cpp"

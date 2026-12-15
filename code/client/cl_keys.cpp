@@ -1244,7 +1244,11 @@ void CL_KeyDownEvent( int key, unsigned time )
 	// keys can still be used for bound actions
 	if ( ( cls.state == CA_CINEMATIC || CL_IsRunningInGameCinematic()) && !Key_GetCatcher() )
 	{
-		SCR_StopCinematic(qtrue);
+		// coop (issue #33): a fresh press skips, not the auto-repeat of a key held since before the video (the loading screen)
+		if ( kg.keys[keynames[key].upper].repeats <= 1 )
+		{
+			SCR_StopCinematic(qtrue);
+		}
 		return;
 //		key = A_ESCAPE;
 	}

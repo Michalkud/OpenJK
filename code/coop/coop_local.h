@@ -92,6 +92,14 @@ void		CoopSnapshot_GuestReady( void );			// host: the guest entered the map, sta
 void		CoopSnapshot_NewMap( void );				// guest: coop_map arrived
 void		CoopSnapshot_LinkReset( void );
 void		CoopSnapshot_ClockResync( void );			// the host's clock stood still (a pause): the guest follows it afresh
+// coop_video.cpp (issue #33)
+void		Coop_CineInit( void );
+void		Coop_CineFrame( void );						// Coop_Frame: tell the partner when our video starts or ends
+void		Coop_CineMapLoaded( void );					// Coop_SessionMapLoaded: the start hold for the host's new map
+void		Coop_CineLinkDown( void );
+qboolean	Coop_CineCommand( const char *c );			// coop_vid, coop_vidskip
+qboolean	Coop_CineStartHold( void );					// host, Coop_MenuPause: the map start waits for the guest
+qboolean	Coop_CineVideoPause( qboolean *byHostVideo );	// host, Coop_MenuPause: a video plays on either machine
 // coop_menu.cpp (issue #11)
 void		Coop_MenuInit( void );
 void		Coop_MenuFrame( void );						// Coop_Frame: the guest tells the host about its menu

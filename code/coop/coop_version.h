@@ -17,7 +17,8 @@
 // it), the "coop_menu" and "coop_pause" reliable commands (a menu of either player stands the game still for both),
 // "trkpart" (the guest's tracking goes to the host). 14: coopEntExtra_t carries the NPC's Ghoul2 surface overrides
 // (Galak's mech was an empty suit of armour on the guest, issue #32).
-#define COOP_PROTOCOL	14
+// 15: the "coop_vid" and "coop_vidskip" reliable commands and a new reason (2, 3) in "coop_pause" (a video on either machine stands the game still, issue #33).
+#define COOP_PROTOCOL	15
 
 // a version argument off the wire: 0 when it is missing or not a positive whole number
 int CoopVersion_Parse( const char *arg );

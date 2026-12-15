@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "../server/exe_headers.h"
 
 #include "client.h"
+#include "../coop/coop_public.h"
 #include "client_ui.h"
 
 extern console_t con;
@@ -443,7 +444,7 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_CGameRendering( stereoFrame );
 			break;
 		case CA_ACTIVE:
-			if (CL_IsRunningInGameCinematic() || CL_InGameCinematicOnStandBy())
+			if (CL_IsRunningInGameCinematic() || (CL_InGameCinematicOnStandBy() && !Coop_CineVideoWaits()))	// coop: a video that waits for the guest shows the world
 			{
 				SCR_DrawCinematic();
 			}
