@@ -5,12 +5,13 @@
 // server stands still too (Coop_GuestPaused). Both clients then freeze their picture like single player does
 // (cl_paused 1: the menu sets it itself, a pause for the partner's menu is held here). The link keeps running: a
 // paused loop still sends and answers packets, so nobody times out. The console does not pause (as in single
-// player, it opens over a running game). Loading screens are not paused.
+// player, it opens over a running game, and so does the datapad, #28). Loading screens are not paused.
 #include "coop_local.h"
 #include "coop_pause.h"
 
 extern int		Key_GetCatcher( void );
 extern qboolean	CL_IsRunningInGameCinematic( void );
+extern qboolean	uiDataPadOpen;		// ui_atoms.cpp: the datapad is the open menu
 
 static coopPause_t	pauseState;
 static qboolean		sentMenu;		// guest: the menu state we told the host
@@ -29,9 +30,10 @@ static void CoopMenu_Hint( const char *text ) {
 	}
 }
 
-// this machine's own menu is open (an in-game cinematic's pause is not a menu)
+// this machine's own menu is open (an in-game cinematic's pause is not a menu, nor is the datapad: it opens over a
+// running game like the console, issue #28)
 static qboolean CoopMenu_LocalMenu( void ) {
-	return (qboolean)( cl_paused && cl_paused->integer && ( Key_GetCatcher() & KEYCATCH_UI ) && !CL_IsRunningInGameCinematic() );
+	return (qboolean)CoopPause_MenuOpen( cl_paused && cl_paused->integer, Key_GetCatcher() & KEYCATCH_UI, uiDataPadOpen, CL_IsRunningInGameCinematic() );
 }
 
 // the picture stands still while the partner's menu pauses us; our own menu does it itself

@@ -41,6 +41,11 @@ static void UI_SaveMenu_f( void );
 
 //locals
 
+// coop (#28): the datapad (Tab) is open. In co-op it does not pause the game, only the Esc menu does, so
+// coop_menu.cpp cannot tell the two apart by cl_paused: this flag says which menu is up.
+qboolean uiDataPadOpen = qfalse;
+extern qboolean Coop_IsLinked( void );
+
 
 /*
 =================
@@ -49,6 +54,7 @@ UI_ForceMenuOff
 */
 void UI_ForceMenuOff (void)
 {
+	uiDataPadOpen = qfalse;
 	ui.Key_SetCatcher( ui.Key_GetCatcher() & ~KEYCATCH_UI );
 	ui.Key_ClearStates();
 	ui.Cvar_Set( "cl_paused", "0" );
@@ -84,6 +90,8 @@ void UI_SetActiveMenu( const char* menuname,const char *menuID )
 	// enusure minumum menu data is cached
 	Menu_Cache();
 
+	uiDataPadOpen = qfalse;		// whatever opens now, it is not the datapad (set again below)
+
 	if ( Q_stricmp (menuname, "mainMenu") == 0 )
 	{
 		UI_MainMenu();
@@ -99,7 +107,17 @@ void UI_SetActiveMenu( const char* menuname,const char *menuID )
 
 	if ( Q_stricmp (menuname, "datapad") == 0 )
 	{
-		ui.Cvar_Set( "cl_paused", "1" );
+		if ( Coop_IsLinked() )
+		{
+			// co-op: the datapad opens over a running game, like the console. Only the Esc menu pauses both players.
+			// Held keys are let go so the player does not run on behind the datapad.
+			uiDataPadOpen = qtrue;
+			ui.Key_ClearStates();
+		}
+		else
+		{
+			ui.Cvar_Set( "cl_paused", "1" );
+		}
 		UI_DataPadMenu();
 		return;
 	}

@@ -20,6 +20,10 @@ int CoopPause_Step( coopPause_t *s, const coopPauseIn_t *in ) {
 	return s->active;
 }
 
+int CoopPause_MenuOpen( int clPaused, int uiCatcher, int dataPad, int cinematic ) {
+	return clPaused && uiCatcher && !dataPad && !cinematic;
+}
+
 const char *CoopPause_PartnerText( void ) {
 	return "Partner je v menu - hra je pozastavena";
 }

@@ -91,3 +91,30 @@ COOP_TEST( pause_texts_are_plain_ascii ) {
 		}
 	}
 }
+
+// issue #28: the datapad (Tab) does not pause co-op, the Esc menu does
+COOP_TEST( pause_menu_open_esc_menu_counts ) {
+	CHECK_EQ( CoopPause_MenuOpen( 1, 1, 0, 0 ), 1 );		// cl_paused + UI catcher, the datapad flag is off
+}
+
+COOP_TEST( pause_menu_open_datapad_does_not_count ) {
+	CHECK_EQ( CoopPause_MenuOpen( 1, 1, 1, 0 ), 0 );		// even if something left cl_paused at 1
+	CHECK_EQ( CoopPause_MenuOpen( 0, 1, 1, 0 ), 0 );		// the datapad over a running game
+}
+
+COOP_TEST( pause_menu_open_needs_pause_and_catcher ) {
+	CHECK_EQ( CoopPause_MenuOpen( 0, 1, 0, 0 ), 0 );		// the console / nothing
+	CHECK_EQ( CoopPause_MenuOpen( 1, 0, 0, 0 ), 0 );		// the partner's pause held on this machine
+	CHECK_EQ( CoopPause_MenuOpen( 1, 1, 0, 1 ), 0 );		// an in-game cinematic
+}
+
+COOP_TEST( pause_datapad_does_not_stand_the_game_still ) {
+	coopPause_t s = {};
+	coopPauseIn_t in = In( CoopPause_MenuOpen( 0, 1, 1, 0 ), 0, 0 );
+	CHECK_EQ( CoopPause_Step( &s, &in ), 0 );				// host: datapad open
+	in = In( CoopPause_MenuOpen( 0, 0, 0, 0 ), 0, 100 );
+	in.partnerMenu = CoopPause_MenuOpen( 0, 1, 1, 0 );		// the guest's datapad (it reports no menu)
+	CHECK_EQ( CoopPause_Step( &s, &in ), 0 );
+	in = In( CoopPause_MenuOpen( 1, 1, 0, 0 ), 0, 200 );
+	CHECK_EQ( CoopPause_Step( &s, &in ), 1 );				// the Esc menu does
+}

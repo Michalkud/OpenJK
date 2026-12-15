@@ -69,6 +69,7 @@ extern void UI_MainMenu(void);
 extern void UI_InGameMenu(const char*holoFlag);
 extern void AssetCache(void);
 extern void UI_DataPadMenu(void);
+extern qboolean uiDataPadOpen;		// coop (#28): the datapad is the open menu (it does not pause co-op), ui_atoms.cpp
 
 //
 // ui_connect.c
