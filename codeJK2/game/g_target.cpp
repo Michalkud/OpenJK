@@ -1072,6 +1072,10 @@ void target_gravity_change_use(gentity_t *self, gentity_t *other, gentity_t *act
 		*/
 		activator->client->ps.gravity = grav;
 		activator->svFlags |= SVF_CUSTOM_GRAVITY;
+		if ( g_coopMode == COOP_MODE_HOST && activator->s.number == 1 )
+		{//the guest set it off (its use came here): its own player moves on the guest, not this puppet
+			G_CoopSend( "pgrav %d", grav );
+		}
 		//FIXME: need a way to set this back to normal?
 	}
 }
