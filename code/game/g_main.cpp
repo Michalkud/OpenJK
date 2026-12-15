@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "b_local.h"
 #include "anims.h"
 #include "objectives.h"
+#include "g_coop.h"
 #include "../cgame/cg_local.h"	// yeah I know this is naughty, but we're shipping soon...
 
 //rww - RAGDOLL_BEGIN
@@ -740,6 +741,7 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 	srand( randomSeed );
 
 	G_InitCvars();
+	G_CoopInitGame();	// coop: before any entity spawns
 
 	G_InitMemory();
 
@@ -765,7 +767,7 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 	globals.gentities = g_entities;
 	ClearAllInUse();
 	// initialize all clients for this game
-	level.maxclients = 1;
+	level.maxclients = MAX_CLIENTS;	// coop: client 1 is the partner's puppet
 	level.clients = (gclient_t*) G_Alloc( level.maxclients * sizeof(level.clients[0]) );
 	memset(level.clients, 0, level.maxclients * sizeof(level.clients[0]));
 
@@ -886,6 +888,7 @@ extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI( game_import_t *import ) {
 	gameinfo_import_t	gameinfo_import;
 
 	gi = *import;
+	G_CoopHookImports();
 
 	globals.apiversion = GAME_API_VERSION;
 	globals.Init = InitGame;
@@ -913,6 +916,7 @@ extern "C" Q_EXPORT game_export_t* QDECL GetGameAPI( game_import_t *import ) {
 	globals.GameSpawnRMGEntity = G_GameSpawnRMGEntity;
 
 	globals.gentitySize = sizeof(gentity_t);
+	G_CoopSetExports( &globals );
 
 	gameinfo_import.FS_FOpenFile = gi.FS_FOpenFile;
 	gameinfo_import.FS_Read = gi.FS_Read;
@@ -1942,6 +1946,12 @@ void G_RunFrame( int levelTime ) {
 			continue;
 		ents_inuse++;
 		ent = &g_entities[i];
+
+		if ( !G_CoopRunsLocally( ent ) )
+		{//coop: the partner simulates this entity (think, AI, ICARUS, events); we only replay it
+			G_CoopRunReplica( ent );
+			continue;
+		}
 
 		// clear events that are too old
 		if ( level.time - ent->eventTime > EVENT_VALID_MSEC ) {

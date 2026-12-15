@@ -558,6 +558,33 @@ void G_MoverTeam( gentity_t *ent ) {
 
 /*
 ================
+G_CoopRunReplicaMover
+
+Coop: a mover the partner owns. Its trajectory comes from the owner; evaluate it and push our own
+entities out of the way, but never stop or reverse it for our own reasons (the owner decides).
+================
+*/
+void G_CoopRunReplicaMover( gentity_t *ent ) {
+	if ( ent->flags & FL_TEAMSLAVE ) {
+		return;	// the captain moves the whole team
+	}
+	if ( ent->s.pos.trType == TR_STATIONARY && ent->s.apos.trType == TR_STATIONARY ) {
+		return;
+	}
+	for ( gentity_t *part = ent ; part ; part = part->teamchain ) {
+		vec3_t		origin, angles, move, amove;
+		gentity_t	*obstacle = NULL;
+		EvaluateTrajectory( &part->s.pos, level.time, origin );
+		EvaluateTrajectory( &part->s.apos, level.time, angles );
+		VectorSubtract( origin, part->currentOrigin, move );
+		VectorSubtract( angles, part->currentAngles, amove );
+		pushed_p = pushed;
+		G_MoverPush( part, move, amove, &obstacle );	// moves part even when blocked
+	}
+}
+
+/*
+================
 G_RunMover
 
 ================

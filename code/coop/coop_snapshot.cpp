@@ -218,7 +218,10 @@ static void CoopSnapshot_SwapPlayerState( playerState_t *ps ) {
 #ifdef JK2_MODE
 	ps->saberModel = NULL;		// a pointer into our memory; the receiver keeps its own (plan-M3 R1)
 #else
-	memset( ps->saber, 0, sizeof( ps->saber ) );	// JA: saberInfo_t holds pointers into our memory (names, models); the receiver keeps its own
+	for ( int i = 0; i < MAX_SABERS; i++ ) {	// JA: saberInfo_t's names and models point into our memory; the receiver keeps its own
+		saberInfo_t *saber = &ps->saber[i];
+		saber->name = saber->fullName = saber->model = saber->skin = saber->brokenSaber1 = saber->brokenSaber2 = NULL;
+	}
 #endif
 }
 

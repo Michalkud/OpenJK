@@ -209,6 +209,14 @@ void GEntity_BlockedFunc(gentity_t *self, gentity_t *other)
 
 void GEntity_TouchFunc(gentity_t *self, gentity_t *other, trace_t *trace)
 {
+	if ( G_CoopBlockTouch( self ) )
+	{//coop guest: host entities react to touches on the host, where the puppet touches them
+		return;
+	}
+	if ( other && !G_CoopOwnsEnt( other ) && G_CoopIsPhysicalTrigger( self ) )
+	{//coop: the partner's machine pushes, teleports and hurts its own entities
+		return;
+	}
 #define TOUCHCASE(blah) case touchF_ ## blah: blah(self,other,trace); break;
 
 	switch (self->e_TouchFunc)
@@ -244,6 +252,10 @@ void GEntity_UseFunc(gentity_t *self, gentity_t *other, gentity_t *activator)
 {
 	if ( !self || (self->svFlags&SVF_INACTIVE) )
 	{
+		return;
+	}
+	if ( G_CoopForwardUse( self, other, activator ) )
+	{//coop guest: using host entities goes through the host
 		return;
 	}
 #define USECASE(blah) case useF_ ## blah: blah(self,other,activator); break;

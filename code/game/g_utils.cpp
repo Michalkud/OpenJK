@@ -752,6 +752,7 @@ void G_InitGentity( gentity_t *e, qboolean bFreeG2 )
 	//Navigational setups
 	e->waypoint				= WAYPOINT_NONE;
 	e->lastWaypoint			= WAYPOINT_NONE;
+	G_CoopEntityInit( e );	// coop: who owns it
 }
 
 /*
@@ -776,6 +777,39 @@ gentity_t *G_Spawn( void )
 
 	e = NULL;	// shut up warning
 	i = 0;		// shut up warning
+
+	{// coop: the guest allocates top-down after the map load, so its own entities stay away from the
+	 // host's bottom-up ones (code/coop/coop_entnum.h); everybody else allocates like vanilla
+		int first, last;
+		qboolean topDown;
+		G_CoopSpawnRange( &first, &last, &topDown );
+		if ( topDown )
+		{
+			for ( force = 0 ; force < 2 ; force++ )
+			{
+				for ( i = last - 1 ; i >= first ; i-- )
+				{
+					if ( i < globals.num_entities && PInUse( i ) )
+					{
+						continue;
+					}
+					e = &g_entities[i];
+					if ( !force && i < globals.num_entities && e->freetime > 2000 && level.time - e->freetime < 1000 )
+					{
+						continue;
+					}
+					if ( i >= globals.num_entities )
+					{
+						globals.num_entities = i + 1;
+					}
+					G_InitGentity( e, qtrue );
+					return e;
+				}
+			}
+			G_Error( "G_Spawn: no free entities (coop guest, top-down)" );
+			return NULL;
+		}
+	}
 	for ( force = 0 ; force < 2 ; force++ )
 	{
 		// if we go through all entities and can't find one to free,
