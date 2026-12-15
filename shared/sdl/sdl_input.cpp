@@ -814,10 +814,29 @@ IN_ProcessEvents
 */
 void SNDDMA_Activate( qboolean activate );
 static qboolean soundPausedUnfocused;
+#ifdef _JK2EXE
+qboolean Coop_IsLinked( void );	// co-op (issue #10): with the link up an unfocused window must not pause the sound
+#endif
+static qboolean IN_CoopLinked( void )
+{
+#ifdef _JK2EXE
+	return Coop_IsLinked();
+#else
+	return qfalse;
+#endif
+}
+
 static void IN_ProcessEvents( void )
 {
 	SDL_Event e;
 	fakeAscii_t key = A_NULL;
+
+	// the link came up while the window was without focus and the sound already paused: the host's scripts wait for
+	// its voice lines (issue #10)
+	if ( soundPausedUnfocused && IN_CoopLinked() ) {
+		soundPausedUnfocused = qfalse;
+		SNDDMA_Activate( qtrue );
+	}
 	static fakeAscii_t lastKeyDown = A_NULL;
 
 	if( !SDL_WasInit( SDL_INIT_VIDEO ) )
@@ -929,7 +948,8 @@ static void IN_ProcessEvents( void )
 						Cvar_SetValue( "com_unfocused", 1 );
 						// a paused sound device never finishes a voice line, and scripts wait for it (a co-op
 						// host's cutscene stands still): s_pauseUnfocused 0 keeps the sound going
-						if ( Cvar_Get( "s_pauseUnfocused", "1", CVAR_ARCHIVE_ND )->integer ) {
+						// (issue #10: while the co-op link is up the sound never pauses, whatever s_pauseUnfocused says)
+						if ( Cvar_Get( "s_pauseUnfocused", "1", CVAR_ARCHIVE_ND )->integer && !IN_CoopLinked() ) {
 							soundPausedUnfocused = qtrue;
 							SNDDMA_Activate( qfalse );
 						}
