@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_functions.h"
 #include "wp_saber.h"
 #include "g_vehicles.h"
+#include "g_coop_world.h"
 
 extern qboolean G_CheckForStrongAttackMomentum( gentity_t *self );
 extern void G_AddVoiceEvent( gentity_t *self, int event, int speakDebounceTime );
@@ -594,6 +595,10 @@ void NPC_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 
 	if ( self->message && self->health <= 0 )
 	{//I am dead and carrying a key
+		if ( other && other != player && other->client && G_COOP_PLAYERNUM( other->s.number ) && other->health > 0 )
+		{//coop: the partner's puppet touched me: keys are the team's, ours holds them
+			other = player;
+		}
 		if ( other && player && player->health > 0 && other == player )
 		{//player touched me
 			char *text;
@@ -625,6 +630,7 @@ void NPC_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 			}
 			if ( keyTaken )
 			{//remove my key
+				G_CoopKeyTaken( self->message );
 				gi.G2API_SetSurfaceOnOff( &self->ghoul2[self->playerModel], "l_arm_key", 0x00000002 );
 				self->message = NULL;
 				self->client->ps.eFlags &= ~EF_FORCE_VISIBLE;	//remove sight flag

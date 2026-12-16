@@ -2400,6 +2400,13 @@ Ghoul2 Insert End
 		CG_Player( cent );
 		break;
 	case ET_ITEM:
+		{
+			extern qboolean G_CoopItemHidden( int num );
+			if ( G_CoopItemHidden( cent->currentState.number ) )
+			{//coop: our player took this weapon, it stays for the partner
+				break;
+			}
+		}
 		CG_Item( cent );
 		break;
 	case ET_MISSILE:

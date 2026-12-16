@@ -9,6 +9,8 @@
 #include "g_coop.h"
 #include "g_coop_life.h"
 #include "g_coop_cine.h"
+#include "g_coop_world.h"
+#include "g_coop_vehicle.h"
 #include "../coop/coop_entnum.h"
 #include "../coop/coop_mover.h"
 #include "../coop/coop_puppet.h"
@@ -81,6 +83,10 @@ int G_CoopOwner( const gentity_t *ent ) {
 	return g_coopOwner[G_CoopIndex( ent )];
 }
 
+void G_CoopSetOwner( gentity_t *ent, int owner ) {
+	g_coopOwner[G_CoopIndex( ent )] = (signed char)owner;
+}
+
 qboolean G_CoopOwnsEnt( const gentity_t *ent ) {
 	if ( g_coopMode == COOP_MODE_SOLO ) {
 		return qtrue;
@@ -91,6 +97,8 @@ qboolean G_CoopOwnsEnt( const gentity_t *ent ) {
 void G_CoopEntityInit( gentity_t *ent ) {
 	const int n = G_CoopIndex( ent );
 	g_coopPortal[n] = 0;
+	G_CoopItemReset( n );
+	G_CoopVehicleReset( n );
 	if ( n < MAX_CLIENTS ) {
 		return;	// set in G_CoopInitGame
 	}
@@ -319,12 +327,14 @@ static void G_CoopCmd_Use( void ) {
 	gentity_t *other = G_CoopLocalEnt( gi.argv( 3 ), qtrue );
 	gentity_t *activator = G_CoopLocalEnt( gi.argv( 4 ), qtrue );
 	gi.Printf( "COOP: partner used %d (%s)\n", self->s.number, self->classname );
+	G_CoopGiveBegin( activator );
 	GEntity_UseFunc( self, other, activator );
+	G_CoopGiveEnd( activator );
 }
 
 // console (testing): coop_hurt <entity> <damage> - our player damages an entity (a partner's one goes as a hit)
 void G_CoopHurt_f( void ) {
-	gentity_t *targ = G_CoopLocalEnt( gi.argv( 1 ), qfalse );
+	gentity_t *targ = G_CoopFindEnt( gi.argv( 1 ), 0 );
 	if ( gi.argc() != 3 || !targ ) {
 		gi.Printf( "usage: coop_hurt <entity> <damage>\n" );
 		return;
@@ -336,7 +346,7 @@ void G_CoopHurt_f( void ) {
 
 // console (testing): coop_use <entity> - our player uses an entity (a host one from the guest goes to the host)
 void G_CoopUse_f( void ) {
-	gentity_t *ent = G_CoopLocalEnt( gi.argv( 1 ), qfalse );
+	gentity_t *ent = G_CoopFindEnt( gi.argv( 1 ), 0 );
 	if ( gi.argc() != 2 || !ent ) {
 		gi.Printf( "usage: coop_use <entity>\n" );
 		return;
@@ -373,7 +383,8 @@ static void G_Coop_GameCommand( void ) {
 			return;
 		}
 	}
-	if ( !G_CoopCineCommand( name ) && !G_CoopForceCommand( name ) ) {
+	if ( !G_CoopCineCommand( name ) && !G_CoopForceCommand( name )
+		&& !G_CoopWorldCommand( name ) && !G_CoopVehicleCommand( name ) ) {
 		G_CoopLifeCommand( name );	// says so when nobody knows the command
 	}
 }
@@ -418,10 +429,12 @@ static void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	if ( entNum == 0 ) {
 		// our player: JA builds it from the character cvars, its NPC_type is just "player". The partner
 		// builds its puppet with this model (default skin for now).
-		Q_strncpyz( out->npcType, g_char_model && g_char_model->string[0] ? g_char_model->string : "kyle", sizeof( out->npcType ) );
+		Q_strncpyz( out->npcType, ent->client && ent->client->NPC_class == CLASS_ATST ? "atst"
+			: g_char_model && g_char_model->string[0] ? g_char_model->string : "kyle", sizeof( out->npcType ) );
 	} else if ( ent->client && ent->NPC_type ) {
 		Q_strncpyz( out->npcType, ent->NPC_type, sizeof( out->npcType ) );
 	}
+	G_CoopVehicleMarkExtra( ent, out );
 	out->spawnflags = ent->spawnflags;
 	out->health = ent->health;
 	out->maxHealth = ent->max_health;
@@ -443,6 +456,7 @@ static void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	VectorCopy( ent->mins, out->mins );
 	VectorCopy( ent->maxs, out->maxs );
 	out->areaPortalOpen = g_coopPortal[entNum];
+	out->itemTaken = G_CoopItemTakenBits( entNum );
 	out->triggerEnabled = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
 	out->buttons = ent->client ? ent->client->usercmd.buttons : 0;
 	if ( entNum == 0 ) {
@@ -524,6 +538,10 @@ static gentity_t *G_CoopSpawnPuppet( const coopEntExtra_t *ex ) {
 		G_RemovePlayerModel( ent );
 		G_SetG2PlayerModel( ent, model, NULL, NULL, NULL );
 	}
+	if ( !Q_stricmp( model, "atst" ) ) {
+		ent->client->NPC_class = CLASS_ATST;
+		ent->s.radius = 320;
+	}
 	Q_strncpyz( g_coopPuppetModel, model, sizeof( g_coopPuppetModel ) );
 	ent->targetname = ent->script_targetname = NULL;	// scripts name the player, not the partner
 	ent->client->playerTeam = TEAM_PLAYER;
@@ -566,6 +584,7 @@ static gentity_t *G_CoopSpawnReplica( int num, const coopEntExtra_t *ex ) {
 	ent->s.eType = ET_PLAYER;
 	ent->weaponModel[0] = ent->weaponModel[1] = -1;
 	ent->playerModel = -1;
+	G_CoopVehicleCreate( ent );
 	if ( !NPC_ParseParms( ent->NPC_type, ent ) ) {
 		gi.Printf( "COOP: cannot build NPC %s for entity %d\n", ent->NPC_type, num );
 		G_FreeEntity( ent );
@@ -575,6 +594,7 @@ static gentity_t *G_CoopSpawnReplica( int num, const coopEntExtra_t *ex ) {
 	ent->mass = 10;
 	ent->client->standheight = DEFAULT_MAXS_2;
 	ent->client->crouchheight = CROUCH_MAXS_2;
+	G_CoopVehicleInit( ent );
 	gi.Printf( "COOP: replica npc %d (%s)\n", num, ent->NPC_type );
 	return ent;
 }
@@ -660,6 +680,11 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 		return;		// entity 0 is always our own player
 	}
 	gentity_t *ent = &g_entities[entNum];
+	if ( G_CoopVehicleKeep( entNum ) ) {
+		return;
+	}
+	coopEntExtra_t exCopy;
+	ex = G_CoopVehicleExtra( ex, &exCopy );
 	if ( entNum >= MAX_CLIENTS && PInUse( entNum ) && G_CoopOwnsEnt( ent ) ) {
 		// both machines reached the same free slot: the host's entity wins, the guest's local one goes
 		if ( g_coopMode == COOP_MODE_HOST ) {
@@ -747,6 +772,7 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 	}
 	ent->spawnflags = ex->spawnflags;
 	ent->health = ex->health;
+	G_CoopItemSetTakenBits( entNum, ex->itemTaken );
 	if ( ent->client && entNum >= MAX_CLIENTS ) {
 		// shots and blows hit a living partner NPC here; the hit goes to its owner
 		ent->takedamage = (qboolean)( ent->health > 0 );
@@ -805,6 +831,7 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 	if ( ent->client ) {
 		G_CoopReplicaAnims( ent, &oldAnims );
 		G_CoopReplicaWeaponModel( ent, oldWeapon );
+		G_CoopVehicleApplied( ent );
 	}
 	if ( entNum == 1 && ent->client ) {
 		G_CoopPuppetSaber( ent, ex );
@@ -817,7 +844,7 @@ static void G_Coop_FreeEntity( int entNum ) {
 		return;
 	}
 	gentity_t *ent = &g_entities[entNum];
-	if ( PInUse( entNum ) && !G_CoopOwnsEnt( ent ) ) {
+	if ( PInUse( entNum ) && !G_CoopOwnsEnt( ent ) && !G_CoopVehicleKeepOnFree( entNum ) ) {
 		if ( entNum == 1 ) {
 			gi.Printf( "COOP: partner puppet removed\n" );
 			g_coopPuppetModel[0] = 0;
@@ -861,6 +888,13 @@ void G_CoopRunReplica( gentity_t *ent ) {
 	}
 	if ( ent->client ) {
 		G_CoopRunPuppet( ent );	// every snapshot places it, nothing to integrate
+		if ( ent->s.number == 1 ) {
+			if ( g_coopMode == COOP_MODE_GUEST ) {
+				G_CoopUseFrame();
+			}
+			G_CoopHeldFrame( ent );
+		}
+		G_CoopVehicleRunReplica( ent );
 		return;
 	}
 	if ( ent->s.eType == ET_MOVER ) {

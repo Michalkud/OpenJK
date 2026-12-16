@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_local.h"
 #include "../cgame/cg_local.h"
 #include "g_functions.h"
+#include "g_coop_vehicle.h"
 
 void GEntity_ThinkFunc(gentity_t *self)
 {
@@ -256,6 +257,10 @@ void GEntity_UseFunc(gentity_t *self, gentity_t *other, gentity_t *activator)
 	}
 	if ( G_CoopForwardUse( self, other, activator ) )
 	{//coop guest: using host entities goes through the host
+		return;
+	}
+	if ( G_CoopClaimUse( self, activator ) )
+	{//coop: a gun, camera or AT-ST: the partner who uses it runs it
 		return;
 	}
 #define USECASE(blah) case useF_ ## blah: blah(self,other,activator); break;

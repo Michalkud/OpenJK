@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_functions.h"
 #include "../cgame/cg_media.h"
 #include "g_navigator.h"
+#include "g_coop_world.h"
 
 //client side shortcut hacks from cg_local.h
 extern void CG_MiscModelExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType );
@@ -155,7 +156,7 @@ void funcBBrushDieGo (gentity_t *self)
 	if ( !(self->spawnflags & 2048) ) // NO_EXPLOSION
 	{
 		// we are allowed to explode
-		CG_MiscModelExplosion( self->absmin, self->absmax, size, chunkType );
+		G_CoopBreakExplosion( self->absmin, self->absmax, size, chunkType );
 	}
 
 	if ( self->splashDamage > 0 && self->splashRadius > 0 )
@@ -175,7 +176,7 @@ void funcBBrushDieGo (gentity_t *self)
 	}
 
 	//FIXME: base numChunks off size?
-	CG_Chunks( self->s.number, org, dir, self->absmin, self->absmax, 300, numChunks, chunkType, 0, scale, self->noise_index );
+	G_CoopBreakChunks( self->s.number, org, dir, self->absmin, self->absmax, 300, numChunks, chunkType, 0, scale, self->noise_index );
 
 	self->e_ThinkFunc = thinkF_G_FreeEntity;
 	self->nextthink = level.time + 50;
@@ -250,7 +251,7 @@ void funcBBrushPain(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, 
 		{
 			VectorSet( dir, 0, 0, 1 );
 		}
-		CG_Chunks( self->s.number, org, dir, self->absmin, self->absmax, 300, Q_irand( 1, 3 ), self->material, 0, scale );
+		G_CoopBreakChunks( self->s.number, org, dir, self->absmin, self->absmax, 300, Q_irand( 1, 3 ), self->material, 0, scale );
 	}
 
 	if ( self->wait == -1 )
@@ -531,7 +532,7 @@ void misc_model_breakable_die( gentity_t *self, gentity_t *inflictor, gentity_t 
 	VectorAdd( self->absmax, self->absmin, dis );
 	VectorScale( dis, 0.5f, dis );
 
-	CG_Chunks( self->s.number, dis, dir, self->absmin, self->absmax, 300, numChunks, self->material, self->s.modelindex3, scale );
+	G_CoopBreakChunks( self->s.number, dis, dir, self->absmin, self->absmax, 300, numChunks, self->material, self->s.modelindex3, scale );
 
 	self->e_PainFunc = painF_NULL;
 	self->e_DieFunc  = dieF_NULL;
@@ -596,7 +597,7 @@ void misc_model_breakable_die( gentity_t *self, gentity_t *inflictor, gentity_t 
 			}
 			else
 			{
-				CG_MiscModelExplosion( self->absmin, self->absmax, size, self->material );
+				G_CoopBreakExplosion( self->absmin, self->absmax, size, self->material );
 				G_Sound( self, G_SoundIndex("sound/weapons/explosions/cargoexplode.wav") );
 				self->s.loopSound = 0;
 			}
@@ -606,7 +607,7 @@ void misc_model_breakable_die( gentity_t *self, gentity_t *inflictor, gentity_t 
 			AddSightEvent( attacker, self->currentOrigin, 128, AEL_DISCOVERED );
 			AddSoundEvent( attacker, self->currentOrigin, 64, AEL_SUSPICIOUS, qfalse, qtrue );//FIXME: am I on ground or not?
 			// This is the default explosion
-			CG_MiscModelExplosion( self->absmin, self->absmax, size, self->material );
+			G_CoopBreakExplosion( self->absmin, self->absmax, size, self->material );
 			G_Sound(self, G_SoundIndex("sound/weapons/explosions/cargoexplode.wav"));
 		}
 	}
@@ -1420,6 +1421,7 @@ void funcGlassDie( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, i
 	// Really naughty cheating.  Put in an EVENT at some point...
 	cgi_R_GetBModelVerts( cgs.inlineDrawModel[self->s.modelindex], verts, normal );
 	CG_DoGlass( verts, normal, self->pos1, self->pos2, self->splashRadius );
+	G_CoopBreakGlass( self->s.modelindex, self->pos1, self->pos2, self->splashRadius );
 
 	self->takedamage = qfalse;//stop chain reaction runaway loops
 

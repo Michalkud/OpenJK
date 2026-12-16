@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #ifndef _JK2MP
 #include "g_functions.h"
 #include "g_vehicles.h"
+#include "g_coop_vehicle.h"
 #include "../cgame/cg_local.h"
 #else
 #include "bg_vehicles.h"
@@ -649,6 +650,10 @@ bool Board( Vehicle_t *pVeh, bgEntity_t *pEnt )
 
 	// Validate the entity's ability to board this vehicle.
 	if ( !pVeh->m_pVehicleInfo->ValidateBoard( pVeh, pEnt ) )
+		return false;
+
+	// coop: the boarding player's machine runs the vehicle from now on
+	if ( !G_CoopVehicleBoard( parent, ent ) )
 		return false;
 
 	// FIXME FIXME!!! Ask Mike monday where ent->client->ps.eFlags might be getting changed!!! It is always 0 (when it should
@@ -1307,6 +1312,8 @@ getItOutOfMe:
 
 	// Set how long until this vehicle can be boarded again.
 	pVeh->m_iBoarding = level.time + 1000;
+
+	G_CoopVehicleEjected( (gentity_t *)pVeh->m_pParentEntity, ent );	// coop
 
 	return true;
 }

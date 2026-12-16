@@ -509,6 +509,11 @@ CG_TouchItem
 void CG_TouchItem( centity_t *cent ) {
 	gitem_t		*item;
 
+	extern qboolean G_CoopItemSkipPrediction( int num );
+	if ( G_CoopItemSkipPrediction( cent->currentState.number ) ) {
+		return;		// coop: the item's owner decides
+	}
+
 	// never pick an item up twice in a prediction
 	if ( cent->miscTime == cg.time ) {
 		return;

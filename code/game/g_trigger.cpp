@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "b_local.h"
 #include "anims.h"
 #include "../cgame/cg_local.h"
+#include "g_coop_world.h"
 
 #define ENTDIST_PLAYER	1
 #define ENTDIST_NPC		2
