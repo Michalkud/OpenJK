@@ -146,10 +146,18 @@ void G_CoopCineCam( const char *fmt, ... ) {
 	G_CoopSend( "cam %s", text );
 }
 
-// the engine flags the host's snapshots, stamps its commands and holds the start for a guest still loading
+// the engine flags the host's snapshots, stamps its commands and holds the start for a guest still loading.
+// The camera's end goes to the guest from here: not only a script turns it off (the mission failed screen does too)
 static void G_CoopCineFlag( void ) {
 	const int now = ( g_coopMode == COOP_MODE_HOST && in_camera ) ? 1 : 0;
 	if ( now != g_coopCineInCutscene ) {
+		if ( !now && g_coopCineInCutscene == 1 ) {
+			gi.Printf( "COOP: camera off\n" );
+			const gentity_t *host = &g_entities[0];
+			G_CoopCineCam( "disable %.0f %.0f %.0f", host->currentOrigin[0], host->currentOrigin[1], host->currentOrigin[2] );
+			CoopSkip_End( &g_coopSkip );
+			g_coopSkipHost = g_coopSkipGuest = 0;
+		}
 		g_coopCineInCutscene = now;
 		gi.cvar_set( "coop_inCutscene", now ? "1" : "0" );
 	}
@@ -165,14 +173,9 @@ void G_CoopCineCamEnable( void ) {
 }
 
 void G_CoopCineCamDisable( void ) {
-	if ( g_coopMode != COOP_MODE_HOST ) {
-		return;
+	if ( g_coopMode == COOP_MODE_HOST ) {
+		G_CoopCineFlag();
 	}
-	gi.Printf( "COOP: camera off\n" );
-	const gentity_t *host = &g_entities[0];
-	G_CoopCineCam( "disable %.0f %.0f %.0f", host->currentOrigin[0], host->currentOrigin[1], host->currentOrigin[2] );
-	CoopSkip_End( &g_coopSkip );
-	g_coopSkipHost = g_coopSkipGuest = 0;
 }
 
 void G_CoopCineCamGroup( const gentity_t *ent, const char *group ) {
@@ -660,7 +663,7 @@ static void G_CoopCineCmd_MissionFail( void ) {
 
 // ---------------------------------------------------------------- testing (developer 1 only)
 // A headless guest cannot time its own input (a cfg with waits holds back the map load the host asks for), so
-// the host's console has the guest do it: coop_testguest use | exitview | hurt <ent> <dmg> | touse <ent> | goto <x> <y> <z>
+// the host's console has the guest do it: coop_testguest use | attack | exitview | hurt <ent> <dmg> | touse <ent> | goto <x> <y> <z>
 
 void G_CoopCineTestGuest_f( void ) {
 	if ( g_coopMode == COOP_MODE_HOST && gi.Cvar_VariableIntegerValue( "developer" ) && gi.argc() > 1 ) {
@@ -685,7 +688,9 @@ static void G_CoopCineCmd_Test( void ) {
 	const int a = atoi( gi.argv( 3 ) ), b = atoi( gi.argv( 4 ) );
 	const int c = atoi( gi.argv( 5 ) );
 	gi.Printf( "COOP: test on the guest: %s %d %d %d\n", what, a, b, c );
-	if ( !Q_stricmp( what, "use" ) ) {
+	if ( !Q_stricmp( what, "attack" ) ) {
+		gi.SendConsoleCommand( "+attack; wait 20; -attack\n" );
+	} else if ( !Q_stricmp( what, "use" ) ) {
 		gi.SendConsoleCommand( "+use; wait 20; -use\n" );
 	} else if ( !Q_stricmp( what, "exitview" ) ) {
 		gi.SendConsoleCommand( "exitview\n" );

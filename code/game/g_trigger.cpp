@@ -68,7 +68,7 @@ void multi_trigger_run( gentity_t *ent )
 
 	G_ActivateBehavior( ent, BSET_USE );
 
-	if ( ent->soundSet && ent->soundSet[0] )
+	if ( ent->soundSet && ent->soundSet[0] && !G_CoopIsPartnerPlayer( ent->activator ) )	// coop: the ambience is the host's
 	{
 		gi.SetConfigstring( CS_AMBIENT_SET, ent->soundSet );
 	}
