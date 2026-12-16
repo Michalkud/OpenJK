@@ -24,7 +24,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
 #include "g_local.h"
+#include "g_coop.h"
 #include "g_functions.h"
+#include "g_coop_cine.h"
 extern void G_SetEnemy( gentity_t *self, gentity_t *enemy );
 
 //==========================================================
@@ -750,6 +752,10 @@ void scriptrunner_run (gentity_t *self)
 	{
 		if ( self->spawnflags & 1 )
 		{
+			if ( G_CoopIsPartnerPlayer( self->activator ) )
+			{//coop: a script for "the player who set it off" runs on the host's; what it does to the player reaches the guest (kset)
+				self->activator = &g_entities[0];
+			}
 			if ( !self->activator )
 			{
 				Quake3Game()->DebugPrint( IGameInterface::WL_ERROR, "target_scriptrunner tried to run on invalid entity!\n");
@@ -1007,6 +1013,10 @@ void target_level_change_use(gentity_t *self, gentity_t *other, gentity_t *activ
 {
 	G_CoopTestExit( self, activator );	// coop smoke test: off unless coop_test_dir is set
 	G_ActivateBehavior(self,BSET_USE);
+	if ( g_coopMode != COOP_MODE_SOLO )
+	{
+		gi.Printf( "COOP: level change %s, activator %d\n", self->message ? self->message : "", activator ? activator->s.number : -1 );
+	}
 
 	if( self->message && !Q_stricmp( "disconnect", self->message ) )
 	{

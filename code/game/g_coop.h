@@ -41,3 +41,31 @@ void		G_CoopUse_f( void );									// console: coop_use <ent>
 void		G_CoopTestFrame( void );									// G_RunFrame
 void		G_CoopTestExit( gentity_t *self, gentity_t *activator );	// target_level_change_use
 void		G_CoopTest_f( void );									// console: coop_test ...
+// g_coop_force.cpp: combat and identity of the players
+struct coopEntExtra_s;
+extern qboolean		g_coopMirroring;		// running the partner's grip/drain: no damage here
+extern gentity_t	*g_coopThrowTarget;		// ForceThrow for this one target (the partner chose it)
+extern gentity_t	*g_coopTeleTarget;		// ForceTelepathy on this one (the partner chose it)
+void		G_CoopForceInit( void );
+void		G_CoopForceFrame( void );								// G_RunFrame
+qboolean	G_CoopForceCommand( const char *name );					// qtrue: one of ours
+void		G_CoopForcePuppetSpawned( void );
+void		G_CoopApplySabers( playerState_t *ps, const playerState_t *in );	// a replica's ps, our saberInfo kept
+void		G_CoopPuppetSaber( gentity_t *ent, const struct coopEntExtra_s *ex );
+void		G_CoopReplicaSaberEnt( gentity_t *ent );
+void		G_CoopFreePuppetSaber( gentity_t *ent );
+void		G_CoopForwardDrain( gentity_t *self, gentity_t *target, int points );
+qboolean	G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull );
+qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );
+void		G_CoopLook_f( void );									// console: coop_look, coop_force, coop_who
+void		G_CoopForce_f( void );
+void		G_CoopWho_f( void );
+void		G_CoopNpcForce_f( void );								// console: coop_npcforce
+// campaign progression (g_coop_flow.cpp)
+void		G_CoopFlowInit( void );
+void		G_CoopFlowFrame( void );								// G_RunFrame: the host tells the guest its progression
+void		G_CoopSync_f( void );									// console: coop_sync (the engine, coop_flow.cpp)
+void		G_CoopCmd_Progress( void );								// game commands "progress" and "skiplevel"
+void		G_CoopCmd_SkipLevel( void );
+void		G_CoopSkipLevel_f( void );								// console: coop_skiplevel
+void		G_CoopProgress_f( void );								// console: coop_progress

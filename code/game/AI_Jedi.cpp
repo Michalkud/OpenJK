@@ -6177,7 +6177,7 @@ qboolean Jedi_CheckDanger( void )
 }
 
 extern int g_crosshairEntNum;
-qboolean Jedi_CheckAmbushPlayer( void )
+static qboolean Jedi_CheckAmbushOne( gentity_t *player )
 {
 	if ( !player || !player->client )
 	{
@@ -6242,6 +6242,12 @@ qboolean Jedi_CheckAmbushPlayer( void )
 	NPCInfo->enemyLastSeenTime = level.time;
 	TIMER_Set( NPC, "attackDelay", Q_irand( 500, 2500 ) );
 	return qtrue;
+}
+
+qboolean Jedi_CheckAmbushPlayer( void )
+{// coop: either player wakes him
+	return (qboolean)( Jedi_CheckAmbushOne( player )
+		|| ( g_coopMode != COOP_MODE_SOLO && g_entities[1].inuse && Jedi_CheckAmbushOne( &g_entities[1] ) ) );
 }
 
 void Jedi_Ambush( gentity_t *self )

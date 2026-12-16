@@ -1,6 +1,5 @@
 /*
-===========================================================================
-Copyright (C) 1999 - 2005, Id Software, Inc.
+====================================================================Copyright (C) 1999 - 2005, Id Software, Inc.
 Copyright (C) 2000 - 2013, Raven Software, Inc.
 Copyright (C) 2001 - 2013, Activision, Inc.
 Copyright (C) 2013 - 2015, OpenJK contributors
@@ -18,13 +17,13 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program; if not, see <http://www.gnu.org/licenses/>.
-===========================================================================
-*/
+====================================================================*/
 
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
 
 #include "g_local.h"
+#include "g_coop_cine.h"
 #include "wp_saber.h"
 #include "g_functions.h"
 
@@ -57,10 +56,8 @@ extern cvar_t	*g_saber_color;
 extern cvar_t	*g_saber2_color;
 
 /*
-===================
-Svcmd_EntityList_f
-===================
-*/
+============Svcmd_EntityList_f
+============*/
 void	Svcmd_EntityList_f (void) {
 	int			e;
 	gentity_t		*check;
@@ -141,6 +138,10 @@ extern cvar_t	*g_skippingcin;
 	exitViewDebounce = level.time + 500;
 	if ( in_camera )
 	{//see if we need to exit an in-game cinematic
+		if ( !G_CoopCineSkipPressed() )
+		{//coop: both players must want it
+			return;
+		}
 		if ( g_skippingcin->integer )	// already doing cinematic skip?
 		{// yes...   so stop skipping...
 			G_StopCinematicSkip();
@@ -884,6 +885,8 @@ static void Svcmd_Difficulty_f(void)
 #define CMD_CHEAT				(0x00000001u)
 #define CMD_ALIVE				(0x00000002u)
 
+extern void G_CoopState_f( void );	// g_coop_life.cpp
+
 typedef struct svcmd_s {
 	const char	*name;
 	void		(*func)(void);
@@ -902,6 +905,16 @@ static svcmd_t svcmds[] = {
 	{ "coop_hurt",					G_CoopHurt_f,								CMD_NONE },
 	{ "coop_use",					G_CoopUse_f,								CMD_NONE },
 	{ "coop_test",					G_CoopTest_f,								CMD_NONE },
+	{ "coop_state",					G_CoopState_f,								CMD_NONE },
+	{ "coop_look",					G_CoopLook_f,								CMD_NONE },
+	{ "coop_force",					G_CoopForce_f,								CMD_NONE },
+	{ "coop_who",					G_CoopWho_f,								CMD_NONE },
+	{ "coop_npcforce",				G_CoopNpcForce_f,							CMD_NONE },
+	{ "coop_hint",					G_CoopCineHint_f,							CMD_NONE },
+	{ "coop_testguest",				G_CoopCineTestGuest_f,						CMD_NONE },
+	{ "coop_skiplevel",				G_CoopSkipLevel_f,							CMD_NONE },
+	{ "coop_progress",				G_CoopProgress_f,							CMD_NONE },
+	{ "coop_sync",					G_CoopSync_f,								CMD_NONE },
 
 	{ "nav",						Svcmd_Nav_f,								CMD_CHEAT },
 	{ "npc",						Svcmd_NPC_f,								CMD_CHEAT },
@@ -960,10 +973,8 @@ static svcmd_t svcmds[] = {
 static const size_t numsvcmds = ARRAY_LEN( svcmds );
 
 /*
-=================
-ConsoleCommand
-=================
-*/
+==========ConsoleCommand
+==========*/
 qboolean	ConsoleCommand( void ) {
 	const char *cmd = gi.argv(0);
 	const svcmd_t *command = (const svcmd_t *)Q_LinearSearch( cmd, svcmds, numsvcmds, sizeof( svcmds[0] ), svcmdcmp );

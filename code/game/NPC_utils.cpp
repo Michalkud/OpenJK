@@ -1189,7 +1189,7 @@ gentity_t *NPC_PickEnemyExt( qboolean checkAlerts = qfalse )
 			if ( event->level >= AEL_DISCOVERED )
 			{
 				//If it's the player, attack him
-				if ( event->owner == &g_entities[0] )
+				if ( event->owner == &g_entities[0] || ( g_coopMode != COOP_MODE_SOLO && event->owner == &g_entities[1] ) )
 					return event->owner;
 
 				//If it's on our team, then take its enemy as well
@@ -1219,6 +1219,32 @@ NPC_CheckPlayerDistance
 -------------------------
 */
 
+// coop: our enemy is one player; the other one is far nearer and in sight: turn on that one (as the JK2 co-op).
+// SP never switches from a player, so an NPC that took the host walked past the guest at its elbow.
+static qboolean NPC_CoopCheckOtherPlayer( void )
+{
+	if ( !( NPCInfo->scriptFlags & SCF_LOOK_FOR_ENEMIES ) || !TIMER_Done( NPC, "coopRetarget" ) )
+		return qfalse;
+	TIMER_Set( NPC, "coopRetarget", 1000 );
+
+	gentity_t *other = &g_entities[NPC->enemy->s.number ? 0 : 1];
+	if ( !other->inuse || !other->client || !NPC_ValidEnemy( other ) || other->client->playerTeam != NPC->client->enemyTeam )
+		return qfalse;
+
+	const float otherDist = DistanceSquared( NPC->currentOrigin, other->currentOrigin );
+	if ( otherDist * 4.0f >= DistanceSquared( NPC->currentOrigin, NPC->enemy->currentOrigin ) )
+		return qfalse;
+	if ( otherDist > 64.0f * 64.0f
+		&& ( !InFOV( other, NPC, NPCInfo->stats.hfov, NPCInfo->stats.vfov ) || !NPC_ClearLOS( other ) ) )
+		return qfalse;
+
+	gi.Printf( "COOP: npc %d (%s) turns from player %d to the nearer player %d\n", NPC->s.number, NPC->NPC_type,
+		NPC->enemy->s.number, other->s.number );
+	G_SetEnemy( NPC, other );
+	NPCInfo->enemyLastSeenTime = level.time;
+	return qtrue;
+}
+
 static qboolean NPC_CheckPlayerDistance( void )
 {
 	//Make sure we have an enemy
@@ -1226,6 +1252,8 @@ static qboolean NPC_CheckPlayerDistance( void )
 		return qfalse;
 
 	//Only do this for non-players
+	if ( g_coopMode != COOP_MODE_SOLO && NPC->enemy->s.number < MAX_CLIENTS )
+		return (qboolean)( NPC->client && NPC->client->enemyTeam == TEAM_PLAYER && NPC_CoopCheckOtherPlayer() );
 	if ( NPC->enemy->s.number == 0 )
 		return qfalse;
 

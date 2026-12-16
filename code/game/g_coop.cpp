@@ -7,6 +7,8 @@
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
 #include "g_coop.h"
+#include "g_coop_life.h"
+#include "g_coop_cine.h"
 #include "../coop/coop_entnum.h"
 #include "../coop/coop_mover.h"
 #include "../coop/coop_puppet.h"
@@ -39,8 +41,10 @@ void G_CoopInitGame( void ) {
 	const cvar_t *role = gi.cvar( "coop_role", "0", CVAR_ROM );
 	g_coopMode = ( role->integer == COOP_MODE_HOST || role->integer == COOP_MODE_GUEST ) ? role->integer : COOP_MODE_SOLO;
 	g_coopSpawningReplica = qfalse;
+	G_CoopFlowInit();
 	memset( g_coopOwner, COOP_MODE_HOST, sizeof( g_coopOwner ) );
 	memset( g_coopPortal, 0, sizeof( g_coopPortal ) );
+	G_CoopForceInit();
 	g_coopOwner[0] = (signed char)( g_coopMode == COOP_MODE_GUEST ? COOP_MODE_GUEST : COOP_MODE_HOST );
 	g_coopOwner[1] = (signed char)( g_coopMode == COOP_MODE_GUEST ? COOP_MODE_HOST : COOP_MODE_GUEST );
 	if ( g_coopMode != COOP_MODE_SOLO ) {
@@ -115,7 +119,7 @@ qboolean G_CoopBlockTouch( const gentity_t *self ) {
 }
 
 qboolean G_CoopBlockDamage( const gentity_t *targ ) {
-	return (qboolean)( g_coopMode != COOP_MODE_SOLO && !G_CoopOwnsEnt( targ ) );
+	return (qboolean)( g_coopMode != COOP_MODE_SOLO && ( g_coopMirroring || !G_CoopOwnsEnt( targ ) ) );
 }
 
 static void G_CoopAdjustAreaPortal( gentity_t *ent, qboolean open ) {
@@ -129,6 +133,15 @@ void G_CoopHookImports( void ) {
 }
 
 #define COOP_MAX_PORTAL_STEPS	8
+
+// saves (g_coop_life.cpp): the engine's counts come with a full save, ours must too
+int G_CoopPortalCount( int entNum ) {
+	return g_coopPortal[entNum];
+}
+
+void G_CoopSetSavedPortalCount( int entNum, int count ) {
+	g_coopPortal[entNum] = count;
+}
 
 static void G_CoopSetPortalCount( gentity_t *ent, int count ) {
 	const int n = G_CoopIndex( ent );
@@ -245,7 +258,7 @@ qboolean G_CoopNoFriendlyFire( const gentity_t *targ, const gentity_t *attacker 
 // damage to an entity the partner owns: its owner applies it (JK2 design 7)
 void G_CoopForwardDamage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const vec3_t dir,
 	const vec3_t point, int damage, int dflags, int mod, int hitLoc ) {
-	if ( !G_CoopOurCause( attacker ) || !G_CoopOurCause( inflictor ) ) {
+	if ( g_coopMirroring || !G_CoopOurCause( attacker ) || !G_CoopOurCause( inflictor ) ) {
 		return;		// a replica's damage is reported by its owner
 	}
 	vec3_t d, p;
@@ -345,6 +358,8 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "hit",	G_CoopCmd_Hit },
 	{ "use",	G_CoopCmd_Use },
 	{ "echo",	G_CoopCmd_Echo },
+	{ "progress",	G_CoopCmd_Progress },
+	{ "skiplevel",	G_CoopCmd_SkipLevel },
 };
 
 static void G_Coop_GameCommand( void ) {
@@ -358,7 +373,9 @@ static void G_Coop_GameCommand( void ) {
 			return;
 		}
 	}
-	gi.Printf( "COOP: unknown game command %s\n", name );
+	if ( !G_CoopCineCommand( name ) && !G_CoopForceCommand( name ) ) {
+		G_CoopLifeCommand( name );	// says so when nobody knows the command
+	}
 }
 
 // ---------------------------------------------------------------- replicas (engine exports)
@@ -520,6 +537,7 @@ static gentity_t *G_CoopSpawnPuppet( const coopEntExtra_t *ex ) {
 	ent->client->standheight = DEFAULT_MAXS_2;
 	ent->client->renderInfo.lookTarget = ENTITYNUM_NONE;
 	Q_strncpyz( ent->client->clientInfo.name, "partner", sizeof( ent->client->clientInfo.name ) );
+	G_CoopForcePuppetSpawned();
 	gi.Printf( "COOP: partner puppet ready (%s)\n", model );
 	return ent;
 }
@@ -635,12 +653,6 @@ static qboolean G_CoopKeepLocalMove( const trajectory_t *local, const trajectory
 	return (qboolean)( CoopMover_Follow( &in ) == COOP_MOVER_KEEP_LOCAL );
 }
 
-// JA's saberInfo_t holds pointers into this machine's memory: the sender blanks them (coop_snapshot.cpp),
-// we keep ours; everything else (blade lengths, colours, the active flags) comes from the owner
-typedef struct {
-	char	*name, *fullName, *model, *skin, *broken1, *broken2;
-} coopSaberPtrs_t;
-
 static qboolean G_CoopRunLoadThink( gentity_t *ent, qboolean soon );
 
 static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *ex ) {
@@ -658,6 +670,7 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 	}
 	if ( entNum < MAX_CLIENTS && PInUse( entNum ) && ex->npcType[0] && Q_stricmp( g_coopPuppetModel, ex->npcType ) ) {
 		gi.Printf( "COOP: partner changed to %s\n", ex->npcType );
+		G_CoopFreePuppetSaber( ent );
 		G_FreeEntity( ent );
 	}
 	G_CoopRunLoadThink( ent, qtrue );	// the host freed it and reused the slot before its think was due here
@@ -721,30 +734,11 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 		}
 	}
 	if ( ent->client && ps ) {
-		coopSaberPtrs_t keep[MAX_SABERS];
-		for ( int i = 0; i < MAX_SABERS; i++ ) {
-			const saberInfo_t *s = &ent->client->ps.saber[i];
-			keep[i].name = s->name;
-			keep[i].fullName = s->fullName;
-			keep[i].model = s->model;
-			keep[i].skin = s->skin;
-			keep[i].broken1 = s->brokenSaber1;
-			keep[i].broken2 = s->brokenSaber2;
-		}
 		const int saberEntityNum = ent->client->ps.saberEntityNum;
 		if ( entNum == 1 ) {
 			VectorCopy( fresh ? ps->viewangles : ent->client->ps.viewangles, ent->lastAngles );
 		}
-		ent->client->ps = *ps;
-		for ( int i = 0; i < MAX_SABERS; i++ ) {
-			saberInfo_t *s = &ent->client->ps.saber[i];
-			s->name = keep[i].name;
-			s->fullName = keep[i].fullName;
-			s->model = keep[i].model;
-			s->skin = keep[i].skin;
-			s->brokenSaber1 = keep[i].broken1;
-			s->brokenSaber2 = keep[i].broken2;
-		}
+		G_CoopApplySabers( &ent->client->ps, ps );
 		if ( entNum == 1 ) {
 			ent->client->ps.saberEntityNum = saberEntityNum;	// the puppet's saber entity is ours
 			ent->client->usercmd.upmove = ( ps->pm_flags & PMF_DUCKED ) ? -127 : 0;
@@ -812,6 +806,10 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 		G_CoopReplicaAnims( ent, &oldAnims );
 		G_CoopReplicaWeaponModel( ent, oldWeapon );
 	}
+	if ( entNum == 1 && ent->client ) {
+		G_CoopPuppetSaber( ent, ex );
+	}
+	G_CoopReplicaSaberEnt( ent );
 }
 
 static void G_Coop_FreeEntity( int entNum ) {
@@ -823,6 +821,7 @@ static void G_Coop_FreeEntity( int entNum ) {
 		if ( entNum == 1 ) {
 			gi.Printf( "COOP: partner puppet removed\n" );
 			g_coopPuppetModel[0] = 0;
+			G_CoopFreePuppetSaber( ent );
 		}
 		G_FreeEntity( ent );
 	}
@@ -884,5 +883,5 @@ void G_CoopSetExports( game_export_t *ge ) {
 	ge->Coop_FreeEntity = G_Coop_FreeEntity;
 	ge->Coop_GameCommand = G_Coop_GameCommand;
 	ge->Bot_UserCmd = NULL;
-	ge->Coop_BeforeSave = NULL;
+	ge->Coop_BeforeSave = G_CoopBeforeSave;
 }

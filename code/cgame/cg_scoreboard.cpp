@@ -376,7 +376,9 @@ qboolean CG_DrawScoreboard( void )
 	}
 
 	// Character is either dead, or a script has brought up the screen
-	if (((cg.predicted_player_state.pm_type == PM_DEAD) && (cg.missionStatusDeadTime < level.time))
+	extern qboolean G_CoopPartnerInWorld( void );
+	if (((cg.predicted_player_state.pm_type == PM_DEAD) && (cg.missionStatusDeadTime < level.time)
+			&& !G_CoopPartnerInWorld())	// coop: a respawn or a reload comes by itself
 		|| (cg.missionStatusShow))
 	{
 		CG_MissionFailed();

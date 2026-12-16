@@ -37,6 +37,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "../cgame/animtable.h"
 
 #include "ui_shared.h"
+#include "../coop/coop_flow.h"
 #include "menudef.h"
 
 #include "qcommon/stringed_ingame.h"
@@ -5375,6 +5376,12 @@ Menus_ActivateByName
 void Menu_HandleMouseMove(menuDef_t *menu, float x, float y);
 menuDef_t *Menus_ActivateByName(const char *p)
 {
+#ifndef JK2_MODE
+	if ( !CoopFlow_MenuOpened( p ) )
+	{
+		return NULL;	// coop: the guest does not pick missions
+	}
+#endif
 	int i;
 	menuDef_t *m = NULL;
 	menuDef_t *focus = Menu_GetFocused();

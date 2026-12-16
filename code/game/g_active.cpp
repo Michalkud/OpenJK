@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "g_local.h"
+#include "g_coop_cine.h"
 #include "g_functions.h"
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
@@ -29,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_vehicles.h"
 #include "b_local.h"
 #include "g_navigator.h"
+#include "g_coop_life.h"
 
 #ifdef _DEBUG
 	#include <float.h>
@@ -4259,10 +4261,12 @@ void G_StopCinematicSkip( void )
 {
 	gi.cvar_set("skippingCinematic", "0");
 	gi.cvar_set("timescale", "1");
+	G_CoopCineSkipEnd();
 }
 
 void G_StartCinematicSkip( void )
 {
+	G_CoopCineSkipBegin( (qboolean)( cinematicSkipScript[0] != 0 ) );	// coop: a script named later still runs
 
 	if (cinematicSkipScript[0])
 	{
@@ -4831,7 +4835,7 @@ extern cvar_t	*g_skippingcin;
 		{
 			// watch the code here, you MUST "return" within this IF(), *unless* you're stopping the cinematic skip.
 			//
-			if ( ClientCinematicThink(ent->client) )
+			if ( ClientCinematicThink(ent->client) && G_CoopCineSkipPressed() )	// coop: both players must want it
 			{
 				if (g_skippingcin->integer)	// already doing cinematic skip?
 				{// yes...   so stop skipping...
@@ -4859,7 +4863,7 @@ extern cvar_t	*g_skippingcin;
 				gi.cvar_set("timescale", "1");
 				gi.cvar_set("skippingCinematic", "0");
 			}
-			if ( ent->client->ps.pm_type == PM_DEAD && cg.missionStatusDeadTime < level.time )
+			if ( ent->client->ps.pm_type == PM_DEAD && cg.missionStatusDeadTime < level.time && !G_CoopPartnerAlive() )	// coop: scripts go on while the partner plays
 			{//mission status screen is up because player is dead, stop all scripts
 				stop_icarus = qtrue;
 			}
@@ -5478,6 +5482,10 @@ extern cvar_t	*g_skippingcin;
 	// check for respawning
 	if ( client->ps.stats[STAT_HEALTH] <= 0 )
 	{
+		if ( G_CoopRespawnThink( ent ) )
+		{//coop: the respawn next to the partner, no SP reload
+			return;
+		}
 		// wait for the attack button to be pressed
 		if ( ent->NPC == NULL && level.time > client->respawnTime )
 		{

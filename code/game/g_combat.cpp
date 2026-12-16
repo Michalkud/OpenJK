@@ -33,6 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_vehicles.h"
 #include "Q3_Interface.h"
 #include "g_navigator.h"
+#include "g_coop_life.h"
 
 #define TURN_OFF			0x00000100
 
@@ -127,6 +128,10 @@ extern gentity_t *WP_DropThermal( gentity_t *ent );
 extern qboolean WP_SaberLose( gentity_t *self, vec3_t throwDir );
 gentity_t *TossClientItems( gentity_t *self )
 {
+	if ( g_coopMode != COOP_MODE_SOLO && self->s.number < MAX_CLIENTS && self->health <= 0 )
+	{//coop: the revive keeps every weapon
+		return NULL;
+	}
 	//FIXME: drop left-hand weapon, too?
 	gentity_t	*dropped = NULL;
 	gitem_t		*item = NULL;
@@ -3962,7 +3967,10 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 		//player killing a jedi with a lightsaber spawns a matrix-effect entity
 		if ( d_slowmodeath->integer )
 		{
-			if ( !self->s.number )
+			if ( !self->s.number && G_CoopPartnerInWorld() )
+			{//coop: no slow motion, it would slow the partner too
+			}
+			else if ( !self->s.number )
 			{//what the hell, always do slow-mo when player dies
 				//FIXME: don't do this when crushed to death?
 				if ( meansOfDeath == MOD_FALLING && self->client->ps.groundEntityNum == ENTITYNUM_NONE )
@@ -4051,7 +4059,8 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 //		G_SetMissionStatusText( attacker, meansOfDeath );
 		//TEST: If player killed, unmark all teammates from being undying so they can buy it too
 		//NOTE: we want this to happen ONLY on our squad ONLY on missions... in the tutorial or on voyager levels this could be really weird.
-		G_MakeTeamVulnerable();
+		if ( !G_CoopPartnerAlive() )	// coop: the allies stay as they were
+			G_MakeTeamVulnerable();
 	}
 
 	if ( attacker && attacker->client)
@@ -4672,14 +4681,16 @@ extern void RunEmplacedWeapon( gentity_t *ent, usercmd_t **ucmd );
 	{
 		//Should no longer run scripts
 		//WARNING!!! DO NOT DO THIS WHILE RUNNING A SCRIPT, ICARUS WILL HANDLE IT, but it's bad
-		Quake3Game()->FreeEntity( self );
+		if ( !( self->s.number == 0 && G_CoopPartnerAlive() ) )	// coop: scripts still name the player after its revive
+			Quake3Game()->FreeEntity( self );
 	}
 
 	// Free up any timers we may have on us.
 	TIMER_Clear( self->s.number );
 
 	// Set pending objectives to failed
-	OBJ_SetPendingObjectives(self);
+	if ( !( self->s.number == 0 && G_CoopPartnerAlive() ) )	// coop: the partner plays on
+		OBJ_SetPendingObjectives(self);
 
 	gi.linkentity (self);
 
@@ -5493,8 +5504,14 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 	vec3_t		newDir;
 	qboolean	alreadyDead = qfalse;
 
+	if ( G_CoopRespawnShield( targ, dflags, mod ) )
+		return;
 	if ( G_CoopNoFriendlyFire( targ, attacker ) )
 	{//coop: the players do not hurt each other
+		return;
+	}
+	if ( g_coopMode != COOP_MODE_SOLO && in_camera && targ && targ->client && targ->s.number < MAX_CLIENTS )
+	{//coop: neither player is hurt during a cutscene
 		return;
 	}
 	if ( G_CoopBlockDamage( targ ) )

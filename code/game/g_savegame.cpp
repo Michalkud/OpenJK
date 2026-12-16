@@ -31,6 +31,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "../cgame/cg_camera.h"
 #include "../qcommon/sstring.h"
 #include "qcommon/ojk_saved_game_helper.h"
+#include "g_coop_life.h"
+#include <vector>
 
 extern void OBJ_LoadTacticalInfo(void);
 
@@ -893,7 +895,7 @@ static void WriteGEntities(qboolean qbAutosave)
 	{
 		gentity_t* ent = &g_entities[i];
 
-		if ( ent->inuse )
+		if ( ent->inuse && G_CoopSaveEnt( ent ) )
 		{
 			iCount++;
 		}
@@ -910,7 +912,7 @@ static void WriteGEntities(qboolean qbAutosave)
 	{
 		gentity_t* ent = &g_entities[i];
 
-		if ( ent->inuse)
+		if ( ent->inuse && G_CoopSaveEnt( ent ) )	// coop: not the partner's entities
 		{
 			saved_game.write_chunk<int32_t>(
 				INT_ID('E', 'D', 'N', 'M'),
@@ -983,7 +985,21 @@ static void WriteGEntities(qboolean qbAutosave)
 	}
 	if (!qbAutosave )//really shouldn't need to write these bits at all, just restore them from the ents...
 	{
+		// coop: the bits must name what was written, or a load brings back empty entities
+		std::vector<int> partners;
+		for (i=0; i<globals.num_entities; i++)
+		{
+			if ( PInUse( i ) && !G_CoopSaveEnt( &g_entities[i] ) )
+			{
+				partners.push_back( i );
+				ClearInUse( &g_entities[i] );
+			}
+		}
 		WriteInUseBits();
+		for ( size_t n = 0; n < partners.size(); n++ )
+		{
+			SetInUse( &g_entities[partners[n]] );
+		}
 	}
 }
 
@@ -1356,6 +1372,8 @@ void ReadLevel(qboolean qbAutosave, qboolean qbLoadTransition)
 	saved_game.read_chunk<int32_t>(
 		INT_ID('D', 'O', 'N', 'E'),
 		iDONE);
+
+	G_CoopAfterLoad( qbAutosave );
 }
 
 extern int killPlayerTimer;
