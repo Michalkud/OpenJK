@@ -3998,6 +3998,7 @@ static void Q3_SetForcePowerLevel ( int entID, int forcePower, int forceLevel )
 }
 
 extern qboolean G_InventorySelectable( int index,gentity_t *other);
+static qboolean q3_coopKeyMirrored;	// coop: the kset mirror carries this key to the partner, no keygive/keytake
 static void Q3_GiveSecurityKey( int entID, char *keyname )
 {
 	gentity_t	*other = &g_entities[entID];
@@ -4020,7 +4021,7 @@ static void Q3_GiveSecurityKey( int entID, char *keyname )
 		if ( other->message )
 		{//remove it
 			INV_SecurityKeyTake( other, other->message );
-			if ( other->s.number == 0 )
+			if ( other->s.number == 0 && !q3_coopKeyMirrored )
 			{
 				G_CoopKeyUsed( other->message );
 			}
@@ -4033,7 +4034,7 @@ static void Q3_GiveSecurityKey( int entID, char *keyname )
 	//give the key
 	gi.SendServerCommand( 0, "cp @SP_INGAME_YOU_TOOK_SECURITY_KEY" );
 	INV_SecurityKeyGive( other, keyname );
-	if ( other->s.number == 0 )
+	if ( other->s.number == 0 && !q3_coopKeyMirrored )
 	{
 		G_CoopKeyTaken( keyname );
 	}
@@ -9559,7 +9560,12 @@ extern void LockDoors(gentity_t *const ent);
 		break;
 
 	case SET_SECURITY_KEY:
+		// coop: a host script's set on its player goes to the guest as kset (or waits for it), and the guest's
+		// mirror of it is that copy: a keygive besides would give the key twice
+		q3_coopKeyMirrored = (qboolean)( entID == 0 && ( ( g_coopMode == COOP_MODE_HOST && taskID >= 0 )
+			|| ( g_coopMode == COOP_MODE_GUEST && taskID < 0 ) ) );
 		Q3_GiveSecurityKey( entID, (char *)data );
+		q3_coopKeyMirrored = qfalse;
 		break;
 
 	case SET_SABER1_COLOR1:
