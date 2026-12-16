@@ -208,6 +208,7 @@ static void CT_Touch( const char *sel, int holdms ) {
 	}
 	VectorCopy( pos, ct.holdPos );
 	VectorCopy( angles, ct.holdAngles );
+	const int ride = player->s.m_iVehicleNum;	// read now: PlayerStateToEntityState below may clear it
 	gi.unlinkentity( player );
 	CT_Place( player );
 	player->client->ps.eFlags ^= EF_TELEPORT_BIT;
@@ -227,7 +228,7 @@ static void CT_Touch( const char *sel, int holdms ) {
 	ct.holdUntil = gi.Milliseconds() + ( holdms > 0 ? holdms : 400 );
 	ct.holdEnt = ent->s.number;
 	CT_Event( "touch %s ent %d %s inactive %d at %.0f %.0f %.0f veh %d", sel, ent->s.number, ent->classname,
-		( ent->svFlags & SVF_INACTIVE ) ? 1 : 0, pos[0], pos[1], pos[2], player->s.m_iVehicleNum );
+		( ent->svFlags & SVF_INACTIVE ) ? 1 : 0, pos[0], pos[1], pos[2], ride );
 }
 
 static void CT_Use( const char *sel ) {
