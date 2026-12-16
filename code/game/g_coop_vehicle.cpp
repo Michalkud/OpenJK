@@ -108,6 +108,11 @@ qboolean G_CoopVehicleKeep( int num ) {
 }
 
 qboolean G_CoopVehicleKeepOnFree( int num ) {
+	// an AT-ST the partner is walking in is out of its snapshots altogether
+	if ( PInUse( num ) && !G_CoopOwnsEnt( &g_entities[num] ) && g_entities[num].classname
+		&& !Q_stricmp( g_entities[num].classname, "misc_atst_drivable" ) ) {
+		return qtrue;
+	}
 	return (qboolean)( g_coopVehLost[num] && level.time - g_coopVehLost[num] < COOP_VEH_STALE_MS );
 }
 

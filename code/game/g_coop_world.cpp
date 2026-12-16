@@ -95,11 +95,12 @@ static void G_CoopPrintInv( const char *why ) {
 			Q_strcat( keys, sizeof( keys ), va( " %s", ps->security_key_message[i] ) );
 		}
 	}
-	gi.Printf( "COOP: inv (%s): weapons 0x%x health %d armor %d blaster %d supplykeys %d securitykeys %d%s at %.0f %.0f %.0f locked %d view %d\n", why,
+	gi.Printf( "COOP: inv (%s): weapons 0x%x health %d armor %d blaster %d supplykeys %d securitykeys %d%s at %.0f %.0f %.0f locked %d view %d class %d puppet %d\n", why,
 		ps->stats[STAT_WEAPONS], player->health, ps->stats[STAT_ARMOR], ps->ammo[AMMO_BLASTER],
 		ps->inventory[INV_GOODIE_KEY], ps->inventory[INV_SECURITY_KEY], keys,
 		player->currentOrigin[0], player->currentOrigin[1], player->currentOrigin[2],
-		( ps->eFlags & EF_LOCKED_TO_WEAPON ) && player->owner ? player->owner->s.number : 0, ps->viewEntity );
+		( ps->eFlags & EF_LOCKED_TO_WEAPON ) && player->owner ? player->owner->s.number : 0, ps->viewEntity,
+		player->client->NPC_class, g_entities[1].inuse && g_entities[1].client ? g_entities[1].client->NPC_class : -1 );
 }
 
 static void G_CoopCmd_Pickup( void ) {
