@@ -115,7 +115,8 @@ def decode_ibi(data):
                 pos += 8
                 raw = data[pos:pos + size]
                 pos += size
-                if size != 4 and not (size == 12 and not raw.endswith(b"\0")):
+                # member id 4 is a string (also a 3-letter one, size 4: "t25"), 7 an identifier; numbers are skipped
+                if _mid in (4, 7) or (size != 4 and not (size == 12 and not raw.endswith(b"\0"))):
                     args.append(raw.split(b"\0")[0].decode("latin-1"))
             i = bid - 19
             cmd = BLOCKS[i] if 0 <= i < len(BLOCKS) else str(bid)
@@ -202,6 +203,8 @@ class Route:
                 return "%" + npc_type       # an unnamed NPC: every live NPC of its type
         if e.get("model", "").startswith("*"):
             return e["model"]
+        if cls == "misc_model_bomb_planted" and e.get("origin"):    # one at a time: their counter misses a volley
+            return f"@{cls}@{','.join(str(round(float(v))) for v in e['origin'].split())}"
         name = e.get("targetname") or e.get("script_targetname") or e.get("npc_targetname")
         if not name and e.get("origin") and cls:
             return f"@{cls}@{','.join(str(round(float(v))) for v in e['origin'].split())}"   # unnamed: class and place
@@ -259,6 +262,8 @@ class Route:
                 self.activators(i, depth + 1, why)
         elif cls.startswith("NPC_"):
             self.kill(i, depth, why)
+        elif cls == "misc_model_bomb_planted":
+            self.add("use", i, depth, why)          # the player disarms it: its targets fire then
         elif cls in BREAK:
             if e.get("usescript") or (cls == "misc_model_breakable" and spf & (64 | 128)):
                 self.add("use", i, depth, why)      # a switch or a panel made of a model: USE_NOT_BREAK, PLAYER_USE
@@ -289,10 +294,16 @@ class Route:
     def kill(self, j, depth, why, extra=()):
         """Kill or break j; an NPC with a targetname has to be spawned first (someone uses it). A boss whose pain
         script ends the fight is made undying by another script first: that script's causes come before."""
-        self.add("kill", j, depth, why, extra)
         e = self.ents[j]
+        self.add("kill", j, depth, why, extra)
         if e.get("classname", "").startswith("NPC_") and e.get("targetname"):
             self.caused_by(j, depth + 1, f"spawn {self.label(j)} > {why}")
+        if e.get("classname", "").startswith("NPC_"):    # spawned invincible: a script makes it mortal first
+            names = {n.lower() for n in (e.get("npc_targetname"), e.get("targetname"), e.get("script_targetname")) if n}
+            for s, body in self.scripts.items():
+                if any(cmd == "set" and len(args) >= 2 and args[0].upper() == "SET_INVINCIBLE" and args[1].lower() == "false"
+                       and (who or "").lower() in names for cmd, args, who in body):
+                    self.run_script(s, depth, f"script {s} makes {self.label(j)} mortal > {why}")
         if "pain" in extra:
             names = {n.lower() for n in (e.get("npc_targetname"), e.get("targetname"), e.get("script_targetname")) if n}
             for s, body in self.scripts.items():

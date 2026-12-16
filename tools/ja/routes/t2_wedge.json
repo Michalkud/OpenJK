@@ -74,6 +74,38 @@
    "why": "trigger_once t580 > target_scriptrunner beacon6 > usescript > script t2_wedge/beacon1 uses bigbomb > misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
   },
   {
+   "op": "use",
+   "sel": "@misc_model_bomb_planted@-1912,2544,-136",
+   "cls": "misc_model_bomb_planted",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_bomb_planted@-1978,508,-136",
+   "cls": "misc_model_bomb_planted",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_bomb_planted@70,-1544,-136",
+   "cls": "misc_model_bomb_planted",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_bomb_planted@2938,-1548,-136",
+   "cls": "misc_model_bomb_planted",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
    "op": "touch",
    "sel": "*196",
    "cls": "trigger_once",

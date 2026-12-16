@@ -279,11 +279,16 @@ static void CT_Kill( const char *sel ) {
 			CT_Event( "nodamage %s ent %d %s", sel, ent->s.number, ent->classname );
 			continue;
 		}
+		if ( ent->client && ent->health <= 0 ) {
+			continue;	// a second death would run its deathscript again
+		}
 		const int before = ent->health;
 		// one hit of a third of its health (a script reacts to pain and to death; undying bosses stay at 1):
 		// the runner hits again while it lives. A saber for saber-only things, a heavy weapon class for the rest.
 		const int maxHealth = ent->max_health > 0 ? ent->max_health : ent->health;
-		const int mod = ( ent->flags & ( FL_SHIELDED | FL_DMG_BY_SABER_ONLY ) ) ? MOD_SABER : MOD_UNKNOWN;
+		// FL_SHIELDED means saber-only for things; an assassin droid's bubble shield stops the saber instead
+		const int mod = ( ( ent->flags & FL_DMG_BY_SABER_ONLY ) || ( ( ent->flags & FL_SHIELDED ) && !ent->client ) )
+			? MOD_SABER : ent->client && ent->NPC_type && !Q_stricmpn( ent->NPC_type, "assassin", 8 ) ? MOD_DEMP2 : MOD_UNKNOWN;
 		G_Damage( ent, &g_entities[0], &g_entities[0], NULL, NULL, maxHealth / 3 + 1,
 			DAMAGE_NO_KNOCKBACK | DAMAGE_HEAVY_WEAP_CLASS, mod, HL_NONE );
 		CT_Event( "kill %s ent %d %s health %d -> %d%s", sel, ent->s.number, ent->classname, before, ent->health,

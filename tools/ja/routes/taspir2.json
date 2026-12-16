@@ -19,6 +19,14 @@
   },
   {
    "op": "kill",
+   "sel": "npc_rosh3",
+   "cls": "NPC_Rosh_Penin",
+   "depth": 4,
+   "flags": [],
+   "why": "NPC_Rosh_Penin rosh3 deathscript > script taspir2/roshdeath runs taspir2/darksidechosen > script taspir2/darksidechosen makes NPC_Alora npc_aloraChoice1 mortal > NPC_Alora npc_aloraChoice1 deathscript > script taspir2/aloradeath uses aloradsend1 > spawn NPC_Alora aloradsend1 before script taspir2/darksideend > script taspir2/darksideend uses end_level > target_level_change end_level > exit to kor1"
+  },
+  {
+   "op": "kill",
    "sel": "npc_alorals3",
    "cls": "NPC_Alora",
    "depth": 3,

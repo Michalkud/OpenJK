@@ -45,6 +45,22 @@
   },
   {
    "op": "kill",
+   "sel": "vil_kothos",
+   "cls": "NPC_Kothos",
+   "depth": 6,
+   "flags": [],
+   "why": "NPC_Kothos vil_kothos dies > target_counter twin_death > target_scriptrunner no_invincible > usescript > script vjun3/no_invincible_rosh makes NPC_Rosh_Penin rosh mortal > NPC_Rosh_Penin rosh deathscript > script vjun3/preoutro_ihateicarus uses preoutrorunner > target_scriptrunner preoutrorunner > usescript > script vjun3/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script vjun3/outro > script vjun3/outro uses end_level > target_level_change end_level > exit to academy5"
+  },
+  {
+   "op": "kill",
+   "sel": "dasariah_kothos",
+   "cls": "NPC_Kothos",
+   "depth": 6,
+   "flags": [],
+   "why": "NPC_Kothos dasariah_kothos dies > target_counter twin_death > target_scriptrunner no_invincible > usescript > script vjun3/no_invincible_rosh makes NPC_Rosh_Penin rosh mortal > NPC_Rosh_Penin rosh deathscript > script vjun3/preoutro_ihateicarus uses preoutrorunner > target_scriptrunner preoutrorunner > usescript > script vjun3/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script vjun3/outro > script vjun3/outro uses end_level > target_level_change end_level > exit to academy5"
+  },
+  {
+   "op": "kill",
    "sel": "rosh",
    "cls": "NPC_Rosh_Penin",
    "depth": 4,
