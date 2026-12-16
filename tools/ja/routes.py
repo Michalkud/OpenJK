@@ -285,6 +285,12 @@ class Route:
         self.add("kill", j, depth, why, extra)
         if e.get("classname", "").startswith("NPC_") and e.get("targetname"):
             self.caused_by(j, depth + 1, f"spawn {self.label(j)} > {why}")
+        if e.get("classname", "").startswith("NPC_"):    # spawned invincible: a script makes it mortal first
+            names = {n.lower() for n in (e.get("npc_targetname"), e.get("targetname"), e.get("script_targetname")) if n}
+            for s, body in self.scripts.items():
+                if any(cmd == "set" and len(args) >= 2 and args[0].upper() == "SET_INVINCIBLE" and args[1].lower() == "false"
+                       and (who or "").lower() in names for cmd, args, who in body):
+                    self.run_script(s, depth, f"script {s} makes {self.label(j)} mortal > {why}")
         if "pain" in extra:
             names = {n.lower() for n in (e.get("npc_targetname"), e.get("targetname"), e.get("script_targetname")) if n}
             for s, body in self.scripts.items():

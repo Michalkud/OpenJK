@@ -255,7 +255,7 @@ static void CT_Kill( const char *sel ) {
 		const int maxHealth = ent->max_health > 0 ? ent->max_health : ent->health;
 		// FL_SHIELDED means saber-only for things; an assassin droid's bubble shield stops the saber instead
 		const int mod = ( ( ent->flags & FL_DMG_BY_SABER_ONLY ) || ( ( ent->flags & FL_SHIELDED ) && !ent->client ) )
-			? MOD_SABER : MOD_UNKNOWN;
+			? MOD_SABER : ent->client && ent->NPC_type && !Q_stricmpn( ent->NPC_type, "assassin", 8 ) ? MOD_DEMP2 : MOD_UNKNOWN;
 		G_Damage( ent, &g_entities[0], &g_entities[0], NULL, NULL, maxHealth / 3 + 1,
 			DAMAGE_NO_KNOCKBACK | DAMAGE_HEAVY_WEAP_CLASS, mod, HL_NONE );
 		CT_Event( "kill %s ent %d %s health %d -> %d%s", sel, ent->s.number, ent->classname, before, ent->health,

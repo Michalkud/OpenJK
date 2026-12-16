@@ -77,11 +77,61 @@
    "op": "touch",
    "sel": "*42",
    "cls": "trigger_once",
-   "depth": 4,
+   "depth": 5,
    "flags": [
     "playeronly"
    ],
    "why": "trigger_once t26 > spawn NPC_Kyle t74 before script t3_byss/end_level > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*9",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t26 > target_scriptrunner t75 > usescript > script t3_byss/no_invincible makes NPC_Imperial t74 mortal > NPC_Imperial t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*10",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t26 > target_scriptrunner t75 > usescript > script t3_byss/no_invincible makes NPC_Imperial t74 mortal > NPC_Imperial t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*11",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t26 > target_scriptrunner t75 > usescript > script t3_byss/no_invincible makes NPC_Imperial t74 mortal > NPC_Imperial t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*12",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t26 > target_scriptrunner t75 > usescript > script t3_byss/no_invincible makes NPC_Imperial t74 mortal > NPC_Imperial t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*86",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t26 > target_scriptrunner t75 > usescript > script t3_byss/no_invincible makes NPC_Imperial t74 mortal > NPC_Imperial t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
   },
   {
    "op": "kill",
