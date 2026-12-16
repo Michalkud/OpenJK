@@ -7,6 +7,8 @@
 #include "g_coop_world.h"
 #include "../cgame/cg_media.h"	// cgs: a glass brush's draw model
 
+extern void NPC_SetAnim( gentity_t *ent, int setAnimParts, int anim, int setAnimFlags, int iBlend );
+
 extern void			G_ItemPickupInto( gentity_t *item, gentity_t *other );		// g_items.cpp
 extern qboolean		INV_GoodieKeyGive( gentity_t *target );
 extern qboolean		INV_GoodieKeyTake( gentity_t *target );
@@ -19,6 +21,9 @@ extern void			INV_SecurityKeyTake( gentity_t *target, const char *keyname );
 // other, and only the one who took it no longer sees it. Keys go to both players, the rest (and weapons
 // an NPC dropped) to who touched it.
 
+static int			g_coopHeldTold;		// the monster's side: what the partner was last told (monster number)
+static gentity_t	*g_coopHeldBy;		// the victim's side: the monster holding our player
+static int			g_coopHeldFlag;
 static byte	g_coopItemTaken[MAX_GENTITIES];	// weapon items: bit ( 1 << coop mode ) = that machine's player took it
 
 static int G_CoopPartner( void ) {
@@ -37,6 +42,12 @@ static int G_CoopTakerBit( const gentity_t *player ) {
 
 void G_CoopItemReset( int num ) {
 	g_coopItemTaken[num] = 0;
+	if ( g_coopHeldBy == &g_entities[num] ) {
+		g_coopHeldBy = NULL;
+	}
+	if ( num == 1 ) {
+		g_coopHeldTold = 0;
+	}
 }
 
 int G_CoopItemTakenBits( int num ) {
@@ -201,6 +212,111 @@ static void G_CoopCmd_StationGive( void ) {
 	}
 }
 
+// ---------------------------------------------------------------- held by a rancor, wampa or sand creature
+// The monster runs on its owner and grabs the partner's puppet there. The partner's own player has to be
+// held too: told "held", it does what the AI did to the puppet, and G_HeldByMonster carries it in the fist.
+
+#define COOP_HELD_FLAGS	( EF_HELD_BY_RANCOR | EF_HELD_BY_WAMPA | EF_HELD_BY_SAND_CREATURE )
+
+
+static int G_CoopHeldFlag( const gentity_t *monster ) {
+	switch ( monster->client->NPC_class ) {
+	case CLASS_RANCOR:			return EF_HELD_BY_RANCOR;
+	case CLASS_WAMPA:			return EF_HELD_BY_WAMPA;
+	case CLASS_SAND_CREATURE:	return EF_HELD_BY_SAND_CREATURE;
+	default:					return 0;
+	}
+}
+
+static void G_CoopHeldEnd( void ) {
+	gentity_t *player = &g_entities[0];
+	if ( !g_coopHeldBy ) {
+		return;
+	}
+	g_coopHeldBy = NULL;
+	if ( player->client ) {
+		player->activator = NULL;
+		player->client->ps.eFlags &= ~COOP_HELD_FLAGS;
+		player->contents = CONTENTS_BODY;
+		player->clipmask = MASK_PLAYERSOLID;
+		gi.linkentity( player );
+		gi.Printf( "COOP: let go\n" );
+	}
+}
+
+static void G_CoopCmd_Held( void ) {
+	const int n = atoi( gi.argv( 2 ) );
+	gentity_t *player = &g_entities[0];
+	if ( !n ) {
+		G_CoopHeldEnd();
+		return;
+	}
+	if ( n < MAX_CLIENTS || n >= ENTITYNUM_WORLD || !PInUse( n ) || !g_entities[n].client || !player->client || player->health <= 0 ) {
+		return;
+	}
+	gentity_t *monster = &g_entities[n];
+	const int flag = G_CoopHeldFlag( monster );
+	if ( !flag ) {
+		return;
+	}
+	g_coopHeldBy = monster;
+	g_coopHeldFlag = flag;
+	monster->count = atoi( gi.argv( 3 ) );		// in the hand or in the mouth
+	monster->activator = player;
+	player->activator = monster;
+	player->client->ps.eFlags |= flag;
+	player->client->ps.SaberDeactivate();
+	if ( flag == EF_HELD_BY_WAMPA ) {
+		NPC_SetAnim( player, SETANIM_BOTH, BOTH_GRABBED, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, 100 );
+	} else {
+		NPC_SetAnim( player, SETANIM_BOTH, BOTH_SWIM_IDLE1, SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLD, 100 );
+	}
+	if ( flag == EF_HELD_BY_SAND_CREATURE ) {
+		player->contents = player->clipmask = 0;
+	}
+	gi.Printf( "COOP: grabbed by %d (%s)\n", n, monster->NPC_type );
+}
+
+void G_CoopHeldFrame( gentity_t *puppet ) {
+	if ( !puppet->client ) {
+		return;
+	}
+	// our player in the partner's monster
+	if ( g_coopHeldBy ) {
+		gentity_t *player = &g_entities[0];
+		if ( !g_coopHeldBy->inuse || g_coopHeldBy->health <= 0 || !player->client ) {
+			G_CoopHeldEnd();
+		} else {
+			player->client->ps.eFlags |= g_coopHeldFlag;
+			player->activator = g_coopHeldBy;
+			if ( g_coopHeldFlag == EF_HELD_BY_SAND_CREATURE ) {
+				// the sand creature drags its victim itself, and only there: follow it
+				VectorCopy( g_coopHeldBy->currentOrigin, player->client->ps.origin );
+				VectorClear( player->client->ps.velocity );
+				gi.linkentity( player );
+			}
+		}
+	}
+	// the partner's puppet in our monster
+	gentity_t *monster = puppet->activator;
+	const int flag = monster && monster->inuse && monster->client && monster->health > 0 && monster->activator == puppet
+		&& G_CoopOwnsEnt( monster ) ? G_CoopHeldFlag( monster ) : 0;
+	if ( flag ) {
+		puppet->client->ps.eFlags |= flag;		// its snapshots come without it for a moment
+		puppet->s.eFlags |= flag;
+		if ( g_coopHeldTold != monster->s.number * 4 + monster->count ) {
+			g_coopHeldTold = monster->s.number * 4 + monster->count;
+			G_CoopSend( "held %d %d", monster->s.number, monster->count );
+			gi.Printf( "COOP: %d (%s) holds the partner\n", monster->s.number, monster->NPC_type );
+		}
+	} else if ( g_coopHeldTold ) {
+		g_coopHeldTold = 0;
+		puppet->activator = NULL;
+		G_CoopSend( "held 0" );
+		gi.Printf( "COOP: the partner is free again\n" );
+	}
+}
+
 // ---------------------------------------------------------------- keys: the team's (design 19)
 // Every key either player takes is the team's: each machine's player (entity 0) holds all of them, and a
 // lock either player opens takes the key from both. The partner's puppet only holds a stale copy of the
@@ -362,6 +478,8 @@ qboolean G_CoopWorldCommand( const char *name ) {
 		G_CoopCmd_Pickup();
 	} else if ( !Q_stricmp( name, "fxchunks" ) || !Q_stricmp( name, "fxexplode" ) || !Q_stricmp( name, "fxglass" ) ) {
 		G_CoopCmd_Fx( name );
+	} else if ( !Q_stricmp( name, "held" ) ) {
+		G_CoopCmd_Held();
 	} else if ( !Q_stricmp( name, "sgive" ) ) {
 		G_CoopCmd_StationGive();
 	} else if ( !Q_stricmp( name, "test" ) ) {

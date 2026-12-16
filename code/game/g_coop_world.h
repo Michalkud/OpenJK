@@ -27,6 +27,9 @@ void		G_CoopBreakGlass( int bmodel, vec3_t dmgPt, vec3_t dmgDir, float dmgRadius
 void		G_CoopGiveBegin( const gentity_t *puppet );
 void		G_CoopGiveEnd( const gentity_t *puppet );
 
+// every frame: a monster's grab of one machine's puppet holds the other machine's player
+void		G_CoopHeldFrame( gentity_t *puppet );
+
 void		G_CoopDropItem_f( void );								// console: coop_dropitem <classname> [me|partner] [keyname]
 void		G_CoopGuest_f( void );									// console: coop_guest <coop_ command>
 void		G_CoopInv_f( void );									// console: coop_inv

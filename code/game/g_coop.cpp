@@ -890,8 +890,11 @@ void G_CoopRunReplica( gentity_t *ent ) {
 	}
 	if ( ent->client ) {
 		G_CoopRunPuppet( ent );	// every snapshot places it, nothing to integrate
-		if ( ent->s.number == 1 && g_coopMode == COOP_MODE_GUEST ) {
-			G_CoopUseFrame();
+		if ( ent->s.number == 1 ) {
+			if ( g_coopMode == COOP_MODE_GUEST ) {
+				G_CoopUseFrame();
+			}
+			G_CoopHeldFrame( ent );
 		}
 		G_CoopVehicleRunReplica( ent );
 		return;
