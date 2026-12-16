@@ -108,6 +108,7 @@ set(SPGameGameFiles
 	"${SPDir}/game/g_coop_cine.cpp"
 	"${SPDir}/game/g_coop_cine.h"
 	"${SPDir}/coop/coop_skip.cpp"
+	"${SPDir}/game/g_coop_flow.cpp"
 	"${SPDir}/coop/coop_entnum.cpp"
 	"${SPDir}/coop/coop_mover.cpp"
 	"${SPDir}/coop/coop_puppet.cpp"

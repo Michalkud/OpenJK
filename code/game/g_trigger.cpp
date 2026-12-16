@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "g_local.h"
+#include "g_coop.h"
 #include "g_functions.h"
 #include "g_coop_cine.h"
 #include "b_local.h"
@@ -683,7 +684,7 @@ void trigger_push_touch (gentity_t *self, gentity_t *other, trace_t *trace ) {
 
 	if ( self->spawnflags & 1 )
 	{//PLAYERONLY
-		if ( other->s.number != 0 )
+		if ( other->s.number != 0 && !( g_coopMode == COOP_MODE_HOST && other->s.number == 1 ) )	// coop: either player
 		{
 			return;
 		}

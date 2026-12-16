@@ -179,6 +179,8 @@ if(BuildSPEngine OR BuildJK2SPEngine)
 		"${SPDir}/coop/coop_cutbuf.cpp"
 		"${SPDir}/coop/coop_delta.cpp"
 		"${SPDir}/coop/coop_entnum.cpp"
+		"${SPDir}/coop/coop_flow.cpp"
+		"${SPDir}/coop/coop_flow.h"
 		"${SPDir}/coop/coop_leave.cpp"
 		"${SPDir}/coop/coop_feed.cpp"
 		"${SPDir}/coop/coop_link.cpp"

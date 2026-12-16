@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "server.h"
 #include "../coop/coop_public.h"
+#include "../coop/coop_flow.h"
 #include "../game/weapons.h"
 #include "../game/g_items.h"
 #include "../game/statindex.h"
@@ -226,6 +227,11 @@ static void SV_MapTransition_f(void)
 {
 	const char	*spawntarget;
 
+#ifndef JK2_MODE
+	if ( CoopFlow_BlockTransition() ) {
+		return;		// coop: the guest follows the host's map; the host waits for the guest's choice
+	}
+#endif
 #ifdef JK2_MODE
 	SCR_PrecacheScreenshot();
 #endif

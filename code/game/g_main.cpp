@@ -1936,6 +1936,7 @@ void G_RunFrame( int levelTime ) {
 
 	G_CoopCineFrame();	// coop: cutscenes of two players
 
+	G_CoopFlowFrame();
 
 
 

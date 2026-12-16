@@ -9,6 +9,7 @@
 #include "coop_local.h"
 #include "coop_pause.h"
 #include "coop_cine.h"
+#include "coop_flow.h"
 
 extern int		Key_GetCatcher( void );
 extern qboolean	CL_IsRunningInGameCinematic( void );
@@ -62,6 +63,11 @@ static void CoopMenu_Reset( void ) {
 
 // host, SV_CheckPaused every frame: qtrue = the game stands still for the menu of either player
 qboolean Coop_MenuPause( void ) {
+#ifndef JK2_MODE
+	if ( coop.role == COOP_ROLE_GUEST && coop.state == COOP_LINK_ACTIVE ) {
+		return qfalse;	// SV_CheckPaused asks on the guest too: resetting here would forget what we told the host
+	}				// (our menu would stay "open" for it, and its pause of us would not hold)
+#endif
 	if ( coop.role != COOP_ROLE_HOST || coop.state != COOP_LINK_ACTIVE ) {
 		if ( pauseState.active || clientHeld || peerMenu || toldPaused ) {
 			CoopMenu_Reset();
@@ -76,6 +82,11 @@ qboolean Coop_MenuPause( void ) {
 	in.now = Sys_Milliseconds();
 	in.maxMs = coop_pauseMax && coop_pauseMax->value > 0 ? (int)( coop_pauseMax->value * 1000.0f ) : 0;
 	in.resume = resumeNow;
+#ifndef JK2_MODE
+	if ( CoopFlow_HostStory() ) {
+		in.maxMs = 0;	// the level is over and its story menus are open: nothing runs behind them
+	}
+#endif
 	resumeNow = qfalse;
 	const qboolean wasTimedOut = (qboolean)pauseState.timedOut;
 	const qboolean menuPaused = (qboolean)CoopPause_Step( &pauseState, &in );
@@ -101,6 +112,12 @@ qboolean Coop_MenuPause( void ) {
 	CoopMenu_ApplyClient( (qboolean)( ( paused && !in.localMenu ) || startHold ) );
 	return (qboolean)( paused || startHold );
 }
+
+#ifndef JK2_MODE
+qboolean Coop_PeerMenuOpen( void ) {
+	return peerMenu;
+}
+#endif
 
 // guest, SV_CheckPaused every frame: the host's game stands still, so does ours
 qboolean Coop_GuestPaused( void ) {

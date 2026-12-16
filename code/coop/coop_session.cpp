@@ -1,4 +1,5 @@
 #include "coop_local.h"
+#include "coop_flow.h"
 
 // Shared map (design 2, 22): the host tells the guest which map runs (coop_map), the guest loads it
 // with the same cheat state and answers coop_ready. Map generations tell a reload of the same map
@@ -82,6 +83,9 @@ static void Coop_CpTest_f( void ) {
 void Coop_SessionInit( void ) {
 	coop_onworld = Cvar_Get( "coop_onworld", "", 0 );	// console commands run once when the guest is in the host's map (testing)
 	Cmd_AddCommand( "coop_cptest", Coop_CpTest_f );
+#ifndef JK2_MODE
+	CoopFlow_Init();
+#endif
 	memset( &sess, 0, sizeof( sess ) );
 }
 
@@ -176,6 +180,10 @@ void Coop_OnLinkDown( const char *reason ) {
 	CoopSnapshot_LinkReset();
 	Coop_MenuLinkDown();
 	Coop_CineLinkDown();
+#ifndef JK2_MODE
+	CoopFlow_Reset();
+	CoopFlow_GuestLoad( qfalse );
+#endif
 	memset( &sess, 0, sizeof( sess ) );
 }
 
@@ -189,6 +197,9 @@ qboolean Coop_SessionCreditsSeen( void ) {
 
 void Coop_SessionMapLoaded( void ) {
 	sess.creditsSeen = qfalse;
+#ifndef JK2_MODE
+	CoopFlow_Reset();
+#endif
 	coopSpawnSkill = Coop_Skill();
 	coopHostMapGen++;
 	Coop_CineMapLoaded();	// before the map is sent: the guest cannot be in the new map yet
@@ -219,6 +230,9 @@ void Coop_SessionFrame( void ) {
 				Cvar_SetValue( "g_spskill", sess.skill );
 			}
 			Com_Printf( "COOP: loading %s from host\n", sess.mapName );
+#ifndef JK2_MODE
+			CoopFlow_GuestLoad( sess.transition );
+#endif
 			if ( sess.transition ) {
 				// like the host's target_level_change: our weapons, ammo and health come along
 				Cbuf_AddText( va( "maptransition %s %s\n", sess.mapName, sess.spawnTarget ) );
@@ -249,6 +263,9 @@ void Coop_SessionFrame( void ) {
 			Cbuf_AddText( va( "%s\n", coop_onworld->string ) );
 		}
 	}
+#ifndef JK2_MODE
+	CoopFlow_Frame();
+#endif
 	CoopCS_Frame();
 	CoopSnapshot_Frame();
 }
@@ -258,6 +275,11 @@ qboolean Coop_ExecuteReliableCmd( const char *cmd ) {
 	if ( Coop_MenuCommand( c ) || Coop_CineCommand( c ) ) {
 		return qtrue;
 	}
+#ifndef JK2_MODE
+	if ( CoopFlow_Command( c ) ) {
+		return qtrue;
+	}
+#endif
 	if ( !Q_stricmp( c, "coop_map" ) ) {
 		if ( coop.role != COOP_ROLE_GUEST ) {
 			return qtrue;

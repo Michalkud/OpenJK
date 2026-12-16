@@ -57,3 +57,11 @@ void		G_CoopLook_f( void );									// console: coop_look, coop_force, coop_who
 void		G_CoopForce_f( void );
 void		G_CoopWho_f( void );
 void		G_CoopNpcForce_f( void );								// console: coop_npcforce
+// campaign progression (g_coop_flow.cpp)
+void		G_CoopFlowInit( void );
+void		G_CoopFlowFrame( void );								// G_RunFrame: the host tells the guest its progression
+void		G_CoopSync_f( void );									// console: coop_sync (the engine, coop_flow.cpp)
+void		G_CoopCmd_Progress( void );								// game commands "progress" and "skiplevel"
+void		G_CoopCmd_SkipLevel( void );
+void		G_CoopSkipLevel_f( void );								// console: coop_skiplevel
+void		G_CoopProgress_f( void );								// console: coop_progress
