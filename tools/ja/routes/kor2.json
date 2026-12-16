@@ -1,0 +1,77 @@
+{
+ "map": "kor2",
+ "exits": [
+  {
+   "next": "credits",
+   "script": "kor2/theclosingcredits"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*76",
+   "cls": "trigger_once",
+   "depth": 12,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *76 > spawn NPC_Tavion_New squad3 before script kor2/encounter1 > script kor2/encounter1 uses npc_fakeplayer1 > spawn NPC_Player npc_fakeplayer1 before script kor2/encounter1_l_skip > script kor2/encounter1_l_skip uses npc_tavion_firstboss_ls > spawn NPC_Tavion_New npc_tavion_firstboss_LS > NPC_Tavion_New npc_tavion_firstboss_LS deathscript > script kor2/midboss_ls uses mid_jaden_ls > spawn NPC_Player mid_jaden_LS before script kor2/midboss_ls_2 > script kor2/midboss_ls_2 uses tavion_ragnos > spawn NPC_Tavion_New tavion_ragnos > NPC_Tavion_New tavion_ragnos deathscript > script kor2/endgame_ls uses end_jaden1_ls > spawn NPC_Player end_jaden1_LS before script kor2/endgame_ls_2 > script kor2/endgame_ls_2 hands kor2/endgame_ls_4_skip to end_jaden1_LS > script kor2/endgame_ls_4_skip runs kor2/theclosingcredits > the closing credits"
+  },
+  {
+   "op": "touch",
+   "sel": "*70",
+   "cls": "trigger_once",
+   "depth": 11,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *70 > target_scriptrunner t863 > usescript > script kor2/encounter1 uses npc_fakeplayer1 > spawn NPC_Player npc_fakeplayer1 before script kor2/encounter1_l_skip > script kor2/encounter1_l_skip uses npc_tavion_firstboss_ls > spawn NPC_Tavion_New npc_tavion_firstboss_LS > NPC_Tavion_New npc_tavion_firstboss_LS deathscript > script kor2/midboss_ls uses mid_jaden_ls > spawn NPC_Player mid_jaden_LS before script kor2/midboss_ls_2 > script kor2/midboss_ls_2 uses tavion_ragnos > spawn NPC_Tavion_New tavion_ragnos > NPC_Tavion_New tavion_ragnos deathscript > script kor2/endgame_ls uses end_jaden1_ls > spawn NPC_Player end_jaden1_LS before script kor2/endgame_ls_2 > script kor2/endgame_ls_2 hands kor2/endgame_ls_4_skip to end_jaden1_LS > script kor2/endgame_ls_4_skip runs kor2/theclosingcredits > the closing credits"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_tavion",
+   "cls": "NPC_Tavion_New",
+   "depth": 8,
+   "flags": [],
+   "why": "NPC_Tavion_New squad3 deathscript > script kor2/midboss_ls uses mid_jaden_ls > spawn NPC_Player mid_jaden_LS before script kor2/midboss_ls_2 > script kor2/midboss_ls_2 uses tavion_ragnos > spawn NPC_Tavion_New tavion_ragnos > NPC_Tavion_New tavion_ragnos deathscript > script kor2/endgame_ls uses end_jaden1_ls > spawn NPC_Player end_jaden1_LS before script kor2/endgame_ls_2 > script kor2/endgame_ls_2 hands kor2/endgame_ls_4_skip to end_jaden1_LS > script kor2/endgame_ls_4_skip runs kor2/theclosingcredits > the closing credits"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_tavion_firstboss_DS",
+   "cls": "NPC_Tavion_New",
+   "depth": 8,
+   "flags": [],
+   "why": "NPC_Tavion_New npc_tavion_firstboss_DS deathscript > script kor2/midboss_ds uses kyle_ds > spawn NPC_Kyle kyle_DS before script kor2/midboss_ds_2 > script kor2/midboss_ds_2 uses boss_kyle > spawn NPC_Kyle boss_kyle > script kor2/kyleboss_spawn hands kor2/endgame_ds to None > script kor2/endgame_ds uses end_jaden1_ds > spawn NPC_Player end_jaden1_DS before script kor2/endgame_ds_2 > script kor2/endgame_ds_2 hands kor2/endgame_ds_3_skip to None > script kor2/endgame_ds_3_skip runs kor2/theclosingcredits > the closing credits"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_tavion_firstboss_LS",
+   "cls": "NPC_Tavion_New",
+   "depth": 7,
+   "flags": [],
+   "why": "NPC_Tavion_New npc_tavion_firstboss_LS deathscript > script kor2/midboss_ls uses mid_jaden_ls > spawn NPC_Player mid_jaden_LS before script kor2/midboss_ls_2 > script kor2/midboss_ls_2 uses tavion_ragnos > spawn NPC_Tavion_New tavion_ragnos > NPC_Tavion_New tavion_ragnos deathscript > script kor2/endgame_ls uses end_jaden1_ls > spawn NPC_Player end_jaden1_LS before script kor2/endgame_ls_2 > script kor2/endgame_ls_2 hands kor2/endgame_ls_4_skip to end_jaden1_LS > script kor2/endgame_ls_4_skip runs kor2/theclosingcredits > the closing credits"
+  },
+  {
+   "op": "kill",
+   "sel": "mid_tavion_LS",
+   "cls": "NPC_Tavion_New",
+   "depth": 7,
+   "flags": [],
+   "why": "NPC_Tavion_New mid_tavion_LS deathscript > script kor2/midboss_ls uses mid_jaden_ls > spawn NPC_Player mid_jaden_LS before script kor2/midboss_ls_2 > script kor2/midboss_ls_2 uses tavion_ragnos > spawn NPC_Tavion_New tavion_ragnos > NPC_Tavion_New tavion_ragnos deathscript > script kor2/endgame_ls uses end_jaden1_ls > spawn NPC_Player end_jaden1_LS before script kor2/endgame_ls_2 > script kor2/endgame_ls_2 hands kor2/endgame_ls_4_skip to end_jaden1_LS > script kor2/endgame_ls_4_skip runs kor2/theclosingcredits > the closing credits"
+  },
+  {
+   "op": "kill",
+   "sel": "tavion_ragnos",
+   "cls": "NPC_Tavion_New",
+   "depth": 4,
+   "flags": [],
+   "why": "NPC_Tavion_New tavion_ragnos deathscript > script kor2/endgame_ls uses end_jaden1_ls > spawn NPC_Player end_jaden1_LS before script kor2/endgame_ls_2 > script kor2/endgame_ls_2 hands kor2/endgame_ls_4_skip to end_jaden1_LS > script kor2/endgame_ls_4_skip runs kor2/theclosingcredits > the closing credits"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "kor2/uncalm"
+ ],
+ "entities": 526,
+ "scripts": 46
+}

@@ -1,0 +1,94 @@
+{
+ "map": "t3_stamp",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*163",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *163 > spawn NPC_Player reborn before script t3_stamp/end_crane_3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*88",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *88 > spawn NPC_Cultist cultists before script t3_stamp/end_crane_2 > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*54",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *54 > spawn NPC_Cultist_Saber bd1_cultists before script t3_stamp/end_crane_2 > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*205",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *205 > spawn NPC_Cultist_Saber t182 before script t3_stamp/end_crane_2 > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*55",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "npc:beast"
+   ],
+   "why": "trigger_once beast > spawn NPC_Reborn_New bd2_reborn before script t3_stamp/end_crane_2 > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "switch1",
+   "cls": "misc_model_breakable",
+   "depth": 3,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/imperial/switch.md3 > usescript > script t3_stamp/end_crane_1 hands t3_stamp/end_crane_2 to switch2 > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "switch2",
+   "cls": "misc_model_breakable",
+   "depth": 2,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/imperial/switch.md3 given usescript t3_stamp/end_crane_2 > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "switch3",
+   "cls": "misc_model_breakable",
+   "depth": 1,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/imperial/switch.md3 given usescript t3_stamp/end_crane_3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [
+  "dead end: nothing in the data fires run_end_crane_2 (target_scriptrunner run_end_crane_2) > target_scriptrunner run_end_crane_2 > usescript > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "dead end: nothing in the data fires run_end_crane_2_alt (target_scriptrunner run_end_crane_2_alt) > target_scriptrunner run_end_crane_2_alt > usescript > script t3_stamp/end_crane_2 hands t3_stamp/end_crane_3 to switch3 > script t3_stamp/end_crane_3 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+ ],
+ "missing_scripts": [
+  "no_react"
+ ],
+ "entities": 1019,
+ "scripts": 33
+}

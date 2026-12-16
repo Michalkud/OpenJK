@@ -1,0 +1,23 @@
+{
+ "map": "t1_inter",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect1",
+   "targetname": "changelevel"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*1",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [],
+   "why": "trigger_once *1 > target_scriptrunner t4 > usescript > script t1_inter/intermission uses changelevel > target_level_change changelevel > exit to +ingameMissionSelect1"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 56,
+ "scripts": 2
+}

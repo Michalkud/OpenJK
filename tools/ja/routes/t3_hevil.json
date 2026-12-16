@@ -1,0 +1,141 @@
+{
+ "map": "t3_hevil",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*18",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *18 > func_usable t1111118423 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*22",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *22 > func_usable t1111118422 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*26",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *26 > func_usable t1111118421 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*30",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *30 > func_usable bomb2 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*13",
+   "cls": "trigger_once",
+   "depth": 3,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *13 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*14",
+   "cls": "trigger_once",
+   "depth": 3,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *14 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*15",
+   "cls": "trigger_once",
+   "depth": 3,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *15 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*16",
+   "cls": "trigger_once",
+   "depth": 3,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *16 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "*19",
+   "cls": "func_usable",
+   "depth": 3,
+   "flags": [],
+   "why": "func_usable t1111118423 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "*23",
+   "cls": "func_usable",
+   "depth": 3,
+   "flags": [],
+   "why": "func_usable t1111118422 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "*27",
+   "cls": "func_usable",
+   "depth": 3,
+   "flags": [],
+   "why": "func_usable t1111118421 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "*31",
+   "cls": "func_usable",
+   "depth": 3,
+   "flags": [],
+   "why": "func_usable bomb2 > target_counter destructionCounter > target_scriptrunner t1111118273 > usescript > script t3_hevil/finishobjective1 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "5",
+  "crouch",
+  "huntkill",
+  "standguard",
+  "standshoot"
+ ],
+ "entities": 1061,
+ "scripts": 78
+}

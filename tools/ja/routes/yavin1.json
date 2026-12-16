@@ -1,0 +1,25 @@
+{
+ "map": "yavin1",
+ "exits": [
+  {
+   "next": "yavin1b",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*7",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *7 > target_scriptrunner start_level > usescript > script yavin1/opening runs yavin1/intro > script yavin1/intro runs yavin1/intro2 > script yavin1/intro2 uses end_level > target_level_change end_level > exit to yavin1b"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 339,
+ "scripts": 11
+}

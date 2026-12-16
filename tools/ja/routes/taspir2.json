@@ -1,0 +1,43 @@
+{
+ "map": "taspir2",
+ "exits": [
+  {
+   "next": "kor1",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*216",
+   "cls": "trigger_once",
+   "depth": 9,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *216 > spawn NPC_Player fakePlayer1 > script taspir2/fakeplayer1spawn uses rosh3 > spawn NPC_Rosh_Penin rosh3 before script taspir2/fightroshmoveplayer > script taspir2/fightroshmoveplayer runs taspir2/dolightside > script taspir2/dolightside runs taspir2/prelightsidechosen > script taspir2/prelightsidechosen uses alorals3 > spawn NPC_Alora alorals3 > NPC_Alora alorals3 deathscript > script taspir2/aloradeath uses aloradsend1 > spawn NPC_Alora aloradsend1 before script taspir2/darksideend > script taspir2/darksideend uses end_level > target_level_change end_level > exit to kor1"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_alorals3",
+   "cls": "NPC_Alora",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Alora alorals3 deathscript > script taspir2/aloradeath uses aloradsend1 > spawn NPC_Alora aloradsend1 before script taspir2/darksideend > script taspir2/darksideend uses end_level > target_level_change end_level > exit to kor1"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_aloraChoice1",
+   "cls": "NPC_Alora",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Alora npc_aloraChoice1 deathscript > script taspir2/aloradeath uses aloradsend1 > spawn NPC_Alora aloradsend1 before script taspir2/darksideend > script taspir2/darksideend uses end_level > target_level_change end_level > exit to kor1"
+  }
+ ],
+ "notes": [
+  "dead end: nothing in the data fires t778 (target_scriptrunner t778) > target_scriptrunner t778 > usescript > script taspir2/prelightsidechosen uses alorals3 > spawn NPC_Alora alorals3 > NPC_Alora alorals3 deathscript > script taspir2/aloradeath uses aloradsend1 > spawn NPC_Alora aloradsend1 before script taspir2/darksideend > script taspir2/darksideend uses end_level > target_level_change end_level > exit to kor1"
+ ],
+ "missing_scripts": [],
+ "entities": 1240,
+ "scripts": 51
+}

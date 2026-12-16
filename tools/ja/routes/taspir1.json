@@ -1,0 +1,25 @@
+{
+ "map": "taspir1",
+ "exits": [
+  {
+   "next": "taspir2",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*86",
+   "cls": "trigger_once",
+   "depth": 1,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *86 > target_level_change end_level > exit to taspir2"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 1334,
+ "scripts": 26
+}

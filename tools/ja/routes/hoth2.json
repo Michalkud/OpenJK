@@ -1,0 +1,31 @@
+{
+ "map": "hoth2",
+ "exits": [
+  {
+   "next": "hoth3",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*124",
+   "cls": "trigger_once",
+   "depth": 1,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *124 > target_level_change end_level > exit to hoth3"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "bs_search",
+  "bs_wander",
+  "common/nav_goto_lowvis",
+  "hoth2/aft_wampa_obj",
+  "hoth2/npc/troopers_eion3"
+ ],
+ "entities": 1506,
+ "scripts": 52
+}

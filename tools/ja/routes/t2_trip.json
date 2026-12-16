@@ -1,0 +1,31 @@
+{
+ "map": "t2_trip",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*20",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [],
+   "why": "trigger_once *20 > target_relay t546 > spawn NPC_Player endJaden before script t2_trip/endcin > script t2_trip/endcin uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*72",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [],
+   "why": "trigger_once *72 > target_scriptrunner t547 > usescript > script t2_trip/endcin uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 638,
+ "scripts": 11
+}

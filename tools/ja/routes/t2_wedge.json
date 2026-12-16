@@ -1,0 +1,93 @@
+{
+ "map": "t2_wedge",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*199",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once t582 > target_scriptrunner beacon4 > usescript > script t2_wedge/beacon1 uses bigbomb > misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*116",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once t578 > target_scriptrunner beacon1 > usescript > script t2_wedge/beacon1 uses bigbomb > misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*197",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once beacon2_1234 > target_scriptrunner beacon2 > usescript > script t2_wedge/beacon1 uses bigbomb > misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*198",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once t579 > target_scriptrunner beacon3 > usescript > script t2_wedge/beacon1 uses bigbomb > misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*200",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once t583 > target_scriptrunner beacon5 > usescript > script t2_wedge/beacon1 uses bigbomb > misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*201",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once t580 > target_scriptrunner beacon6 > usescript > script t2_wedge/beacon1 uses bigbomb > misc_model_bomb_planted bigbomb > target_scriptrunner t584 > usescript > script t2_wedge/bombdisarmed uses endmission > target_relay endmission > target_activate t570 > activates trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*196",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t569 > target_scriptrunner t576 > usescript > script t2_wedge/end uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "bs_search"
+ ],
+ "entities": 1346,
+ "scripts": 22
+}

@@ -1,0 +1,113 @@
+{
+ "map": "t3_rift",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "use",
+   "sel": "*86",
+   "cls": "func_door",
+   "depth": 8,
+   "flags": [],
+   "why": "func_door *86 > target_counter t780 > target_scriptrunner t781 > usescript > script t3_rift/coffin_down uses collapse > target_activate collapse > activates trigger_once fall > target_activate f6 > activates trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "*87",
+   "cls": "func_door",
+   "depth": 8,
+   "flags": [],
+   "why": "func_door *87 > target_counter t780 > target_scriptrunner t781 > usescript > script t3_rift/coffin_down uses collapse > target_activate collapse > activates trigger_once fall > target_activate f6 > activates trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*117",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once fall > target_activate f6 > activates trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*3",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*57",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*58",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*59",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*60",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*61",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*74",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t782 > target_scriptrunner endscript > usescript > script t3_rift/outro2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "feelsright_counter"
+ ],
+ "entities": 792,
+ "scripts": 27
+}

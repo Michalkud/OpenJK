@@ -1,0 +1,35 @@
+{
+ "map": "yavin2",
+ "exits": [
+  {
+   "next": "+ingameGotoTier",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*34",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *34 > target_scriptrunner t527 > usescript > script yavin2/preoutro uses jadenoutro1 > spawn NPC_Player jadenoutro1 before script yavin2/outro > script yavin2/outro uses end_level > target_level_change end_level > exit to +ingameGotoTier"
+  },
+  {
+   "op": "touch",
+   "sel": "*40",
+   "cls": "trigger_once",
+   "depth": 1,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *40 > target_level_change end_level > exit to +ingameGotoTier"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 799,
+ "scripts": 36
+}

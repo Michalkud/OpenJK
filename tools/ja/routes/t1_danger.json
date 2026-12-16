@@ -1,0 +1,95 @@
+{
+ "map": "t1_danger",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*52",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t36 > target_scriptrunner piece1script > usescript > script t1_danger/piece_pickup uses activate_return1 > target_activate activate_return1 > activates trigger_once t434 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*59",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once piece3_trigg > target_scriptrunner t34 > usescript > script t1_danger/piece_pickup uses activate_return1 > target_activate activate_return1 > activates trigger_once t434 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*60",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once piece2_trigg > target_scriptrunner t35 > usescript > script t1_danger/piece_pickup uses activate_return1 > target_activate activate_return1 > activates trigger_once t434 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*78",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t430 > target_scriptrunner t42 > usescript > script t1_danger/piece_pickup uses activate_return1 > target_activate activate_return1 > activates trigger_once t434 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*53",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t434 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*77",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t431 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*80",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t433 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*81",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t432 > target_scriptrunner t33 > usescript > script t1_danger/piece_returned uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 328,
+ "scripts": 9
+}

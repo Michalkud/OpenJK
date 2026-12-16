@@ -1,0 +1,26 @@
+{
+ "map": "t1_rail",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*134",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly",
+    "usebutton"
+   ],
+   "why": "trigger_once *134 > target_relay shut_down > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 1017,
+ "scripts": 36
+}

@@ -1,0 +1,23 @@
+{
+ "map": "academy4",
+ "exits": [
+  {
+   "next": "+ingameWpnSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*1",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [],
+   "why": "trigger_once *1 > target_scriptrunner t397 > usescript > script academy4/intro uses end_level > target_level_change end_level > exit to +ingameWpnSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 57,
+ "scripts": 7
+}

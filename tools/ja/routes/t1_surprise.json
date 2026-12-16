@@ -1,0 +1,42 @@
+{
+ "map": "t1_surprise",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*59",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [],
+   "why": "trigger_once *59 > spawn NPC_Droid_R5D2 t249 before script t1_surprise/outroend > script t1_surprise/outroend uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "droid",
+   "cls": "NPC_Droid_R5D2",
+   "depth": 6,
+   "flags": [],
+   "why": "NPC_Droid_R5D2 t249 usescript > script t1_surprise/droid uses final_tuskins > spawn NPC_Tusken final_tuskins > NPC_Tusken final_tuskins dies > target_counter tuskin_counter > target_scriptrunner outroRunner > usescript > script t1_surprise/outro uses fakeplayer2 > spawn NPC_Player fakePlayer2 before script t1_surprise/outroend > script t1_surprise/outroend uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "%tuskensniper",
+   "cls": "NPC_Tusken",
+   "depth": 5,
+   "flags": [],
+   "why": "NPC_Tusken final_tuskins dies > target_counter tuskin_counter > target_scriptrunner outroRunner > usescript > script t1_surprise/outro uses fakeplayer2 > spawn NPC_Player fakePlayer2 before script t1_surprise/outroend > script t1_surprise/outroend uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "bs_wander",
+  "tskn_cave_1"
+ ],
+ "entities": 1346,
+ "scripts": 70
+}
