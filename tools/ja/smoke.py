@@ -242,25 +242,28 @@ class Job:
         a, m = self.args, self.m
         port = next_port()
         speed = a.speed
-        host.start(self.binary, a.gamedata, port, speed, ["+coop_host", "+devmap", m])
-        if not self.wait(lambda: host.seen(f"ready {m} role host"), 90, [host]):
+        solo = self.driver == "solo"
+        host.start(self.binary, a.gamedata, port, speed, ([] if solo else ["+coop_host"]) + ["+devmap", m])
+        if not self.wait(lambda: host.seen(f"ready {m} role {'solo' if solo else 'host'}"), 90, [host]):
             return self.result("fail", self.died(host) or "host: the map did not start in 90 s")
         self.log("host in the map")
-        guest.start(self.binary, a.gamedata, port, speed, ["+coop_connect", f"127.0.0.1:{port}"])
+        if not solo:
+            guest.start(self.binary, a.gamedata, port, speed, ["+coop_connect", f"127.0.0.1:{port}"])
         # a level-start video stands the host still and sets timescale 1: timescale again skips through it
         end = time.time() + 120
-        while time.time() < end and not (host.seen("partner 1") and guest.seen("partner 1")):
+        while not solo and time.time() < end and not (host.seen("partner 1") and guest.seen("partner 1")):
             if self.died(host, guest):
                 return self.result("fail", "joining: " + self.died(host, guest))
             for s in (host, guest):
                 s.send(f"timescale {speed:g}")
             time.sleep(0.4)
-        if not (host.seen("partner 1") and guest.seen("partner 1")):
+        if not solo and not (host.seen("partner 1") and guest.seen("partner 1")):
             return self.result("fail", "the guest did not get into the host's world in 120 s")
-        self.log("both in the world")
-        for s in (host, guest):
+        self.log("alone in the world" if solo else "both in the world")
+        for s in (host,) if solo else (host, guest):
             s.send("coop_test god")
-        drv = host if self.driver == "host" else guest
+        drv = guest if self.driver == "guest" else host
+        self.solo = solo
         exits = self.route["exits"]
         if not exits:
             return self.result("skip", "the map has no exit in its data")
@@ -303,7 +306,7 @@ class Job:
         while time.time() < deadline:
             if self.exit_fired(host):
                 return None
-            d = self.died(host, guest)
+            d = self.died(*((host,) if self.solo else (host, guest)))
             if d:
                 return self.result("fail", d)
             live = host.dump()
@@ -353,13 +356,13 @@ class Job:
                         break
                 continue
             # nothing to do now: scripts, cutscenes or the level change itself may still be running
-            self.wait(lambda: self.exit_fired(host), min(a.idle, max(0, deadline - time.time())), [host, guest])
+            self.wait(lambda: self.exit_fired(host), min(a.idle, max(0, deadline - time.time())), [host] if self.solo else [host, guest])
             rounds += 1
             if rounds > a.retries:
                 break
         if self.exit_fired(host):
             return None
-        d = self.died(host, guest)
+        d = self.died(*((host,) if self.solo else (host, guest)))
         if d:
             return self.result("fail", d)
         live = host.dump() or {"ents": []}
@@ -423,6 +426,9 @@ class Job:
             # a menu (mission select, weapon select): JA's tier flow; the guest side is not checked here
             ok = self.wait(lambda: host.log_has(f"uimenu {nxt[1:]}") or True, 1)
             return self.result("pass", f"exit to menu {nxt} on the host (guest side not checked)")
+        if self.solo:
+            ok = self.wait(lambda: host.seen(f"ready {nxt} role solo"), 60, [host])
+            return self.result("pass" if ok else "fail", f"exit to {nxt}, solo loaded it: {ok}")
         ok_h = self.wait(lambda: host.seen(f"ready {nxt} role host"), 60, [host])
         ok_g = self.wait(lambda: guest.seen(f"ready {nxt} role guest"), 60, [guest])
         if ok_h and ok_g:
@@ -453,7 +459,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("app")
     p.add_argument("maps", nargs="*")
-    p.add_argument("--drive", default="both", choices=("host", "guest", "both"))
+    p.add_argument("--drive", default="both", choices=("host", "guest", "both", "solo"),
+                   help="solo: the same route in single player (no coop, no guest), for comparison")
+    p.add_argument("--ports", help="port range first-last (default 29500-29599)")
     p.add_argument("--jobs", type=int, default=6, help="map runs at once (each is two game processes)")
     p.add_argument("--speed", type=float, default=8, help="timescale (1 = real time)")
     p.add_argument("--timeout", type=float, default=150, help="real seconds per map run")
@@ -471,6 +479,10 @@ def main():
     a.work = os.path.abspath(a.work)
     maps = a.maps or routes.CAMPAIGN
     drivers = ["host", "guest"] if a.drive == "both" else [a.drive]
+    if a.ports:
+        first, last = (int(x) for x in a.ports.split("-"))
+        globals()["PORTS"] = (first, last + 1)
+        _next_port[0] = first
     if a.table:
         old = json.load(open(os.path.join(a.work, "results.json")))
         print_table(old["results"], maps, drivers, old["wall"], a)
