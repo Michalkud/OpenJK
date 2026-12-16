@@ -205,3 +205,9 @@ qconsole.log
 *.pk3
 *.dmp
 saves/
+/build-ja/
+/build-win64-ja/
+/install-ja/
+/install-win64-ja/
+/dist/JACoop/
+/dist/JACoop-Win64.zip
