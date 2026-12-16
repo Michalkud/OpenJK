@@ -887,6 +887,17 @@ static qboolean UI_DeferMenuScript ( const char **args )
 	return qfalse;
 }
 
+#ifndef JK2_MODE
+static qboolean UI_RunMenuScript ( const char **args );
+// coop_ui (coop_flow.cpp, testing): run one menu uiScript line
+void UI_CoopRunScript( const char *line )
+{
+	COM_BeginParseSession();
+	UI_RunMenuScript( &line );
+	COM_EndParseSession();
+}
+#endif
+
 /*
 ===============
 UI_RunMenuScript

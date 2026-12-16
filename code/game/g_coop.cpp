@@ -39,6 +39,7 @@ void G_CoopInitGame( void ) {
 	const cvar_t *role = gi.cvar( "coop_role", "0", CVAR_ROM );
 	g_coopMode = ( role->integer == COOP_MODE_HOST || role->integer == COOP_MODE_GUEST ) ? role->integer : COOP_MODE_SOLO;
 	g_coopSpawningReplica = qfalse;
+	G_CoopFlowInit();
 	memset( g_coopOwner, COOP_MODE_HOST, sizeof( g_coopOwner ) );
 	memset( g_coopPortal, 0, sizeof( g_coopPortal ) );
 	g_coopOwner[0] = (signed char)( g_coopMode == COOP_MODE_GUEST ? COOP_MODE_GUEST : COOP_MODE_HOST );
@@ -345,6 +346,8 @@ static const coopGameCmd_t coopGameCmds[] = {
 	{ "hit",	G_CoopCmd_Hit },
 	{ "use",	G_CoopCmd_Use },
 	{ "echo",	G_CoopCmd_Echo },
+	{ "progress",	G_CoopCmd_Progress },
+	{ "skiplevel",	G_CoopCmd_SkipLevel },
 };
 
 static void G_Coop_GameCommand( void ) {

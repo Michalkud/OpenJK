@@ -1928,7 +1928,7 @@ void G_RunFrame( int levelTime ) {
 
 
 	AI_UpdateGroups();
-
+	G_CoopFlowFrame();
 
 
 

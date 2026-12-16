@@ -901,6 +901,10 @@ static svcmd_t svcmds[] = {
 	{ "coop_ents",					G_CoopEnts_f,								CMD_NONE },
 	{ "coop_hurt",					G_CoopHurt_f,								CMD_NONE },
 	{ "coop_use",					G_CoopUse_f,								CMD_NONE },
+	{ "coop_skiplevel",				G_CoopSkipLevel_f,							CMD_NONE },
+	{ "coop_progress",				G_CoopProgress_f,							CMD_NONE },
+	{ "coop_sync",					G_CoopSync_f,								CMD_NONE },
+	{ "coop_hint",					G_CoopHint_f,								CMD_NONE },
 
 	{ "nav",						Svcmd_Nav_f,								CMD_CHEAT },
 	{ "npc",						Svcmd_NPC_f,								CMD_CHEAT },

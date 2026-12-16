@@ -36,3 +36,13 @@ void		G_CoopSend( const char *fmt, ... );
 void		G_CoopEnts_f( void );									// console: coop_ents
 void		G_CoopHurt_f( void );									// console: coop_hurt <ent> <damage>
 void		G_CoopUse_f( void );									// console: coop_use <ent>
+
+// campaign progression (g_coop_flow.cpp)
+void		G_CoopFlowInit( void );
+void		G_CoopFlowFrame( void );								// G_RunFrame: the host tells the guest its progression
+void		G_CoopSync_f( void );									// console: coop_sync (the engine, coop_flow.cpp)
+void		G_CoopCmd_Progress( void );								// game commands "progress" and "skiplevel"
+void		G_CoopCmd_SkipLevel( void );
+void		G_CoopSkipLevel_f( void );								// console: coop_skiplevel
+void		G_CoopProgress_f( void );								// console: coop_progress
+void		G_CoopHint_f( void );									// console: coop_hint "text" (engine messages)
