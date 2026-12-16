@@ -5504,7 +5504,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 	vec3_t		newDir;
 	qboolean	alreadyDead = qfalse;
 
-	if ( G_CoopRespawnShield( targ, dflags ) )
+	if ( G_CoopRespawnShield( targ, dflags, mod ) )
 		return;
 	if ( G_CoopNoFriendlyFire( targ, attacker ) )
 	{//coop: the players do not hurt each other

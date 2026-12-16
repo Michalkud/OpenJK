@@ -295,9 +295,9 @@ qboolean G_CoopPartnerAlive( void ) {
 	return (qboolean)( partner && partner->health > 0 );
 }
 
-qboolean G_CoopRespawnShield( const gentity_t *targ, int dflags ) {
+qboolean G_CoopRespawnShield( const gentity_t *targ, int dflags, int mod ) {
 	return (qboolean)( g_coopMode != COOP_MODE_SOLO && targ->s.number == 0 && level.time < g_coopShieldUntil
-		&& !( dflags & DAMAGE_NO_PROTECTION ) );
+		&& !( dflags & DAMAGE_NO_PROTECTION ) && mod != MOD_CRUSH );	// a mover would stay blocked by us
 }
 
 static void G_CoopRevive( gentity_t *ent, const vec3_t spot, const gentity_t *partner ) {
