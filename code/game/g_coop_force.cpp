@@ -519,7 +519,9 @@ void G_CoopForceFrame( void ) {
 	G_CoopTestCfg();
 	G_CoopSendIdent();
 	G_CoopApplyIdent();
-	G_CoopKeepSaberModels();
+	if ( g_coopMode == COOP_MODE_GUEST ) {	// only its slots move; the host's saber[0].model is junk after a load
+		G_CoopKeepSaberModels();		// (a save keeps 32 bits of the pointer) until ClientSpawn reparses it
+	}
 	for ( int i = 1; i < globals.num_entities; i++ ) {
 		gentity_t *ent = &g_entities[i];
 		if ( !PInUse( i ) || !ent->client || G_CoopOwnsEnt( ent ) ) {
