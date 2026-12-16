@@ -6,6 +6,7 @@
 //   coop_test touch <sel> [holdms]  our player stands in the entity's box (no kill box), facing it, for holdms
 //                                  real ms (default 400); presses use / attack if the trigger wants them.
 //                                  The guest's touches reach the host through its puppet, as in play.
+//   coop_test key <sel> [partner]   host: our player (or the guest's puppet) takes the key off the dead body
 //   coop_test use <sel>             our player uses every match (the guest's use of a host entity goes to the host)
 //   coop_test kill <sel>            our player hits every match for a third of its health (the guest's hit goes
 //                                  to the host); the runner repeats it while the target lives
@@ -187,6 +188,23 @@ static int CT_Find( const char *sel, gentity_t **out, int max ) {
 	return n;
 }
 
+// a dead NPC's key is taken by walking into the body: call its touch, with our player or the partner's puppet
+static void CT_Key( const char *sel, qboolean partner ) {
+	gentity_t *list[8];
+	const int n = CT_Find( sel, list, 8 );
+	gentity_t *who = &g_entities[partner ? 1 : 0];
+	for ( int i = 0; i < n; i++ ) {
+		if ( list[i]->client && list[i]->health <= 0 && list[i]->message && who->client ) {
+			trace_t trace;
+			memset( &trace, 0, sizeof( trace ) );
+			CT_Event( "key %s ent %d by %d", list[i]->message, list[i]->s.number, who->s.number );
+			GEntity_TouchFunc( list[i], who, &trace );
+			return;
+		}
+	}
+	CT_Event( "nomatch key %s", sel );
+}
+
 static void CT_Touch( const char *sel, int holdms ) {
 	gentity_t *list[8];
 	gentity_t *player = &g_entities[0];
@@ -365,6 +383,8 @@ void G_CoopTest_f( void ) {
 		CT_Touch( sel, atoi( gi.argv( 3 ) ) );
 	} else if ( !Q_stricmp( what, "goto" ) && sel[0] ) {
 		CT_Goto( sel );
+	} else if ( !Q_stricmp( what, "key" ) && sel[0] ) {
+		CT_Key( sel, (qboolean)( !Q_stricmp( gi.argv( 3 ), "partner" ) ) );
 	} else if ( !Q_stricmp( what, "use" ) && sel[0] ) {
 		CT_Use( sel );
 	} else if ( !Q_stricmp( what, "kill" ) && sel[0] ) {

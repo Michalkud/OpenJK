@@ -30,6 +30,7 @@ python3 tools/ja/smoke.py <app> hoth2 kor1 --drive guest --jobs 4               
   `goto`: stand beside an entity).
 - `--fire`: a plumbing check only: the host fires the exit's targetname itself (never counts as a real pass).
 - Ports 29500-29599, one per run (`--port N`: 30 ports from N, for runs beside each other).
+- `--drive solo`: the same route in single player, to tell a route limit from a co-op bug.
 
 The route data is in `tools/ja/routes/<map>.json`; `python3 tools/ja/routes.py` writes it again from the game
 data (`routes.py --show <map>` prints a route with the reason for each action). Set `JA_GAMEDATA` if the game data
