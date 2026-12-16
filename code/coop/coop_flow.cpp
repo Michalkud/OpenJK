@@ -29,6 +29,8 @@ static qboolean	hostSent;			// host: the guest was given a screen to choose on
 static int		hostHeldAt;			// host: since when "begin mission" waits for the guest, 0 = not
 static char		hostHeld[MAX_STRING_CHARS];
 static qboolean	hostRelease;
+static qboolean	hostSync;			// host: coop_sync is due (next frame)
+static int		hostScreen = -1;	// host: the screen to tell the guest about (next frame)
 static int		hostClosedAt;		// host, holding: since when the guest has no menu open, 0 = it has one
 static qboolean	guestCloseAgain;	// guest: a blocked menu's opener may set the key catcher after us
 static int		guestSeen;			// guest: screens opened in this map
@@ -100,22 +102,39 @@ qboolean CoopFlow_MenuOpened( const char *name ) {
 		return qtrue;
 	}
 	if ( coop.role == COOP_ROLE_HOST ) {
-		if ( !hostStory && Coop_PartnerInWorld() ) {
-			Cmd_ExecuteString( "coop_sync" );	// before anybody chooses on a screen
+		// no console command from here: the menu name may point into the command tokenizer's buffer (uimenu).
+		// CoopFlow_Frame does it: first the progression, before anybody chooses, then the screen
+		if ( !hostStory ) {
+			hostSync = qtrue;
 		}
 		hostStory = qtrue;
-		if ( screen >= 0 && Coop_PartnerInWorld() ) {
-			char storyhead[64], tierMap[64];
+		if ( screen >= 0 ) {
+			hostScreen = screen;
+		}
+	}
+	return qtrue;
+}
+
+static void CoopFlow_HostFrame( void ) {
+	if ( hostSync ) {
+		hostSync = qfalse;
+		if ( Coop_PartnerInWorld() ) {
+			Cmd_ExecuteString( "coop_sync" );
+		}
+	}
+	if ( hostScreen >= 0 ) {
+		const int screen = hostScreen;
+		hostScreen = -1;
+		if ( Coop_PartnerInWorld() ) {
+			char storyhead[64];
 			Cvar_VariableStringBuffer( "storyhead", storyhead, sizeof( storyhead ) );
-			Cvar_VariableStringBuffer( "tiers_complete", tierMap, sizeof( tierMap ) );
-			Coop_AddReliable( va( "coop_screen %s %d %d %d \"%s\" \"%s\"", flowScreens[screen],
+			Coop_AddReliable( va( "coop_screen %s %d %d %d \"%s\"", flowScreens[screen],
 				Cvar_VariableIntegerValue( "tier_storyinfo" ), Cvar_VariableIntegerValue( "weapon_menu" ),
-				Cvar_VariableIntegerValue( "saber_menu" ), storyhead, tierMap ) );
+				Cvar_VariableIntegerValue( "saber_menu" ), storyhead ) );
 			hostSent = qtrue;
 			Com_Printf( "COOP: the guest chooses on %s too\n", flowScreens[screen] );
 		}
 	}
-	return qtrue;
 }
 
 // SV_MapTransition_f: qtrue = no map change now
@@ -173,6 +192,9 @@ void CoopFlow_Frame( void ) {
 		}
 		return;
 	}
+	if ( coop.role == COOP_ROLE_HOST ) {
+		CoopFlow_HostFrame();
+	}
 	if ( coop.role == COOP_ROLE_HOST && hostHeldAt ) {
 		const int now = Sys_Milliseconds();
 		hostClosedAt = Coop_PeerMenuOpen() ? 0 : hostClosedAt ? hostClosedAt : now;
@@ -210,7 +232,8 @@ void CoopFlow_GuestLoad( qboolean transition ) {
 
 // host: a map finished loading; both: the link went down
 void CoopFlow_Reset( void ) {
-	hostStory = hostSent = hostRelease = qfalse;
+	hostStory = hostSent = hostRelease = hostSync = qfalse;
+	hostScreen = -1;
 	hostHeldAt = 0;
 }
 
@@ -235,10 +258,10 @@ qboolean CoopFlow_Command( const char *c ) {
 	Cvar_Set( "weapon_menu", Cmd_Argv( 3 ) );
 	Cvar_Set( "saber_menu", Cmd_Argv( 4 ) );
 	Cvar_Set( "storyhead", Cmd_Argv( 5 ) );
-	Cvar_Set( "tiers_complete", Cmd_Argv( 6 ) );
 	// the weapon screen's "begin" runs vstr tier_mapname, set only by mission select: it must reach us
 	Cvar_Set( "tier_mapname", "maptransition coop_wait" );
-	if ( !( guestSeen & ( 1 << screen ) ) ) {
+	// a screen still waiting stays: the force screen leads on to the weapon one by itself
+	if ( !( guestSeen & ( 1 << screen ) ) && !guestPending[0] ) {
 		Q_strncpyz( guestPending, flowScreens[screen], sizeof( guestPending ) );
 		guestPendingAt = 0;
 	}
