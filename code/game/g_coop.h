@@ -50,6 +50,7 @@ void		G_CoopApplySabers( playerState_t *ps, const playerState_t *in );	// a repl
 void		G_CoopPuppetSaber( gentity_t *ent, const struct coopEntExtra_s *ex );
 void		G_CoopReplicaSaberEnt( gentity_t *ent );
 void		G_CoopFreePuppetSaber( gentity_t *ent );
+void		G_CoopForwardDrain( gentity_t *self, gentity_t *target, int points );
 qboolean	G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull );
 qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );
 void		G_CoopLook_f( void );									// console: coop_look, coop_force, coop_who

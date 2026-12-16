@@ -9272,12 +9272,12 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	{
 		for ( int x = 0; x < ent_count; x++ )
 		{
-			if ( G_CoopForwardThrow( self, push_list[x], pull ) )
-			{//coop: the partner's, its machine does it
-				continue;
-			}
 			if ( push_list[x]->client )
 			{
+				if ( G_CoopForwardThrow( self, push_list[x], pull ) )
+				{//coop: the partner's, its machine does it
+					continue;
+				}
 				vec3_t	pushDir;
 				float	knockback = pull?0:200;
 
@@ -9799,6 +9799,10 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 					|| push_list[x]->s.eType == ET_ITEM
 					|| push_list[x]->e_ThinkFunc == thinkF_G_RunObject || Q_stricmp( "limb", push_list[x]->classname ) == 0 )
 				{//general object, toss it
+					if ( G_CoopForwardThrow( self, push_list[x], pull ) )
+					{//coop: the partner's, its machine does it (doors, glass and func_static go as use and hit)
+						continue;
+					}
 					vec3_t	pushDir, kvel;
 					float	knockback = pull?0:200;
 					float	mass = 200;
@@ -11794,6 +11798,8 @@ void ForceDrainDamage( gentity_t *self, gentity_t *traceEnt, vec3_t dir, vec3_t 
 						self->flags |= FL_OVERCHARGED_HEALTH;
 					}
 				}
+
+				G_CoopForwardDrain( self, traceEnt, drain );	// coop: the partner's force pool is on its machine
 
 				if ( dmg )
 				{//do damage, too

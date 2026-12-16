@@ -321,6 +321,24 @@ void G_CoopFreePuppetSaber( gentity_t *ent ) {
 
 // ---------------------------------------------------------------- force powers
 
+// The powers aim and hold from renderInfo's eye and hand points, which only cgame writes, when it draws the
+// body: for the partner's entity out of our view they stay where it was last seen (or zero). Estimate them then.
+static void G_CoopBodyPoints( gentity_t *ent ) {
+	renderInfo_t *ri = &ent->client->renderInfo;
+	vec3_t eye, fwd, right;
+	VectorCopy( ent->currentOrigin, eye );
+	eye[2] += ent->client->ps.viewheight;
+	if ( DistanceSquared( ri->eyePoint, eye ) > 40.0f * 40.0f ) {
+		VectorCopy( eye, ri->eyePoint );
+	}
+	if ( DistanceSquared( ri->handLPoint, ent->currentOrigin ) > 56.0f * 56.0f ) {
+		AngleVectors( ent->client->ps.viewangles, fwd, right, NULL );
+		VectorMA( ent->currentOrigin, 16, fwd, ri->handLPoint );
+		VectorMA( ri->handLPoint, -8, right, ri->handLPoint );
+		ri->handLPoint[2] += 16;
+	}
+}
+
 static int G_CoopForceWire( const gentity_t *ent ) {
 	const int n = ent->s.number;
 	return n == 0 ? 1 : n == 1 ? 0 : n;
@@ -356,12 +374,33 @@ static void G_CoopCmd_Throw( void ) {
 	}
 	const qboolean pull = (qboolean)( atoi( gi.argv( 4 ) ) != 0 );
 	const float was = target->client ? VectorLength( target->client->ps.velocity ) : 0;
+	G_CoopBodyPoints( self );
 	g_coopThrowTarget = target;
 	ForceThrow( self, pull, qfalse );
 	g_coopThrowTarget = NULL;
 	gi.Printf( "COOP: the partner's %s on %d (%s): velocity %.0f -> %.0f, anim %d\n", pull ? "pull" : "push",
 		target->s.number, target->classname, was, target->client ? VectorLength( target->client->ps.velocity ) : 0,
 		target->client ? target->client->ps.legsAnim : -1 );
+}
+
+// drain takes force points before health: points of one of the partner's go to its machine
+void G_CoopForwardDrain( gentity_t *self, gentity_t *target, int points ) {
+	if ( points > 0 && !g_coopMirroring && !G_CoopOwnsEnt( target ) && G_CoopOwnsEnt( self ) ) {
+		G_CoopSend( "fdrain %d %d", G_CoopForceWire( target ), points );
+	}
+}
+
+static void G_CoopCmd_Drain( void ) {
+	gentity_t *target = G_CoopForceEnt( gi.argv( 2 ) );
+	const int points = atoi( gi.argv( 3 ) );
+	if ( !target || !target->client || !G_CoopOwnsEnt( target ) || points <= 0 ) {
+		return;
+	}
+	playerState_t *ps = &target->client->ps;
+	const int was = ps->forcePower;
+	ps->forcePower = points < was ? was - points : 0;
+	ps->forcePowerRegenDebounceTime = level.time + 800;
+	gi.Printf( "COOP: the partner drains %d: force %d -> %d\n", target->s.number, was, ps->forcePower );
 }
 
 qboolean G_CoopForwardMindTrick( gentity_t *self, gentity_t *target ) {
@@ -380,6 +419,7 @@ static void G_CoopCmd_Tele( void ) {
 	if ( !self || !self->client || !target || !target->NPC || !G_CoopOwnsEnt( target ) ) {
 		return;
 	}
+	G_CoopBodyPoints( self );
 	g_coopTeleTarget = target;
 	ForceTelepathy( self );
 	g_coopTeleTarget = NULL;
@@ -420,6 +460,7 @@ static void G_CoopHeld( gentity_t *ent, int slot, int power, int victim ) {
 			victim, g_entities[victim].classname );
 	}
 	const playerState_t was = ent->client->ps;
+	G_CoopBodyPoints( ent );
 	g_coopMirroring = qtrue;
 	G_CoopRunForcePower( ent, power );
 	g_coopMirroring = qfalse;
@@ -494,6 +535,8 @@ qboolean G_CoopForceCommand( const char *name ) {
 		G_CoopCmd_Ident();
 	} else if ( !Q_stricmp( name, "fthrow" ) ) {
 		G_CoopCmd_Throw();
+	} else if ( !Q_stricmp( name, "fdrain" ) ) {
+		G_CoopCmd_Drain();
 	} else if ( !Q_stricmp( name, "ftele" ) ) {
 		G_CoopCmd_Tele();
 	} else {
@@ -521,9 +564,52 @@ static gentity_t *G_CoopTestEnt( const char *arg ) {
 	return best;
 }
 
+// coop_look *<brush model> <distance>: stand where the brush entity is in front of us and look at it
+static void G_CoopLookBrush( const char *model, float dist ) {
+	gentity_t *me = &g_entities[0];
+	for ( int i = 1; i < globals.num_entities; i++ ) {
+		gentity_t *it = &g_entities[i];
+		if ( !PInUse( i ) || !it->model || Q_stricmp( it->model, model ) ) {
+			continue;
+		}
+		vec3_t mid;
+		VectorAdd( it->absmin, it->absmax, mid );
+		VectorScale( mid, 0.5f, mid );
+		for ( int yaw = 0; yaw < 360; yaw += 15 ) {
+			vec3_t a = { 0, (float)yaw, 0 }, fwd, eye;
+			AngleVectors( a, fwd, NULL, NULL );
+			VectorMA( mid, dist, fwd, eye );
+			trace_t tr;
+			gi.trace( &tr, eye, vec3_origin, vec3_origin, mid, ENTITYNUM_NONE, MASK_SHOT, (EG2_Collision)0, 0 );
+			if ( tr.startsolid || tr.entityNum != i ) {
+				continue;
+			}
+			vec3_t angles, dir;
+			VectorCopy( eye, me->client->ps.origin );
+			me->client->ps.origin[2] -= me->client->ps.viewheight;
+			VectorCopy( me->client->ps.origin, me->currentOrigin );
+			VectorClear( me->client->ps.velocity );
+			gi.linkentity( me );
+			VectorSubtract( mid, eye, dir );
+			vectoangles( dir, angles );
+			SetClientViewAngle( me, angles );
+			gi.Printf( "COOP: looking at %d (%s %s) state %d flags %d from %.0f %.0f %.0f\n", i, it->classname, model, it->moverState,
+				it->spawnflags, eye[0], eye[1], eye[2] );
+			return;
+		}
+		gi.Printf( "COOP: no place to see %d (%s) from\n", i, it->classname );
+		return;
+	}
+	gi.Printf( "COOP: no entity with model %s\n", model );
+}
+
 // coop_look <entity or NPC type> [distance]: our player stands in front of it (if a distance is given) and looks at it
 void G_CoopLook_f( void ) {
 	gentity_t *me = &g_entities[0];
+	if ( gi.argc() == 3 && gi.argv( 1 )[0] == '*' && me->client ) {
+		G_CoopLookBrush( gi.argv( 1 ), (float)atof( gi.argv( 2 ) ) );
+		return;
+	}
 	gentity_t *it = G_CoopTestEnt( gi.argv( 1 ) );
 	if ( gi.argc() < 2 || !it || !me->client ) {
 		gi.Printf( "usage: coop_look <entity> [distance]\n" );
@@ -608,6 +694,9 @@ void G_CoopWho_f( void ) {
 		ps->saber[0].name ? ps->saber[0].name : "-", ps->dualSabers, ps->saber[0].blade[0].length, ps->saber[0].blade[0].color,
 		ps->saberInFlight, e->enemy ? e->enemy->s.number : -1, ps->legsAnim, ps->torsoAnim,
 		e->currentOrigin[0], e->currentOrigin[1], e->currentOrigin[2], VectorLength( ps->velocity ) );
+	gi.Printf( "COOP: who %d force %d powers 0x%x grip %d drain %d absorb %d hand %.0f %.0f %.0f\n", e->s.number, ps->forcePower,
+		ps->forcePowersActive, ps->forceGripEntityNum, ps->forceDrainEntityNum, ps->forcePowerLevel[FP_ABSORB],
+		e->client->renderInfo.handLPoint[0], e->client->renderInfo.handLPoint[1], e->client->renderInfo.handLPoint[2] );
 }
 
 // coop_npcforce <entity or NPC type> <push|pull|grip|drain|lightning> <0|1>: that NPC of ours uses the power
