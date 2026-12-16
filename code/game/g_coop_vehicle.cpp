@@ -476,10 +476,17 @@ qboolean G_CoopClaimedByPartner( const gentity_t *ent ) {
 		&& !G_CoopOwnsEnt( ent ) && ( G_CoopClaimable( ent ) || ( ent->client && ent->m_pVehicle ) ) );
 }
 
+static int g_coopPartnerGoneAt = -1;	// host: level.time of the engine's pass that frees what a leaving guest had
+
+void G_CoopVehiclePartnerGone( void ) {
+	g_coopPartnerGoneAt = level.time;
+}
+
 // host, G_Coop_FreeEntity: the guest left (link down, a new map for it) while it had a claimed map entity:
-// it comes back as after a release instead of going with the guest (the AT-ST stood hidden for good)
+// it comes back as after a release instead of going with the guest (the AT-ST stood hidden for good).
+// The link may still count as up in that pass, hence the stamp.
 static qboolean G_CoopTakeBackOnLoss( gentity_t *ent ) {
-	if ( !G_CoopClaimedByPartner( ent ) || G_CoopPartnerInWorld() ) {
+	if ( !G_CoopClaimedByPartner( ent ) || ( G_CoopPartnerInWorld() && g_coopPartnerGoneAt != level.time ) ) {
 		return qfalse;
 	}
 	if ( G_CoopClaimable( ent ) ) {

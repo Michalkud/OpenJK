@@ -844,6 +844,9 @@ static void G_Coop_FreeEntity( int entNum ) {
 		return;
 	}
 	gentity_t *ent = &g_entities[entNum];
+	if ( entNum == 1 ) {
+		G_CoopVehiclePartnerGone();	// only the engine's pass for a guest who left frees the puppet
+	}
 	if ( PInUse( entNum ) && !G_CoopOwnsEnt( ent ) && !G_CoopVehicleKeepOnFree( entNum ) ) {
 		if ( entNum == 1 ) {
 			gi.Printf( "COOP: partner puppet removed\n" );
