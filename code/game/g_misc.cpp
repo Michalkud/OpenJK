@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_items.h"
 #include "../cgame/cg_local.h"
 #include "b_local.h"
+#include "g_coop.h"
 #include "g_coop_world.h"
 
 extern gentity_t *G_FindDoorTrigger( gentity_t *door );
@@ -763,6 +764,13 @@ void camera_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 void camera_use( gentity_t *self, gentity_t *other, gentity_t *activator )
 {
+	if ( activator == &g_entities[1] && G_CoopPartnerInWorld() )
+	{//coop: the partner cannot look through it, but what leaving the view fires still happens (t1_fatal's objective)
+		gi.Printf( "COOP: partner used camera %d (%s)\n", self->s.number, self->targetname );
+		G_UseTargets2( self, player, self->target3 );
+		G_UseTargets2( self, player, self->target4 );
+		return;
+	}
 	if ( !activator || !activator->client || activator->s.number )
 	{//really only usable by the player
 		return;
