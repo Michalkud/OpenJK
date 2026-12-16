@@ -841,6 +841,10 @@ extern bool WP_DoingMoronicForcedAnimationForForcePowers(gentity_t *ent);
 					VectorSubtract(ent->currentOrigin, other->currentOrigin, diff);
 					VectorNormalize(diff);
 					G_ReflectMissile( other, ent, diff);
+					if ( g_coopMode != COOP_MODE_SOLO && other->owner && other->owner->s.number == 1 )
+					{
+						gi.Printf( "COOP: the partner's saber deflects a shot\n" );
+					}
 					if ( other->owner && other->owner->client )
 					{
 						other->owner->client->ps.saberEventFlags |= SEF_DEFLECTED;

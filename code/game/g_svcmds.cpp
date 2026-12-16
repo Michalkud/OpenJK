@@ -1,6 +1,5 @@
 /*
-===========================================================================
-Copyright (C) 1999 - 2005, Id Software, Inc.
+====================================================================Copyright (C) 1999 - 2005, Id Software, Inc.
 Copyright (C) 2000 - 2013, Raven Software, Inc.
 Copyright (C) 2001 - 2013, Activision, Inc.
 Copyright (C) 2013 - 2015, OpenJK contributors
@@ -18,8 +17,7 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program; if not, see <http://www.gnu.org/licenses/>.
-===========================================================================
-*/
+====================================================================*/
 
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
@@ -57,10 +55,8 @@ extern cvar_t	*g_saber_color;
 extern cvar_t	*g_saber2_color;
 
 /*
-===================
-Svcmd_EntityList_f
-===================
-*/
+============Svcmd_EntityList_f
+============*/
 void	Svcmd_EntityList_f (void) {
 	int			e;
 	gentity_t		*check;
@@ -904,6 +900,10 @@ static svcmd_t svcmds[] = {
 	{ "coop_hurt",					G_CoopHurt_f,								CMD_NONE },
 	{ "coop_use",					G_CoopUse_f,								CMD_NONE },
 	{ "coop_state",					G_CoopState_f,								CMD_NONE },
+	{ "coop_look",					G_CoopLook_f,								CMD_NONE },
+	{ "coop_force",					G_CoopForce_f,								CMD_NONE },
+	{ "coop_who",					G_CoopWho_f,								CMD_NONE },
+	{ "coop_npcforce",				G_CoopNpcForce_f,							CMD_NONE },
 
 	{ "nav",						Svcmd_Nav_f,								CMD_CHEAT },
 	{ "npc",						Svcmd_NPC_f,								CMD_CHEAT },
@@ -962,10 +962,8 @@ static svcmd_t svcmds[] = {
 static const size_t numsvcmds = ARRAY_LEN( svcmds );
 
 /*
-=================
-ConsoleCommand
-=================
-*/
+==========ConsoleCommand
+==========*/
 qboolean	ConsoleCommand( void ) {
 	const char *cmd = gi.argv(0);
 	const svcmd_t *command = (const svcmd_t *)Q_LinearSearch( cmd, svcmds, numsvcmds, sizeof( svcmds[0] ), svcmdcmp );

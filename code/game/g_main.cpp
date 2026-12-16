@@ -2069,6 +2069,8 @@ void G_RunFrame( int levelTime ) {
 		//UpdateTeamCounters( ent );	//	   to call anyway on a freed ent.
 	}
 
+	G_CoopForceFrame();	// coop: our character to the partner, the partner's grip on ours
+
 	// perform final fixups on the player
 	ent = &g_entities[0];
 	if ( ent->inuse )

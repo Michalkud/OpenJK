@@ -215,6 +215,9 @@ static void CoopSnapshot_SwapPlayerState( playerState_t *ps ) {
 	ps->saberEntityNum = CoopSnapshot_SwapEntNumOrNone( ps->saberEntityNum );
 	ps->saberLockEnemy = Coop_SwapEntNum( ps->saberLockEnemy );
 	ps->forceGripEntityNum = Coop_SwapEntNum( ps->forceGripEntityNum );
+#ifndef JK2_MODE
+	ps->forceDrainEntityNum = Coop_SwapEntNum( ps->forceDrainEntityNum );
+#endif
 #ifdef JK2_MODE
 	ps->saberModel = NULL;		// a pointer into our memory; the receiver keeps its own (plan-M3 R1)
 #else
