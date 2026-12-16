@@ -24,7 +24,8 @@ python3 tools/ja/smoke.py <app> hoth2 kor1 --drive guest --jobs 4               
   `guest.log`, `host-t/events.log`, `guest-t/events.log` and `result.json` (every action and its answer). The
   homepaths (configs, saves) are deleted after each run unless `--keep`.
 - `--fire`: a plumbing check only: the host fires the exit's targetname itself (never counts as a real pass).
-- Ports 29500-29599, one per run.
+- Ports 29500-29599, one per run; `--ports first-last` for another range.
+- `--drive solo`: the same route in single player, to tell a route limit from a co-op bug.
 
 The route data is in `tools/ja/routes/<map>.json`; `python3 tools/ja/routes.py` writes it again from the game
 data (`routes.py --show <map>` prints a route with the reason for each action). Set `JA_GAMEDATA` if the game data
