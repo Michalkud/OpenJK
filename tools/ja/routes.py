@@ -192,6 +192,8 @@ class Route:
                 return "%" + npc_type       # an unnamed NPC: every live NPC of its type
         if e.get("model", "").startswith("*"):
             return e["model"]
+        if cls == "misc_model_bomb_planted" and e.get("origin"):    # one at a time: their counter misses a volley
+            return f"@{cls}@{','.join(str(round(float(v))) for v in e['origin'].split())}"
         name = e.get("targetname") or e.get("script_targetname") or e.get("npc_targetname")
         if not name and e.get("origin") and cls:
             return f"@{cls}@{','.join(str(round(float(v))) for v in e['origin'].split())}"   # unnamed: class and place
