@@ -17,6 +17,12 @@ gentity_t	*G_CoopKeyHolder( gentity_t *activator );				// whose keys a lock chec
 void		G_CoopKeyTaken( const char *keyname );					// our player got a key: the partner's too
 void		G_CoopKeyUsed( const char *keyname );					// a lock took a key: the partner's goes too
 
+// breakables draw through cgame, not events: these draw here and in the partner's game (g_breakable.cpp)
+void		G_CoopBreakChunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
+				float speed, int numChunks, material_t chunkType, int customChunk, float baseScale, int customSound = 0 );
+void		G_CoopBreakExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType );
+void		G_CoopBreakGlass( int bmodel, vec3_t dmgPt, vec3_t dmgDir, float dmgRadius );	// the sender's side only
+
 void		G_CoopDropItem_f( void );								// console: coop_dropitem <classname> [me|partner] [keyname]
 void		G_CoopGuest_f( void );									// console: coop_guest <coop_ command>
 void		G_CoopInv_f( void );									// console: coop_inv

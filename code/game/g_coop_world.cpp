@@ -5,6 +5,7 @@
 #include "g_items.h"
 #include "g_coop.h"
 #include "g_coop_world.h"
+#include "../cgame/cg_media.h"	// cgs: a glass brush's draw model
 
 extern void			G_ItemPickupInto( gentity_t *item, gentity_t *other );		// g_items.cpp
 extern qboolean		INV_GoodieKeyGive( gentity_t *target );
@@ -188,6 +189,88 @@ static void G_CoopCmd_Key( void ) {
 	}
 }
 
+// ---------------------------------------------------------------- breakables' chunks, explosions and glass
+// The breakables draw straight through cgame: only the machine where one broke showed it. It sends the
+// same call to the partner (brush models and sound indexes match: same map, the host's configstrings).
+
+extern void CG_Chunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
+	float speed, int numChunks, material_t chunkType, int customChunk, float baseScale, int customSound );
+extern void CG_MiscModelExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType );
+extern void CG_DoGlass( vec3_t verts[4], vec3_t normal, vec3_t dmgPt, vec3_t dmgDir, float dmgRadius );
+extern void cgi_R_GetBModelVerts( int bmodelIndex, vec3_t *verts, vec3_t normal );
+extern cgs_t cgs;
+
+void G_CoopBreakChunks( int owner, vec3_t origin, const vec3_t normal, const vec3_t mins, const vec3_t maxs,
+	float speed, int numChunks, material_t chunkType, int customChunk, float baseScale, int customSound ) {
+	CG_Chunks( owner, origin, normal, mins, maxs, speed, numChunks, chunkType, customChunk, baseScale, customSound );
+	if ( g_coopMode != COOP_MODE_SOLO ) {
+		G_CoopSend( "fxchunks %d %.1f %.1f %.1f %.3f %.3f %.3f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %d %d %d %.4f %d",
+			owner, origin[0], origin[1], origin[2], normal[0], normal[1], normal[2], mins[0], mins[1], mins[2],
+			maxs[0], maxs[1], maxs[2], speed, numChunks, (int)chunkType, customChunk, baseScale, customSound );
+	}
+}
+
+void G_CoopBreakExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType ) {
+	CG_MiscModelExplosion( mins, maxs, size, chunkType );
+	if ( g_coopMode != COOP_MODE_SOLO ) {
+		G_CoopSend( "fxexplode %.1f %.1f %.1f %.1f %.1f %.1f %d %d", mins[0], mins[1], mins[2],
+			maxs[0], maxs[1], maxs[2], size, (int)chunkType );
+	}
+}
+
+void G_CoopBreakGlass( int bmodel, vec3_t dmgPt, vec3_t dmgDir, float dmgRadius ) {
+	if ( g_coopMode != COOP_MODE_SOLO ) {
+		G_CoopSend( "fxglass %d %.1f %.1f %.1f %.3f %.3f %.3f %.1f", bmodel, dmgPt[0], dmgPt[1], dmgPt[2],
+			dmgDir[0], dmgDir[1], dmgDir[2], dmgRadius );
+	}
+}
+
+// argv first..first+2 as a vector (NaN and inf fail)
+static qboolean G_CoopArgVec( int first, vec3_t out ) {
+	for ( int i = 0; i < 3; i++ ) {
+		out[i] = (float)atof( gi.argv( first + i ) );
+		if ( !( fabs( out[i] ) <= 65536.0f ) ) {
+			return qfalse;
+		}
+	}
+	return qtrue;
+}
+
+static void G_CoopCmd_Fx( const char *name ) {
+	vec3_t a, b, c, d;
+	if ( !Q_stricmp( name, "fxchunks" ) ) {
+		const int owner = atoi( gi.argv( 2 ) ), num = atoi( gi.argv( 16 ) ), type = atoi( gi.argv( 17 ) );
+		if ( gi.argc() != 21 || owner < 0 || owner >= MAX_GENTITIES || num < 0 || num > 512 || type <= MAT_METAL - 1
+			|| type >= NUM_MATERIALS || !G_CoopArgVec( 3, a ) || !G_CoopArgVec( 6, b ) || !G_CoopArgVec( 9, c )
+			|| !G_CoopArgVec( 12, d ) ) {
+			return;
+		}
+		if ( type != MAT_NONE ) {
+			CG_Chunks( owner, a, b, c, d, atof( gi.argv( 15 ) ), num, (material_t)type, atoi( gi.argv( 18 ) ),
+				atof( gi.argv( 19 ) ), atoi( gi.argv( 20 ) ) );
+		}
+		gi.Printf( "COOP: drew the partner's chunks (material %d, %d)\n", type, num );
+	} else if ( !Q_stricmp( name, "fxexplode" ) ) {
+		const int size = atoi( gi.argv( 8 ) ), type = atoi( gi.argv( 9 ) );
+		if ( gi.argc() != 10 || size < 0 || size > 2 || type < 0 || type >= NUM_MATERIALS
+			|| !G_CoopArgVec( 2, a ) || !G_CoopArgVec( 5, b ) ) {
+			return;
+		}
+		CG_MiscModelExplosion( a, b, size, (material_t)type );
+		gi.Printf( "COOP: drew the partner's explosion (material %d)\n", type );
+	} else {
+		const int bmodel = atoi( gi.argv( 2 ) );
+		if ( gi.argc() != 10 || bmodel < 1 || bmodel >= cgs.numInlineModels || !cgs.inlineDrawModel[bmodel]
+			|| !G_CoopArgVec( 3, a ) || !G_CoopArgVec( 6, b ) ) {
+			return;
+		}
+		vec3_t verts[4], normal;
+		cgi_R_GetBModelVerts( cgs.inlineDrawModel[bmodel], verts, normal );	// as funcGlassDie: our copy of the brush
+		CG_DoGlass( verts, normal, a, b, atof( gi.argv( 9 ) ) );
+		gi.Printf( "COOP: drew the partner's glass (model %d)\n", bmodel );
+	}
+}
+
 // ---------------------------------------------------------------- dispatcher and testing
 
 // testing: "coop_guest <command>" on the host runs a coop_ command in the guest's game, so one host cfg
@@ -212,6 +295,8 @@ static void G_CoopCmd_Test( void ) {
 qboolean G_CoopWorldCommand( const char *name ) {
 	if ( !Q_stricmp( name, "pickup" ) ) {
 		G_CoopCmd_Pickup();
+	} else if ( !Q_stricmp( name, "fxchunks" ) || !Q_stricmp( name, "fxexplode" ) || !Q_stricmp( name, "fxglass" ) ) {
+		G_CoopCmd_Fx( name );
 	} else if ( !Q_stricmp( name, "test" ) ) {
 		G_CoopCmd_Test();
 	} else if ( !Q_stricmp( name, "keygive" ) || !Q_stricmp( name, "keytake" ) ) {
