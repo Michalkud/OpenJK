@@ -1,0 +1,635 @@
+//----------------------------------------------------------------------------------------------
+// COOP MENU (Jedi Academy): host a new or saved game, or join a host. Opened from the main menu's COOP button
+// (tools/ja/make_zz_coop.py puts the button into ui/main.menu). Laid out like JA's setup menu.
+//
+//	Host, new game:  coop_host, then JA's own new game (difficulty -> character -> saber -> yavin1)
+//	Host, load:      coop_host, then JA's load menu
+//	Guest:           coop_connect to coop_connectaddr (archived, so the address is remembered)
+//	coop_find fills coop_connectaddr with the first host found on the LAN.
+//	Host, find and join say coop_disconnect first: they refuse unless the link is idle (after a Back from
+//	the new game menus the port is still open).
+//----------------------------------------------------------------------------------------------
+{
+	menuDef
+	{
+		name					"coopMenu"
+		visible					0
+		fullScreen				1
+		rect					0 0 640 480
+		focusColor				1 1 1 1
+		descX					320
+		descY					426
+		descScale				1
+		descColor				1 .682 0 .8
+		descAlignment				ITEM_ALIGN_CENTER
+
+		onOpen
+		{
+			setfocus			hostnewbutton
+		}
+		onESC
+		{
+			play				"sound/interface/esc.wav"
+			close				all
+			open				mainMenu
+		}
+
+//----------------------------------------------------------------------------------------------
+//	MENU BACKGROUND (as JA's load and setup menus)
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				really_background
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				156 154 320 240
+			background			"gfx/menus/main_centerblue"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				background_text
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 0 160 480
+			background			"gfx/menus/menu_side_text"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				background_text_b
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				480 0 160 480
+			background			"gfx/menus/menu_side_text_right"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				background
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				0 0 640 480
+			background			"gfx/menus/main_background"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				starwars
+			group				none
+			style				WINDOW_STYLE_SHADER
+			rect				107 8 428 112
+			background			"gfx/menus/jediacademy"
+			forecolor			1 1 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				coop_title
+			group				title
+			style				WINDOW_STYLE_SHADER
+			background			"gfx/menus/menu_blendbox"
+			text				"COOP - KAMPAN VE DVOU"
+			rect				100 134 440 16
+			font				3
+			textscale			0.7
+			textalign			ITEM_ALIGN_CENTER
+			textalignx			225
+			textaligny			-1
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				coop_background
+			group				none
+			style				WINDOW_STYLE_FILLED
+			rect				260 160 340 250
+			backcolor			0 0 .6 .5
+			forecolor			1 1 1 1
+			border				1
+			bordercolor			0 0 .6 1
+			visible				1
+			decoration
+		}
+
+//----------------------------------------------------------------------------------------------
+//	LEFT: WHAT TO DO (buttons as the setup menu's side buttons)
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				sidebutton_glow
+			group				mods
+			style				WINDOW_STYLE_SHADER
+			rect				40 159 220 26
+			background			"gfx/menus/menu_blendbox2"
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef
+		{
+			name				hosttitle
+			group				none
+			style				WINDOW_STYLE_EMPTY
+			text				"HOSTITEL"
+			rect				80 160 170 20
+			font				2
+			textscale			0.8
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			170
+			textaligny			0
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+		// Host, new game: JA's own new game (difficulty, character, saber), it starts yavin1 and waits for the partner
+		itemDef
+		{
+			name				hostnewbutton
+			group				none
+			text				"NOVA HRA"
+			descText			"Hostitel: obtiznost, postava, mec - hra zacne na yavin1 a ceka na partnera"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				80 182 170 24
+			font				3
+			textscale			0.9
+			textalignx			170
+			textaligny			2
+			textstyle			1
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			1 .682 0 1
+			visible				1
+			mouseEnter
+			{
+				show			sidebutton_glow
+				setitemrect		sidebutton_glow	40 181 220 26
+			}
+			mouseExit
+			{
+				hide			sidebutton_glow
+			}
+			action
+			{
+				play			"sound/interface/button1.wav"
+				exec			"coop_disconnect; coop_host"
+				close			all
+				open			newgamefirstMenu
+			}
+		}
+
+		// Host, saved game: JA's load menu (the partner keeps its own saved gear)
+		itemDef
+		{
+			name				hostloadbutton
+			group				none
+			text				"NACIST HRU"
+			descText			"Hostitel: vybere ulozenou hru a ceka na partnera"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				80 206 170 24
+			font				3
+			textscale			0.9
+			textalignx			170
+			textaligny			2
+			textstyle			1
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			1 .682 0 1
+			visible				1
+			mouseEnter
+			{
+				show			sidebutton_glow
+				setitemrect		sidebutton_glow	40 205 220 26
+			}
+			mouseExit
+			{
+				hide			sidebutton_glow
+			}
+			action
+			{
+				play			"sound/interface/button1.wav"
+				exec			"coop_disconnect; coop_host"
+				close			all
+				open			loadgameMenu
+			}
+		}
+
+		itemDef
+		{
+			name				jointitle
+			group				none
+			style				WINDOW_STYLE_EMPTY
+			text				"DRUHY HRAC"
+			rect				80 240 170 20
+			font				2
+			textscale			0.8
+			textalign			ITEM_ALIGN_RIGHT
+			textalignx			170
+			textaligny			0
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+		// Guest: connect to the address in the field (coop_connectaddr)
+		itemDef
+		{
+			name				joinbutton
+			group				none
+			text				"PRIPOJIT"
+			descText			"Pripoji se ke hre hostitele na zadane IP a objevi se vedle nej"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				80 262 170 24
+			font				3
+			textscale			0.9
+			textalignx			170
+			textaligny			2
+			textstyle			1
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			1 .682 0 1
+			visible				1
+			mouseEnter
+			{
+				show			sidebutton_glow
+				setitemrect		sidebutton_glow	40 261 220 26
+			}
+			mouseExit
+			{
+				hide			sidebutton_glow
+			}
+			action
+			{
+				play			"sound/interface/button1.wav"
+				exec			"coop_disconnect; coop_connect"
+				close			all
+			}
+		}
+
+		// Guest: LAN discovery, the first host found goes into the address field
+		itemDef
+		{
+			name				findbutton
+			group				none
+			text				"NAJIT V LAN"
+			descText			"Najde hru v mistni siti a vyplni IP hostitele"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				80 286 170 24
+			font				3
+			textscale			0.9
+			textalignx			170
+			textaligny			2
+			textstyle			1
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			1 .682 0 1
+			visible				1
+			mouseEnter
+			{
+				show			sidebutton_glow
+				setitemrect		sidebutton_glow	40 285 220 26
+			}
+			mouseExit
+			{
+				hide			sidebutton_glow
+			}
+			action
+			{
+				play			"sound/interface/sub_select.wav"
+				exec			"coop_disconnect; coop_find"
+			}
+		}
+
+		itemDef
+		{
+			name				disconnectbutton
+			group				none
+			text				"ODPOJIT"
+			descText			"Ukonci hostovani nebo spojeni s partnerem"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				80 320 170 24
+			font				3
+			textscale			0.9
+			textalignx			170
+			textaligny			2
+			textstyle			1
+			textalign			ITEM_ALIGN_RIGHT
+			forecolor			1 .682 0 1
+			visible				1
+			mouseEnter
+			{
+				show			sidebutton_glow
+				setitemrect		sidebutton_glow	40 319 220 26
+			}
+			mouseExit
+			{
+				hide			sidebutton_glow
+			}
+			action
+			{
+				play			"sound/interface/esc.wav"
+				exec			"coop_disconnect"
+			}
+		}
+
+		// ---- REPORT BUTTON SLOT --------------------------------------------------------------
+		// Free for the bug report button (coopreport.menu, another branch): a side button at
+		// rect 80 344 170 24, glow setitemrect sidebutton_glow 40 343 220 26, same style as ODPOJIT.
+		// make_zz_coop.py also packs ui/coopreport.menu (+ its loadMenu line) when it lies next to this file.
+		// ----------------------------------------------------------------------------------------
+
+//----------------------------------------------------------------------------------------------
+//	RIGHT: NAME, ADDRESS, PASSWORD (as the setup menu's options)
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				highlight
+			group				highlights
+			style				WINDOW_STYLE_SHADER
+			rect				260 170 340 16
+			background			"gfx/menus/menu_blendbox"
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef
+		{
+			name				coopname
+			group				fields
+			type				ITEM_TYPE_EDITFIELD
+			style				WINDOW_STYLE_EMPTY
+			text				"Jmeno:"
+			descText			"Tve jmeno nad hlavou na obrazovce partnera"
+			cvar				coop_name
+			maxChars			30
+			rect				270 170 320 16
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-2
+			font				4
+			textscale			1
+			forecolor			.615 .615 .956 1
+			backcolor			0 0 0 0
+			visible				1
+			mouseEnter
+			{
+				show			highlight
+				setitemrect		highlight	260 170 340 16
+			}
+			mouseExit
+			{
+				hide			highlight
+			}
+		}
+
+		itemDef
+		{
+			name				joinaddr
+			group				fields
+			type				ITEM_TYPE_EDITFIELD
+			style				WINDOW_STYLE_EMPTY
+			text				"IP hostitele:"
+			descText			"Adresa hostitele, napr. 192.168.1.20 nebo 100.64.0.2:29170 (zustane ulozena)"
+			cvar				coop_connectaddr
+			maxChars			60
+			rect				270 192 320 16
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-2
+			font				4
+			textscale			1
+			forecolor			.615 .615 .956 1
+			backcolor			0 0 0 0
+			visible				1
+			mouseEnter
+			{
+				show			highlight
+				setitemrect		highlight	260 192 340 16
+			}
+			mouseExit
+			{
+				hide			highlight
+			}
+		}
+
+		itemDef
+		{
+			name				cooppassword
+			group				fields
+			type				ITEM_TYPE_EDITFIELD
+			style				WINDOW_STYLE_EMPTY
+			text				"Heslo:"
+			descText			"Nepovinne: hostitel i druhy hrac zadaji stejne"
+			cvar				coop_password
+			maxChars			30
+			rect				270 214 320 16
+			textalign			ITEM_ALIGN_LEFT
+			textalignx			0
+			textaligny			-2
+			font				4
+			textscale			1
+			forecolor			.615 .615 .956 1
+			backcolor			0 0 0 0
+			visible				1
+			mouseEnter
+			{
+				show			highlight
+				setitemrect		highlight	260 214 340 16
+			}
+			mouseExit
+			{
+				hide			highlight
+			}
+		}
+
+		// how it works, in short
+		itemDef
+		{
+			name				help1
+			group				none
+			style				WINDOW_STYLE_EMPTY
+			text				"Hostitel zalozi novou hru nebo nacte save"
+			rect				270 252 320 16
+			font				4
+			textscale			.9
+			textalign			ITEM_ALIGN_LEFT
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				help2
+			group				none
+			style				WINDOW_STYLE_EMPTY
+			text				"a ceka na partnera (UDP port 29170)."
+			rect				270 268 320 16
+			font				4
+			textscale			.9
+			textalign			ITEM_ALIGN_LEFT
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				help3
+			group				none
+			style				WINDOW_STYLE_EMPTY
+			text				"Druhy hrac zada IP hostitele a da Pripojit,"
+			rect				270 290 320 16
+			font				4
+			textscale			.9
+			textalign			ITEM_ALIGN_LEFT
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				help4
+			group				none
+			style				WINDOW_STYLE_EMPTY
+			text				"v mistni siti ji najde Najit v LAN."
+			rect				270 306 320 16
+			font				4
+			textscale			.9
+			textalign			ITEM_ALIGN_LEFT
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+		itemDef
+		{
+			name				help5
+			group				none
+			style				WINDOW_STYLE_EMPTY
+			text				"Postavu a mec bere z posledni nove hry."
+			rect				270 328 320 16
+			font				4
+			textscale			.9
+			textalign			ITEM_ALIGN_LEFT
+			forecolor			.549 .854 1 1
+			visible				1
+			decoration
+		}
+
+//----------------------------------------------------------------------------------------------
+//	BOTTOM BUTTONS
+//----------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name				backbutton_glow
+			group				mods
+			style				WINDOW_STYLE_SHADER
+			rect				59 444 130 24
+			background			"gfx/menus/menu_buttonback"
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef
+		{
+			name				backbutton
+			group				fade_buttons
+			text				"ZPET"
+			descText			"Zpet do hlavniho menu"
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				59 444 130 24
+			font				3
+			textscale			1.1
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			textalignx			65
+			textaligny			-1
+			forecolor			1 .682 0 1
+			visible				1
+			mouseEnter
+			{
+				show			backbutton_glow
+			}
+			mouseExit
+			{
+				hide			backbutton_glow
+			}
+			action
+			{
+				play			"sound/interface/esc.wav"
+				close			all
+				open			mainMenu
+			}
+		}
+
+		itemDef
+		{
+			name				exitgamebutton_glow
+			group				mods
+			style				WINDOW_STYLE_SHADER
+			rect				255 444 130 24
+			background			"gfx/menus/menu_buttonback"
+			forecolor			1 1 1 1
+			visible				0
+			decoration
+		}
+
+		itemDef
+		{
+			name				exitgamebutton
+			group				exit
+			text				@MENUS_EXIT
+			descText			@MENUS_JEDI_KNIGHT_II
+			type				ITEM_TYPE_BUTTON
+			style				WINDOW_STYLE_EMPTY
+			rect				255 444 130 24
+			font				3
+			textscale			1.1
+			textalign			ITEM_ALIGN_CENTER
+			textstyle			3
+			textalignx			65
+			textaligny			-1
+			forecolor			1 .682 0 1
+			visible				1
+			mouseEnter
+			{
+				show			exitgamebutton_glow
+			}
+			mouseExit
+			{
+				hide			exitgamebutton_glow
+			}
+			action
+			{
+				play			"sound/weapons/saber/saberoff.mp3"
+				close			all
+				open			quitMenu
+			}
+		}
+	}
+}

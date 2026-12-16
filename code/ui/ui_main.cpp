@@ -896,6 +896,20 @@ void UI_CoopRunScript( const char *line )
 	UI_RunMenuScript( &line );
 	COM_EndParseSession();
 }
+
+// coop_menuitem (coop_flow.cpp, testing): run a menu item's action, as a click on it does (Item_Action)
+void Item_Action( itemDef_t *item );	// ui_shared.cpp
+qboolean UI_CoopRunItem( const char *menuName, const char *itemName )
+{
+	menuDef_t *menu = Menus_FindByName( menuName );
+	itemDef_t *item = menu ? Menu_FindItemByName( menu, itemName ) : NULL;
+	if ( !item || !item->action )
+	{
+		return qfalse;
+	}
+	Item_Action( item );
+	return qtrue;
+}
 #endif
 
 /*

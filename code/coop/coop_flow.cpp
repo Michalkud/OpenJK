@@ -14,6 +14,7 @@ extern void		Key_SetCatcher( int catcher );
 extern void		Key_ClearStates( void );
 extern void		Menus_CloseAll( void );				// ui_shared.cpp
 extern void		UI_CoopRunScript( const char *line );	// ui_main.cpp
+extern qboolean	UI_CoopRunItem( const char *menuName, const char *itemName );	// ui_main.cpp
 
 #define COOP_FLOW_HOLD_MS		60000
 #define COOP_FLOW_RETRY_MS		500
@@ -279,6 +280,15 @@ static void CoopFlow_UI_f( void ) {
 	UI_CoopRunScript( Cmd_Args() );
 }
 
+// console (testing): coop_menuitem <menu> <item> - click a menu button (its action script)
+static void CoopFlow_MenuItem_f( void ) {
+	if ( Cmd_Argc() != 3 || !UI_CoopRunItem( Cmd_Argv( 1 ), Cmd_Argv( 2 ) ) ) {
+		Com_Printf( "coop_menuitem: no menu item \"%s\" \"%s\" with an action\n", Cmd_Argv( 1 ), Cmd_Argv( 2 ) );
+		return;
+	}
+	Com_Printf( "COOP: menu item %s %s run\n", Cmd_Argv( 1 ), Cmd_Argv( 2 ) );
+}
+
 // console (testing): coop_after <ms> <command> [args] - run it later without blocking the command buffer (as wait does)
 static void CoopFlow_After_f( void ) {
 	for ( int i = 0; i < COOP_AFTER_MAX && Cmd_Argc() > 2; i++ ) {
@@ -293,6 +303,7 @@ static void CoopFlow_After_f( void ) {
 void CoopFlow_Init( void ) {
 	Cvar_Get( "coop_flowWeapons", "0", CVAR_TEMP );
 	Cmd_AddCommand( "coop_ui", CoopFlow_UI_f );
+	Cmd_AddCommand( "coop_menuitem", CoopFlow_MenuItem_f );
 	Cmd_AddCommand( "coop_after", CoopFlow_After_f );
 }
 #endif // !JK2_MODE
