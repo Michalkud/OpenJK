@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "b_local.h"
 #include "anims.h"
 #include "../cgame/cg_local.h"
+#include "g_coop_world.h"
 
 #define ENTDIST_PLAYER	1
 #define ENTDIST_NPC		2
@@ -208,7 +209,7 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 
 	if ( self->spawnflags & 1 )
 	{
-		if ( other->s.number != 0 )
+		if ( !G_COOP_PLAYERNUM( other->s.number ) )	// coop: the partner's puppet is a player
 		{
 			return;
 		}

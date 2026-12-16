@@ -27,6 +27,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "wp_saber.h"
 #include "../cgame/cg_local.h"
 #include "b_local.h"
+#include "g_coop.h"
+#include "g_coop_world.h"
 
 extern qboolean	missionInfo_Updated;
 
@@ -719,12 +721,88 @@ qboolean G_CanPickUpWeapons( gentity_t *other )
 	}
 	return qtrue;
 }
+extern cvar_t		*g_timescale;
+// the pickup itself, without the touch rules: Touch_Item, and coop's "pickup" from the partner's game
+int G_ItemPickupInto( gentity_t *ent, gentity_t *other )
+{
+	int			respawn = 0;
+	qboolean bHadWeapon = qfalse;
+	// call the item-specific pickup function
+	switch( ent->item->giType )
+	{
+	case IT_WEAPON:
+		if ( other->NPC && other->s.weapon == WP_NONE )
+		{//Make them duck and sit here for a few seconds
+			int pickUpTime = Q_irand( 1000, 3000 );
+			TIMER_Set( other, "duck", pickUpTime );
+			TIMER_Set( other, "roamTime", pickUpTime );
+			TIMER_Set( other, "stick", pickUpTime );
+			TIMER_Set( other, "verifyCP", pickUpTime );
+			TIMER_Set( other, "attackDelay", 600 );
+			respawn = 0;
+		}
+		if ( other->client->ps.stats[STAT_WEAPONS] & ( 1 << ent->item->giTag ) )
+		{
+			bHadWeapon = qtrue;
+		}
+		respawn = Pickup_Weapon(ent, other);
+		break;
+	case IT_AMMO:
+		respawn = Pickup_Ammo(ent, other);
+		break;
+	case IT_ARMOR:
+		respawn = Pickup_Armor(ent, other);
+		break;
+	case IT_HEALTH:
+		respawn = Pickup_Health(ent, other);
+		break;
+	case IT_HOLDABLE:
+		respawn = Pickup_Holdable(ent, other);
+		break;
+	case IT_BATTERY:
+		respawn = Pickup_Battery( ent, other );
+		break;
+	case IT_HOLOCRON:
+		respawn = Pickup_Holocron( ent, other );
+		break;
+	default:
+		return 0;
+	}
+
+	if ( !respawn )
+	{
+		return 0;
+	}
+
+	// play the normal pickup sound
+	if ( !other->s.number && g_timescale->value < 1.0f  )
+	{//SIGH... with timescale on, you lose events left and right
+extern void CG_ItemPickup( int itemNum, qboolean bHadItem );
+		// but we're SP so we'll cheat
+		cgi_S_StartSound( NULL, other->s.number, CHAN_AUTO,	cgi_S_RegisterSound( ent->item->pickup_sound ) );
+		// show icon and name on status bar
+		CG_ItemPickup( ent->s.modelindex, bHadWeapon );
+	}
+	else
+	{
+		if ( bHadWeapon )
+		{
+			G_AddEvent( other, EV_ITEM_PICKUP, -ent->s.modelindex );
+		}
+		else
+		{
+			G_AddEvent( other, EV_ITEM_PICKUP, ent->s.modelindex );
+		}
+	}
+
+	return respawn;
+}
+
 /*
 ===============
 Touch_Item
 ===============
 */
-extern cvar_t		*g_timescale;
 void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 	int			respawn = 0;
 
@@ -738,14 +816,19 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 		return;
 	}
 
+	if ( g_coopMode != COOP_MODE_SOLO && ( !G_CoopOwnsEnt( ent ) || G_CoopItemTakenBy( ent, other ) ) )
+	{//coop: the partner's item (its machine decides through our puppet there), or a weapon this player has
+		return;
+	}
+
 	// NPCs can pick it up
-	if ((ent->spawnflags &  ITMSF_ALLOWNPC) && (!other->s.number))
+	if ((ent->spawnflags &  ITMSF_ALLOWNPC) && G_COOP_PLAYERNUM( other->s.number ))
 	{
 		return;
 	}
 
 	// Players cannot pick it up
-	if ( (ent->spawnflags &  ITMSF_NOPLAYER) && (other->s.number) )
+	if ( (ent->spawnflags &  ITMSF_NOPLAYER) && !G_COOP_PLAYERNUM( other->s.number ) )
 	{
 		return;
 	}
@@ -779,7 +862,7 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 	}
 	else if ( !(ent->spawnflags &  ITMSF_ALLOWNPC) )
 	{// NPCs cannot pick it up
-		if ( other->s.number != 0 )
+		if ( !G_COOP_PLAYERNUM( other->s.number ) )
 		{// Not the player?
 			return;
 		}
@@ -824,77 +907,44 @@ void Touch_Item (gentity_t *ent, gentity_t *other, trace_t *trace) {
 		}
 	}
 
-	qboolean bHadWeapon = qfalse;
-	// call the item-specific pickup function
-	switch( ent->item->giType )
-	{
-	case IT_WEAPON:
-		if ( other->NPC && other->s.weapon == WP_NONE )
-		{//Make them duck and sit here for a few seconds
-			int pickUpTime = Q_irand( 1000, 3000 );
-			TIMER_Set( other, "duck", pickUpTime );
-			TIMER_Set( other, "roamTime", pickUpTime );
-			TIMER_Set( other, "stick", pickUpTime );
-			TIMER_Set( other, "verifyCP", pickUpTime );
-			TIMER_Set( other, "attackDelay", 600 );
-			respawn = 0;
+	gentity_t *activator = other;
+	if ( g_coopMode != COOP_MODE_SOLO && !G_CoopOwnsEnt( other ) )
+	{//coop: the partner's puppet touched it, the partner takes it
+		G_CoopSendPickup( ent );
+		if ( ent->item->giType == IT_HOLDABLE && ( ent->item->giTag == INV_SECURITY_KEY || ent->item->giTag == INV_GOODIE_KEY )
+			&& g_entities[0].inuse && g_entities[0].client )
+		{//keys are the team's: we get them too
+			G_ItemPickupInto( ent, &g_entities[0] );
 		}
-		if ( other->client->ps.stats[STAT_WEAPONS] & ( 1 << ent->item->giTag ) )
-		{
-			bHadWeapon = qtrue;
-		}
-		respawn = Pickup_Weapon(ent, other);
-		break;
-	case IT_AMMO:
-		respawn = Pickup_Ammo(ent, other);
-		break;
-	case IT_ARMOR:
-		respawn = Pickup_Armor(ent, other);
-		break;
-	case IT_HEALTH:
-		respawn = Pickup_Health(ent, other);
-		break;
-	case IT_HOLDABLE:
-		respawn = Pickup_Holdable(ent, other);
-		break;
-	case IT_BATTERY:
-		respawn = Pickup_Battery( ent, other );
-		break;
-	case IT_HOLOCRON:
-		respawn = Pickup_Holocron( ent, other );
-		break;
-	default:
-		return;
-	}
-
-	if ( !respawn )
-	{
-		return;
-	}
-
-	// play the normal pickup sound
-	if ( !other->s.number && g_timescale->value < 1.0f  )
-	{//SIGH... with timescale on, you lose events left and right
-extern void CG_ItemPickup( int itemNum, qboolean bHadItem );
-		// but we're SP so we'll cheat
-		cgi_S_StartSound( NULL, other->s.number, CHAN_AUTO,	cgi_S_RegisterSound( ent->item->pickup_sound ) );
-		// show icon and name on status bar
-		CG_ItemPickup( ent->s.modelindex, bHadWeapon );
 	}
 	else
 	{
-		if ( bHadWeapon )
+		if ( !G_ItemPickupInto( ent, other ) )
 		{
-			G_AddEvent( other, EV_ITEM_PICKUP, -ent->s.modelindex );
+			return;
 		}
-		else
-		{
-			G_AddEvent( other, EV_ITEM_PICKUP, ent->s.modelindex );
+		if ( g_coopMode != COOP_MODE_SOLO && other->s.number < MAX_CLIENTS && ent->item->giType == IT_HOLDABLE
+			&& ( ent->item->giTag == INV_SECURITY_KEY || ent->item->giTag == INV_GOODIE_KEY ) )
+		{//coop: the partner gets keys too
+			G_CoopSendPickup( ent );
 		}
 	}
 
+	qboolean firstTaker = qtrue;
+	if ( !G_CoopItemTake( ent, other, &firstTaker ) )
+	{//coop: a weapon the other player has not taken yet stays (hidden for this one)
+		if ( firstTaker )
+		{
+			G_UseTargets( ent, activator );
+		}
+		return;
+	}
+
 	// fire item targets
-	G_UseTargets (ent, other);
+	if ( firstTaker )
+	{
+		G_UseTargets (ent, activator);
+	}
 
 	if ( ent->item->giType == IT_WEAPON
 		&& ent->item->giTag == WP_SABER )
@@ -1056,7 +1106,7 @@ Respawn the item
 */
 void Use_Item( gentity_t *ent, gentity_t *other, gentity_t *activator )
 {
-	if ( (ent->svFlags&SVF_PLAYER_USABLE) && other && !other->s.number )
+	if ( (ent->svFlags&SVF_PLAYER_USABLE) && other && G_COOP_PLAYERNUM( other->s.number ) )
 	{//used directly by the player, pick me up
 		if ( (ent->spawnflags&ITMSF_USEPICKUP) )
 		{//player has to be touching me and hit use to pick it up, so don't allow this

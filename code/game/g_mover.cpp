@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_functions.h"
 #include "objectives.h"
 #include "g_local.h"
+#include "g_coop_world.h"
 
 #include "../icarus/IcarusInterface.h"
 
@@ -1017,10 +1018,12 @@ void Use_BinaryMover( gentity_t *ent, gentity_t *other, gentity_t *activator )
 		}
 		else
 		{
-			key = INV_GoodieKeyCheck( activator );
+			gentity_t *holder = G_CoopKeyHolder( activator );	// coop: the team's keys
+			key = INV_GoodieKeyCheck( holder );
 			if (key)
 			{//activator has a goodie key, remove it
-				activator->client->ps.inventory[key]--;
+				holder->client->ps.inventory[key]--;
+				G_CoopKeyUsed( "goodie" );
 				G_Sound( activator, G_SoundIndex( "sound/movers/goodie_pass.wav" ) );
 				// once the goodie mover has been used, it no longer requires a goodie key
 				ent->spawnflags &= ~MOVER_GOODIE;
@@ -2639,13 +2642,15 @@ void security_panel_use( gentity_t *self, gentity_t *other, gentity_t *activator
 	{
 		return;
 	}
-	if ( INV_SecurityKeyCheck( activator, self->message ) )
+	gentity_t *holder = G_CoopKeyHolder( activator );	// coop: the team's keys
+	if ( INV_SecurityKeyCheck( holder, self->message ) )
 	{//congrats!
 		gi.SendServerCommand( 0, "cp @SP_INGAME_SECURITY_KEY_UNLOCKEDDOOR" );
 		//use targets
 		G_UseTargets( self, activator );
 		//take key
-		INV_SecurityKeyTake( activator, self->message );
+		INV_SecurityKeyTake( holder, self->message );
+		G_CoopKeyUsed( self->message );
 		if ( activator->ghoul2.size() )
 		{
 			gi.G2API_SetSurfaceOnOff( &activator->ghoul2[activator->playerModel], "l_arm_key", 0x00000002 );

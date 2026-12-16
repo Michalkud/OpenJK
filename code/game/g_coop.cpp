@@ -7,6 +7,7 @@
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
 #include "g_coop.h"
+#include "g_coop_world.h"
 #include "../coop/coop_entnum.h"
 #include "../coop/coop_mover.h"
 #include "../coop/coop_puppet.h"
@@ -87,6 +88,7 @@ qboolean G_CoopOwnsEnt( const gentity_t *ent ) {
 void G_CoopEntityInit( gentity_t *ent ) {
 	const int n = G_CoopIndex( ent );
 	g_coopPortal[n] = 0;
+	G_CoopItemReset( n );
 	if ( n < MAX_CLIENTS ) {
 		return;	// set in G_CoopInitGame
 	}
@@ -358,7 +360,9 @@ static void G_Coop_GameCommand( void ) {
 			return;
 		}
 	}
-	gi.Printf( "COOP: unknown game command %s\n", name );
+	if ( !G_CoopWorldCommand( name ) ) {
+		gi.Printf( "COOP: unknown game command %s\n", name );
+	}
 }
 
 // ---------------------------------------------------------------- replicas (engine exports)
@@ -426,6 +430,7 @@ static void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	VectorCopy( ent->mins, out->mins );
 	VectorCopy( ent->maxs, out->maxs );
 	out->areaPortalOpen = g_coopPortal[entNum];
+	out->itemTaken = G_CoopItemTakenBits( entNum );
 	out->triggerEnabled = ( ent->svFlags & SVF_INACTIVE ) ? 0 : 1;
 	out->buttons = ent->client ? ent->client->usercmd.buttons : 0;
 	if ( entNum == 0 ) {
@@ -753,6 +758,7 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 	}
 	ent->spawnflags = ex->spawnflags;
 	ent->health = ex->health;
+	G_CoopItemSetTakenBits( entNum, ex->itemTaken );
 	if ( ent->client && entNum >= MAX_CLIENTS ) {
 		// shots and blows hit a living partner NPC here; the hit goes to its owner
 		ent->takedamage = (qboolean)( ent->health > 0 );

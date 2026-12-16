@@ -40,6 +40,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "wp_saber.h"
 #include "g_vehicles.h"
 #include "g_navigator.h"
+#include "g_coop_world.h"
 #include "qcommon/ojk_saved_game_helper.h"
 
 extern	cvar_t	*com_buildScript;
@@ -4018,6 +4019,10 @@ static void Q3_GiveSecurityKey( int entID, char *keyname )
 		if ( other->message )
 		{//remove it
 			INV_SecurityKeyTake( other, other->message );
+			if ( other->s.number == 0 )
+			{
+				G_CoopKeyUsed( other->message );
+			}
 		}
 		return;
 	}
@@ -4027,6 +4032,10 @@ static void Q3_GiveSecurityKey( int entID, char *keyname )
 	//give the key
 	gi.SendServerCommand( 0, "cp @SP_INGAME_YOU_TOOK_SECURITY_KEY" );
 	INV_SecurityKeyGive( other, keyname );
+	if ( other->s.number == 0 )
+	{
+		G_CoopKeyTaken( keyname );
+	}
 	// Got a security key
 
 	// Set the inventory select, just in case it hasn't
