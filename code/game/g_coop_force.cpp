@@ -421,7 +421,14 @@ static void G_CoopCmd_Tele( void ) {
 	}
 	G_CoopBodyPoints( self );
 	g_coopTeleTarget = target;
+	// level 4 takes the NPC over, and nobody here would drive it: the partner's trick stops at 3
+	int &level3 = self->client->ps.forcePowerLevel[FP_TELEPATHY];
+	const int had = level3;
+	if ( level3 > FORCE_LEVEL_3 ) {
+		level3 = FORCE_LEVEL_3;
+	}
 	ForceTelepathy( self );
+	level3 = had;
 	g_coopTeleTarget = NULL;
 	gi.Printf( "COOP: the partner's mind trick on %d (%s): confused %d charmed %d enemy %d\n", target->s.number,
 		target->NPC_type, target->NPC->confusionTime > level.time, target->NPC->charmedTime > level.time,

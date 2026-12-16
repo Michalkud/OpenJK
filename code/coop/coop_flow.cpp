@@ -238,6 +238,11 @@ void CoopFlow_Reset( void ) {
 	hostHeldAt = 0;
 }
 
+// the host pressed begin while the guest still chooses: its own menu covers the center print
+const char *CoopFlow_HeldText( void ) {
+	return coop.role == COOP_ROLE_HOST && hostHeldAt ? "Hostitel ceka, az si hrac 2 vybere" : NULL;
+}
+
 qboolean CoopFlow_HostStory( void ) {
 	return (qboolean)( coop.role == COOP_ROLE_HOST && hostStory );
 }

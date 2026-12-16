@@ -33,6 +33,11 @@ qboolean	G_CoopForwardUse( gentity_t *self, gentity_t *other, gentity_t *activat
 qboolean	G_CoopNoFriendlyFire( const gentity_t *targ, const gentity_t *attacker );
 
 qboolean	G_CoopPartnerInWorld( void );
+// g_coop_gaps.cpp
+void		G_CoopSaberChoiceFrame( void );							// G_RunFrame
+qboolean	G_CoopNoSaberLock( const gentity_t *a, const gentity_t *b );
+qboolean	G_CoopNoViewEntity( const gentity_t *self, const gentity_t *view );
+qboolean	G_CoopReplicaDeflects( gentity_t *missile, gentity_t *npc, trace_t *trace );
 void		G_CoopSend( const char *fmt, ... );
 void		G_CoopEnts_f( void );									// console: coop_ents
 void		G_CoopHurt_f( void );									// console: coop_hurt <ent> <damage>
