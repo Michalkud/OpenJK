@@ -1313,6 +1313,8 @@ getItOutOfMe:
 	// Set how long until this vehicle can be boarded again.
 	pVeh->m_iBoarding = level.time + 1000;
 
+	G_CoopVehicleEjected( (gentity_t *)pVeh->m_pParentEntity, ent );	// coop
+
 	return true;
 }
 

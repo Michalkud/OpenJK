@@ -23,6 +23,10 @@ void		G_CoopBreakChunks( int owner, vec3_t origin, const vec3_t normal, const ve
 void		G_CoopBreakExplosion( vec3_t mins, vec3_t maxs, int size, material_t chunkType );
 void		G_CoopBreakGlass( int bmodel, vec3_t dmgPt, vec3_t dmgDir, float dmgRadius );	// the sender's side only
 
+// a station the partner used gave its puppet armor, health or ammo: the partner's player gets the same
+void		G_CoopGiveBegin( const gentity_t *puppet );
+void		G_CoopGiveEnd( const gentity_t *puppet );
+
 void		G_CoopDropItem_f( void );								// console: coop_dropitem <classname> [me|partner] [keyname]
 void		G_CoopGuest_f( void );									// console: coop_guest <coop_ command>
 void		G_CoopInv_f( void );									// console: coop_inv

@@ -314,7 +314,9 @@ static void G_CoopCmd_Use( void ) {
 	gentity_t *other = G_CoopLocalEnt( gi.argv( 3 ), qtrue );
 	gentity_t *activator = G_CoopLocalEnt( gi.argv( 4 ), qtrue );
 	gi.Printf( "COOP: partner used %d (%s)\n", self->s.number, self->classname );
+	G_CoopGiveBegin( activator );
 	GEntity_UseFunc( self, other, activator );
+	G_CoopGiveEnd( activator );
 }
 
 // console (testing): coop_hurt <entity> <damage> - our player damages an entity (a partner's one goes as a hit)
@@ -411,7 +413,8 @@ static void G_Coop_GetEntityExtra( int entNum, coopEntExtra_t *out ) {
 	if ( entNum == 0 ) {
 		// our player: JA builds it from the character cvars, its NPC_type is just "player". The partner
 		// builds its puppet with this model (default skin for now).
-		Q_strncpyz( out->npcType, g_char_model && g_char_model->string[0] ? g_char_model->string : "kyle", sizeof( out->npcType ) );
+		Q_strncpyz( out->npcType, ent->client && ent->client->NPC_class == CLASS_ATST ? "atst"
+			: g_char_model && g_char_model->string[0] ? g_char_model->string : "kyle", sizeof( out->npcType ) );
 	} else if ( ent->client && ent->NPC_type ) {
 		Q_strncpyz( out->npcType, ent->NPC_type, sizeof( out->npcType ) );
 	}
@@ -518,6 +521,10 @@ static gentity_t *G_CoopSpawnPuppet( const coopEntExtra_t *ex ) {
 		G_RemoveWeaponModels( ent );
 		G_RemovePlayerModel( ent );
 		G_SetG2PlayerModel( ent, model, NULL, NULL, NULL );
+	}
+	if ( !Q_stricmp( model, "atst" ) ) {
+		ent->client->NPC_class = CLASS_ATST;
+		ent->s.radius = 320;
 	}
 	Q_strncpyz( g_coopPuppetModel, model, sizeof( g_coopPuppetModel ) );
 	ent->targetname = ent->script_targetname = NULL;	// scripts name the player, not the partner
@@ -883,6 +890,9 @@ void G_CoopRunReplica( gentity_t *ent ) {
 	}
 	if ( ent->client ) {
 		G_CoopRunPuppet( ent );	// every snapshot places it, nothing to integrate
+		if ( ent->s.number == 1 && g_coopMode == COOP_MODE_GUEST ) {
+			G_CoopUseFrame();
+		}
 		G_CoopVehicleRunReplica( ent );
 		return;
 	}

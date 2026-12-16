@@ -13,6 +13,9 @@ qboolean	G_CoopVehicleKeepOnFree( int num );						// ...and so is its removal
 void		G_CoopVehicleReset( int num );							// a new entity in this slot
 
 qboolean	G_CoopVehicleBoard( gentity_t *veh, gentity_t *rider );	// Board(): qfalse = this player may not now
+void		G_CoopVehicleEjected( gentity_t *veh, const gentity_t *rider );	// Eject(): the guest's goes back
+qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_UseFunc: guns, cameras, AT-ST
+void		G_CoopUseFrame( void );									// guest, every frame
 qboolean	G_CoopVehicleCommand( const char *name );				// "vclaim", "vneed", "vdeny", "vboard" from the partner
 void		G_CoopVehicleRunReplica( gentity_t *ent );				// G_CoopRunReplica, client entities
 

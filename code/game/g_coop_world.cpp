@@ -95,10 +95,11 @@ static void G_CoopPrintInv( const char *why ) {
 			Q_strcat( keys, sizeof( keys ), va( " %s", ps->security_key_message[i] ) );
 		}
 	}
-	gi.Printf( "COOP: inv (%s): weapons 0x%x health %d armor %d blaster %d supplykeys %d securitykeys %d%s at %.0f %.0f %.0f\n", why,
+	gi.Printf( "COOP: inv (%s): weapons 0x%x health %d armor %d blaster %d supplykeys %d securitykeys %d%s at %.0f %.0f %.0f locked %d view %d\n", why,
 		ps->stats[STAT_WEAPONS], player->health, ps->stats[STAT_ARMOR], ps->ammo[AMMO_BLASTER],
 		ps->inventory[INV_GOODIE_KEY], ps->inventory[INV_SECURITY_KEY], keys,
-		player->currentOrigin[0], player->currentOrigin[1], player->currentOrigin[2] );
+		player->currentOrigin[0], player->currentOrigin[1], player->currentOrigin[2],
+		( ps->eFlags & EF_LOCKED_TO_WEAPON ) && player->owner ? player->owner->s.number : 0, ps->viewEntity );
 }
 
 static void G_CoopCmd_Pickup( void ) {
@@ -134,6 +135,69 @@ static void G_CoopCmd_Pickup( void ) {
 		g_coopItemTaken[num] |= 1 << g_coopMode;	// the weapon stays for the partner only
 	}
 	G_CoopPrintInv( "after pickup" );
+}
+
+// ---------------------------------------------------------------- shield, ammo and health stations
+// Map entities (the host's): the partner's use reaches them with its puppet. Whatever that use added to
+// the puppet goes to the partner's player (the puppet's state is overwritten by the next snapshot).
+
+static int g_coopGive[5];	// health, armor, blaster, power cell, metal bolts before the use
+
+static void G_CoopGiveRead( const gentity_t *p, int *v ) {
+	v[0] = p->health;
+	v[1] = p->client->ps.stats[STAT_ARMOR];
+	v[2] = p->client->ps.ammo[AMMO_BLASTER];
+	v[3] = p->client->ps.ammo[AMMO_POWERCELL];
+	v[4] = p->client->ps.ammo[AMMO_METAL_BOLTS];
+}
+
+void G_CoopGiveBegin( const gentity_t *puppet ) {
+	if ( puppet && puppet->s.number == 1 && puppet->client ) {
+		G_CoopGiveRead( puppet, g_coopGive );
+	}
+}
+
+void G_CoopGiveEnd( const gentity_t *puppet ) {
+	if ( !puppet || puppet->s.number != 1 || !puppet->client ) {
+		return;
+	}
+	int now[5];
+	G_CoopGiveRead( puppet, now );
+	for ( int i = 0; i < 5; i++ ) {
+		now[i] = now[i] > g_coopGive[i] ? now[i] - g_coopGive[i] : 0;
+	}
+	if ( now[0] || now[1] || now[2] || now[3] || now[4] ) {
+		G_CoopSend( "sgive %d %d %d %d %d", now[0], now[1], now[2], now[3], now[4] );
+	}
+}
+
+static void G_CoopCmd_StationGive( void ) {
+	gentity_t *player = &g_entities[0];
+	if ( !player->inuse || !player->client || player->health <= 0 ) {
+		return;
+	}
+	playerState_t *ps = &player->client->ps;
+	const int health = atoi( gi.argv( 2 ) ), armor = atoi( gi.argv( 3 ) );
+	if ( health > 0 ) {
+		player->health = Q_min( player->health + health, ps->stats[STAT_MAX_HEALTH] );
+		ps->stats[STAT_HEALTH] = player->health;
+	}
+	if ( armor > 0 ) {
+		ps->stats[STAT_ARMOR] = Q_min( ps->stats[STAT_ARMOR] + armor, ps->stats[STAT_MAX_HEALTH] );
+		ps->powerups[PW_BATTLESUIT] = Q3_INFINITE;
+	}
+	const int ammoTypes[3] = { AMMO_BLASTER, AMMO_POWERCELL, AMMO_METAL_BOLTS };
+	for ( int i = 0; i < 3; i++ ) {
+		const int add = atoi( gi.argv( 4 + i ) );
+		if ( add > 0 ) {
+			ps->ammo[ammoTypes[i]] = Q_min( ps->ammo[ammoTypes[i]] + add, ammoData[ammoTypes[i]].max );
+		}
+	}
+	static int lastLog;		// a station gives every 100 ms: one line a second
+	if ( level.time - lastLog >= 1000 || level.time < lastLog ) {
+		lastLog = level.time;
+		G_CoopPrintInv( "station" );
+	}
 }
 
 // ---------------------------------------------------------------- keys: the team's (design 19)
@@ -297,6 +361,8 @@ qboolean G_CoopWorldCommand( const char *name ) {
 		G_CoopCmd_Pickup();
 	} else if ( !Q_stricmp( name, "fxchunks" ) || !Q_stricmp( name, "fxexplode" ) || !Q_stricmp( name, "fxglass" ) ) {
 		G_CoopCmd_Fx( name );
+	} else if ( !Q_stricmp( name, "sgive" ) ) {
+		G_CoopCmd_StationGive();
 	} else if ( !Q_stricmp( name, "test" ) ) {
 		G_CoopCmd_Test();
 	} else if ( !Q_stricmp( name, "keygive" ) || !Q_stricmp( name, "keytake" ) ) {
@@ -383,8 +449,16 @@ void G_CoopGoto_f( void ) {
 		VectorScale( origin, 0.5f, origin );
 	}
 	origin[2] += gi.argc() > 3 ? atof( gi.argv( 3 ) ) : 0;
+	vec3_t angles;
+	VectorCopy( player->client->ps.viewangles, angles );
+	if ( gi.argc() > 4 ) {		// that far behind a gun, facing where it points
+		vec3_t fwd;
+		VectorSet( angles, 0, ent->s.angles[YAW] + ent->pos1[YAW], 0 );
+		AngleVectors( angles, fwd, NULL, NULL );
+		VectorMA( origin, -atof( gi.argv( 4 ) ), fwd, origin );
+	}
 	gi.Printf( "COOP: going to %d (%s) at %.0f %.0f %.0f\n", ent->s.number, ent->classname, origin[0], origin[1], origin[2] );
-	TeleportPlayer( player, origin, player->client->ps.viewangles );
+	TeleportPlayer( player, origin, angles );
 }
 
 void G_CoopInv_f( void ) {

@@ -22,6 +22,7 @@ extern void SP_NPC_Vehicle( gentity_t *self );
 static int			g_coopVehClaimed[MAX_GENTITIES];	// level.time we took it over (at least 1), 0: not ours by claim
 static int			g_coopVehLost[MAX_GENTITIES];		// level.time the partner took it over, 0: never
 static qboolean		g_coopVehReplica;					// the entity being applied is a vehicle
+static int			g_coopUseNum;						// guest: the gun, camera or AT-ST we have, 0 none
 static int			g_coopVehBoardNext;					// guest: the spare the host made for us, 0 none
 static char			g_coopVehBoardType[64];				// ...and what and where it is: the slot may still hold
 static vec3_t		g_coopVehBoardOrigin;				// an older entity until the snapshot with the spare comes
@@ -29,7 +30,7 @@ static int			g_coopVehSpare;						// host: the last spare made for the partner
 
 void G_CoopVehicleReset( int num ) {
 	if ( num < MAX_CLIENTS ) {
-		g_coopVehBoardNext = g_coopVehSpare = 0;	// a new map
+		g_coopVehBoardNext = g_coopVehSpare = g_coopUseNum = 0;	// a new map
 	}
 	g_coopVehClaimed[num] = 0;
 	g_coopVehLost[num] = 0;
@@ -109,6 +110,11 @@ qboolean G_CoopVehicleKeep( int num ) {
 qboolean G_CoopVehicleKeepOnFree( int num ) {
 	return (qboolean)( g_coopVehLost[num] && level.time - g_coopVehLost[num] < COOP_VEH_STALE_MS );
 }
+
+static gentity_t *G_CoopVehicleArg( void );
+static void G_CoopCmd_Release( void );
+static void G_CoopCmd_TakeUse( void );
+static void G_CoopCmd_UseRelease( void );
 
 // ---------------------------------------------------------------- taking a vehicle over
 
@@ -239,6 +245,12 @@ static void G_CoopCmd_Claim( void ) {
 qboolean G_CoopVehicleCommand( const char *name ) {
 	if ( !Q_stricmp( name, "vclaim" ) ) {
 		G_CoopCmd_Claim();
+	} else if ( !Q_stricmp( name, "vrelease" ) ) {
+		G_CoopCmd_Release();
+	} else if ( !Q_stricmp( name, "takeuse" ) ) {
+		G_CoopCmd_TakeUse();
+	} else if ( !Q_stricmp( name, "userelease" ) ) {
+		G_CoopCmd_UseRelease();
 	} else if ( !Q_stricmp( name, "vneed" ) ) {
 		const gentity_t *veh = G_CoopVehicleArg();
 		if ( veh && g_coopMode == COOP_MODE_HOST && g_entities[0].s.m_iVehicleNum == veh->s.number ) {
@@ -287,6 +299,158 @@ void G_CoopVehicleRunReplica( gentity_t *ent ) {
 	TeleportPlayer( player, origin, ent->currentAngles );
 	const bool ok = ent->m_pVehicle->m_pVehicleInfo->Board( ent->m_pVehicle, player );
 	gi.Printf( "COOP: boarding the spare vehicle %d: %d\n", ent->s.number, ok );
+}
+
+// ---------------------------------------------------------------- giving it back
+// The guest owns only what its player uses right now: on dismount a vehicle is the host's again, else it
+// would go with the guest when the guest leaves.
+
+void G_CoopVehicleEjected( gentity_t *veh, const gentity_t *rider ) {
+	const int n = veh->s.number;
+	if ( g_coopMode != COOP_MODE_GUEST || rider->s.number != 0 || !G_CoopOwnsEnt( veh ) || veh->health <= 0 ) {
+		return;
+	}
+	G_CoopSetOwner( veh, COOP_MODE_HOST );
+	g_coopVehClaimed[n] = 0;
+	g_coopVehLost[n] = level.time ? level.time : 1;	// the host does not send it until it hears of this
+	gi.Printf( "COOP: vehicle %d goes back to the host\n", n );
+	G_CoopSend( "vrelease %d", n );
+}
+
+static void G_CoopCmd_Release( void ) {		// host
+	gentity_t *veh = G_CoopVehicleArg();
+	if ( !veh || g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	const int n = veh->s.number;
+	G_CoopSetOwner( veh, COOP_MODE_HOST );
+	g_coopVehLost[n] = 0;
+	veh->m_pVehicle->m_pPilot = NULL;
+	veh->owner = NULL;
+	veh->s.m_iVehicleNum = 0;
+	veh->s.loopSound = 0;
+	memset( &veh->m_pVehicle->m_ucmd, 0, sizeof( usercmd_t ) );
+	G_CoopVehicleWake( veh );
+	gi.Printf( "COOP: the partner gave vehicle %d back\n", n );
+}
+
+// ---------------------------------------------------------------- guns, cameras, the drivable AT-ST
+// They are map entities, so the guest has them in full. When the host sees the partner's puppet use one, it
+// hands it over: the guest's game runs the use on its own player and simulates the thing until the player
+// leaves it, then it goes back.
+
+static int		g_coopUseIdle;		// ...level.time our player was last on it
+#define COOP_USE_SETTLE_MS	600		// off it this long (its last state has reached the host), then it goes back
+
+static qboolean G_CoopClaimable( const gentity_t *ent ) {
+	return (qboolean)( ent->classname && ( !Q_stricmp( ent->classname, "emplaced_gun" ) || !Q_stricmp( ent->classname, "emplaced_eweb" )
+		|| !Q_stricmp( ent->classname, "misc_panel_turret" ) || !Q_stricmp( ent->classname, "misc_camera" )
+		|| !Q_stricmp( ent->classname, "misc_atst_drivable" ) ) );
+}
+
+static qboolean G_CoopOnThing( const gentity_t *player, const gentity_t *ent ) {
+	const playerState_t *ps = &player->client->ps;
+	if ( ps->viewEntity == ent->s.number ) {
+		return qtrue;
+	}
+	if ( !Q_stricmp( ent->classname, "misc_atst_drivable" ) ) {
+		return (qboolean)( player->client->NPC_class == CLASS_ATST && player->activator == ent );
+	}
+	return (qboolean)( ( ps->eFlags & EF_LOCKED_TO_WEAPON ) && player->owner == ent );
+}
+
+// GEntity_UseFunc: qtrue = not to be run here
+qboolean G_CoopClaimUse( gentity_t *self, gentity_t *activator ) {
+	if ( g_coopMode == COOP_MODE_SOLO || !G_CoopClaimable( self ) ) {
+		return qfalse;
+	}
+	if ( !G_CoopOwnsEnt( self ) ) {
+		return qtrue;		// the partner is on it
+	}
+	if ( g_coopMode != COOP_MODE_HOST || !activator || activator->s.number != 1 ) {
+		return qfalse;
+	}
+	const gentity_t *player = &g_entities[0];
+	if ( player->client && G_CoopOnThing( player, self ) ) {
+		return qtrue;		// ours
+	}
+	const int n = self->s.number;
+	G_CoopSetOwner( self, COOP_MODE_GUEST );
+	g_coopVehLost[n] = level.time ? level.time : 1;
+	if ( !Q_stricmp( self->classname, "misc_atst_drivable" ) ) {
+		// the guest's snapshots leave it out while it walks (SVF_NOCLIENT): out of sight here too
+		self->s.eFlags |= EF_NODRAW;
+		self->svFlags |= SVF_NOCLIENT;
+		self->contents = 0;
+	}
+	gi.Printf( "COOP: the partner takes %d (%s)\n", n, self->classname );
+	G_CoopSend( "takeuse %d", n );
+	return qtrue;
+}
+
+static void G_CoopUseBack( gentity_t *ent ) {		// guest
+	const int n = ent->s.number;
+	g_coopUseNum = 0;
+	G_CoopSetOwner( ent, COOP_MODE_HOST );
+	g_coopVehClaimed[n] = 0;
+	g_coopVehLost[n] = level.time ? level.time : 1;
+	gi.Printf( "COOP: %s %d goes back to the host\n", ent->classname, n );
+	G_CoopSend( "userelease %d %.1f %.1f %.1f %.1f %d", n, ent->currentOrigin[0], ent->currentOrigin[1], ent->currentOrigin[2],
+		ent->currentAngles[YAW], ent->health );
+}
+
+static void G_CoopCmd_TakeUse( void ) {		// guest
+	const int n = atoi( gi.argv( 2 ) );
+	gentity_t *player = &g_entities[0];
+	if ( g_coopMode != COOP_MODE_GUEST || n < MAX_CLIENTS || n >= ENTITYNUM_WORLD || !PInUse( n ) || !player->client
+		|| !G_CoopClaimable( &g_entities[n] ) ) {
+		return;
+	}
+	gentity_t *ent = &g_entities[n];
+	G_CoopSetOwner( ent, COOP_MODE_GUEST );
+	g_coopVehClaimed[n] = level.time ? level.time : 1;
+	g_coopVehLost[n] = 0;
+	g_coopUseNum = n;
+	g_coopUseIdle = level.time;
+	GEntity_UseFunc( ent, player, player );
+	gi.Printf( "COOP: using %s %d here: %s\n", ent->classname, n, G_CoopOnThing( player, ent ) ? "on it" : "refused" );
+}
+
+static void G_CoopCmd_UseRelease( void ) {		// host
+	const int n = atoi( gi.argv( 2 ) );
+	if ( g_coopMode != COOP_MODE_HOST || n < MAX_CLIENTS || n >= ENTITYNUM_WORLD || !PInUse( n ) || !G_CoopClaimable( &g_entities[n] ) ) {
+		return;
+	}
+	gentity_t *ent = &g_entities[n];
+	G_CoopSetOwner( ent, COOP_MODE_HOST );
+	g_coopVehLost[n] = 0;
+	if ( !Q_stricmp( ent->classname, "misc_atst_drivable" ) ) {		// where the guest left it
+		vec3_t origin, angles;
+		VectorSet( origin, atof( gi.argv( 3 ) ), atof( gi.argv( 4 ) ), atof( gi.argv( 5 ) ) );
+		VectorSet( angles, 0, atof( gi.argv( 6 ) ), 0 );
+		ent->s.eFlags &= ~EF_NODRAW;
+		ent->svFlags &= ~SVF_NOCLIENT;
+		ent->contents = CONTENTS_SOLID|CONTENTS_BODY|CONTENTS_MONSTERCLIP|CONTENTS_BOTCLIP;
+		ent->takedamage = qtrue;
+		ent->health = atoi( gi.argv( 7 ) );
+		G_SetOrigin( ent, origin );
+		G_SetAngles( ent, angles );
+		gi.linkentity( ent );
+	}
+	gi.Printf( "COOP: the partner gave %d (%s) back\n", n, ent->classname );
+}
+
+void G_CoopUseFrame( void ) {		// guest, every frame
+	if ( !g_coopUseNum || !PInUse( g_coopUseNum ) || !g_entities[0].client ) {
+		g_coopUseNum = 0;
+		return;
+	}
+	gentity_t *ent = &g_entities[g_coopUseNum];
+	if ( G_CoopOnThing( &g_entities[0], ent ) ) {
+		g_coopUseIdle = level.time;
+	} else if ( level.time - g_coopUseIdle > COOP_USE_SETTLE_MS ) {
+		G_CoopUseBack( ent );
+	}
 }
 
 // ---------------------------------------------------------------- testing

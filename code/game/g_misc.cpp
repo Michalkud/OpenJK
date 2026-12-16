@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_items.h"
 #include "../cgame/cg_local.h"
 #include "b_local.h"
+#include "g_coop_world.h"
 
 extern gentity_t *G_FindDoorTrigger( gentity_t *door );
 extern void G_SetEnemy( gentity_t *self, gentity_t *enemy );
@@ -2022,7 +2023,7 @@ void shield_power_converter_use( gentity_t *self, gentity_t *other, gentity_t *a
 {
 	int dif,add;
 
-	if ( !activator || activator->s.number != 0 )
+	if ( !activator || !G_COOP_PLAYERNUM( activator->s.number ) )
 	{
 		//only the player gets to use these
 		return;
@@ -2380,7 +2381,7 @@ void ammo_power_converter_use( gentity_t *self, gentity_t *other, gentity_t *act
 	int			difBlaster,difPowerCell,difMetalBolts;
 	playerState_t *ps;
 
-	if ( !activator || activator->s.number != 0 )
+	if ( !activator || !G_COOP_PLAYERNUM( activator->s.number ) )
 	{//only the player gets to use these
 		return;
 	}
