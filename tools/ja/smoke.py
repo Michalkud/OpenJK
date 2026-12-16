@@ -257,6 +257,8 @@ class Job:
             time.sleep(0.4)
         if not (host.seen("partner 1") and guest.seen("partner 1")):
             return self.result("fail", "the guest did not get into the host's world in 120 s")
+        # the host's puppet of the guest comes a moment later: an action before it has no activator
+        self.wait(lambda: host.log_has("COOP: guest synced"), 10, [host])
         self.log("both in the world")
         for s in (host, guest):
             s.send("coop_test god")
