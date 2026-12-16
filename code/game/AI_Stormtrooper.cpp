@@ -492,9 +492,15 @@ void NPC_BSST_Sleep( void )
 		//See if it was enough to wake us up
 		if ( level.alertEvents[alertEvent].level == AEL_DISCOVERED && (NPCInfo->scriptFlags&SCF_LOOK_FOR_ENEMIES) )
 		{
-			if ( &g_entities[0] && g_entities[0].health > 0 )
+			// coop: the one who made the noise
+			gentity_t *who = level.alertEvents[alertEvent].owner;
+			if ( g_coopMode == COOP_MODE_SOLO || who != &g_entities[1] )
 			{
-				G_SetEnemy( NPC, &g_entities[0] );
+				who = &g_entities[0];
+			}
+			if ( who && who->inuse && who->health > 0 )
+			{
+				G_SetEnemy( NPC, who );
 				return;
 			}
 		}
@@ -749,6 +755,10 @@ qboolean NPC_CheckPlayerTeamStealth( void )
 	//			fall into this category and will be ignored.
 
 	NPC_CheckEnemyStealth( &g_entities[0] );	//Change this pointer to assess other entities
+	if ( g_coopMode != COOP_MODE_SOLO && g_entities[1].inuse && g_entities[1].client && !NPC->enemy )
+	{//coop: the partner is seen and heard too
+		NPC_CheckEnemyStealth( &g_entities[1] );
+	}
 	*/
 	gentity_t *enemy;
 	for ( int i = 0; i < ENTITYNUM_WORLD; i++ )

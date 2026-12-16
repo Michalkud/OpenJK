@@ -8942,6 +8942,13 @@ static qboolean ShouldPlayerResistForceThrow( gentity_t *player, gentity_t *atta
 	return qfalse;
 }
 
+// coop: run one force power of the partner's entity here (g_coop_force.cpp)
+static void WP_ForcePowerRun( gentity_t *self, forcePowers_t forcePower, usercmd_t *cmd );
+void G_CoopRunForcePower( gentity_t *self, int power )
+{
+	WP_ForcePowerRun( self, (forcePowers_t)power, &self->client->usercmd );
+}
+
 void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 {//FIXME: pass in a target ent so we (an NPC) can push/pull just one targeted ent.
 	//shove things in front of you away
@@ -8961,6 +8968,10 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	int			anim, hold, soundIndex, cost, actualCost;
 	qboolean	noResist = qfalse;
 
+	const qboolean coopRemote = (qboolean)( g_coopThrowTarget != NULL );
+
+	if ( !coopRemote )
+	{
 	if ( self->health <= 0 )
 	{
 		return;
@@ -9005,6 +9016,7 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	{//we're face-down, so we'd only be force-push/pulling the floor
 		return;
 	}
+	}//!coopRemote
 	if ( pull )
 	{
 		radius = forcePushPullRadius[self->client->ps.forcePowerLevel[FP_PULL]];
@@ -9022,7 +9034,7 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	if ( pull )
 	{
 		cost = forcePowerNeeded[FP_PULL];
-		if ( !WP_ForcePowerUsable( self, FP_PULL, cost ) )
+		if ( !coopRemote && !WP_ForcePowerUsable( self, FP_PULL, cost ) )
 		{
 			return;
 		}
@@ -9034,7 +9046,7 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	else
 	{
 		cost = forcePowerNeeded[FP_PUSH];
-		if ( !WP_ForcePowerUsable( self, FP_PUSH, cost ) )
+		if ( !coopRemote && !WP_ForcePowerUsable( self, FP_PUSH, cost ) )
 		{
 			return;
 		}
@@ -9045,6 +9057,8 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	}
 
 	int parts = SETANIM_TORSO;
+	if ( !coopRemote )
+	{
 	if ( !PM_InKnockDown( &self->client->ps ) )
 	{
 		if ( self->client->ps.saberLockTime > level.time )
@@ -9073,6 +9087,7 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	self->client->pushEffectFadeTime = 0;
 
 	G_Sound( self, soundIndex );
+	}//!coopRemote
 
 	if ( (!pull && self->client->ps.forcePowersForced&(1<<FP_PUSH))
 		|| (pull && self->client->ps.forcePowersForced&(1<<FP_PULL))
@@ -9095,7 +9110,12 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 		cone = forcePushCone[self->client->ps.forcePowerLevel[FP_PUSH]];
 	}
 
-	//	if ( cone >= 1.0f )
+	if ( coopRemote )
+	{
+		push_list[0] = g_coopThrowTarget;
+		ent_count = numListedEntities = 1;
+	}
+	else
 	{//must be pointing right at them
 		VectorMA( self->client->renderInfo.eyePoint, radius, forward, end );
 		gi.trace( &tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_OPAQUE|CONTENTS_SOLID|CONTENTS_BODY|CONTENTS_ITEM|CONTENTS_CORPSE, (EG2_Collision)0, 0 );//was MASK_SHOT, changed to match crosshair trace
@@ -9252,6 +9272,10 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 	{
 		for ( int x = 0; x < ent_count; x++ )
 		{
+			if ( G_CoopForwardThrow( self, push_list[x], pull ) )
+			{//coop: the partner's, its machine does it
+				continue;
+			}
 			if ( push_list[x]->client )
 			{
 				vec3_t	pushDir;
@@ -9934,6 +9958,10 @@ void ForceThrow( gentity_t *self, qboolean pull, qboolean fake )
 				}
 			}
 		}
+		if ( coopRemote )
+		{
+			return;
+		}
 		if ( pull )
 		{
 			if ( self->client->ps.forcePowerLevel[FP_PULL] > FORCE_LEVEL_2 )
@@ -10313,6 +10341,10 @@ void ForceTelepathy( gentity_t *self )
 	gentity_t	*traceEnt;
 	qboolean	targetLive = qfalse;
 
+	const qboolean coopRemote = (qboolean)( g_coopTeleTarget != NULL );
+
+	if ( !coopRemote )
+	{
 	if ( WP_CheckBreakControl( self ) )
 	{
 		return;
@@ -10336,13 +10368,18 @@ void ForceTelepathy( gentity_t *self )
 		return;
 	}
 
+	}//!coopRemote
 	AngleVectors( self->client->ps.viewangles, forward, NULL, NULL );
 	VectorNormalize( forward );
 	VectorMA( self->client->renderInfo.eyePoint, 2048, forward, end );
 
 	//Cause a distraction if enemy is not fighting
 	gi.trace( &tr, self->client->renderInfo.eyePoint, vec3_origin, vec3_origin, end, self->s.number, MASK_OPAQUE|CONTENTS_BODY, (EG2_Collision)0, 0 );
-	if ( tr.entityNum == ENTITYNUM_NONE || tr.fraction == 1.0 || tr.allsolid || tr.startsolid )
+	if ( coopRemote )
+	{//coop: the partner aimed
+		tr.entityNum = g_coopTeleTarget->s.number;
+	}
+	else if ( tr.entityNum == ENTITYNUM_NONE || tr.fraction == 1.0 || tr.allsolid || tr.startsolid )
 	{
 		return;
 	}
@@ -10386,7 +10423,12 @@ void ForceTelepathy( gentity_t *self )
 			break;
 		}
 	}
-	if ( targetLive
+	if ( targetLive && traceEnt->NPC && G_CoopForwardMindTrick( self, traceEnt ) )
+	{//coop: the partner's NPC, its machine tricks it; our side of the power only
+		WP_ForcePowerStart( self, FP_TELEPATHY, 0 );
+		NPC_SetAnim( self, SETANIM_TORSO, BOTH_MINDTRICK1, SETANIM_FLAG_OVERRIDE|SETANIM_FLAG_RESTART|SETANIM_FLAG_HOLD );
+	}
+	else if ( targetLive
 		&& traceEnt->NPC
 		&& traceEnt->health > 0 )
 	{//hit an organic non-player

@@ -36,3 +36,23 @@ void		G_CoopSend( const char *fmt, ... );
 void		G_CoopEnts_f( void );									// console: coop_ents
 void		G_CoopHurt_f( void );									// console: coop_hurt <ent> <damage>
 void		G_CoopUse_f( void );									// console: coop_use <ent>
+
+// g_coop_force.cpp: combat and identity of the players
+struct coopEntExtra_s;
+extern qboolean		g_coopMirroring;		// running the partner's grip/drain: no damage here
+extern gentity_t	*g_coopThrowTarget;		// ForceThrow for this one target (the partner chose it)
+extern gentity_t	*g_coopTeleTarget;		// ForceTelepathy on this one (the partner chose it)
+void		G_CoopForceInit( void );
+void		G_CoopForceFrame( void );								// G_RunFrame
+qboolean	G_CoopForceCommand( const char *name );					// qtrue: one of ours
+void		G_CoopForcePuppetSpawned( void );
+void		G_CoopApplySabers( playerState_t *ps, const playerState_t *in );	// a replica's ps, our saberInfo kept
+void		G_CoopPuppetSaber( gentity_t *ent, const struct coopEntExtra_s *ex );
+void		G_CoopReplicaSaberEnt( gentity_t *ent );
+void		G_CoopFreePuppetSaber( gentity_t *ent );
+qboolean	G_CoopForwardThrow( gentity_t *self, gentity_t *target, qboolean pull );
+qboolean	G_CoopForwardMindTrick( gentity_t *self, gentity_t *target );
+void		G_CoopLook_f( void );									// console: coop_look, coop_force, coop_who
+void		G_CoopForce_f( void );
+void		G_CoopWho_f( void );
+void		G_CoopNpcForce_f( void );								// console: coop_npcforce
