@@ -107,6 +107,8 @@ set(SPGameGameFiles
 	"${SPDir}/game/g_coop.h"
 	"${SPDir}/game/g_coop_life.cpp"
 	"${SPDir}/game/g_coop_life.h"
+	"${SPDir}/game/g_coop_track.cpp"
+	"${SPDir}/game/g_coop_track.h"
 	"${SPDir}/game/g_coop_cine.cpp"
 	"${SPDir}/game/g_coop_cine.h"
 	"${SPDir}/coop/coop_skip.cpp"
