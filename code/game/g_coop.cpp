@@ -7,6 +7,7 @@
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
 #include "g_coop.h"
+#include "g_coop_life.h"
 #include "../coop/coop_entnum.h"
 #include "../coop/coop_mover.h"
 #include "../coop/coop_puppet.h"
@@ -129,6 +130,15 @@ void G_CoopHookImports( void ) {
 }
 
 #define COOP_MAX_PORTAL_STEPS	8
+
+// saves (g_coop_life.cpp): the engine's counts come with a full save, ours must too
+int G_CoopPortalCount( int entNum ) {
+	return g_coopPortal[entNum];
+}
+
+void G_CoopSetSavedPortalCount( int entNum, int count ) {
+	g_coopPortal[entNum] = count;
+}
 
 static void G_CoopSetPortalCount( gentity_t *ent, int count ) {
 	const int n = G_CoopIndex( ent );
@@ -358,7 +368,7 @@ static void G_Coop_GameCommand( void ) {
 			return;
 		}
 	}
-	gi.Printf( "COOP: unknown game command %s\n", name );
+	G_CoopLifeCommand( name );
 }
 
 // ---------------------------------------------------------------- replicas (engine exports)
@@ -884,5 +894,5 @@ void G_CoopSetExports( game_export_t *ge ) {
 	ge->Coop_FreeEntity = G_Coop_FreeEntity;
 	ge->Coop_GameCommand = G_Coop_GameCommand;
 	ge->Bot_UserCmd = NULL;
-	ge->Coop_BeforeSave = NULL;
+	ge->Coop_BeforeSave = G_CoopBeforeSave;
 }

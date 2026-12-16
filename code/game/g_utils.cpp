@@ -30,6 +30,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_navigator.h"
 #include "b_local.h"
 #include "g_nav.h"
+#include "g_coop_life.h"
 
 #define ACT_ACTIVE		qtrue
 #define ACT_INACTIVE	qfalse
@@ -1883,7 +1884,10 @@ void G_ChangeMap (const char *mapname, const char *spawntarget, qboolean hub)
 //	gi.Printf("Loading...");
 	//ignore if player is dead
 	if (g_entities[0].client->ps.pm_type == PM_DEAD)
+	{
+		G_CoopHoldLevelChange( mapname, spawntarget, hub );	// coop, the partner lives: after our respawn
 		return;
+	}
 	if ( killPlayerTimer )
 	{//can't go to next map if your allies have turned on you
 		return;

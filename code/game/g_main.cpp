@@ -31,6 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "anims.h"
 #include "objectives.h"
 #include "g_coop.h"
+#include "g_coop_life.h"
 #include "../cgame/cg_local.h"	// yeah I know this is naughty, but we're shipping soon...
 
 //rww - RAGDOLL_BEGIN
@@ -742,6 +743,7 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 
 	G_InitCvars();
 	G_CoopInitGame();	// coop: before any entity spawns
+	G_CoopLifeInit();
 
 	G_InitMemory();
 
@@ -2073,6 +2075,7 @@ void G_RunFrame( int levelTime ) {
 	{
 		ClientEndFrame( ent );
 	}
+	G_CoopLifeFrame();	// coop: death and survival of two players
 	if( g_numEntities->integer )
 	{
 		gi.Printf( S_COLOR_WHITE"Number of Entities in use : %d\n", ents_inuse );

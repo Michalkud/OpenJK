@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_vehicles.h"
 #include "b_local.h"
 #include "g_navigator.h"
+#include "g_coop_life.h"
 
 #ifdef _DEBUG
 	#include <float.h>
@@ -4859,7 +4860,7 @@ extern cvar_t	*g_skippingcin;
 				gi.cvar_set("timescale", "1");
 				gi.cvar_set("skippingCinematic", "0");
 			}
-			if ( ent->client->ps.pm_type == PM_DEAD && cg.missionStatusDeadTime < level.time )
+			if ( ent->client->ps.pm_type == PM_DEAD && cg.missionStatusDeadTime < level.time && !G_CoopPartnerAlive() )	// coop: scripts go on while the partner plays
 			{//mission status screen is up because player is dead, stop all scripts
 				stop_icarus = qtrue;
 			}
@@ -5478,6 +5479,10 @@ extern cvar_t	*g_skippingcin;
 	// check for respawning
 	if ( client->ps.stats[STAT_HEALTH] <= 0 )
 	{
+		if ( G_CoopRespawnThink( ent ) )
+		{//coop: the respawn next to the partner, no SP reload
+			return;
+		}
 		// wait for the attack button to be pressed
 		if ( ent->NPC == NULL && level.time > client->respawnTime )
 		{

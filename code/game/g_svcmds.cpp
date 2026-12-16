@@ -884,6 +884,8 @@ static void Svcmd_Difficulty_f(void)
 #define CMD_CHEAT				(0x00000001u)
 #define CMD_ALIVE				(0x00000002u)
 
+extern void G_CoopState_f( void );	// g_coop_life.cpp
+
 typedef struct svcmd_s {
 	const char	*name;
 	void		(*func)(void);
@@ -901,6 +903,7 @@ static svcmd_t svcmds[] = {
 	{ "coop_ents",					G_CoopEnts_f,								CMD_NONE },
 	{ "coop_hurt",					G_CoopHurt_f,								CMD_NONE },
 	{ "coop_use",					G_CoopUse_f,								CMD_NONE },
+	{ "coop_state",					G_CoopState_f,								CMD_NONE },
 
 	{ "nav",						Svcmd_Nav_f,								CMD_CHEAT },
 	{ "npc",						Svcmd_NPC_f,								CMD_CHEAT },
