@@ -18,6 +18,14 @@
    "why": "trigger_once *296 > spawn NPC_Player end_intro_script > script t2_dpredicament/end_intro1 makes NPC_Rax npc_rax undying > NPC_Rax npc_rax painscript > script t2_dpredicament/raxdeath uses endjaden > spawn NPC_Player endJaden before script t2_dpredicament/raxdeath_2 > script t2_dpredicament/raxdeath_2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
   },
   {
+   "op": "goto",
+   "sel": "npc_rax",
+   "cls": "NPC_Rax",
+   "depth": 4,
+   "flags": [],
+   "why": "off the trigger: the cutscene's NPC_Player spawns where it is"
+  },
+  {
    "op": "kill",
    "sel": "npc_rax",
    "cls": "NPC_Rax",

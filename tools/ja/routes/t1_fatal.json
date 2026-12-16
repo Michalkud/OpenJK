@@ -16,6 +16,14 @@
    "why": "func_usable *158 > misc_camera sec_cam4 > misc_camera sec_cam5 > target_scriptrunner runObjective1 > usescript > script t1_fatal/objective1 uses preparedoorattack > target_activate prepareDoorAttack > activates trigger_once t7707917 > target_scriptrunner t7707912 > usescript > script t1_fatal/attackfrombehinddoor declares numbombsdisarmed > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
   },
   {
+   "op": "move",
+   "sel": "*158",
+   "cls": "func_usable",
+   "depth": 11,
+   "flags": [],
+   "why": "leaving the security camera fires its target4, the objective"
+  },
+  {
    "op": "touch",
    "sel": "*122",
    "cls": "trigger_once",

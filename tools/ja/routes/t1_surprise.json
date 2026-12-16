@@ -17,6 +17,14 @@
   },
   {
    "op": "use",
+   "sel": "*71",
+   "cls": "func_door",
+   "depth": 7,
+   "flags": [],
+   "why": "a Force door: shut, it cuts the droid's path"
+  },
+  {
+   "op": "use",
    "sel": "droid",
    "cls": "NPC_Droid_R5D2",
    "depth": 6,
@@ -25,11 +33,11 @@
   },
   {
    "op": "kill",
-   "sel": "%tuskensniper",
+   "sel": "%tusken",
    "cls": "NPC_Tusken",
    "depth": 5,
    "flags": [],
-   "why": "NPC_Tusken final_tuskins dies > target_counter tuskin_counter > target_scriptrunner outroRunner > usescript > script t1_surprise/outro uses fakeplayer2 > spawn NPC_Player fakePlayer2 before script t1_surprise/outroend > script t1_surprise/outroend uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+   "why": "final_tuskins spawn as plain tuskens"
   }
  ],
  "notes": [],

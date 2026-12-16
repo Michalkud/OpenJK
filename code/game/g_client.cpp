@@ -31,6 +31,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_vehicles.h"
 #include "objectives.h"
 #include "b_local.h"
+#include "g_coop.h"
 #include "g_coop_life.h"
 
 extern int WP_SaberInitBladeData( gentity_t *ent );
@@ -141,6 +142,10 @@ qboolean SpotWouldTelefrag( gentity_t *spot, team_t checkteam )
 	for (i=0 ; i<num ; i++)
 	{
 		hit = touch[i];
+		if ( hit == &g_entities[1] && g_coopMode != COOP_MODE_SOLO && spot->NPC_type && !Q_stricmp( spot->NPC_type, "player" ) )
+		{//coop: a cutscene's stand-in for Jaden is not held back by the partner standing on its spot
+			continue;
+		}
 		if ( hit != spot && hit->client && hit->client->ps.stats[STAT_HEALTH] > 0 )
 		{
 			if ( hit->contents & CONTENTS_BODY )
