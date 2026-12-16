@@ -246,6 +246,8 @@ class Job:
         if not self.wait(lambda: host.seen(f"ready {m} role host"), 90, [host]):
             return self.result("fail", self.died(host) or "host: the map did not start in 90 s")
         self.log("host in the map")
+        if a.late_guest:    # the guest joins a level that has already left (academy5/6 by themselves)
+            self.wait(lambda: self.exit_fired(host), 60, [host])
         guest.start(self.binary, a.gamedata, port, speed, ["+coop_connect", f"127.0.0.1:{port}"])
         # a level-start video stands the host still and sets timescale 1: timescale again skips through it
         end = time.time() + 120
@@ -477,6 +479,7 @@ def main():
     p.add_argument("--keep", action="store_true", help="keep the homepaths (saves, configs) of each run")
     p.add_argument("--fire", action="store_true", help="plumbing baseline: the host fires the exit itself")
     p.add_argument("--table", action="store_true", help="only print the table of <work>/results.json again")
+    p.add_argument("--late-guest", action="store_true", help="the guest joins only after the level's exit fired")
     p.add_argument("--port", type=int, default=PORTS[0], help="first UDP port (runs beside another smoke test)")
     a = p.parse_args()
     PORTS = (a.port, a.port + 30 if a.port != PORTS[0] else PORTS[1])

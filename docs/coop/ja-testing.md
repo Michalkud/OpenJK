@@ -18,6 +18,7 @@ python3 tools/ja/smoke.py <app> hoth2 kor1 --drive guest --jobs 4               
   app you give it).
 - `--drive host|guest|both`: who does the actions. `both` (default) makes two runs per map.
 - `--jobs N` (default 6): runs at once. Each run is two game processes of about 200 MB.
+- `--late-guest`: the guest joins only after the exit fired (for the maps that leave by themselves).
 - `--speed N` (default 8): `timescale`. `--speed 1` runs at real time (to check a failure seen at 8x).
 - `--timeout`, `--idle`, `--settle`, `--patience`, `--retries`: the time limits (see `--help`).
 - `--work DIR` (default `$TMPDIR/ja-smoke`): `results.json`, and per run `runs/<map>-<driver>/` with `host.log`,

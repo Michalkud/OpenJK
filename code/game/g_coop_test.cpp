@@ -226,8 +226,8 @@ static void CT_Touch( const char *sel, int holdms ) {
 	ct.holding = qtrue;
 	ct.holdUntil = gi.Milliseconds() + ( holdms > 0 ? holdms : 400 );
 	ct.holdEnt = ent->s.number;
-	CT_Event( "touch %s ent %d %s inactive %d at %.0f %.0f %.0f", sel, ent->s.number, ent->classname,
-		( ent->svFlags & SVF_INACTIVE ) ? 1 : 0, pos[0], pos[1], pos[2] );
+	CT_Event( "touch %s ent %d %s inactive %d at %.0f %.0f %.0f veh %d", sel, ent->s.number, ent->classname,
+		( ent->svFlags & SVF_INACTIVE ) ? 1 : 0, pos[0], pos[1], pos[2], player->s.m_iVehicleNum );
 }
 
 static void CT_Use( const char *sel ) {
