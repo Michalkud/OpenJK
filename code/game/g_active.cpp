@@ -47,6 +47,7 @@ extern void TryUse( gentity_t *ent );
 extern void ChangeWeapon( gentity_t *ent, int newWeapon );
 extern void ScoreBoardReset(void);
 extern void WP_SaberReflectCheck( gentity_t *self, usercmd_t *ucmd  );
+#include "g_coop.h"
 extern void WP_SaberUpdate( gentity_t *self, usercmd_t *ucmd );
 extern void WP_SaberStartMissileBlockCheck( gentity_t *self, usercmd_t *ucmd  );
 extern void WP_ForcePowersUpdate( gentity_t *self, usercmd_t *ucmd );
@@ -251,7 +252,7 @@ void G_SetViewEntity( gentity_t *self, gentity_t *viewEntity )
 		// yeah, it should really toggle them so it plays the end sound....
 		cg.zoomMode = 0;
 	}
-	if ( viewEntity->s.number == self->client->ps.viewEntity )
+	if ( viewEntity->s.number == self->client->ps.viewEntity || G_CoopNoViewEntity( self, viewEntity ) )
 	{
 		return;
 	}

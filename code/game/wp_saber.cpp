@@ -3570,6 +3570,10 @@ qboolean WP_SabersCheckLock2( gentity_t *attacker, gentity_t *defender, sabersLo
 
 qboolean WP_SabersCheckLock( gentity_t *ent1, gentity_t *ent2 )
 {
+	if ( G_CoopNoSaberLock( ent1, ent2 ) )
+	{
+		return qfalse;
+	}
 	if ( ent1->client->playerTeam == ent2->client->playerTeam )
 	{
 		return qfalse;

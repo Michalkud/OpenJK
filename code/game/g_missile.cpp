@@ -800,6 +800,11 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace, int hitLoc=HL_NONE )
 	}
 
 extern bool WP_DoingMoronicForcedAnimationForForcePowers(gentity_t *ent);
+	if ( G_CoopReplicaDeflects( ent, other, trace ) )
+	{//coop: a Jedi the host runs parries our shot
+		return;
+	}
+
 	// check for hitting a lightsaber
 	if ( other->contents & CONTENTS_LIGHTSABER )
 	{

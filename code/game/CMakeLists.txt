@@ -102,6 +102,7 @@ set(SPGameGameFiles
 	"${SPDir}/game/g_utils.cpp"
 	"${SPDir}/game/g_coop.cpp"
 	"${SPDir}/game/g_coop_force.cpp"
+	"${SPDir}/game/g_coop_gaps.cpp"
 	"${SPDir}/game/g_coop.h"
 	"${SPDir}/game/g_coop_life.cpp"
 	"${SPDir}/game/g_coop_life.h"
