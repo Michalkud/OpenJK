@@ -104,7 +104,8 @@ def decode_ibi(data):
                 pos += 8
                 raw = data[pos:pos + size]
                 pos += size
-                if size != 4 and not (size == 12 and not raw.endswith(b"\0")):
+                # member id 4 is a string (also a 3-letter one, size 4: "t25"), 7 an identifier; numbers are skipped
+                if _mid in (4, 7) or (size != 4 and not (size == 12 and not raw.endswith(b"\0"))):
                     args.append(raw.split(b"\0")[0].decode("latin-1"))
             i = bid - 19
             cmd = BLOCKS[i] if 0 <= i < len(BLOCKS) else str(bid)
@@ -248,6 +249,8 @@ class Route:
                 self.activators(i, depth + 1, why)
         elif cls.startswith("NPC_"):
             self.kill(i, depth, why)
+        elif cls == "misc_model_bomb_planted":
+            self.add("use", i, depth, why)          # the player disarms it: its targets fire then
         elif cls in BREAK:
             if e.get("usescript") or (cls == "misc_model_breakable" and spf & (64 | 128)):
                 self.add("use", i, depth, why)      # a switch or a panel made of a model: USE_NOT_BREAK, PLAYER_USE
@@ -278,8 +281,8 @@ class Route:
     def kill(self, j, depth, why, extra=()):
         """Kill or break j; an NPC with a targetname has to be spawned first (someone uses it). A boss whose pain
         script ends the fight is made undying by another script first: that script's causes come before."""
-        self.add("kill", j, depth, why, extra)
         e = self.ents[j]
+        self.add("kill", j, depth, why, extra)
         if e.get("classname", "").startswith("NPC_") and e.get("targetname"):
             self.caused_by(j, depth + 1, f"spawn {self.label(j)} > {why}")
         if "pain" in extra:
