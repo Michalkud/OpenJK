@@ -28,6 +28,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "client.h"
 #include "../coop/coop_public.h"
+#ifndef JK2_MODE
+#include "../coop/coop_flow.h"
+#endif
 #include "client_ui.h"
 
 extern console_t con;
@@ -462,6 +465,20 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 
 	// the menu draws next
 	_UI_Refresh( cls.realtime );
+
+#ifndef JK2_MODE
+	{	// coop: over the menu, which covers the center print
+		static qboolean shown;
+		const char *held = CoopFlow_HeldText();
+		if ( held ) {
+			SCR_DrawBigString( ( SCREEN_WIDTH - (int)strlen( held ) * BIGCHAR_WIDTH ) / 2, 8, held, 1.0f, qfalse );
+			if ( !shown ) {
+				Com_Printf( "COOP: waiting message drawn over the menu\n" );
+			}
+		}
+		shown = (qboolean)( held != NULL );
+	}
+#endif
 
 	// console draws next
 	Con_DrawConsole ();
