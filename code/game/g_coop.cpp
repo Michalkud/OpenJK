@@ -309,6 +309,29 @@ static void G_CoopCmd_Use( void ) {
 	GEntity_UseFunc( self, other, activator );
 }
 
+// console (testing): coop_hurt <entity> <damage> - our player damages an entity (a partner's one goes as a hit)
+void G_CoopHurt_f( void ) {
+	gentity_t *targ = G_CoopLocalEnt( gi.argv( 1 ), qfalse );
+	if ( gi.argc() != 3 || !targ ) {
+		gi.Printf( "usage: coop_hurt <entity> <damage>\n" );
+		return;
+	}
+	const int damage = atoi( gi.argv( 2 ) );
+	gi.Printf( "COOP: hurting %d (%s, health %d) for %d\n", targ->s.number, targ->classname, targ->health, damage );
+	G_Damage( targ, &g_entities[0], &g_entities[0], NULL, NULL, damage, DAMAGE_NO_KNOCKBACK, MOD_BLASTER, HL_NONE );
+}
+
+// console (testing): coop_use <entity> - our player uses an entity (a host one from the guest goes to the host)
+void G_CoopUse_f( void ) {
+	gentity_t *ent = G_CoopLocalEnt( gi.argv( 1 ), qfalse );
+	if ( gi.argc() != 2 || !ent ) {
+		gi.Printf( "usage: coop_use <entity>\n" );
+		return;
+	}
+	gi.Printf( "COOP: using %d (%s)\n", ent->s.number, ent->classname );
+	GEntity_UseFunc( ent, &g_entities[0], &g_entities[0] );
+}
+
 static void G_CoopCmd_Echo( void ) {
 	gi.Printf( "COOP: partner says %s\n", gi.argv( 2 ) );
 }
@@ -618,6 +641,8 @@ typedef struct {
 	char	*name, *fullName, *model, *skin, *broken1, *broken2;
 } coopSaberPtrs_t;
 
+static qboolean G_CoopRunLoadThink( gentity_t *ent, qboolean soon );
+
 static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playerState_t *ps, const coopEntExtra_t *ex ) {
 	if ( g_coopMode == COOP_MODE_SOLO || entNum < 1 || entNum >= ENTITYNUM_MAX_NORMAL ) {
 		return;		// entity 0 is always our own player
@@ -635,6 +660,7 @@ static void G_Coop_ApplyEntity( int entNum, const entityState_t *es, const playe
 		gi.Printf( "COOP: partner changed to %s\n", ex->npcType );
 		G_FreeEntity( ent );
 	}
+	G_CoopRunLoadThink( ent, qtrue );	// the host freed it and reused the slot before its think was due here
 	if ( PInUse( entNum ) && G_CoopReplicaMismatch( ent, ex ) ) {
 		gi.Printf( "COOP: entity %d mismatch (%s -> %s)\n", entNum, ent->classname, ex->classname );
 		G_FreeEntity( ent );
@@ -811,7 +837,29 @@ static void G_CoopRunPuppet( gentity_t *ent ) {
 	G_TouchTriggers( ent );
 }
 
+// Map entities that only tidy up after the load: info_null frees itself, a ref_tag adds its tag and frees
+// itself (ref_link). The guest runs no think of a host entity, so these stayed and aliased the slots the
+// host reuses. Run those two thinks here too, when due, or now (soon) when the host sent something else there.
+static qboolean G_CoopRunLoadThink( gentity_t *ent, qboolean soon ) {
+	if ( g_coopMode != COOP_MODE_GUEST || !ent->inuse || ent->nextthink <= 0 || G_CoopOwnsEnt( ent ) ) {
+		return qfalse;
+	}
+	if ( ent->e_ThinkFunc != thinkF_ref_link
+		&& !( ent->e_ThinkFunc == thinkF_G_FreeEntity && ent->classname && !Q_stricmp( ent->classname, "info_null" ) ) ) {
+		return qfalse;
+	}
+	if ( !soon && ent->nextthink > level.time ) {
+		return qfalse;
+	}
+	ent->nextthink = 0;
+	GEntity_ThinkFunc( ent );
+	return qtrue;
+}
+
 void G_CoopRunReplica( gentity_t *ent ) {
+	if ( G_CoopRunLoadThink( ent, qfalse ) ) {
+		return;		// freed
+	}
 	if ( ent->client ) {
 		G_CoopRunPuppet( ent );	// every snapshot places it, nothing to integrate
 		return;

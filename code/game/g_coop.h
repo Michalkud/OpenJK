@@ -34,3 +34,5 @@ qboolean	G_CoopNoFriendlyFire( const gentity_t *targ, const gentity_t *attacker 
 qboolean	G_CoopPartnerInWorld( void );
 void		G_CoopSend( const char *fmt, ... );
 void		G_CoopEnts_f( void );									// console: coop_ents
+void		G_CoopHurt_f( void );									// console: coop_hurt <ent> <damage>
+void		G_CoopUse_f( void );									// console: coop_use <ent>
