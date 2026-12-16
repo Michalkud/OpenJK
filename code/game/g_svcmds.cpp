@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "Q3_Interface.h"
 
 #include "g_local.h"
+#include "g_coop_cine.h"
 #include "wp_saber.h"
 #include "g_functions.h"
 
@@ -137,6 +138,10 @@ extern cvar_t	*g_skippingcin;
 	exitViewDebounce = level.time + 500;
 	if ( in_camera )
 	{//see if we need to exit an in-game cinematic
+		if ( !G_CoopCineSkipPressed() )
+		{//coop: both players must want it
+			return;
+		}
 		if ( g_skippingcin->integer )	// already doing cinematic skip?
 		{// yes...   so stop skipping...
 			G_StopCinematicSkip();
@@ -904,6 +909,8 @@ static svcmd_t svcmds[] = {
 	{ "coop_force",					G_CoopForce_f,								CMD_NONE },
 	{ "coop_who",					G_CoopWho_f,								CMD_NONE },
 	{ "coop_npcforce",				G_CoopNpcForce_f,							CMD_NONE },
+	{ "coop_hint",					G_CoopCineHint_f,							CMD_NONE },
+	{ "coop_testguest",				G_CoopCineTestGuest_f,						CMD_NONE },
 
 	{ "nav",						Svcmd_Nav_f,								CMD_CHEAT },
 	{ "npc",						Svcmd_NPC_f,								CMD_CHEAT },

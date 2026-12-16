@@ -8,6 +8,7 @@
 #include "Q3_Interface.h"
 #include "g_coop.h"
 #include "g_coop_life.h"
+#include "g_coop_cine.h"
 #include "../coop/coop_entnum.h"
 #include "../coop/coop_mover.h"
 #include "../coop/coop_puppet.h"
@@ -369,7 +370,7 @@ static void G_Coop_GameCommand( void ) {
 			return;
 		}
 	}
-	if ( !G_CoopForceCommand( name ) ) {
+	if ( !G_CoopCineCommand( name ) && !G_CoopForceCommand( name ) ) {
 		G_CoopLifeCommand( name );	// says so when nobody knows the command
 	}
 }

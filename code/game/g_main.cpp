@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "objectives.h"
 #include "g_coop.h"
 #include "g_coop_life.h"
+#include "g_coop_cine.h"
 #include "../cgame/cg_local.h"	// yeah I know this is naughty, but we're shipping soon...
 
 //rww - RAGDOLL_BEGIN
@@ -744,6 +745,7 @@ void InitGame(  const char *mapname, const char *spawntarget, int checkSum, cons
 	G_InitCvars();
 	G_CoopInitGame();	// coop: before any entity spawns
 	G_CoopLifeInit();
+	G_CoopCineInit();
 
 	G_InitMemory();
 
@@ -1291,6 +1293,7 @@ static void G_CheckEndLevelTimers( gentity_t *ent )
 			G_PlayerGuiltDeath();
 			//cg.missionStatusShow = qtrue;
 			statusTextIndex = MISSIONFAILED_TURNED;
+			G_CoopCineMissionFailed( MISSIONFAILED_TURNED );	// coop: the guest fails too
 			//debounce respawn time
 			ent->client->respawnTime = level.time + 2000;
 			//stop all scripts
@@ -1930,6 +1933,8 @@ void G_RunFrame( int levelTime ) {
 
 
 	AI_UpdateGroups();
+
+	G_CoopCineFrame();	// coop: cutscenes of two players
 
 
 
