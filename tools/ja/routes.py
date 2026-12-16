@@ -34,6 +34,17 @@ RELAY = {"target_relay", "target_delay", "target_counter", "target_scriptrunner"
          "target_deactivate", "target_level_change", "target_kill", "target_give", "target_print", "target_speaker",
          "target_play_music", "target_secret", "target_autosave", "target_change_parm", "target_interest"}
 
+# What the map data does not tell, per map (found by playing it headless): (op, selector, class, depth, why).
+# depth places the action among the found ones (deepest first); a selector already in the route is replaced.
+EXTRA = {
+    "t1_fatal": [("move", "*158", "func_usable", 11, "leaving the security camera fires its target4, the objective")],
+    "t1_surprise": [("use", "*71", "func_door", 7, "a Force door: shut, it cuts the droid's path"),
+                    ("kill", "%tusken", "NPC_Tusken", 5, "final_tuskins spawn as plain tuskens")],
+    "t2_dpred": [("goto", "npc_rax", "NPC_Rax", 4, "off the trigger: the cutscene's NPC_Player spawns where it is")],
+}
+DROP = {"t1_surprise": ["%tuskensniper"]}
+
+
 def _npc_types():
     """classname -> the NPC_type its spawn function gives by default (code/game/NPC_spawn.cpp of this tree)."""
     path = os.path.join(HERE, "..", "..", "code", "game", "NPC_spawn.cpp")
@@ -389,6 +400,11 @@ def main(argv):
     os.makedirs(OUT, exist_ok=True)
     for m in maps:
         r = Route(data, m).build()
+        extra = EXTRA.get(m, [])
+        gone = DROP.get(m, []) + [e[1] for e in extra if e[0] != "move" and e[0] != "goto"]
+        r["actions"] = [a for a in r["actions"] if a["sel"] not in gone] + \
+            [{"op": op, "sel": sel, "cls": cls, "depth": d, "flags": [], "why": why} for op, sel, cls, d, why in extra]
+        r["actions"].sort(key=lambda a: -a["depth"])      # stable: the found order stays among equals
         if show:
             print(f"== {m}: exits {[x['next'] for x in r['exits']]}, {len(r['actions'])} actions")
             for a in r["actions"]:

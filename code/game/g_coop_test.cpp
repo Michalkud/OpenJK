@@ -220,6 +220,28 @@ static void CT_Touch( const char *sel, int holdms ) {
 		( ent->svFlags & SVF_INACTIVE ) ? 1 : 0, pos[0], pos[1], pos[2] );
 }
 
+// stand beside an entity (a droid to be followed, an NPC that only walks near the player)
+static void CT_Goto( const char *sel ) {
+	gentity_t *list[8];
+	gentity_t *player = &g_entities[0];
+	if ( !CT_Find( sel, list, 8 ) || !player->client ) {
+		CT_Event( "nomatch goto %s", sel );
+		return;
+	}
+	vec3_t pos;
+	VectorCopy( list[0]->currentOrigin, pos );
+	pos[0] -= 64;
+	pos[2] += 8;
+	gi.unlinkentity( player );
+	VectorCopy( pos, player->client->ps.origin );
+	VectorCopy( pos, player->currentOrigin );
+	VectorClear( player->client->ps.velocity );
+	player->client->ps.eFlags ^= EF_TELEPORT_BIT;
+	PlayerStateToEntityState( &player->client->ps, &player->s );
+	gi.linkentity( player );
+	CT_Event( "goto %s ent %d at %.0f %.0f %.0f", sel, list[0]->s.number, pos[0], pos[1], pos[2] );
+}
+
 static void CT_Use( const char *sel ) {
 	gentity_t *list[16];
 	const int n = CT_Find( sel, list, 16 );
@@ -325,6 +347,8 @@ void G_CoopTest_f( void ) {
 	const char *sel = gi.argv( 2 );
 	if ( !Q_stricmp( what, "touch" ) && sel[0] ) {
 		CT_Touch( sel, atoi( gi.argv( 3 ) ) );
+	} else if ( !Q_stricmp( what, "goto" ) && sel[0] ) {
+		CT_Goto( sel );
 	} else if ( !Q_stricmp( what, "use" ) && sel[0] ) {
 		CT_Use( sel );
 	} else if ( !Q_stricmp( what, "kill" ) && sel[0] ) {

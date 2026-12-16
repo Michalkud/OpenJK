@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import routes  # noqa: E402
 
-PORTS = (29500, 29600)
+PORTS = tuple(int(x) for x in os.environ.get("JA_SMOKE_PORTS", "29500-29600").split("-"))
 _port_lock = threading.Lock()
 _next_port = [PORTS[0]]
 
@@ -87,7 +87,7 @@ class Side:
                 "+set", "r_customheight", "240", "+set", "com_skipIntroVideo", "1", "+set", "developer", "1",
                 "+set", "coop_port", str(port), "+set", "coop_test_dir", self.tdir,
                 "+set", "coop_test_speed", str(speed), "+set", "coop_name", self.name.capitalize()] + \
-            (["+set", "coop_videoMax", "1"] if speed > 1 else []) + extra   # a video holds the world 1 s, then speeds up
+            (["+set", "coop_videoMax", "1"] if speed > 1 else []) + extra + os.environ.get("JA_SMOKE_EXTRA", "").split()   # a video holds the world 1 s, then speeds up
         env = dict(os.environ, SDL_MAC_BACKGROUND_APP="1")
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=open(self.log, "wb"),
                                      stderr=subprocess.STDOUT, env=env, start_new_session=True)
@@ -381,6 +381,12 @@ class Job:
     def do(self, host, guest, drv, act, ents):
         op, sel = act["op"], act["sel"]
         n = len(drv.events)
+        if op == "move":        # step forward: backs out of a security camera's view
+            drv.send("+forward")
+            time.sleep(0.3)
+            drv.send("-forward")
+            self.log(f"{self.driver} move (after {sel})")
+            return
         if drv is guest:
             # the guest's copies of the host's NPCs carry no names: name them by entity number, the same on both
             # machines for everything but the players (0 and 1 swap), as a player names them by aiming at them
