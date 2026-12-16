@@ -519,6 +519,29 @@ static void G_CoopTestCfg( void ) {
 	}
 }
 
+// the holder is gone (freed, or the slot is someone else's now): WP_ForcePowerStop has no holder to run on,
+// so the victim is let go here, as that stop does it
+static void G_CoopHeldOrphan( int holder ) {
+	for ( int slot = 0; slot < 2; slot++ ) {
+		const int victim = g_held[holder][slot];
+		if ( victim == ENTITYNUM_NONE ) {
+			continue;
+		}
+		g_held[holder][slot] = ENTITYNUM_NONE;
+		gentity_t *v = &g_entities[victim];
+		if ( victim < 0 || victim >= ENTITYNUM_WORLD || !v->inuse || !v->client ) {
+			continue;
+		}
+		if ( slot == 0 ) {
+			v->s.loopSound = 0;
+			v->client->ps.eFlags &= ~EF_FORCE_GRIPPED;
+		} else {
+			v->client->ps.eFlags &= ~EF_FORCE_DRAINED;
+		}
+		gi.Printf( "COOP: the partner's %s by %d is gone, %d is free\n", slot == 0 ? "grip" : "drain", holder, victim );
+	}
+}
+
 void G_CoopForceFrame( void ) {
 	if ( g_coopMode == COOP_MODE_SOLO ) {
 		return;
@@ -532,6 +555,7 @@ void G_CoopForceFrame( void ) {
 	for ( int i = 1; i < globals.num_entities; i++ ) {
 		gentity_t *ent = &g_entities[i];
 		if ( !PInUse( i ) || !ent->client || G_CoopOwnsEnt( ent ) ) {
+			G_CoopHeldOrphan( i );
 			continue;
 		}
 		G_CoopHeld( ent, 0, FP_GRIP, ent->client->ps.forceGripEntityNum );
