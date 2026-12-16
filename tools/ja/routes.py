@@ -253,6 +253,12 @@ class Route:
             self.kill(i, depth, why)
         elif cls == "misc_model_bomb_planted":
             self.add("use", i, depth, why)          # the player disarms it: its targets fire then
+        elif cls == "misc_security_panel" and e.get("message"):
+            self.add("use", i, depth, why)          # needs the key an NPC carries: kill it, walk into the body
+            for j, other in enumerate(self.ents):
+                if other.get("classname", "").startswith("NPC_") and other.get("message") == e["message"]:
+                    self.kill(j, depth + 1, f"carries key {e['message']} > {why}")
+                    self.add("key", j, depth + 1, f"key {e['message']} > {why}")   # at once: the body may go
         elif cls in BREAK:
             if e.get("usescript") or (cls == "misc_model_breakable" and spf & (64 | 128)):
                 self.add("use", i, depth, why)      # a switch or a panel made of a model: USE_NOT_BREAK, PLAYER_USE
@@ -284,6 +290,8 @@ class Route:
         """Kill or break j; an NPC with a targetname has to be spawned first (someone uses it). A boss whose pain
         script ends the fight is made undying by another script first: that script's causes come before."""
         e = self.ents[j]
+        if e.get("classname") == "NPC_Prisoner":
+            return                                      # killing a prisoner fails the mission (and reloads the level)
         self.add("kill", j, depth, why, extra)
         if e.get("classname", "").startswith("NPC_") and e.get("targetname"):
             self.caused_by(j, depth + 1, f"spawn {self.label(j)} > {why}")
@@ -387,7 +395,7 @@ class Route:
                 exits.append({"next": "credits", "script": s})
                 self.run_script(s, 0, "the closing credits")
         # deepest first: what a player meets first; touches before uses before kills at one depth
-        order = {"touch": 0, "use": 1, "kill": 2}
+        order = {"touch": 0, "key": 1, "use": 2, "kill": 3}
         self.actions.sort(key=lambda a: (-a["depth"], order[a["op"]]))
         return {"map": self.m, "exits": exits, "actions": self.actions, "notes": self.notes,
                 "missing_scripts": self.missing, "entities": len(self.ents), "scripts": len(self.scripts)}

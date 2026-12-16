@@ -288,6 +288,8 @@ class Job:
             ents = [e for e in ents if e.get("hp", 0) > 0 and (e.get("dmg") or "npc" in e)]
             if "pain" in act["flags"] and not rounds:
                 ents = [e for e in ents if e.get("undying")]   # its pain script needs it undying (a script sets it)
+        if act["op"] == "key":
+            ents = [e for e in ents if e.get("hp", 0) <= 0]
         if act["op"] == "touch":
             ents = [e for e in ents if not e.get("inactive") and e.get("trig", 1)]     # trig 0: a used trigger_once
         return ents
@@ -384,7 +386,10 @@ class Job:
     def do(self, host, guest, drv, act, ents):
         op, sel = act["op"], act["sel"]
         n = len(drv.events)
-        if drv is guest:
+        if op == "key":     # the body is the host's: there the guest's part is its puppet
+            host.send(f"coop_test key {sel}{' partner' if drv is guest else ''}")
+            drv, n = host, len(host.events)
+        elif drv is guest:
             # the guest's copies of the host's NPCs carry no names: name them by entity number, the same on both
             # machines for everything but the players (0 and 1 swap), as a player names them by aiming at them
             for e in (ents[:1] if op == "touch" else ents):
