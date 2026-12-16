@@ -23,6 +23,10 @@ python3 tools/ja/smoke.py <app> hoth2 kor1 --drive guest --jobs 4               
 - `--work DIR` (default `$TMPDIR/ja-smoke`): `results.json`, and per run `runs/<map>-<driver>/` with `host.log`,
   `guest.log`, `host-t/events.log`, `guest-t/events.log` and `result.json` (every action and its answer). The
   homepaths (configs, saves) are deleted after each run unless `--keep`.
+- `JA_SMOKE_PORTS=29730-29759` moves the port range; `JA_SMOKE_EXTRA="+set g_ICARUSDebug 4"` adds game arguments
+  (script and spawn messages in the logs).
+- What the map data does not tell is in `EXTRA` / `DROP` in `routes.py` (ops `move`: step out of a camera view,
+  `goto`: stand beside an entity).
 - `--fire`: a plumbing check only: the host fires the exit's targetname itself (never counts as a real pass).
 - Ports 29500-29599, one per run.
 
