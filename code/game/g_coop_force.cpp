@@ -533,8 +533,15 @@ static void G_CoopHeldOrphan( int holder ) {
 			continue;
 		}
 		if ( slot == 0 ) {
+			playerState_t *ps = &v->client->ps;
 			v->s.loopSound = 0;
-			v->client->ps.eFlags &= ~EF_FORCE_GRIPPED;
+			ps->eFlags &= ~EF_FORCE_GRIPPED;
+			if ( ps->torsoAnim == BOTH_CHOKE1 || ps->torsoAnim == BOTH_CHOKE3 ) {
+				ps->torsoAnimTimer = 0;
+			}
+			if ( ps->legsAnim == BOTH_CHOKE1 || ps->legsAnim == BOTH_CHOKE3 ) {
+				ps->legsAnimTimer = 0;
+			}
 		} else {
 			v->client->ps.eFlags &= ~EF_FORCE_DRAINED;
 		}
