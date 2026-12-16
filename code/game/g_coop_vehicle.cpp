@@ -107,7 +107,12 @@ qboolean G_CoopVehicleKeep( int num ) {
 	return (qboolean)( g_coopVehClaimed[num] && PInUse( num ) && G_CoopOwnsEnt( &g_entities[num] ) );
 }
 
+static qboolean G_CoopTakeBackOnLoss( gentity_t *ent );
+
 qboolean G_CoopVehicleKeepOnFree( int num ) {
+	if ( PInUse( num ) && G_CoopTakeBackOnLoss( &g_entities[num] ) ) {
+		return qtrue;	// the guest left while it had it: the host's again, not freed
+	}
 	// an AT-ST the partner is walking in is out of its snapshots altogether
 	if ( PInUse( num ) && !G_CoopOwnsEnt( &g_entities[num] ) && g_entities[num].classname
 		&& !Q_stricmp( g_entities[num].classname, "misc_atst_drivable" ) ) {
@@ -322,21 +327,25 @@ void G_CoopVehicleEjected( gentity_t *veh, const gentity_t *rider ) {
 	G_CoopSend( "vrelease %d", n );
 }
 
-static void G_CoopCmd_Release( void ) {		// host
-	gentity_t *veh = G_CoopVehicleArg();
-	if ( !veh || g_coopMode != COOP_MODE_HOST ) {
-		return;
-	}
-	const int n = veh->s.number;
+// host: a vehicle the guest rode is ours again, empty
+static void G_CoopVehicleBack( gentity_t *veh ) {
 	G_CoopSetOwner( veh, COOP_MODE_HOST );
-	g_coopVehLost[n] = 0;
+	g_coopVehLost[veh->s.number] = 0;
 	veh->m_pVehicle->m_pPilot = NULL;
 	veh->owner = NULL;
 	veh->s.m_iVehicleNum = 0;
 	veh->s.loopSound = 0;
 	memset( &veh->m_pVehicle->m_ucmd, 0, sizeof( usercmd_t ) );
 	G_CoopVehicleWake( veh );
-	gi.Printf( "COOP: the partner gave vehicle %d back\n", n );
+}
+
+static void G_CoopCmd_Release( void ) {		// host
+	gentity_t *veh = G_CoopVehicleArg();
+	if ( !veh || g_coopMode != COOP_MODE_HOST ) {
+		return;
+	}
+	G_CoopVehicleBack( veh );
+	gi.Printf( "COOP: the partner gave vehicle %d back\n", veh->s.number );
 }
 
 // ---------------------------------------------------------------- guns, cameras, the drivable AT-ST
@@ -421,28 +430,105 @@ static void G_CoopCmd_TakeUse( void ) {		// guest
 	gi.Printf( "COOP: using %s %d here: %s\n", ent->classname, n, G_CoopOnThing( player, ent ) ? "on it" : "refused" );
 }
 
+#define COOP_ATST_CONTENTS	( CONTENTS_SOLID|CONTENTS_BODY|CONTENTS_MONSTERCLIP|CONTENTS_BOTCLIP )
+
+static qboolean G_CoopIsAtst( const gentity_t *ent ) {
+	return (qboolean)( ent->classname && !Q_stricmp( ent->classname, "misc_atst_drivable" ) );
+}
+
+// host: a gun, camera or AT-ST the guest used is ours again; the AT-ST stands where the guest left it
+static void G_CoopUseThingBack( gentity_t *ent, const vec3_t origin, float yaw, int health ) {
+	G_CoopSetOwner( ent, COOP_MODE_HOST );
+	g_coopVehLost[ent->s.number] = 0;
+	if ( G_CoopIsAtst( ent ) ) {
+		vec3_t org, angles;
+		VectorCopy( origin, org );
+		VectorSet( angles, 0, yaw, 0 );
+		ent->s.eFlags &= ~EF_NODRAW;
+		ent->svFlags &= ~SVF_NOCLIENT;
+		ent->contents = COOP_ATST_CONTENTS;
+		ent->takedamage = qtrue;
+		ent->health = health;
+		G_SetOrigin( ent, org );
+		G_SetAngles( ent, angles );
+		gi.linkentity( ent );
+	}
+}
+
 static void G_CoopCmd_UseRelease( void ) {		// host
 	const int n = atoi( gi.argv( 2 ) );
 	if ( g_coopMode != COOP_MODE_HOST || n < MAX_CLIENTS || n >= ENTITYNUM_WORLD || !PInUse( n ) || !G_CoopClaimable( &g_entities[n] ) ) {
 		return;
 	}
 	gentity_t *ent = &g_entities[n];
-	G_CoopSetOwner( ent, COOP_MODE_HOST );
-	g_coopVehLost[n] = 0;
-	if ( !Q_stricmp( ent->classname, "misc_atst_drivable" ) ) {		// where the guest left it
-		vec3_t origin, angles;
-		VectorSet( origin, atof( gi.argv( 3 ) ), atof( gi.argv( 4 ) ), atof( gi.argv( 5 ) ) );
-		VectorSet( angles, 0, atof( gi.argv( 6 ) ), 0 );
-		ent->s.eFlags &= ~EF_NODRAW;
-		ent->svFlags &= ~SVF_NOCLIENT;
-		ent->contents = CONTENTS_SOLID|CONTENTS_BODY|CONTENTS_MONSTERCLIP|CONTENTS_BOTCLIP;
-		ent->takedamage = qtrue;
-		ent->health = atoi( gi.argv( 7 ) );
-		G_SetOrigin( ent, origin );
-		G_SetAngles( ent, angles );
-		gi.linkentity( ent );
-	}
+	vec3_t origin;
+	VectorSet( origin, atof( gi.argv( 3 ) ), atof( gi.argv( 4 ) ), atof( gi.argv( 5 ) ) );
+	G_CoopUseThingBack( ent, origin, atof( gi.argv( 6 ) ), atoi( gi.argv( 7 ) ) );
 	gi.Printf( "COOP: the partner gave %d (%s) back\n", n, ent->classname );
+}
+
+// ---------------------------------------------------------------- claims, saves and a guest who leaves
+
+// host: a map entity the guest has by a claim (a vehicle it rides, a gun, camera or AT-ST it uses)
+qboolean G_CoopClaimedByPartner( const gentity_t *ent ) {
+	const int n = ent->s.number;
+	return (qboolean)( g_coopMode == COOP_MODE_HOST && n >= MAX_CLIENTS && n < ENTITYNUM_WORLD && g_coopVehLost[n]
+		&& !G_CoopOwnsEnt( ent ) && ( G_CoopClaimable( ent ) || ( ent->client && ent->m_pVehicle ) ) );
+}
+
+// host, G_Coop_FreeEntity: the guest left (link down, a new map for it) while it had a claimed map entity:
+// it comes back as after a release instead of going with the guest (the AT-ST stood hidden for good)
+static qboolean G_CoopTakeBackOnLoss( gentity_t *ent ) {
+	if ( !G_CoopClaimedByPartner( ent ) || G_CoopPartnerInWorld() ) {
+		return qfalse;
+	}
+	if ( G_CoopClaimable( ent ) ) {
+		G_CoopUseThingBack( ent, ent->currentOrigin, ent->currentAngles[YAW], ent->health > 0 ? ent->health : 1 );
+	} else {
+		G_CoopVehicleBack( ent );
+	}
+	gi.Printf( "COOP: the partner left, %d (%s) is ours again\n", ent->s.number, ent->classname );
+	return qtrue;
+}
+
+// WriteGEntities, the copy of a claimed one it writes: saved as the host's, as after a release
+void G_CoopSaveClaimed( gentity_t *copy ) {
+	if ( !G_CoopClaimedByPartner( &g_entities[copy->s.number] ) ) {
+		return;
+	}
+	if ( G_CoopIsAtst( copy ) ) {
+		copy->s.eFlags &= ~EF_NODRAW;
+		copy->svFlags &= ~SVF_NOCLIENT;
+		copy->contents = COOP_ATST_CONTENTS;
+		copy->takedamage = qtrue;
+		if ( copy->health <= 0 ) {
+			copy->health = 1;
+		}
+	}
+	if ( copy->m_pVehicle ) {
+		copy->owner = NULL;
+		copy->s.m_iVehicleNum = 0;
+		copy->s.loopSound = 0;
+	}
+	gi.Printf( "COOP: saving %d (%s), which the partner has, as ours\n", copy->s.number, copy->classname );
+}
+
+// a loaded game: no claims, and no vehicle has the partner's puppet (not in the save) as its pilot
+void G_CoopVehicleLoaded( void ) {
+	memset( g_coopVehClaimed, 0, sizeof( g_coopVehClaimed ) );
+	memset( g_coopVehLost, 0, sizeof( g_coopVehLost ) );
+	g_coopUseNum = g_coopVehBoardNext = g_coopVehSpare = 0;
+	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
+		gentity_t *ent = &g_entities[i];
+		if ( !PInUse( i ) || !ent->m_pVehicle || ent->m_pVehicle->m_pPilot != &g_entities[1] ) {
+			continue;
+		}
+		ent->m_pVehicle->m_pPilot = NULL;
+		if ( ent->s.m_iVehicleNum == 2 ) {
+			ent->s.m_iVehicleNum = 0;
+		}
+		gi.Printf( "COOP: loaded vehicle %d had the partner as its pilot, empty now\n", i );
+	}
 }
 
 void G_CoopUseFrame( void ) {		// guest, every frame
