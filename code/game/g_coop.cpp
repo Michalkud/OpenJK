@@ -313,7 +313,7 @@ static void G_CoopCmd_Use( void ) {
 
 // console (testing): coop_hurt <entity> <damage> - our player damages an entity (a partner's one goes as a hit)
 void G_CoopHurt_f( void ) {
-	gentity_t *targ = G_CoopLocalEnt( gi.argv( 1 ), qfalse );
+	gentity_t *targ = G_CoopFindEnt( gi.argv( 1 ), 0 );
 	if ( gi.argc() != 3 || !targ ) {
 		gi.Printf( "usage: coop_hurt <entity> <damage>\n" );
 		return;
@@ -325,7 +325,7 @@ void G_CoopHurt_f( void ) {
 
 // console (testing): coop_use <entity> - our player uses an entity (a host one from the guest goes to the host)
 void G_CoopUse_f( void ) {
-	gentity_t *ent = G_CoopLocalEnt( gi.argv( 1 ), qfalse );
+	gentity_t *ent = G_CoopFindEnt( gi.argv( 1 ), 0 );
 	if ( gi.argc() != 2 || !ent ) {
 		gi.Printf( "usage: coop_use <entity>\n" );
 		return;

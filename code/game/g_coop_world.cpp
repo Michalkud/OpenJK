@@ -177,22 +177,43 @@ static void G_CoopCmd_Key( void ) {
 		} else {
 			INV_SecurityKeyGive( player, keyname );
 		}
-		G_CoopPrintInv( "partner took a key" );
+		G_CoopPrintInv( "key given by the partner" );
 	} else {
 		if ( goodie ) {
 			INV_GoodieKeyTake( player );
 		} else {
 			INV_SecurityKeyTake( player, keyname );
 		}
-		G_CoopPrintInv( "partner used a key" );
+		G_CoopPrintInv( "key taken by the partner" );
 	}
 }
 
 // ---------------------------------------------------------------- dispatcher and testing
 
+// testing: "coop_guest <command>" on the host runs a coop_ command in the guest's game, so one host cfg
+// times both players. The guest takes it only with +set coop_testremote 1.
+void G_CoopGuest_f( void ) {
+	char text[256] = "";
+	for ( int i = 1; i < gi.argc(); i++ ) {
+		Q_strcat( text, sizeof( text ), va( "%s%s", i > 1 ? " " : "", gi.argv( i ) ) );
+	}
+	G_CoopSend( "test \"%s\"", text );
+}
+
+static void G_CoopCmd_Test( void ) {
+	const char *text = gi.argv( 2 );
+	if ( !gi.cvar( "coop_testremote", "0", 0 )->integer || Q_stricmpn( text, "coop_", 5 ) || strchr( text, ';' ) || strchr( text, '\n' ) ) {
+		gi.Printf( "COOP: test command refused: %s\n", text );
+		return;
+	}
+	gi.SendConsoleCommand( va( "%s\n", text ) );
+}
+
 qboolean G_CoopWorldCommand( const char *name ) {
 	if ( !Q_stricmp( name, "pickup" ) ) {
 		G_CoopCmd_Pickup();
+	} else if ( !Q_stricmp( name, "test" ) ) {
+		G_CoopCmd_Test();
 	} else if ( !Q_stricmp( name, "keygive" ) || !Q_stricmp( name, "keytake" ) ) {
 		G_CoopCmd_Key();
 	} else {
@@ -220,6 +241,65 @@ void G_CoopDropItem_f( void ) {
 		ent->message = G_NewString( gi.argv( 3 ) );
 	}
 	gi.Printf( "COOP: dropped %s as entity %d at player %d\n", item->classname, ent->s.number, who );
+}
+
+// testing: an entity by number, targetname, key message or classname (the index'th match)
+static qboolean G_CoopEntMatches( const gentity_t *ent, const char *name ) {
+	return (qboolean)( ( ent->targetname && !Q_stricmp( ent->targetname, name ) )
+		|| ( ent->message && !Q_stricmp( ent->message, name ) )
+		|| ( ent->classname && !Q_stricmp( ent->classname, name ) )
+		|| ( ent->NPC_type && !Q_stricmp( ent->NPC_type, name ) ) );
+}
+
+gentity_t *G_CoopFindEnt( const char *name, int index ) {
+	if ( name[0] >= '0' && name[0] <= '9' ) {
+		const int n = atoi( name );
+		return ( n >= 0 && n < ENTITYNUM_WORLD && PInUse( n ) ) ? &g_entities[n] : NULL;
+	}
+	for ( int i = 0; i < globals.num_entities; i++ ) {
+		if ( PInUse( i ) && G_CoopEntMatches( &g_entities[i], name ) && index-- <= 0 ) {
+			return &g_entities[i];
+		}
+	}
+	return NULL;
+}
+
+// console: coop_list <name> - list the matching entities (testing)
+void G_CoopFind_f( void ) {
+	int found = 0;
+	for ( int i = 0; i < globals.num_entities && found < 20; i++ ) {
+		const gentity_t *ent = &g_entities[i];
+		if ( PInUse( i ) && G_CoopEntMatches( ent, gi.argv( 1 ) ) ) {
+			vec3_t c;
+			VectorAdd( ent->absmin, ent->absmax, c );
+			VectorScale( c, 0.5f, c );
+			gi.Printf( "COOP: found %d %s targetname %s health %d owner %d at %.0f %.0f %.0f flags 0x%x sv 0x%x\n", i,
+				ent->classname, ent->targetname ? ent->targetname : "-", ent->health, G_CoopOwner( ent ), c[0], c[1], c[2],
+				ent->spawnflags, ent->svFlags );
+			found++;
+		}
+	}
+	gi.Printf( "COOP: find %s: %d\n", gi.argv( 1 ), found );
+}
+
+// console: coop_goto <name> [index] [dz] - our player jumps to that entity (testing)
+void G_CoopGoto_f( void ) {
+	gentity_t *ent = gi.argc() >= 2 ? G_CoopFindEnt( gi.argv( 1 ), atoi( gi.argv( 2 ) ) ) : NULL;
+	gentity_t *player = &g_entities[0];
+	if ( !ent || !player->client ) {
+		gi.Printf( "COOP: goto %s: not found\n", gi.argv( 1 ) );
+		return;
+	}
+	vec3_t origin;
+	if ( ent->client ) {
+		VectorCopy( ent->currentOrigin, origin );
+	} else {
+		VectorAdd( ent->absmin, ent->absmax, origin );
+		VectorScale( origin, 0.5f, origin );
+	}
+	origin[2] += gi.argc() > 3 ? atof( gi.argv( 3 ) ) : 0;
+	gi.Printf( "COOP: going to %d (%s) at %.0f %.0f %.0f\n", ent->s.number, ent->classname, origin[0], origin[1], origin[2] );
+	TeleportPlayer( player, origin, player->client->ps.viewangles );
 }
 
 void G_CoopInv_f( void ) {

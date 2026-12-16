@@ -18,4 +18,8 @@ void		G_CoopKeyTaken( const char *keyname );					// our player got a key: the pa
 void		G_CoopKeyUsed( const char *keyname );					// a lock took a key: the partner's goes too
 
 void		G_CoopDropItem_f( void );								// console: coop_dropitem <classname> [me|partner] [keyname]
+void		G_CoopGuest_f( void );									// console: coop_guest <coop_ command>
 void		G_CoopInv_f( void );									// console: coop_inv
+gentity_t	*G_CoopFindEnt( const char *name, int index );			// testing: number, targetname, message, classname, NPC_type
+void		G_CoopFind_f( void );									// console: coop_list <name>
+void		G_CoopGoto_f( void );									// console: coop_goto <name> [index] [dz]
