@@ -30,7 +30,7 @@ static int		hostHeldAt;			// host: since when "begin mission" waits for the gues
 static char		hostHeld[MAX_STRING_CHARS];
 static qboolean	hostRelease;
 static qboolean	hostSync;			// host: coop_sync is due (next frame)
-static int		hostScreen = -1;	// host: the screen to tell the guest about (next frame)
+static int		hostScreen = -1;	// host: the screen to tell the guest about (once it is in the world)
 static int		hostClosedAt;		// host, holding: since when the guest has no menu open, 0 = it has one
 static qboolean	guestCloseAgain;	// guest: a blocked menu's opener may set the key catcher after us
 static int		guestSeen;			// guest: screens opened in this map
@@ -77,7 +77,8 @@ qboolean CoopFlow_MenuOpened( const char *name ) {
 	if ( screen < 0 && !story ) {
 		return qtrue;
 	}
-	if ( coop.state != COOP_LINK_ACTIVE ) {
+	// the host notes its screens also with no guest yet: one that is still joining gets them when it is in
+	if ( coop.state != COOP_LINK_ACTIVE && coop.role != COOP_ROLE_HOST ) {
 		return qtrue;
 	}
 	if ( coop.role == COOP_ROLE_GUEST ) {
@@ -108,7 +109,8 @@ qboolean CoopFlow_MenuOpened( const char *name ) {
 			hostSync = qtrue;
 		}
 		hostStory = qtrue;
-		if ( screen >= 0 ) {
+		// the force screen leads on to the weapon one by itself: a guest that is late starts at the first
+		if ( screen >= 0 && ( hostScreen < 0 || Coop_PartnerInWorld() ) ) {
 			hostScreen = screen;
 		}
 	}
@@ -116,24 +118,23 @@ qboolean CoopFlow_MenuOpened( const char *name ) {
 }
 
 static void CoopFlow_HostFrame( void ) {
+	if ( !Coop_PartnerInWorld() ) {
+		return;		// what is due waits for the guest (a map load forgets it)
+	}
 	if ( hostSync ) {
 		hostSync = qfalse;
-		if ( Coop_PartnerInWorld() ) {
-			Cmd_ExecuteString( "coop_sync" );
-		}
+		Cmd_ExecuteString( "coop_sync" );
 	}
 	if ( hostScreen >= 0 ) {
 		const int screen = hostScreen;
 		hostScreen = -1;
-		if ( Coop_PartnerInWorld() ) {
-			char storyhead[64];
-			Cvar_VariableStringBuffer( "storyhead", storyhead, sizeof( storyhead ) );
-			Coop_AddReliable( va( "coop_screen %s %d %d %d \"%s\"", flowScreens[screen],
-				Cvar_VariableIntegerValue( "tier_storyinfo" ), Cvar_VariableIntegerValue( "weapon_menu" ),
-				Cvar_VariableIntegerValue( "saber_menu" ), storyhead ) );
-			hostSent = qtrue;
-			Com_Printf( "COOP: the guest chooses on %s too\n", flowScreens[screen] );
-		}
+		char storyhead[64];
+		Cvar_VariableStringBuffer( "storyhead", storyhead, sizeof( storyhead ) );
+		Coop_AddReliable( va( "coop_screen %s %d %d %d \"%s\"", flowScreens[screen],
+			Cvar_VariableIntegerValue( "tier_storyinfo" ), Cvar_VariableIntegerValue( "weapon_menu" ),
+			Cvar_VariableIntegerValue( "saber_menu" ), storyhead ) );
+		hostSent = qtrue;
+		Com_Printf( "COOP: the guest chooses on %s too\n", flowScreens[screen] );
 	}
 }
 

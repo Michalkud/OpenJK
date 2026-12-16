@@ -24,7 +24,7 @@ python3 tools/ja/smoke.py <app> hoth2 kor1 --drive guest --jobs 4               
   `guest.log`, `host-t/events.log`, `guest-t/events.log` and `result.json` (every action and its answer). The
   homepaths (configs, saves) are deleted after each run unless `--keep`.
 - `--fire`: a plumbing check only: the host fires the exit's targetname itself (never counts as a real pass).
-- Ports 29500-29599, one per run.
+- Ports 29500-29599, one per run (`--port N`: 30 ports from N, for runs beside each other).
 
 The route data is in `tools/ja/routes/<map>.json`; `python3 tools/ja/routes.py` writes it again from the game
 data (`routes.py --show <map>` prints a route with the reason for each action). Set `JA_GAMEDATA` if the game data
@@ -79,7 +79,7 @@ It does **not** prove:
 - that the route is the designers' one: the extraction is a heuristic. Some chains go through data it does not read
   (a script variable compared with a parm, an entity fired by code), and then the run fails with "stuck" although
   a player could finish the map. See "harness limits" in the result.
-- the guest side of the **menu** exits (mission select, weapon/saber menus): not checked.
+- the guest side of the mission select exits: not checked.
 - anything about the second player's view: cutscenes, the HUD, sound, the end screen.
 - behaviour at real speed: a run at `--speed 8` can fail where a player at 1x would not (and the other way round).
   Check a failure with `--speed 1` before calling it a co-op bug.

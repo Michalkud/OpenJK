@@ -249,13 +249,18 @@ class Job:
         guest.start(self.binary, a.gamedata, port, speed, ["+coop_connect", f"127.0.0.1:{port}"])
         # a level-start video stands the host still and sets timescale 1: timescale again skips through it
         end = time.time() + 120
-        while time.time() < end and not (host.seen("partner 1") and guest.seen("partner 1")):
+        # a level that leaves by itself (academy5/6: a video, then a menu) may do so while the guest is still joining:
+        # the host's menu holds its game, so no "partner 1" comes from the host's side
+        def joined():
+            return guest.seen("partner 1") and (host.seen("partner 1") or
+                                                (self.exit_fired(host) and host.log_has("COOP: guest entered")))
+        while time.time() < end and not joined():
             if self.died(host, guest):
                 return self.result("fail", "joining: " + self.died(host, guest))
             for s in (host, guest):
                 s.send(f"timescale {speed:g}")
             time.sleep(0.4)
-        if not (host.seen("partner 1") and guest.seen("partner 1")):
+        if not joined():
             return self.result("fail", "the guest did not get into the host's world in 120 s")
         self.log("both in the world")
         for s in (host, guest):
@@ -421,7 +426,11 @@ class Job:
             return self.result("fail", f"exit fired but the game refuses the level change: {ev}")
         if nxt.startswith("+") or not nxt:
             # a menu (mission select, weapon select): JA's tier flow; the guest side is not checked here
-            ok = self.wait(lambda: host.log_has(f"uimenu {nxt[1:]}") or True, 1)
+            if nxt[1:] in ("ingameForceSelect", "ingameWpnSelect", "saberstyleMenu", "saberMenu"):
+                # a screen both players choose on: the guest must get it too
+                if not self.wait(lambda: guest.log_has(f"COOP: choosing on {nxt[1:]}"), 20, [host, guest]):
+                    return self.result("fail", f"exit to menu {nxt} on the host, the guest did not get the screen")
+                return self.result("pass", f"exit to menu {nxt}, the guest chooses on it too")
             return self.result("pass", f"exit to menu {nxt} on the host (guest side not checked)")
         ok_h = self.wait(lambda: host.seen(f"ready {nxt} role host"), 60, [host])
         ok_g = self.wait(lambda: guest.seen(f"ready {nxt} role guest"), 60, [guest])
@@ -436,7 +445,7 @@ def verdict(runs):
     """One line per map: the classification rule of docs/coop/ja-testing.md."""
     runs = [r for r in runs if r]
     ok = {r["driver"]: r["status"] == "pass" for r in runs}
-    menu = any("menu" in r["reason"] for r in runs if r["status"] == "pass")
+    menu = any("not checked" in r["reason"] for r in runs if r["status"] == "pass")
     tail = " (menu exit: guest side not checked)" if menu else ""
     fails = [r for r in runs if r["status"] != "pass"]
     if not fails:
@@ -450,6 +459,7 @@ def verdict(runs):
 
 
 def main():
+    global PORTS
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("app")
     p.add_argument("maps", nargs="*")
@@ -467,7 +477,10 @@ def main():
     p.add_argument("--keep", action="store_true", help="keep the homepaths (saves, configs) of each run")
     p.add_argument("--fire", action="store_true", help="plumbing baseline: the host fires the exit itself")
     p.add_argument("--table", action="store_true", help="only print the table of <work>/results.json again")
+    p.add_argument("--port", type=int, default=PORTS[0], help="first UDP port (runs beside another smoke test)")
     a = p.parse_args()
+    PORTS = (a.port, a.port + 30 if a.port != PORTS[0] else PORTS[1])
+    _next_port[0] = a.port
     a.work = os.path.abspath(a.work)
     maps = a.maps or routes.CAMPAIGN
     drivers = ["host", "guest"] if a.drive == "both" else [a.drive]
