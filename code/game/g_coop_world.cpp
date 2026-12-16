@@ -285,7 +285,7 @@ void G_CoopGuest_f( void ) {
 
 static void G_CoopCmd_Test( void ) {
 	const char *text = gi.argv( 2 );
-	if ( !gi.cvar( "coop_testremote", "0", 0 )->integer || Q_stricmpn( text, "coop_", 5 ) || strchr( text, ';' ) || strchr( text, '\n' ) ) {
+	if ( !gi.cvar( "coop_testremote", "0", 0 )->integer || ( Q_stricmpn( text, "coop_", 5 ) && text[0] != '+' && text[0] != '-' ) || strchr( text, ';' ) || strchr( text, '\n' ) ) {
 		gi.Printf( "COOP: test command refused: %s\n", text );
 		return;
 	}

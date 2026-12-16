@@ -104,6 +104,8 @@ set(SPGameGameFiles
 	"${SPDir}/game/g_coop.h"
 	"${SPDir}/game/g_coop_world.cpp"
 	"${SPDir}/game/g_coop_world.h"
+	"${SPDir}/game/g_coop_vehicle.cpp"
+	"${SPDir}/game/g_coop_vehicle.h"
 	"${SPDir}/coop/coop_entnum.cpp"
 	"${SPDir}/coop/coop_mover.cpp"
 	"${SPDir}/coop/coop_puppet.cpp"

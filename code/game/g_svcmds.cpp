@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "wp_saber.h"
 #include "g_functions.h"
 #include "g_coop_world.h"
+#include "g_coop_vehicle.h"
 
 extern void G_NextTestAxes( void );
 extern void G_ChangePlayerModel( gentity_t *ent, const char *newModel );
@@ -904,6 +905,8 @@ static svcmd_t svcmds[] = {
 	{ "coop_use",					G_CoopUse_f,								CMD_NONE },
 	{ "coop_dropitem",				G_CoopDropItem_f,							CMD_NONE },
 	{ "coop_inv",					G_CoopInv_f,								CMD_NONE },
+	{ "coop_veh",					G_CoopVehicles_f,							CMD_NONE },
+	{ "coop_board",					G_CoopBoard_f,								CMD_NONE },
 	{ "coop_guest",					G_CoopGuest_f,								CMD_NONE },
 	{ "coop_list",					G_CoopFind_f,								CMD_NONE },
 	{ "coop_goto",					G_CoopGoto_f,								CMD_NONE },

@@ -1839,6 +1839,10 @@ void TryUse( gentity_t *ent )
 
 	if ( target && target->client && target->client->NPC_class == CLASS_VEHICLE )
 	{
+		if ( !target->m_pVehicle )
+		{//coop: a vehicle replica that could not be built
+			return;
+		}
 		// Attempt to board this vehicle.
 		target->m_pVehicle->m_pVehicleInfo->Board( target->m_pVehicle, ent );
 

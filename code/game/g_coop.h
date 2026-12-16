@@ -17,6 +17,7 @@ void		G_CoopSetExports( game_export_t *ge );					// GetGameAPI
 
 int			G_CoopOwner( const gentity_t *ent );
 qboolean	G_CoopOwnsEnt( const gentity_t *ent );					// solo: always qtrue
+void		G_CoopSetOwner( gentity_t *ent, int owner );			// who simulates it from now on (vehicles)
 void		G_CoopEntityInit( gentity_t *ent );						// G_InitGentity
 
 qboolean	G_CoopIsPhysicalTrigger( const gentity_t *ent );
