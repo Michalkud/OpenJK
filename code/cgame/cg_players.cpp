@@ -6844,6 +6844,12 @@ void CG_Player( centity_t *cent ) {
 		return;
 	}
 
+	extern qboolean G_CoopCineHidden( int entNum );
+	if ( G_CoopCineHidden( cent->currentState.number ) )
+	{//coop: the partner's player is no actor of the cutscene
+		return;
+	}
+
 	calcedMp = qfalse;
 
 	//Get the player's light level for stealth calculations

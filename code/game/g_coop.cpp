@@ -7,6 +7,7 @@
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
 #include "g_coop.h"
+#include "g_coop_cine.h"
 #include "../coop/coop_entnum.h"
 #include "../coop/coop_mover.h"
 #include "../coop/coop_puppet.h"
@@ -357,6 +358,9 @@ static void G_Coop_GameCommand( void ) {
 			coopGameCmds[i].fn();
 			return;
 		}
+	}
+	if ( G_CoopCineCommand( name ) ) {
+		return;
 	}
 	gi.Printf( "COOP: unknown game command %s\n", name );
 }

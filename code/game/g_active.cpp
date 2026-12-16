@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "g_local.h"
+#include "g_coop_cine.h"
 #include "g_functions.h"
 #include "../cgame/cg_local.h"
 #include "Q3_Interface.h"
@@ -4259,10 +4260,12 @@ void G_StopCinematicSkip( void )
 {
 	gi.cvar_set("skippingCinematic", "0");
 	gi.cvar_set("timescale", "1");
+	G_CoopCineSkipEnd();
 }
 
 void G_StartCinematicSkip( void )
 {
+	G_CoopCineSkipBegin( (qboolean)( cinematicSkipScript[0] != 0 ) );	// coop: a script named later still runs
 
 	if (cinematicSkipScript[0])
 	{
@@ -4831,7 +4834,7 @@ extern cvar_t	*g_skippingcin;
 		{
 			// watch the code here, you MUST "return" within this IF(), *unless* you're stopping the cinematic skip.
 			//
-			if ( ClientCinematicThink(ent->client) )
+			if ( ClientCinematicThink(ent->client) && G_CoopCineSkipPressed() )	// coop: both players must want it
 			{
 				if (g_skippingcin->integer)	// already doing cinematic skip?
 				{// yes...   so stop skipping...

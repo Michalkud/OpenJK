@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "g_local.h"
 #include "g_functions.h"
+#include "g_coop_cine.h"
 #include "b_local.h"
 #include "anims.h"
 #include "../cgame/cg_local.h"
@@ -208,7 +209,7 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 
 	if ( self->spawnflags & 1 )
 	{
-		if ( other->s.number != 0 )
+		if ( other->s.number != 0 && !G_CoopIsPartnerPlayer( other ) )	// coop: the guest is a player too
 		{
 			return;
 		}
@@ -225,9 +226,11 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 
 		if ( self->NPC_targetname && self->NPC_targetname[0] )
 		{
-			if ( other->script_targetname && other->script_targetname[0] )
+			// coop: a trigger for "player" is for the guest's player as well
+			const gentity_t *who = G_CoopIsPartnerPlayer( other ) ? &g_entities[0] : other;
+			if ( who->script_targetname && who->script_targetname[0] )
 			{
-				if ( Q_stricmp( self->NPC_targetname, other->script_targetname ) != 0 )
+				if ( Q_stricmp( self->NPC_targetname, who->script_targetname ) != 0 )
 				{//not the right guy to fire me off
 					return;
 				}
@@ -348,6 +351,16 @@ void Touch_Multi( gentity_t *self, gentity_t *other, trace_t *trace )
 		}
 	}
 
+	if ( ( self->spawnflags & 1 ) && G_CoopIsPartnerPlayer( other ) )
+	{//coop: for reports
+		static int last, lastTime;
+		if ( last != self->s.number || level.time - lastTime > 60000 || level.time < lastTime )
+		{
+			last = self->s.number;
+			lastTime = level.time;
+			gi.Printf( "COOP: the guest is in the players-only trigger %d -> %s\n", self->s.number, self->target ? self->target : "-" );
+		}
+	}
 	multi_trigger( self, other );
 }
 
@@ -1542,6 +1555,11 @@ void trigger_entdist_use( gentity_t *self, gentity_t *other, gentity_t *activato
 	if (self->spawnflags & ENTDIST_PLAYER)	// Look for player???
 	{
 		found = &g_entities[0];
+		if ( g_coopMode == COOP_MODE_HOST && PInUse( 1 ) && g_entities[1].client && g_entities[1].health > 0
+			&& DistanceSquared( owner->currentOrigin, g_entities[1].currentOrigin ) < DistanceSquared( owner->currentOrigin, found->currentOrigin ) )
+		{//coop: the nearer player
+			found = &g_entities[1];
+		}
 
 		if (found)
 		{

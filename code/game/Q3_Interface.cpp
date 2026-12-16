@@ -29,6 +29,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "g_local.h"
 #include "g_functions.h"
 #include "Q3_Interface.h"
+#include "g_coop_cine.h"
 #include "anims.h"
 #include "b_local.h"
 #include "events.h"
@@ -4785,6 +4786,7 @@ static void Q3_SetCinematicSkipScript( char *scriptname )
 	{
 		Q_strncpyz(cinematicSkipScript,scriptname,sizeof(cinematicSkipScript));
 	}
+	G_CoopCineSkipScriptNamed( cinematicSkipScript );	// coop: a skip that began before this runs it
 
 }
 
@@ -5840,6 +5842,7 @@ static void Q3_CameraGroup( int entID, char *camG)
 	}
 
 	ent->cameraGroup = G_NewString(camG);
+	G_CoopCineCamGroup( ent, camG );
 }
 
 extern camera_t	client_camera;
@@ -5853,6 +5856,7 @@ Q3_CameraGroupZOfs
 static void Q3_CameraGroupZOfs( float camGZOfs )
 {
 	client_camera.cameraGroupZOfs = camGZOfs;
+	G_CoopCineCamGroupSettings();
 }
 /*
 ============
@@ -5864,6 +5868,7 @@ Q3_CameraGroup
 static void Q3_CameraGroupTag( char *camGTag )
 {
 	Q_strncpyz( client_camera.cameraGroupTag, camGTag, sizeof(client_camera.cameraGroupTag) );
+	G_CoopCineCamGroupSettings();
 }
 
 /*
@@ -7981,7 +7986,8 @@ int 	CQuake3GameInterface::PlayIcarusSound( int taskID, int entID, const char *n
 				gentity_t		*ent2 = &g_entities[0];
 				// the numbers in here were either the original ones Bob entered (350), or one arrived at from checking the distance Chell stands at in stasis2 by the computer core that was submitted as a bug report...
 				//
-				if (bBroadcast || (DistanceSquared(ent->currentOrigin, ent2->currentOrigin) < ((voice_chan == CHAN_VOICE_ATTEN)?(350 * 350):(1200 * 1200)) ) )
+				if (bBroadcast || (DistanceSquared(ent->currentOrigin, ent2->currentOrigin) < ((voice_chan == CHAN_VOICE_ATTEN)?(350 * 350):(1200 * 1200)) )
+					|| G_CoopCinePartnerHears( ent->currentOrigin, voice_chan == CHAN_VOICE_ATTEN ? 350 : 1200 ) )
 				{
 					gi.SendServerCommand( 0, "ct \"%s\" %i", finalName, soundHandle );
 				}
@@ -8007,6 +8013,7 @@ int 	CQuake3GameInterface::PlayIcarusSound( int taskID, int entID, const char *n
 		{
 			//This the voice channel
 			G_SoundOnEnt( ent, voice_chan, ((char *) finalName) );
+			G_CoopCineVoice( ent, voice_chan, finalName );	// coop: the guest runs no scripts
 		}
 		//Remember we're waiting for this
 		Q3_TaskIDSet( ent, TID_CHAN_VOICE, taskID );
@@ -8224,6 +8231,86 @@ int		CQuake3GameInterface::GetTag( int entID, const char *name, int lookup, vec3
 //	 void	CQuake3GameInterface::Lerp2Start( int taskID, int entID, float duration ) {}
 //	 void	CQuake3GameInterface::Lerp2End( int taskID, int entID, float duration ) {}
 
+// coop: what a script set does to the guest's player (g_coop_cine.cpp). Character, animations and moves stay
+// each player's own.
+int Q3_CoopSetKind( const char *type_name )
+{
+	switch ( GetIDForString( setTable, type_name ) )
+	{
+	case SET_PLAYER_LOCKED:
+	case SET_LOCK_PLAYER_WEAPONS:
+	case SET_UNDYING:
+	case SET_INVINCIBLE:
+	case SET_FORCE_INVINCIBLE:
+	case SET_NOTARGET:
+	case SET_HEALTH:
+	case SET_ARMOR:
+	case SET_WEAPON:
+	case SET_ITEM:
+	case SET_SECURITY_KEY:
+	case SET_NO_FORCE:
+	case SET_NO_ACROBATICS:
+	case SET_NO_KNOCKBACK:
+	case SET_NO_FALLTODEATH:
+	case SET_GRAVITY:
+	case SET_ORIGIN:
+	case SET_TELEPORT_DEST:
+	case SET_SABERACTIVE:
+	case SET_SABER1BLADEON:
+	case SET_SABER1BLADEOFF:
+	case SET_SABER2BLADEON:
+	case SET_SABER2BLADEOFF:
+	case SET_FORCE_HEAL_LEVEL:
+	case SET_FORCE_JUMP_LEVEL:
+	case SET_FORCE_SPEED_LEVEL:
+	case SET_FORCE_PUSH_LEVEL:
+	case SET_FORCE_PULL_LEVEL:
+	case SET_FORCE_MINDTRICK_LEVEL:
+	case SET_FORCE_GRIP_LEVEL:
+	case SET_FORCE_LIGHTNING_LEVEL:
+	case SET_FORCE_RAGE_LEVEL:
+	case SET_FORCE_PROTECT_LEVEL:
+	case SET_FORCE_ABSORB_LEVEL:
+	case SET_FORCE_DRAIN_LEVEL:
+	case SET_FORCE_SIGHT_LEVEL:
+	case SET_SABER_THROW:
+	case SET_SABER_DEFENSE:
+	case SET_SABER_OFFENSE:
+		return COOP_SET_PLAYER;
+	case SET_OBJECTIVE_SHOW:
+	case SET_OBJECTIVE_HIDE:
+	case SET_OBJECTIVE_SUCCEEDED:
+	case SET_OBJECTIVE_SUCCEEDED_NO_UPDATE:
+	case SET_OBJECTIVE_FAILED:
+	case SET_OBJECTIVE_CLEARALL:
+	case SET_OBJECTIVE_LIGHTSIDE:
+	case SET_TACTICAL_SHOW:
+	case SET_TACTICAL_HIDE:
+	case SET_MISSIONFAILED:
+	case SET_MISSIONSTATUSTEXT:
+	case SET_MISSIONSTATUSTIME:
+	case SET_CLOSINGCREDITS:
+	case SET_VIDEO_PLAY:
+	case SET_VIDEO_FADE_IN:
+	case SET_VIDEO_FADE_OUT:
+		return COOP_SET_GLOBAL;
+	default:
+		return COOP_SET_NONE;
+	}
+}
+
+// coop (guest): a set the host's scripts did on their player, applied to ours
+void Q3_CoopMirrorSet( const char *type_name, const char *data )
+{
+	const int kind = Q3_CoopSetKind( type_name );
+	const int toSet = GetIDForString( setTable, type_name );
+	if ( kind == COOP_SET_NONE || ( g_entities[0].health <= 0 && ( toSet == SET_HEALTH || toSet == SET_ARMOR || toSet == SET_WEAPON ) ) )
+	{//a dead player waits for its respawn
+		return;
+	}
+	Quake3Game()->Set( -1, 0, type_name, data );
+}
+
 void	CQuake3GameInterface::Set( int taskID, int entID, const char *type_name, const char *data )
 {
 	gentity_t	*ent = &g_entities[entID];
@@ -8240,6 +8327,8 @@ void	CQuake3GameInterface::Set( int taskID, int entID, const char *type_name, co
 
 	//Set this for callbacks
 	toSet = GetIDForString( setTable, type_name );
+
+	G_CoopCineNoteSet( taskID, entID, type_name, data );	// coop: the guest's player too
 
 	//TODO: Throw in a showscript command that will list each command and what they're doing...
 	//		maybe as simple as printing that line of the script to the console preceeded by the person's name?
@@ -9789,36 +9878,43 @@ void	CQuake3GameInterface::Play( int taskID, int entID, const char *type, const 
 void	CQuake3GameInterface::CameraPan( vec3_t angles, vec3_t dir, float duration )
 {
 	CGCam_Pan( angles, dir, duration );
+	G_CoopCineCam( "pan %g %g %g %g %g %g %g", angles[0], angles[1], angles[2], dir[0], dir[1], dir[2], duration );
 }
 
 void	CQuake3GameInterface::CameraMove( vec3_t origin, float duration )
 {
 	CGCam_Move( origin, duration );
+	G_CoopCineCam( "move %g %g %g %g", origin[0], origin[1], origin[2], duration );
 }
 
 void	CQuake3GameInterface::CameraZoom( float fov, float duration )
 {
 	CGCam_Zoom( fov, duration );
+	G_CoopCineCam( "zoom %g %g", fov, duration );
 }
 
 void	CQuake3GameInterface::CameraRoll( float angle, float duration )
 {
 	CGCam_Roll( angle, duration );
+	G_CoopCineCam( "roll %g %g", angle, duration );
 }
 
 void	CQuake3GameInterface::CameraFollow( const char *name, float speed, float initLerp )
 {
 	CGCam_Follow( name, speed, initLerp );
+	G_CoopCineCam( "follow \"%s\" %g %g", name ? name : "", speed, initLerp );
 }
 
 void	CQuake3GameInterface::CameraTrack( const char *name, float speed, float initLerp )
 {
 	CGCam_Track( name, speed, initLerp );
+	G_CoopCineCam( "track \"%s\" %g %g", name ? name : "", speed, initLerp );
 }
 
 void	CQuake3GameInterface::CameraDistance( float dist, float initLerp )
 {
 	CGCam_Distance( dist, initLerp );
+	G_CoopCineCam( "distance %g %g", dist, initLerp );
 }
 
 void	CQuake3GameInterface::CameraFade( float sr, float sg, float sb, float sa, float dr, float dg, float db, float da, float duration )
@@ -9836,26 +9932,31 @@ void	CQuake3GameInterface::CameraFade( float sr, float sg, float sb, float sa, f
 	dst[3] = da;
 
 	CGCam_Fade( src, dst, duration );
+	G_CoopCineCam( "fade %g %g %g %g %g %g %g %g %g", sr, sg, sb, sa, dr, dg, db, da, duration );
 }
 
 void	CQuake3GameInterface::CameraPath( const char *name )
 {
 	CGCam_StartRoff( G_NewString( name ) );
+	G_CoopCineCam( "path \"%s\"", name );
 }
 
 void	CQuake3GameInterface::CameraEnable( void )
 {
 	CGCam_Enable();
+	G_CoopCineCamEnable();
 }
 
 void	CQuake3GameInterface::CameraDisable( void )
 {
 	CGCam_Disable();
+	G_CoopCineCamDisable();
 }
 
 void	CQuake3GameInterface::CameraShake( float intensity, int duration )
 {
 	CGCam_Shake( intensity, duration );
+	G_CoopCineCam( "shake %g %d", intensity, duration );
 }
 
 int		CQuake3GameInterface::GetFloat( int entID, const char *name, float *value )

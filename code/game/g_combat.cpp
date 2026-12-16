@@ -5497,6 +5497,10 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 	{//coop: the players do not hurt each other
 		return;
 	}
+	if ( g_coopMode != COOP_MODE_SOLO && in_camera && targ && targ->client && targ->s.number < MAX_CLIENTS )
+	{//coop: neither player is hurt during a cutscene
+		return;
+	}
 	if ( G_CoopBlockDamage( targ ) )
 	{//coop: only the owner of targ applies damage, we send the hit there
 		G_CoopForwardDamage( targ, inflictor, attacker, dir, point, damage, dflags, mod, hitLoc );
