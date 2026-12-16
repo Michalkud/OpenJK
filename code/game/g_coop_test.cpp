@@ -67,6 +67,21 @@ static void CT_Event( const char *fmt, ... ) {
 	}
 }
 
+// on a swoop the player is where the vehicle is: a teleport takes the vehicle along
+static void CT_Place( gentity_t *player ) {
+	gentity_t *ride = player->s.m_iVehicleNum ? &g_entities[player->s.m_iVehicleNum] : NULL;
+	if ( ride && ride->inuse && ride->client && ride->m_pVehicle ) {
+		VectorCopy( ct.holdPos, ride->client->ps.origin );
+		VectorCopy( ct.holdPos, ride->currentOrigin );
+		VectorClear( ride->client->ps.velocity );
+		gi.linkentity( ride );
+	}
+	VectorCopy( ct.holdPos, player->client->ps.origin );
+	VectorCopy( ct.holdPos, player->currentOrigin );
+	VectorClear( player->client->ps.velocity );
+	gi.linkentity( player );
+}
+
 static void CT_Hold( void ) {
 	gentity_t *player = &g_entities[0];
 	if ( !player->client ) {
@@ -85,10 +100,7 @@ static void CT_Hold( void ) {
 		CT_Event( "touched %d", ct.holdEnt );
 		return;
 	}
-	VectorCopy( ct.holdPos, player->client->ps.origin );
-	VectorCopy( ct.holdPos, player->currentOrigin );
-	VectorClear( player->client->ps.velocity );
-	gi.linkentity( player );
+	CT_Place( player );
 }
 
 // G_RunFrame, first thing
@@ -197,9 +209,7 @@ static void CT_Touch( const char *sel, int holdms ) {
 	VectorCopy( pos, ct.holdPos );
 	VectorCopy( angles, ct.holdAngles );
 	gi.unlinkentity( player );
-	VectorCopy( pos, player->client->ps.origin );
-	VectorCopy( pos, player->currentOrigin );
-	VectorClear( player->client->ps.velocity );
+	CT_Place( player );
 	player->client->ps.eFlags ^= EF_TELEPORT_BIT;
 	SetClientViewAngle( player, angles );
 	PlayerStateToEntityState( &player->client->ps, &player->s );
