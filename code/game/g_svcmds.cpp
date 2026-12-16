@@ -906,6 +906,7 @@ static svcmd_t svcmds[] = {
 	{ "coop_ents",					G_CoopEnts_f,								CMD_NONE },
 	{ "coop_hurt",					G_CoopHurt_f,								CMD_NONE },
 	{ "coop_use",					G_CoopUse_f,								CMD_NONE },
+	{ "coop_test",					G_CoopTest_f,								CMD_NONE },
 	{ "coop_state",					G_CoopState_f,								CMD_NONE },
 	{ "coop_look",					G_CoopLook_f,								CMD_NONE },
 	{ "coop_force",					G_CoopForce_f,								CMD_NONE },

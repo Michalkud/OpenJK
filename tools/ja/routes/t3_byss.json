@@ -1,0 +1,86 @@
+{
+ "map": "t3_byss",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*42",
+   "cls": "trigger_once",
+   "depth": 4,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t26 > spawn NPC_Kyle t74 before script t3_byss/end_level > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "imp_battle_1",
+   "cls": "NPC_Imperial",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Imperial t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "st_battle_1",
+   "cls": "NPC_Stormtrooper",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Stormtrooper t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "st_battle_2",
+   "cls": "NPC_Stormtrooper",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Stormtrooper t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "st_battle_3",
+   "cls": "NPC_Stormtrooper",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Stormtrooper t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "st_battle_4",
+   "cls": "NPC_Stormtrooper",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Stormtrooper t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "st_battle_5",
+   "cls": "NPC_Stormtrooper",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Stormtrooper t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "st_battle_6",
+   "cls": "NPC_Stormtrooper",
+   "depth": 3,
+   "flags": [],
+   "why": "NPC_Stormtrooper t74 dies > target_counter end_level_counter > target_scriptrunner t80 > usescript > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [
+  "dead end: nothing in the data fires t25 (target_activate t25) > target_activate t25 > activates trigger_once t26 > spawn NPC_Kyle t74 before script t3_byss/end_level > script t3_byss/end_level uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+ ],
+ "missing_scripts": [
+  "bs_wander",
+  "t3_byss/hahayoulose"
+ ],
+ "entities": 856,
+ "scripts": 34
+}

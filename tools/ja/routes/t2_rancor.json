@@ -1,0 +1,193 @@
+{
+ "map": "t2_rancor",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "use",
+   "sel": "@misc_model_breakable@-2340,4236,1630",
+   "cls": "misc_model_breakable",
+   "depth": 22,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/rocky_ruins/switch.md3 > spawn NPC_Prisoner spec1_script before script t2_rancor/group1escapec > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*73",
+   "cls": "trigger_multiple",
+   "depth": 20,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_multiple multtrigger_door1 > target_scriptrunner escape_script1 > usescript > script t2_rancor/hurry1 uses fakeplayer1 > spawn NPC_Player fakePlayer1 before script t2_rancor/hurry1c > script t2_rancor/hurry1c uses activaterancor1 > target_scriptrunner activateRancor1 > usescript > script t2_rancor/rancor_active runs t2_rancor/pressescapebutton > script t2_rancor/pressescapebutton uses escape_button_trig > trigger_once escape_button_trig > func_door t7612323 > target_scriptrunner activate_door1 > usescript > script t2_rancor/prisonersflee1 declares pathisclear2 > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*165",
+   "cls": "trigger_once",
+   "depth": 15,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *165 > spawn NPC_Gran t111111888 > NPC_Gran t111111888 dies > target_counter dieBaddyDie > target_scriptrunner run_path_enemies_dead > usescript > script t2_rancor/path_enemies_dead uses run_path_is_now_clear > target_scriptrunner run_path_is_now_clear > usescript > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*53",
+   "cls": "trigger_multiple",
+   "depth": 15,
+   "flags": [],
+   "why": "trigger_multiple *53 > spawn NPC_Gran t1111118380 > NPC_Gran t1111118380 dies > target_counter dieBaddyDie > target_scriptrunner run_path_enemies_dead > usescript > script t2_rancor/path_enemies_dead uses run_path_is_now_clear > target_scriptrunner run_path_is_now_clear > usescript > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*164",
+   "cls": "trigger_once",
+   "depth": 15,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *164 > spawn NPC_Gran t111111887 > NPC_Gran t111111887 dies > target_counter dieBaddyDie > target_scriptrunner run_path_enemies_dead > usescript > script t2_rancor/path_enemies_dead uses run_path_is_now_clear > target_scriptrunner run_path_is_now_clear > usescript > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*76",
+   "cls": "trigger_once",
+   "depth": 14,
+   "flags": [
+    "usebutton"
+   ],
+   "why": "trigger_once escape_button_trig > func_door t7612323 > target_scriptrunner activate_door1 > usescript > script t2_rancor/prisonersflee1 declares pathisclear2 > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "%granshooter",
+   "cls": "NPC_Gran",
+   "depth": 14,
+   "flags": [],
+   "why": "NPC_Gran t111111888 dies > target_counter dieBaddyDie > target_scriptrunner run_path_enemies_dead > usescript > script t2_rancor/path_enemies_dead uses run_path_is_now_clear > target_scriptrunner run_path_is_now_clear > usescript > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "%human_merc_key",
+   "cls": "NPC_Human_Merc",
+   "depth": 14,
+   "flags": [],
+   "why": "NPC_Human_Merc t111111888 dies > target_counter dieBaddyDie > target_scriptrunner run_path_enemies_dead > usescript > script t2_rancor/path_enemies_dead uses run_path_is_now_clear > target_scriptrunner run_path_is_now_clear > usescript > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "jail1_cell4_prisoner1",
+   "cls": "NPC_Prisoner",
+   "depth": 14,
+   "flags": [],
+   "why": "NPC_Prisoner spec1_script deathscript > script t2_rancor/prisoner4diedgroup1 runs t2_rancor/let_friends_go_on > script t2_rancor/let_friends_go_on uses activateplayerfleetrigger1 > target_activate activatePlayerFleeTrigger1 > activates trigger_once t1111118292 > target_scriptrunner t1111118294 > usescript > script t2_rancor/playerflee1part2 uses runplayerflee1part2b > target_scriptrunner runPlayerFlee1Part2b > usescript > script t2_rancor/playerflee1part2b runs t2_rancor/activationtest > script t2_rancor/activationtest runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "jail1_cell3_prisoner1",
+   "cls": "NPC_Prisoner",
+   "depth": 14,
+   "flags": [],
+   "why": "NPC_Prisoner spec1_script deathscript > script t2_rancor/prisoner3diedgroup1 runs t2_rancor/let_friends_go_on > script t2_rancor/let_friends_go_on uses activateplayerfleetrigger1 > target_activate activatePlayerFleeTrigger1 > activates trigger_once t1111118292 > target_scriptrunner t1111118294 > usescript > script t2_rancor/playerflee1part2 uses runplayerflee1part2b > target_scriptrunner runPlayerFlee1Part2b > usescript > script t2_rancor/playerflee1part2b runs t2_rancor/activationtest > script t2_rancor/activationtest runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "jail1_cell2_prisoner1",
+   "cls": "NPC_Prisoner",
+   "depth": 14,
+   "flags": [],
+   "why": "NPC_Prisoner spec1_script deathscript > script t2_rancor/prisoner2diedgroup1 runs t2_rancor/let_friends_go_on > script t2_rancor/let_friends_go_on uses activateplayerfleetrigger1 > target_activate activatePlayerFleeTrigger1 > activates trigger_once t1111118292 > target_scriptrunner t1111118294 > usescript > script t2_rancor/playerflee1part2 uses runplayerflee1part2b > target_scriptrunner runPlayerFlee1Part2b > usescript > script t2_rancor/playerflee1part2b runs t2_rancor/activationtest > script t2_rancor/activationtest runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "jail1_cell1_prisoner1",
+   "cls": "NPC_Prisoner",
+   "depth": 14,
+   "flags": [],
+   "why": "NPC_Prisoner spec1_script deathscript > script t2_rancor/prisoner1diedgroup1 runs t2_rancor/let_friends_go_on > script t2_rancor/let_friends_go_on uses activateplayerfleetrigger1 > target_activate activatePlayerFleeTrigger1 > activates trigger_once t1111118292 > target_scriptrunner t1111118294 > usescript > script t2_rancor/playerflee1part2 uses runplayerflee1part2b > target_scriptrunner runPlayerFlee1Part2b > usescript > script t2_rancor/playerflee1part2b runs t2_rancor/activationtest > script t2_rancor/activationtest runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*196",
+   "cls": "trigger_once",
+   "depth": 11,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t1111118292 > target_scriptrunner t1111118294 > usescript > script t2_rancor/playerflee1part2 uses runplayerflee1part2b > target_scriptrunner runPlayerFlee1Part2b > usescript > script t2_rancor/playerflee1part2b runs t2_rancor/activationtest > script t2_rancor/activationtest runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_security_panel@-660,2464,1718",
+   "cls": "misc_security_panel",
+   "depth": 11,
+   "flags": [],
+   "why": "misc_security_panel #791 > target_scriptrunner run_path_door_open > usescript > script t2_rancor/path_door_open uses back_door > func_door back_door > target_activate activate_door2 > activates trigger_multiple multtrigger_door2 > target_scriptrunner escape_script2 > usescript > script t2_rancor/gotonav3 uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*197",
+   "cls": "trigger_once",
+   "depth": 9,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*37",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [
+  "NPC-only trigger on the route: trigger_multiple t723",
+  "dead end: nothing in the data fires jail2_cell1_activator (target_activate jail2_cell1_activator) > target_activate jail2_cell1_activator > activates trigger_multiple t723 > target_scriptrunner t730 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t722",
+  "dead end: nothing in the data fires jail2_cell4_activator (target_activate jail2_cell4_activator) > target_activate jail2_cell4_activator > activates trigger_multiple t722 > target_scriptrunner t732 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t728",
+  "dead end: nothing in the data fires jail1_cell3_activator (target_activate jail1_cell3_activator) > target_activate jail1_cell3_activator > activates trigger_multiple t728 > target_scriptrunner t733 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t729",
+  "dead end: nothing in the data fires jail1_cell2_activator (target_activate jail1_cell2_activator) > target_activate jail1_cell2_activator > activates trigger_multiple t729 > target_scriptrunner t734 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t740",
+  "dead end: nothing in the data fires jail3_cell2_activator (target_activate jail3_cell2_activator) > target_activate jail3_cell2_activator > activates trigger_multiple t740 > target_scriptrunner t735 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t741",
+  "dead end: nothing in the data fires jail3_cell3_activator (target_activate jail3_cell3_activator) > target_activate jail3_cell3_activator > activates trigger_multiple t741 > target_scriptrunner t736 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t747",
+  "dead end: nothing in the data fires jail3_cell4_activator (target_activate jail3_cell4_activator) > target_activate jail3_cell4_activator > activates trigger_multiple t747 > target_scriptrunner t737 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t746",
+  "dead end: nothing in the data fires jail3_cell1_activator (target_activate jail3_cell1_activator) > target_activate jail3_cell1_activator > activates trigger_multiple t746 > target_scriptrunner t739 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t749",
+  "dead end: nothing in the data fires jail4_cell1_activator (target_activate jail4_cell1_activator) > target_activate jail4_cell1_activator > activates trigger_multiple t749 > target_scriptrunner t756 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t748",
+  "dead end: nothing in the data fires jail4_cell4_activator (target_activate jail4_cell4_activator) > target_activate jail4_cell4_activator > activates trigger_multiple t748 > target_scriptrunner t758 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t754",
+  "dead end: nothing in the data fires jail4_cell3_activator (target_activate jail4_cell3_activator) > target_activate jail4_cell3_activator > activates trigger_multiple t754 > target_scriptrunner t759 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t755",
+  "dead end: nothing in the data fires jail4_cell2_activator (target_activate jail4_cell2_activator) > target_activate jail4_cell2_activator > activates trigger_multiple t755 > target_scriptrunner t760 > usescript > script t2_rancor/pushprisonerandescape uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple multtrigger_door2",
+  "dead end: nothing in the data fires newrancor_script (target_scriptrunner newrancor_script) > target_scriptrunner newrancor_script > usescript > script t2_rancor/rancor_active runs t2_rancor/pressescapebutton > script t2_rancor/pressescapebutton uses escape_button_trig > trigger_once escape_button_trig > func_door t7612323 > target_scriptrunner activate_door1 > usescript > script t2_rancor/prisonersflee1 declares pathisclear2 > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "dead end: nothing in the data fires multtrigger_door1 (trigger_multiple multtrigger_door1) > trigger_multiple multtrigger_door1 > target_scriptrunner escape_script1 > usescript > script t2_rancor/hurry1 uses fakeplayer1 > spawn NPC_Player fakePlayer1 before script t2_rancor/hurry1c > script t2_rancor/hurry1c uses activaterancor1 > target_scriptrunner activateRancor1 > usescript > script t2_rancor/rancor_active runs t2_rancor/pressescapebutton > script t2_rancor/pressescapebutton uses escape_button_trig > trigger_once escape_button_trig > func_door t7612323 > target_scriptrunner activate_door1 > usescript > script t2_rancor/prisonersflee1 declares pathisclear2 > script t2_rancor/path_is_now_clear uses spokewithprisonerstrigger1 > target_activate spokeWithPrisonersTrigger1 > activates trigger_once t1111118296 > target_scriptrunner t1111118295 > usescript > script t2_rancor/group1escape runs t2_rancor/group1escapeb > script t2_rancor/group1escapeb uses run_group1escapec > target_scriptrunner run_group1escapec > usescript > script t2_rancor/group1escapec uses npc_counter > target_counter npc_counter > target_scriptrunner t1111118279 > usescript > script t2_rancor/finish uses activate_endtrigger > target_activate activate_endtrigger > activates trigger_once t1111118443 > target_scriptrunner t1111118444 > usescript > script t2_rancor/finish_real uses end_level > target_level_change end_level > exit to +ingameMissionSelect",
+  "NPC-only trigger on the route: trigger_multiple t1111118289"
+ ],
+ "missing_scripts": [
+  "bs_cinematic",
+  "t2_rancor/barwave4",
+  "t2_rancor/barwave4_spawn1",
+  "t2_rancor/boxers",
+  "t2_rancor/spawnfakeplayer0",
+  "t2_rancor/spawnfakeplayer1"
+ ],
+ "entities": 1715,
+ "scripts": 69
+}

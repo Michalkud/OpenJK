@@ -1,0 +1,61 @@
+{
+ "map": "vjun3",
+ "exits": [
+  {
+   "next": "academy5",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*158",
+   "cls": "trigger_once",
+   "depth": 13,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *158 > spawn NPC_Reborn_New t41 > NPC_Reborn_New t41 dies > target_counter unlocklastdoor > target_scriptrunner run_unlock_lastdoor > usescript > script vjun3/unlock_lastdoor uses act_lastdoor_trig > target_activate act_lastdoor_trig > activates trigger_once lastdoor_trig > func_door lastdoor > spawn NPC_Player t53 before script vjun3/bossintro_skip > script vjun3/bossintro_skip hands vjun3/preoutro_ihateicarus to rosh > script vjun3/preoutro_ihateicarus uses preoutrorunner > target_scriptrunner preoutrorunner > usescript > script vjun3/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script vjun3/outro > script vjun3/outro uses end_level > target_level_change end_level > exit to academy5"
+  },
+  {
+   "op": "kill",
+   "sel": "%RebornMasterDual",
+   "cls": "NPC_Reborn_New",
+   "depth": 12,
+   "flags": [],
+   "why": "NPC_Reborn_New t41 dies > target_counter unlocklastdoor > target_scriptrunner run_unlock_lastdoor > usescript > script vjun3/unlock_lastdoor uses act_lastdoor_trig > target_activate act_lastdoor_trig > activates trigger_once lastdoor_trig > func_door lastdoor > spawn NPC_Player t53 before script vjun3/bossintro_skip > script vjun3/bossintro_skip hands vjun3/preoutro_ihateicarus to rosh > script vjun3/preoutro_ihateicarus uses preoutrorunner > target_scriptrunner preoutrorunner > usescript > script vjun3/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script vjun3/outro > script vjun3/outro uses end_level > target_level_change end_level > exit to academy5"
+  },
+  {
+   "op": "touch",
+   "sel": "*45",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once lastdoor_trig > func_door lastdoor > spawn NPC_Player t53 before script vjun3/bossintro_skip > script vjun3/bossintro_skip hands vjun3/preoutro_ihateicarus to rosh > script vjun3/preoutro_ihateicarus uses preoutrorunner > target_scriptrunner preoutrorunner > usescript > script vjun3/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script vjun3/outro > script vjun3/outro uses end_level > target_level_change end_level > exit to academy5"
+  },
+  {
+   "op": "touch",
+   "sel": "*182",
+   "cls": "trigger_once",
+   "depth": 6,
+   "flags": [],
+   "why": "trigger_once *182 > target_scriptrunner t55 > usescript > script vjun3/prebossintro uses rosh > spawn NPC_Rosh_Penin rosh > NPC_Rosh_Penin rosh deathscript > script vjun3/preoutro_ihateicarus uses preoutrorunner > target_scriptrunner preoutrorunner > usescript > script vjun3/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script vjun3/outro > script vjun3/outro uses end_level > target_level_change end_level > exit to academy5"
+  },
+  {
+   "op": "kill",
+   "sel": "rosh",
+   "cls": "NPC_Rosh_Penin",
+   "depth": 4,
+   "flags": [],
+   "why": "NPC_Rosh_Penin rosh deathscript > script vjun3/preoutro_ihateicarus uses preoutrorunner > target_scriptrunner preoutrorunner > usescript > script vjun3/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script vjun3/outro > script vjun3/outro uses end_level > target_level_change end_level > exit to academy5"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "bs_wander"
+ ],
+ "entities": 1054,
+ "scripts": 41
+}

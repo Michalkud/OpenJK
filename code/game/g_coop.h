@@ -38,6 +38,10 @@ void		G_CoopEnts_f( void );									// console: coop_ents
 void		G_CoopHurt_f( void );									// console: coop_hurt <ent> <damage>
 void		G_CoopUse_f( void );									// console: coop_use <ent>
 
+// g_coop_test.cpp: smoke-test hooks for tools/ja/smoke.py, off unless the cvar coop_test_dir is set
+void		G_CoopTestFrame( void );									// G_RunFrame
+void		G_CoopTestExit( gentity_t *self, gentity_t *activator );	// target_level_change_use
+void		G_CoopTest_f( void );									// console: coop_test ...
 // g_coop_force.cpp: combat and identity of the players
 struct coopEntExtra_s;
 extern qboolean		g_coopMirroring;		// running the partner's grip/drain: no damage here

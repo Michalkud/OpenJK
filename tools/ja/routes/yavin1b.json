@@ -1,0 +1,49 @@
+{
+ "map": "yavin1b",
+ "exits": [
+  {
+   "next": "academy1",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*18",
+   "cls": "trigger_once",
+   "depth": 7,
+   "flags": [],
+   "why": "trigger_once *18 > spawn NPC_Stormtrooper t396 > NPC_Stormtrooper t396 dies > target_counter jedi_count > spawn NPC_Cultist_Saber evil_jedi > NPC_Cultist_Saber evil_jedi dies > target_scriptrunner t412 > usescript > script yavin1/preoutro uses captiveoutro1 > spawn NPC_Cultist_Saber captiveoutro1 before script yavin1/outro > script yavin1/outro uses end_level > target_level_change end_level > exit to academy1"
+  },
+  {
+   "op": "kill",
+   "sel": "mid_trooper02",
+   "cls": "NPC_Stormtrooper",
+   "depth": 6,
+   "flags": [],
+   "why": "NPC_Stormtrooper t396 dies > target_counter jedi_count > spawn NPC_Cultist_Saber evil_jedi > NPC_Cultist_Saber evil_jedi dies > target_scriptrunner t412 > usescript > script yavin1/preoutro uses captiveoutro1 > spawn NPC_Cultist_Saber captiveoutro1 before script yavin1/outro > script yavin1/outro uses end_level > target_level_change end_level > exit to academy1"
+  },
+  {
+   "op": "kill",
+   "sel": "mid_trooper01",
+   "cls": "NPC_Stormtrooper",
+   "depth": 6,
+   "flags": [],
+   "why": "NPC_Stormtrooper t396 dies > target_counter jedi_count > spawn NPC_Cultist_Saber evil_jedi > NPC_Cultist_Saber evil_jedi dies > target_scriptrunner t412 > usescript > script yavin1/preoutro uses captiveoutro1 > spawn NPC_Cultist_Saber captiveoutro1 before script yavin1/outro > script yavin1/outro uses end_level > target_level_change end_level > exit to academy1"
+  },
+  {
+   "op": "kill",
+   "sel": "cultist_01",
+   "cls": "NPC_Cultist_Saber",
+   "depth": 4,
+   "flags": [],
+   "why": "NPC_Cultist_Saber evil_jedi dies > target_scriptrunner t412 > usescript > script yavin1/preoutro uses captiveoutro1 > spawn NPC_Cultist_Saber captiveoutro1 before script yavin1/outro > script yavin1/outro uses end_level > target_level_change end_level > exit to academy1"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "yavin1/spawn_silent"
+ ],
+ "entities": 624,
+ "scripts": 30
+}

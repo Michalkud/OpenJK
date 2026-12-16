@@ -1918,6 +1918,7 @@ void G_RunFrame( int levelTime ) {
 	level.framenum++;
 	level.previousTime = level.time;
 	level.time = levelTime;
+	G_CoopTestFrame();	// coop smoke test hooks, off unless coop_test_dir is set
 
 	//ResetTeamCounters();
 	NAV::DecayDangerSenses();

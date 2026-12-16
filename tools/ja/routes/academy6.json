@@ -1,0 +1,14 @@
+{
+ "map": "academy6",
+ "exits": [
+  {
+   "next": "+ingameWpnSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 75,
+ "scripts": 8
+}

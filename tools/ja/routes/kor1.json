@@ -1,0 +1,25 @@
+{
+ "map": "kor1",
+ "exits": [
+  {
+   "next": "kor2",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*98",
+   "cls": "trigger_once",
+   "depth": 1,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *98 > target_level_change end_level > exit to kor2"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 1134,
+ "scripts": 63
+}

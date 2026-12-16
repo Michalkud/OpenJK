@@ -1,0 +1,79 @@
+{
+ "map": "t1_sour",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*57",
+   "cls": "trigger_once",
+   "depth": 6,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *57 > spawn NPC_Rodian t396 > NPC_Rodian t396 dies > target_counter end_cin > target_scriptrunner endgame > usescript > script t1_sour/end_cin uses endcin_deadguy > spawn NPC_Human_Merc endcin_deadguy before script t1_sour/end_cin2 > script t1_sour/end_cin2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_falconattacker4",
+   "cls": "NPC_Rodian",
+   "depth": 5,
+   "flags": [],
+   "why": "NPC_Rodian t396 dies > target_counter end_cin > target_scriptrunner endgame > usescript > script t1_sour/end_cin uses endcin_deadguy > spawn NPC_Human_Merc endcin_deadguy before script t1_sour/end_cin2 > script t1_sour/end_cin2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_falconattacker2",
+   "cls": "NPC_Rodian",
+   "depth": 5,
+   "flags": [],
+   "why": "NPC_Rodian t396 dies > target_counter end_cin > target_scriptrunner endgame > usescript > script t1_sour/end_cin uses endcin_deadguy > spawn NPC_Human_Merc endcin_deadguy before script t1_sour/end_cin2 > script t1_sour/end_cin2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_falconattacker5",
+   "cls": "NPC_Human_Merc",
+   "depth": 5,
+   "flags": [],
+   "why": "NPC_Human_Merc t396 dies > target_counter end_cin > target_scriptrunner endgame > usescript > script t1_sour/end_cin uses endcin_deadguy > spawn NPC_Human_Merc endcin_deadguy before script t1_sour/end_cin2 > script t1_sour/end_cin2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_falconattacker6",
+   "cls": "NPC_Human_Merc",
+   "depth": 5,
+   "flags": [],
+   "why": "NPC_Human_Merc t396 dies > target_counter end_cin > target_scriptrunner endgame > usescript > script t1_sour/end_cin uses endcin_deadguy > spawn NPC_Human_Merc endcin_deadguy before script t1_sour/end_cin2 > script t1_sour/end_cin2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_falconattacker3",
+   "cls": "NPC_Rodian",
+   "depth": 5,
+   "flags": [],
+   "why": "NPC_Rodian t396 dies > target_counter end_cin > target_scriptrunner endgame > usescript > script t1_sour/end_cin uses endcin_deadguy > spawn NPC_Human_Merc endcin_deadguy before script t1_sour/end_cin2 > script t1_sour/end_cin2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*113",
+   "cls": "trigger_once",
+   "depth": 3,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *113 > spawn NPC_Chewbacca chewbacca2 before script t1_sour/end_cin2 > script t1_sour/end_cin2 uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "falcon_obj",
+  "t1_sour/stop_chewie_battle1",
+  "t1_sour/tractor_on"
+ ],
+ "entities": 1416,
+ "scripts": 51
+}

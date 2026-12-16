@@ -1,0 +1,14 @@
+{
+ "map": "academy5",
+ "exits": [
+  {
+   "next": "+saberMenu",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 48,
+ "scripts": 3
+}

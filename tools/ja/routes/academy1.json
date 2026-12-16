@@ -1,0 +1,14 @@
+{
+ "map": "academy1",
+ "exits": [
+  {
+   "next": "yavin2",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 76,
+ "scripts": 10
+}

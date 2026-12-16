@@ -1,0 +1,47 @@
+{
+ "map": "hoth3",
+ "exits": [
+  {
+   "next": "academy3",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*77",
+   "cls": "trigger_once",
+   "depth": 6,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *77 > spawn NPC_Alora t377 before script hoth3/outro > script hoth3/outro uses end_level > target_level_change end_level > exit to academy3"
+  },
+  {
+   "op": "touch",
+   "sel": "*86",
+   "cls": "trigger_once",
+   "depth": 5,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *86 > target_scriptrunner scr1 > usescript > script hoth3/endbattle1 hands hoth3/preoutro to npc_Alora > script hoth3/preoutro uses aloraend1 > spawn NPC_Alora aloraend1 before script hoth3/outro > script hoth3/outro uses end_level > target_level_change end_level > exit to academy3"
+  },
+  {
+   "op": "kill",
+   "sel": "npc_alora",
+   "cls": "NPC_Alora",
+   "depth": 3,
+   "flags": [
+    "pain"
+   ],
+   "why": "NPC_Alora t377 given set_painscript hoth3/preoutro > script hoth3/preoutro uses aloraend1 > spawn NPC_Alora aloraend1 before script hoth3/outro > script hoth3/outro uses end_level > target_level_change end_level > exit to academy3"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "bs_wander"
+ ],
+ "entities": 1352,
+ "scripts": 24
+}

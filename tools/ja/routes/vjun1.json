@@ -1,0 +1,39 @@
+{
+ "map": "vjun1",
+ "exits": [
+  {
+   "next": "vjun2",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "kill",
+   "sel": "tie1",
+   "cls": "misc_model_breakable",
+   "depth": 4,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/ships/tie_bomber.md3 > target_counter t6557 > target_activate t6556 > activates trigger_once t6558 > target_level_change end_level > exit to vjun2"
+  },
+  {
+   "op": "kill",
+   "sel": "tie2",
+   "cls": "misc_model_breakable",
+   "depth": 4,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/ships/tie_bomber.md3 > target_counter t6557 > target_activate t6556 > activates trigger_once t6558 > target_level_change end_level > exit to vjun2"
+  },
+  {
+   "op": "touch",
+   "sel": "*140",
+   "cls": "trigger_once",
+   "depth": 1,
+   "flags": [],
+   "why": "trigger_once t6558 > target_level_change end_level > exit to vjun2"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [],
+ "entities": 1647,
+ "scripts": 32
+}

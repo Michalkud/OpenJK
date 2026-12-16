@@ -1,0 +1,89 @@
+{
+ "map": "t1_fatal",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "use",
+   "sel": "*158",
+   "cls": "func_usable",
+   "depth": 12,
+   "flags": [],
+   "why": "func_usable *158 > misc_camera sec_cam4 > misc_camera sec_cam5 > target_scriptrunner runObjective1 > usescript > script t1_fatal/objective1 uses preparedoorattack > target_activate prepareDoorAttack > activates trigger_once t7707917 > target_scriptrunner t7707912 > usescript > script t1_fatal/attackfrombehinddoor declares numbombsdisarmed > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*122",
+   "cls": "trigger_once",
+   "depth": 7,
+   "flags": [],
+   "why": "trigger_once t7707917 > target_scriptrunner t7707912 > usescript > script t1_fatal/attackfrombehinddoor declares numbombsdisarmed > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*123",
+   "cls": "trigger_once",
+   "depth": 7,
+   "flags": [],
+   "why": "trigger_once t7707917 > target_scriptrunner t7707912 > usescript > script t1_fatal/attackfrombehinddoor declares numbombsdisarmed > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_breakable@-896,448,4792",
+   "cls": "misc_model_breakable",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/factory/bomb_new_deact.md3 > target_scriptrunner bomb_runner > usescript > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_breakable@352,-76,4264",
+   "cls": "misc_model_breakable",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/factory/bomb_new_deact.md3 > target_scriptrunner bomb_runner > usescript > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_breakable@3548,2028,4512",
+   "cls": "misc_model_breakable",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/factory/bomb_new_deact.md3 > target_scriptrunner bomb_runner > usescript > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_breakable@-2276,3428,4856",
+   "cls": "misc_model_breakable",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/factory/bomb_new_deact.md3 > target_scriptrunner bomb_runner > usescript > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "use",
+   "sel": "@misc_model_breakable@-3036,-804,4856",
+   "cls": "misc_model_breakable",
+   "depth": 6,
+   "flags": [],
+   "why": "misc_model_breakable models/map_objects/factory/bomb_new_deact.md3 > target_scriptrunner bomb_runner > usescript > script t1_fatal/disarmbomb runs t1_fatal/runfinalstuff > script t1_fatal/runfinalstuff uses activateendtrigger > target_activate activateEndTrigger > activates trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "touch",
+   "sel": "*190",
+   "cls": "trigger_once",
+   "depth": 2,
+   "flags": [],
+   "why": "trigger_once t7707956 > target_scriptrunner t7707957 > usescript > script t1_fatal/endscript uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "t1_fatal/amb_conv_script1"
+ ],
+ "entities": 2188,
+ "scripts": 47
+}

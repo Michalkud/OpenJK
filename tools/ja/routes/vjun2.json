@@ -1,0 +1,67 @@
+{
+ "map": "vjun2",
+ "exits": [
+  {
+   "next": "vjun3",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*107",
+   "cls": "trigger_once",
+   "depth": 8,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_once *107 > target_scriptrunner t668 > usescript > script vjun2/enterwaterroom uses tempkyle_unknown > spawn NPC_Kyle tempKyle_unknown before script vjun2/reflector1 > script vjun2/reflector1 uses reflectorcounter > target_counter reflectorCounter > target_scriptrunner t702 > usescript > script vjun2/preend uses jadenend1 > spawn NPC_Player jadenend1 before script vjun2/end > script vjun2/end uses end_level > target_level_change end_level > exit to vjun3"
+  },
+  {
+   "op": "use",
+   "sel": "*63",
+   "cls": "func_static",
+   "depth": 6,
+   "flags": [
+    "force"
+   ],
+   "why": "func_static *63 > target_scriptrunner Reflector_Runner1 > usescript > script vjun2/reflector1 uses reflectorcounter > target_counter reflectorCounter > target_scriptrunner t702 > usescript > script vjun2/preend uses jadenend1 > spawn NPC_Player jadenend1 before script vjun2/end > script vjun2/end uses end_level > target_level_change end_level > exit to vjun3"
+  },
+  {
+   "op": "use",
+   "sel": "*64",
+   "cls": "func_static",
+   "depth": 6,
+   "flags": [
+    "force"
+   ],
+   "why": "func_static *64 > target_scriptrunner Reflector_Runner > usescript > script vjun2/reflector2 uses reflectorcounter > target_counter reflectorCounter > target_scriptrunner t702 > usescript > script vjun2/preend uses jadenend1 > spawn NPC_Player jadenend1 before script vjun2/end > script vjun2/end uses end_level > target_level_change end_level > exit to vjun3"
+  },
+  {
+   "op": "use",
+   "sel": "*62",
+   "cls": "func_static",
+   "depth": 6,
+   "flags": [
+    "force"
+   ],
+   "why": "func_static *62 > target_scriptrunner Reflector_Runner3 > usescript > script vjun2/reflector3 uses reflectorcounter > target_counter reflectorCounter > target_scriptrunner t702 > usescript > script vjun2/preend uses jadenend1 > spawn NPC_Player jadenend1 before script vjun2/end > script vjun2/end uses end_level > target_level_change end_level > exit to vjun3"
+  },
+  {
+   "op": "use",
+   "sel": "*61",
+   "cls": "func_static",
+   "depth": 6,
+   "flags": [
+    "force"
+   ],
+   "why": "func_static *61 > target_scriptrunner Reflector_Runner4 > usescript > script vjun2/reflector4 uses reflectorcounter > target_counter reflectorCounter > target_scriptrunner t702 > usescript > script vjun2/preend uses jadenend1 > spawn NPC_Player jadenend1 before script vjun2/end > script vjun2/end uses end_level > target_level_change end_level > exit to vjun3"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "bs_wander"
+ ],
+ "entities": 1418,
+ "scripts": 54
+}

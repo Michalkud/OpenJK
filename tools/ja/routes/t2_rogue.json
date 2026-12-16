@@ -1,0 +1,36 @@
+{
+ "map": "t2_rogue",
+ "exits": [
+  {
+   "next": "+ingameMissionSelect",
+   "targetname": "end_level"
+  }
+ ],
+ "actions": [
+  {
+   "op": "touch",
+   "sel": "*18",
+   "cls": "trigger_multiple",
+   "depth": 9,
+   "flags": [
+    "playeronly"
+   ],
+   "why": "trigger_multiple *18 > target_scriptrunner ractoroomdoor > usescript > script t2_rogue/prefindracto uses jadenfr1 > spawn NPC_Player jadenfr1 before script t2_rogue/findracto > script t2_rogue/findracto uses assassindroidfr > spawn NPC_Droid_Assassin assassinDroidfr > NPC_Droid_Assassin assassinDroidfr deathscript > script t2_rogue/assassindeath uses assassindeathcounter > target_counter assassinDeathCounter > target_scriptrunner t461 > usescript > script t2_rogue/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script t2_rogue/outro > script t2_rogue/outro uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  },
+  {
+   "op": "kill",
+   "sel": "%assassin_droid",
+   "cls": "NPC_Droid_Assassin",
+   "depth": 5,
+   "flags": [],
+   "why": "NPC_Droid_Assassin assassinDroidfr deathscript > script t2_rogue/assassindeath uses assassindeathcounter > target_counter assassinDeathCounter > target_scriptrunner t461 > usescript > script t2_rogue/preoutro uses jadenend1 > spawn NPC_Player jadenend1 before script t2_rogue/outro > script t2_rogue/outro uses end_level > target_level_change end_level > exit to +ingameMissionSelect"
+  }
+ ],
+ "notes": [],
+ "missing_scripts": [
+  "t3_rogue/field_off",
+  "vjun3/invisiblenotsolid"
+ ],
+ "entities": 762,
+ "scripts": 21
+}
