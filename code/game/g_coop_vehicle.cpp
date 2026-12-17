@@ -27,10 +27,12 @@ static int			g_coopVehBoardNext;					// guest: the spare the host made for us, 0
 static char			g_coopVehBoardType[64];				// ...and what and where it is: the slot may still hold
 static vec3_t		g_coopVehBoardOrigin;				// an older entity until the snapshot with the spare comes
 static int			g_coopVehSpare;						// host: the last spare made for the partner
+static int			g_coopPartnerGoneAt = -1;			// host: level.time of the engine's pass that frees what a leaving guest had
 
 void G_CoopVehicleReset( int num ) {
 	if ( num < MAX_CLIENTS ) {
 		g_coopVehBoardNext = g_coopVehSpare = g_coopUseNum = 0;	// a new map
+		g_coopPartnerGoneAt = -1;
 	}
 	g_coopVehClaimed[num] = 0;
 	g_coopVehLost[num] = 0;
@@ -476,8 +478,6 @@ qboolean G_CoopClaimedByPartner( const gentity_t *ent ) {
 		&& !G_CoopOwnsEnt( ent ) && ( G_CoopClaimable( ent ) || ( ent->client && ent->m_pVehicle ) ) );
 }
 
-static int g_coopPartnerGoneAt = -1;	// host: level.time of the engine's pass that frees what a leaving guest had
-
 void G_CoopVehiclePartnerGone( void ) {
 	g_coopPartnerGoneAt = level.time;
 }
@@ -525,6 +525,7 @@ void G_CoopVehicleLoaded( void ) {
 	memset( g_coopVehClaimed, 0, sizeof( g_coopVehClaimed ) );
 	memset( g_coopVehLost, 0, sizeof( g_coopVehLost ) );
 	g_coopUseNum = g_coopVehBoardNext = g_coopVehSpare = 0;
+	g_coopPartnerGoneAt = -1;
 	for ( int i = MAX_CLIENTS; i < globals.num_entities; i++ ) {
 		gentity_t *ent = &g_entities[i];
 		if ( !PInUse( i ) || !ent->m_pVehicle || ent->m_pVehicle->m_pPilot != &g_entities[1] ) {
