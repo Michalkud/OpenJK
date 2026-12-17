@@ -6,7 +6,8 @@
 #   scripts/coop/build-ja.sh all        both
 # Needs cmake, ninja, and for the Mac app SDL2 (brew install cmake ninja sdl2). No game data is in the
 # repository: every player copies the built files into their own Jedi Academy GameData folder (next to base/).
-# JA_GAMEDATA=<GameData dir> also builds zz_coop.pk3 (the COOP menu) when tools/ja/make_zz_coop.py exists.
+# JA_GAMEDATA=<your Jedi Academy GameData dir> also builds base/zz_coop.pk3 (the COOP button and menu) from your
+# game's own menus; without it there is no button (co-op still starts from the console).
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 WHAT=${1:-mac}
@@ -17,7 +18,7 @@ JA="-DBuildSPEngine=ON -DBuildSPGame=ON -DBuildSPRdVanilla=ON -DBuildSPRdVulkan=
 
 pk3() {	# $1: folder that gets zz_coop.pk3
   if [ -n "${JA_GAMEDATA:-}" ] && [ -f "$ROOT/tools/ja/make_zz_coop.py" ]; then
-    mkdir -p "$1/base" && python3 "$ROOT/tools/ja/make_zz_coop.py" --gamedata "$JA_GAMEDATA" --out "$1/base/zz_coop.pk3"
+    mkdir -p "$1/base" && python3 "$ROOT/tools/ja/make_zz_coop.py" "$JA_GAMEDATA/base" "$1/base/zz_coop.pk3"
   fi
 }
 

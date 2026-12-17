@@ -24,7 +24,13 @@ scripts/coop/build-ja.sh win      # Windows x64 křížově: dist/JACoop-Win64.z
 scripts/coop/build-ja.sh all      # obojí
 ```
 
-S `JA_GAMEDATA=<složka GameData>` se sestaví i `base/zz_coop.pk3` (menu COOP), až bude `tools/ja/make_zz_coop.py`.
+**Tlačítko COOP v hlavním menu** je v `base/zz_coop.pk3`. Obsahuje upravené menu hry, proto ho každý sestaví ze své
+hry (potřebuje Python 3): nastavte `JA_GAMEDATA` na svou složku `GameData` před sestavením
+(PowerShell: `$env:JA_GAMEDATA = "C:\...\GameData"`, Mac: `JA_GAMEDATA=... scripts/coop/build-ja.sh`).
+Ručně: `python tools/ja/make_zz_coop.py <GameData>/base <GameData>/base/zz_coop.pk3`.
+
+V menu COOP: NOVA HRA (hostitel, obtížnost a postava jako v běžné nové hře), NACIST HRU, PRIPOJIT (IP hostitele),
+NAJIT V LAN, ODPOJIT. Druhý hráč hraje postavu a meč ze své poslední nové hry.
 
 ## Hraní
 
