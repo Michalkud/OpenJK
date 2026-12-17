@@ -5,7 +5,6 @@
 #include "coop_bug.h"
 #include "coop_feed.h"
 
-#ifdef JK2_MODE
 #include "../client/client.h"
 #include <deque>
 #include <set>
@@ -16,6 +15,10 @@ extern qboolean SG_GameAllowedToSaveHere( qboolean inCamera );
 extern void UI_SetActiveMenu( const char *menuname, const char *menuID );
 extern byte *SCR_GetScreenshot( qboolean *qValid );
 extern void _UI_MouseEvent( int dx, int dy );
+#ifndef JK2_MODE
+void SCR_PrecacheScreenshot();		// cl_scrn.cpp (client.h declares it for JK2 only)
+bool CoopReport_JAMenu( void );		// coop_report_ja.cpp: the window's menu, loaded when it is not there
+#endif
 
 #define COOP_BUG_SEND_MS		50
 #define COOP_BUG_FREE_SLOTS		96			// the game's own commands go first
@@ -227,6 +230,13 @@ static void Coop_Report_f( void ) {
 		Coop_ReportSend_f();
 		return;
 	}
+#ifndef JK2_MODE
+	if ( !CoopReport_JAMenu() ) {		// no window: what we have is the report
+		Cvar_Set( "ui_bugText", "(no report window)" );
+		Coop_ReportSend_f();
+		return;
+	}
+#endif
 	UI_SetActiveMenu( "ingame", "coopReportMenu" );
 }
 
@@ -321,9 +331,11 @@ static void Coop_BindReportKey( void ) {
 	}
 	done = qtrue;
 	Coop_BindDefault( "F8", "coop_report" );
+#ifdef JK2_MODE		// JA has no partner line, jump to the partner or navigation view
 	Coop_BindDefault( "h", "coop_findpartner" );		// free in JK2's default.cfg (as are i j k n o t u y)
 	Coop_BindDefault( "j", "coop_topartner" );
 	Coop_BindDefault( "n", "coop_navview" );			// the navigation mesh view
+#endif
 }
 
 // guest, every frame while linked and no bug report is on its way: the next chunk of each stream
@@ -539,11 +551,3 @@ void Coop_ReportInit( void ) {
 	Cmd_AddCommand( "coop_report_cancel", Coop_ReportCancel_f );
 }
 
-#else
-void Coop_LogLine( const char *text ) {}
-void Coop_ReportFrame( void ) {}
-void Coop_ReportPart( void ) {}
-void Coop_FeedPart( void ) {}
-void Coop_ReportInit( void ) {}
-void Coop_Track( const char *line, int now ) {}	// JA: no progress record yet
-#endif

@@ -174,6 +174,7 @@ if(BuildSPEngine OR BuildJK2SPEngine)
 		"${SPDir}/coop/coop_cine.cpp"
 		"${SPDir}/coop/coop_video.cpp"
 		"${SPDir}/coop/coop_report.cpp"
+		"${SPDir}/coop/coop_report_ja.cpp"
 		"${SPDir}/coop/coop_cs.cpp"
 		"${SPDir}/coop/coop_csrep.cpp"
 		"${SPDir}/coop/coop_cutbuf.cpp"

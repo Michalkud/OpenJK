@@ -7,6 +7,7 @@
 #include "Q3_Interface.h"
 #include "wp_saber.h"
 #include "g_coop.h"
+#include "g_coop_track.h"
 #include "g_coop_life.h"
 
 extern vec3_t		playerMins, playerMaxs;
@@ -681,4 +682,5 @@ void G_CoopState_f( void ) {
 		G_CoopPrintState( "state", self );
 		gi.Printf( "COOP: at %.0f %.0f %.0f\n", self->currentOrigin[0], self->currentOrigin[1], self->currentOrigin[2] );
 	}
+	G_CoopTrackNow();	// the line a bug report takes (g_coop_track.cpp)
 }
