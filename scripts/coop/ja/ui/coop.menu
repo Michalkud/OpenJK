@@ -353,9 +353,12 @@
 		}
 
 		// ---- REPORT BUTTON SLOT --------------------------------------------------------------
-		// Free for the bug report button (coopreport.menu, another branch): a side button at
+		// Free for a bug report button here (coopreport.menu, another branch): a side button at
 		// rect 80 344 170 24, glow setitemrect sidebutton_glow 40 343 220 26, same style as ODPOJIT.
-		// make_zz_coop.py also packs ui/coopreport.menu (+ its loadMenu line) when it lies next to this file.
+		// tools/ja/make_zz_coop.py picks up, from this folder (scripts/coop/ja/ui/), when they are there:
+		//   coopreport.menu     packed + loadMenu in menus.txt and ingame.txt
+		//   report_button.item  appended to JA's ui/ingame.menu (the in-game Esc menu, as in the JK2 co-op)
+		//   track_option.item   appended to ui/setup.menu and ui/ingamesetup.menu
 		// ----------------------------------------------------------------------------------------
 
 //----------------------------------------------------------------------------------------------

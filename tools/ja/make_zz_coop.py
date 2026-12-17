@@ -6,7 +6,11 @@ usage: make_zz_coop.py <JA base dir with assets1.pk3> <out.pk3> [<coop.menu>]
   coop.menu defaults to scripts/coop/ja/ui/coop.menu of this checkout.
   ui/menus.txt and ui/main.menu come from the player's assets1.pk3 (assets2/3 do not have them); the pk3 sorts
   after assets*.pk3, so its copies win.
-  Bug reports: when ui/coopreport.menu lies next to coop.menu, it is packed too and loaded from menus.txt.
+  Bug reports (another branch makes these files; each is optional and used when it lies next to coop.menu):
+    coopreport.menu      packed, and loaded from menus.txt (main menu) and ingame.txt (JA loads in-game menus from there)
+    report_button.item   appended to the menuDef of JA's ui/ingame.menu (the Esc menu in a game), as in the JK2 co-op
+    track_option.item    appended to ui/setup.menu and ui/ingamesetup.menu
+  (all those JA menus are in assets1.pk3)
 
 Install for testing/playing: copy the pk3 into GameData/base (next to assets0.pk3).
 """
@@ -75,20 +79,38 @@ def add_main_button(main):
     return main[:end] + crlf(COOP_BUTTON) + "\t" + main[end:]
 
 
+def before_menu_end(menu, item):
+    """The menu with one more item at the end of its (last) menuDef."""
+    end = menu.rindex("}", 0, menu.rindex("}"))
+    return menu[:end] + crlf("\n" + item) + "\t" + menu[end:]
+
+
 def build(base, out, coopmenu):
+    def read(path):
+        return open(path, encoding="latin-1").read()
+
     with zipfile.ZipFile(os.path.join(base, "assets1.pk3")) as z:
         names = {n.lower(): n for n in z.namelist()}
-        menus = z.read(names["ui/menus.txt"]).decode("latin-1")
-        main = z.read(names["ui/main.menu"]).decode("latin-1")
-    if "coopMenu" in main or "ui/coop.menu" in menus:
-        sys.exit("assets1.pk3 already has the coop menu?")
-    files = []
-    menus = add_loadmenu(menus, "ui/coop.menu")
-    files.append(("ui/coop.menu", crlf(open(coopmenu, encoding="latin-1").read())))
-    report = os.path.join(os.path.dirname(coopmenu), "coopreport.menu")
-    if os.path.exists(report):
-        menus = add_loadmenu(menus, "ui/coopreport.menu")
-        files.append(("ui/coopreport.menu", crlf(open(report, encoding="latin-1").read())))
+
+        def asset(name):
+            return z.read(names[name]).decode("latin-1")
+
+        menus, main = asset("ui/menus.txt"), asset("ui/main.menu")
+        if "coopMenu" in main or "ui/coop.menu" in menus:
+            sys.exit("assets1.pk3 already has the coop menu?")
+        files = [("ui/coop.menu", crlf(read(coopmenu)))]
+        menus = add_loadmenu(menus, "ui/coop.menu")
+        here = os.path.dirname(coopmenu)
+        report = os.path.join(here, "coopreport.menu")
+        if os.path.exists(report):
+            menus = add_loadmenu(menus, "ui/coopreport.menu")
+            files.append(("ui/ingame.txt", add_loadmenu(asset("ui/ingame.txt"), "ui/coopreport.menu")))
+            files.append(("ui/coopreport.menu", crlf(read(report))))
+        for item, targets in (("report_button.item", ("ui/ingame.menu",)),
+                              ("track_option.item", ("ui/setup.menu", "ui/ingamesetup.menu"))):
+            path = os.path.join(here, item)
+            if os.path.exists(path):
+                files += [(name, before_menu_end(asset(name), read(path))) for name in targets]
     files = [("ui/menus.txt", menus), ("ui/main.menu", add_main_button(main))] + files
     tmp = out + ".tmp"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
