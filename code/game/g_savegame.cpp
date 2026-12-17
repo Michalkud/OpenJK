@@ -32,6 +32,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "../qcommon/sstring.h"
 #include "qcommon/ojk_saved_game_helper.h"
 #include "g_coop_life.h"
+#include "g_coop_vehicle.h"
 #include <vector>
 
 extern void OBJ_LoadTacticalInfo(void);
@@ -927,6 +928,7 @@ static void WriteGEntities(qboolean qbAutosave)
 			{
 				gi.linkentity( ent );
 			}
+			G_CoopSaveClaimed( &tempEnt );	// coop: one the partner only claimed is saved as ours
 
 			EnumerateFields(savefields_gEntity, &tempEnt, INT_ID('G','E','N','T'));
 
@@ -1272,7 +1274,7 @@ void WriteLevel(qboolean qbAutosave)
 	{
 		// write out one client - us!
 		//
-		assert(level.maxclients == 1);	// I'll need to know if this changes, otherwise I'll need to change the way ReadGame works
+		assert(level.maxclients == MAX_CLIENTS);	// coop: client 1 is the puppet, only client 0 is saved. I'll need to know if this changes, otherwise I'll need to change the way ReadGame works
 		gclient_t client = level.clients[0];
 		EnumerateFields(savefields_gClient, &client, INT_ID('G','C','L','I'));
 		WriteLevelLocals();	// level_locals_t level
@@ -1341,7 +1343,7 @@ void ReadLevel(qboolean qbAutosave, qboolean qbLoadTransition)
 	{
 		if (!qbAutosave )//always load the client unless it's an autosave
 		{
-			assert(level.maxclients == 1);	// I'll need to know if this changes, otherwise I'll need to change the way things work
+			assert(level.maxclients == MAX_CLIENTS);	// coop: client 1 is the puppet, only client 0 is saved. I'll need to know if this changes, otherwise I'll need to change the way things work
 
 			gclient_t GClient;
 			EvaluateFields(savefields_gClient, &GClient, (byte *)&level.clients[0], INT_ID('G','C','L','I'));

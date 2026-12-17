@@ -461,7 +461,7 @@ void G_CoopGuest_f( void ) {
 	for ( int i = 1; i < gi.argc(); i++ ) {
 		Q_strcat( text, sizeof( text ), va( "%s%s", i > 1 ? " " : "", gi.argv( i ) ) );
 	}
-	G_CoopSend( "test \"%s\"", text );
+	G_CoopSend( "gtest \"%s\"", text );	// not "test": g_coop_cine.cpp has that one
 }
 
 static void G_CoopCmd_Test( void ) {
@@ -482,7 +482,7 @@ qboolean G_CoopWorldCommand( const char *name ) {
 		G_CoopCmd_Held();
 	} else if ( !Q_stricmp( name, "sgive" ) ) {
 		G_CoopCmd_StationGive();
-	} else if ( !Q_stricmp( name, "test" ) ) {
+	} else if ( !Q_stricmp( name, "gtest" ) ) {
 		G_CoopCmd_Test();
 	} else if ( !Q_stricmp( name, "keygive" ) || !Q_stricmp( name, "keytake" ) ) {
 		G_CoopCmd_Key();

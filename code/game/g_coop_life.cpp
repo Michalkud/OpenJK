@@ -9,6 +9,7 @@
 #include "g_coop.h"
 #include "g_coop_track.h"
 #include "g_coop_life.h"
+#include "g_coop_vehicle.h"
 
 extern vec3_t		playerMins, playerMaxs;
 extern qboolean		stop_icarus;
@@ -459,7 +460,8 @@ void G_CoopSpawnedPlayer( gentity_t *ent ) {
 // ---------------------------------------------------------------- saves
 
 qboolean G_CoopSaveEnt( const gentity_t *ent ) {
-	return G_CoopOwnsEnt( ent );	// not the partner's puppet, missiles, saber (solo: always qtrue)
+	// not the partner's puppet, missiles, saber (solo: always qtrue); a map entity the partner only claimed is ours
+	return (qboolean)( G_CoopOwnsEnt( ent ) || G_CoopClaimedByPartner( ent ) );
 }
 
 // the guest gets the open areaportals from our counts, which a loaded game does not have: note them
@@ -480,6 +482,7 @@ void G_CoopAfterLoad( qboolean qbAutosave ) {
 	if ( g_coopMode == COOP_MODE_SOLO ) {
 		return;
 	}
+	G_CoopVehicleLoaded();
 	// pointers to the partner's puppet, which is not in the save
 	const gentity_t *puppet = &g_entities[1];
 	int dropped = 0;

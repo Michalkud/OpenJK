@@ -16,6 +16,10 @@ qboolean	G_CoopVehicleBoard( gentity_t *veh, gentity_t *rider );	// Board(): qfa
 void		G_CoopVehicleEjected( gentity_t *veh, const gentity_t *rider );	// Eject(): the guest's goes back
 qboolean	G_CoopClaimUse( gentity_t *self, gentity_t *activator );	// GEntity_UseFunc: guns, cameras, AT-ST
 void		G_CoopUseFrame( void );									// guest, every frame
+qboolean	G_CoopClaimedByPartner( const gentity_t *ent );		// host: the guest has this map entity by a claim
+void		G_CoopSaveClaimed( gentity_t *copy );					// WriteGEntities: such a one is saved as ours
+void		G_CoopVehiclePartnerGone( void );						// G_Coop_FreeEntity: the guest's puppet goes
+void		G_CoopVehicleLoaded( void );							// G_CoopAfterLoad: no claims, no puppet pilots
 qboolean	G_CoopVehicleCommand( const char *name );				// "vclaim", "vneed", "vdeny", "vboard" from the partner
 void		G_CoopVehicleRunReplica( gentity_t *ent );				// G_CoopRunReplica, client entities
 
